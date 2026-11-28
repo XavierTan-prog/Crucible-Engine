@@ -27,8 +27,15 @@
 *                  health, position, velocity, movement state, grounded,
 *                  quick boost, auto-run. PlayerCount / PlayersAlive for
 *                  co-op.
-*      Objectives  MissionController: capture areas done / total, the
-*                  extract, the current area and its hold progress.
+*      Objectives  MissionController: capture areas, the mission's objective
+*                  scripts (MissionObjectives: Escort's payload, later
+*                  Liberation's) and the extract - done / total, as the
+*                  extract opens on. Steps split them finer (an escort's
+*                  checkpoints), as Unity's steps did. The HUD's current
+*                  objective line and bar, the current area and its hold.
+*      Payload     Escort levels (EscortObjective): its state, health,
+*                  checkpoints, destroyed / respawning. HasPayload false
+*                  elsewhere.
 *      Horde       SpawnDirector: enemies alive (Enemy.All), total spawned,
 *                  leashed, current wave and its resource left. Enemies:
 *                  each living enemy's HP, drop chance and damage per hit
@@ -109,13 +116,28 @@ namespace Crucible.Scripts
         public int PlayerCount { get; private set; }
         public int PlayersAlive { get; private set; }
         // Objectives
-        public int ObjectivesCompleted { get; private set; }   // capture areas + the extract
+        public int ObjectivesCompleted { get; private set; }   // capture areas + objective scripts + the extract
         public int ObjectivesTotal { get; private set; }
+        public int StepsCompleted { get; private set; }        // as objectives, but an escort counts each checkpoint
+        public int StepsTotal { get; private set; }
+        public float ObjectiveProgress { get; private set; }    // StepsCompleted / StepsTotal
+        public string CurrentObjective { get; private set; }    // the Mission HUD's first line ("Capture the 1st area  (0/3)", "Escort the payload" ...)
+        public float CurrentObjectiveProgress { get; private set; }   // 0..1, the Mission HUD bar
         public int AreasCompleted { get; private set; }
         public int AreasTotal { get; private set; }
-        public int CurrentArea { get; private set; }            // 1, 2, 3 ...; 0 once every area is done
+        public int CurrentArea { get; private set; }            // 1, 2, 3 ...; 0 once every area is done (or none)
         public float CurrentAreaProgress { get; private set; }  // 0..1 of the current area's hold
-        public float ObjectiveProgress { get; private set; }    // ObjectivesCompleted / ObjectivesTotal
+        // Payload (Escort)
+        public EscortObjective Escort { get; private set; }     // null on a level without a payload
+        public bool HasPayload { get { return Escort != null; } }
+        public EscortState PayloadState { get; private set; }
+        public float PayloadHealth { get; private set; }
+        public float PayloadMaximumHealth { get; private set; }
+        public float PayloadHealthFraction { get; private set; }
+        public bool PayloadDestroyed { get; private set; }      // waiting to respawn at the last checkpoint
+        public float PayloadRespawnRemaining { get; private set; }
+        public int CheckpointsPassed { get; private set; }
+        public int CheckpointTotal { get; private set; }
         // Horde
         public int ActiveEnemies { get; private set; }
         public int TotalSpawned { get; private set; }
@@ -135,6 +157,7 @@ namespace Crucible.Scripts
 
         readonly List<EnemyInfo> enemies = new List<EnemyInfo>();
         readonly Dictionary<string, MechPartDef> weapons = new Dictionary<string, MechPartDef>();
+        readonly List<IMissionObjective> objectives = new List<IMissionObjective>();
         MissionController controller;
         SubLevelGenerator generator;
         SpawnDirector director;
@@ -152,6 +175,7 @@ namespace Crucible.Scripts
             }
             active = this;
             CurrentWave = "";
+            CurrentObjective = "";
         }
 
         public override void OnDestroy()
@@ -247,22 +271,72 @@ namespace Crucible.Scripts
 
         void ReadObjectives()
         {
-            AreasCompleted = AreasTotal = ObjectivesCompleted = ObjectivesTotal = CurrentArea = 0;
-            CurrentAreaProgress = ObjectiveProgress = 0f;
-            if (controller == null) return;
-
-            AreasCompleted = controller.AreasDone;
-            AreasTotal = controller.AreasTotal;
-            CurrentArea = controller.CurrentArea;
-            bool hasExtract = false;
-            foreach (MissionController.Zone z in controller.Zones)
+            AreasCompleted = AreasTotal = ObjectivesCompleted = ObjectivesTotal = StepsCompleted = StepsTotal = CurrentArea = 0;
+            CurrentAreaProgress = ObjectiveProgress = CurrentObjectiveProgress = 0f;
+            CurrentObjective = "";
+            objectives.Clear();
+            Escort = null;
+            if (controller != null)
             {
-                if (z.IsExtract) hasExtract = true;
-                else if (z.Order == CurrentArea) CurrentAreaProgress = MechMath.Clamp01(z.Progress);
+                AreasCompleted = controller.AreasDone;
+                AreasTotal = controller.AreasTotal;
+                CurrentArea = controller.CurrentArea;
+                CurrentObjective = controller.Title ?? "";
+                CurrentObjectiveProgress = controller.ShowBar ? MechMath.Clamp01(controller.BarProgress) : 0f;
+                bool hasExtract = false;
+                foreach (MissionController.Zone z in controller.Zones)
+                {
+                    if (z.IsExtract) hasExtract = true;
+                    else if (z.Order == CurrentArea) CurrentAreaProgress = MechMath.Clamp01(z.Progress);
+                }
+                // The objective scripts MissionController counts too (it opens the extract once all are done).
+                MissionObjectives.For(controller.Entity, objectives);
+
+                ObjectivesTotal = AreasTotal;
+                ObjectivesCompleted = AreasCompleted;
+                StepsTotal = AreasTotal;
+                StepsCompleted = AreasCompleted;
+                foreach (IMissionObjective o in objectives)
+                {
+                    ObjectivesTotal++;
+                    if (o.IsComplete) ObjectivesCompleted++;
+                    EscortObjective escort = o as EscortObjective;
+                    if (escort != null && escort.CheckpointTotal > 0)
+                    {
+                        // Each checkpoint after the start (the end included) is a step, as the HUD's (n/N).
+                        StepsTotal += escort.CheckpointTotal;
+                        StepsCompleted += Math.Max(0, Math.Min(escort.CheckpointTotal, escort.CheckpointsPassed));
+                    }
+                    else
+                    {
+                        StepsTotal++;
+                        if (o.IsComplete) StepsCompleted++;
+                    }
+                    if (Escort == null && escort != null) Escort = escort;
+                }
+                // The extract only counts on a level that has something to do before it.
+                if (hasExtract && controller.HasMission)
+                {
+                    ObjectivesTotal++;
+                    StepsTotal++;
+                    if (MissionState == MissionState.Complete) { ObjectivesCompleted++; StepsCompleted++; }
+                }
+                ObjectiveProgress = StepsTotal > 0 ? (float)StepsCompleted / StepsTotal : 0f;
             }
-            ObjectivesTotal = AreasTotal + (hasExtract ? 1 : 0);
-            ObjectivesCompleted = AreasCompleted + (MissionState == MissionState.Complete ? 1 : 0);
-            ObjectiveProgress = ObjectivesTotal > 0 ? (float)ObjectivesCompleted / ObjectivesTotal : 0f;
+            ReadPayload();
+        }
+
+        void ReadPayload()
+        {
+            EscortObjective e = Escort;
+            PayloadState = e != null ? e.State : EscortState.Idle;
+            PayloadHealth = e != null ? e.Health : 0f;
+            PayloadMaximumHealth = e != null ? e.MaximumHealth : 0f;
+            PayloadHealthFraction = PayloadMaximumHealth > 0f ? MechMath.Clamp01(PayloadHealth / PayloadMaximumHealth) : 0f;
+            PayloadDestroyed = e != null && e.IsDestroyed;
+            PayloadRespawnRemaining = e != null ? e.RespawnRemaining : 0f;
+            CheckpointsPassed = e != null ? e.CheckpointsPassed : 0;
+            CheckpointTotal = e != null ? e.CheckpointTotal : 0;
         }
 
         void ReadHorde()
@@ -315,8 +389,10 @@ namespace Crucible.Scripts
         {
             return "LevelManager: " + ElapsedGameSeconds.ToString("0.0") + " s" + (Paused ? " (paused)" : "")
                 + " | mission " + MissionState + (MissionFailed ? " FAILED" : "")
-                + " | objectives " + ObjectivesCompleted + "/" + ObjectivesTotal
-                + (CurrentArea > 0 ? " (area " + CurrentArea + " " + (CurrentAreaProgress * 100f).ToString("0") + "%)" : "")
+                + " | objectives " + ObjectivesCompleted + "/" + ObjectivesTotal + " (steps " + StepsCompleted + "/" + StepsTotal + ")"
+                + (CurrentObjective.Length > 0 ? " '" + CurrentObjective + "' " + (CurrentObjectiveProgress * 100f).ToString("0") + "%" : "")
+                + (HasPayload ? " | payload " + PayloadState + (PayloadDestroyed ? " DESTROYED" : "") + " " + PayloadHealth.ToString("0") + "/" + PayloadMaximumHealth.ToString("0")
+                    + ", checkpoints " + CheckpointsPassed + "/" + CheckpointTotal : "")
                 + " | player " + PlayerState + " " + PlayerHealth.ToString("0") + "/" + PlayerMaximumHealth.ToString("0")
                 + " (" + PlayersAlive + "/" + PlayerCount + " alive)"
                 + " | enemies " + ActiveEnemies + ", spawned " + TotalSpawned + ", wave " + (CurrentWave.Length > 0 ? CurrentWave : "-")

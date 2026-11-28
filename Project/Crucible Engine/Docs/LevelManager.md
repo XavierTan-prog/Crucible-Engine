@@ -4,7 +4,7 @@
 
 ## Adding it to a level
 
-Drag **Prefabs/Level/Level Manager** into the scene as a root entity. Use one per scene; a second one logs a warning and switches itself off. It finds the `MissionController` (on **Sub Level Generator**), the **Spawn Director** and the **PauseMenuParent** by name, so nothing needs linking. Set **Mission** or **Spawner** in the Inspector only if those entities have other names. Capture.scene already has one.
+Drag **Prefabs/Level/Level Manager** into the scene as a root entity. Use one per scene; a second one logs a warning and switches itself off. It finds the `MissionController` (on **Sub Level Generator**), the **Spawn Director** and the **PauseMenuParent** by name, so nothing needs linking. Set **Mission** or **Spawner** in the Inspector only if those entities have other names. Capture.scene and Escort.scene already have one. Add it to every new mission scene, next to the **Enemy Coordination** entity. TutorialMap (the quest board's placeholder level) has no mission; one there would report only the player and the horde.
 
 Other scripts read it with `LevelManager.Active` (null when the scene has none) or subscribe to `StateUpdated`, which fires once a frame after the values are updated. `Refresh()` re-reads everything without advancing the clock.
 
@@ -14,7 +14,8 @@ Other scripts read it with `LevelManager.Active` (null when the scene has none) 
 |---|---|---|
 | Level | `ElapsedGameSeconds`, `Paused`, `MissionState`, `MissionFailed` | Frame time. The clock stops while the pause menu is open, while loading, and once the mission is complete or failed. |
 | Player | `Player`, `PlayerMech`, `PlayerState` (Missing / Alive / Dead), `PlayerHealth`, `PlayerMaximumHealth`, `PlayerHealthFraction`, `PlayerPosition`, `PlayerVelocity`, `MovementState`, `Grounded`, `QuickBoosting`, `Running`, `PlayerCount`, `PlayersAlive` | The first of `SubLevelGenerator.Players()` (else the first entity tagged **Player**) and its `MechPlayer`. |
-| Objectives | `ObjectivesCompleted` / `ObjectivesTotal` (capture areas plus the extract), `AreasCompleted` / `AreasTotal`, `CurrentArea`, `CurrentAreaProgress`, `ObjectiveProgress` | `MissionController` |
+| Objectives | `ObjectivesCompleted` / `ObjectivesTotal`: capture areas, plus each objective script, plus the extract. These are the same things the extract waits on, so Capture is 0/4 and Escort 0/2. `StepsCompleted` / `StepsTotal` and `ObjectiveProgress` split them finer: each escort checkpoint is one step. `CurrentObjective` and `CurrentObjectiveProgress` are the Mission HUD line and bar. `AreasCompleted` / `AreasTotal`, `CurrentArea` and `CurrentAreaProgress` cover Capture only. | `MissionController`, and `MissionObjectives` for objective scripts such as `EscortObjective` |
+| Payload (Escort) | `HasPayload`, `Escort`, `PayloadState` (Idle / Advancing / Contested / Retreating / Arrived), `PayloadHealth`, `PayloadMaximumHealth`, `PayloadHealthFraction`, `PayloadDestroyed`, `PayloadRespawnRemaining`, `CheckpointsPassed` / `CheckpointTotal` | `EscortObjective`. `HasPayload` is false on other levels. |
 | Horde | `ActiveEnemies`, `TotalSpawned`, `TotalLeashed`, `SpawningEnabled`, `RoamingActive`, `CurrentWave`, `WaveResourceLeft` | `SpawnDirector`, `Enemy.All` |
 | Each enemy | `Enemies[i]`: `CurrentHealth`, `MaximumHealth`, `DropChancePercent`, `WeaponId`, `Melee`, `AttackDamage`, `SplashDamage`, `SpecialDamage` | The `Enemy` script. Damage per hit is the catalogue weapon's damage × `weaponDamageMultiplier`, the same sum `EnemyWeapon` uses. `SpecialDamage` is the spinner charge. |
 
@@ -41,6 +42,7 @@ At that point, change `AppliesTuning` to return true.
 
 ```
 Tools/EnemyAIQA/Run.ps1 -Probe LevelManagerProbe -Scene "Game/Missions/Capture" -Label LevelManager -TimeoutSeconds 220
+Tools/EnemyAIQA/Run.ps1 -Probe LevelManagerEscortProbe -Scene "Game/Missions/Escort" -Label LevelManagerEscort -TimeoutSeconds 380
 ```
 
-The probe runs the real Capture mission and checks each value against its source. It covers the clock, pause, player health after damage, objective counts through a real 40 s capture, the horde counts and per-enemy damage. It also sets every multiplier to 3× and checks that nothing changes.
+The probe runs the real Capture mission and checks each value against its source. It covers the clock, pause, player health after damage, objective counts through a real 40 s capture, the horde counts and per-enemy damage. It also sets every multiplier to 3× and checks that nothing changes. The Escort probe checks the payload counts as one objective and the extract as another. It damages the payload, walks with it to its first checkpoint, and checks the steps, payload values and HUD bar along the way.
