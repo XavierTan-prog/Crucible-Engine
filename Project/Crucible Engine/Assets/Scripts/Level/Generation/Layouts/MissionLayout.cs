@@ -3,13 +3,13 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          28 November 2026
-* \version       1.2
+* \version       1.3
 * \brief         A mission level's layout numbers in the Inspector: the base
 *                every mission's layout script derives from (Unity's
 *                SubLevelGenSettings asset, one per mission).
 *
 * \details
-*    Put the mission's layout script (CaptureLayout, EscortLayout, later
+*    Put the mission's layout script (CaptureLayout, EscortLayout,
 *    LiberationLayout) on the Sub Level Generator entity. The generator asks
 *    it for the level's MissionPreset (BuildPreset) when it generates.
 *    Fields here are the ones every mission has (spawn and extract chunk
@@ -29,6 +29,8 @@
 *                picks its checkpoint count from it)
 *    -v1.2       the chunk prefabs live here (spawnChunk, extractChunk; each
 *                mission's own chunk on its layout script); PrefabFor(role)
+*    -v1.3       arenaWallWidth / arenaWallHeight: an optional rock wall
+*                round the map (Liberation; 0 = none)
 *
 **************************************************************************/
 namespace Crucible.@Scripts
@@ -45,6 +47,8 @@ namespace Crucible.@Scripts
         public float minSpacing = 50f;          // metres of gap between chunks (edge to edge): low end
         public float maxSpacing = 50f;          // high end; each level picks its gap in [min, max] from the seed
         public float blendDistance = 24f;       // metres over which a flattened chunk fades into the hills
+        public float arenaWallWidth = 0f;       // metres: a rock wall round the map's edge that nobody can cross (ArenaWall); 0 = none
+        public float arenaWallHeight = 15f;     // metres the wall stands above the map's highest point
 
         // Roads (RoadBuilder).
         public bool roadsAlongRoute = false;    // one route spawn -> 1st -> ... -> extract, instead of a network
@@ -84,6 +88,8 @@ namespace Crucible.@Scripts
             p.Placement.minSpacing = minSpacing;
             p.Placement.minSpacingHigh = maxSpacing;
             p.Placement.blendDistance = blendDistance;
+            p.ArenaWallWidth = arenaWallWidth;
+            p.ArenaWallHeight = arenaWallHeight;
 
             p.Roads.chain = roadsAlongRoute;
             p.Roads.extraLinks = extraRoadLinks;

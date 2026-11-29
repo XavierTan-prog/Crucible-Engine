@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          26 November 2026
-* \version       1.9
+* \version       1.10
 * \brief         A mission level's preset (its chunks, placement, roads and
 *                trees as plain data) and the chunk role names.
 *
@@ -14,7 +14,6 @@
 *    For(mission) is the fallback when no layout script is found (e.g. the
 *    Edit-mode Generate preview, or a scene without one): the layout
 *    script's own defaults, so there is still one source of numbers.
-*    Liberation: not yet (a later port step).
 *
 * \history
 *    -v1.0       Capture
@@ -30,6 +29,8 @@
 *                CaptureLayout); For() falls back to the layout's defaults
 *    -v1.9       Escort (EscortLayout) and the Checkpoint role; For() takes
 *                the seed
+*    -v1.10      Liberation (LiberationLayout); MissionPreset.ArenaWallWidth /
+*                ArenaWallHeight (a rock wall round the map: ArenaWall)
 *
 **************************************************************************/
 using System.Collections.Generic;
@@ -44,6 +45,8 @@ namespace Crucible.@Scripts
         public ChunkPlacementSettings Placement = new ChunkPlacementSettings();
         public RoadSettings Roads = new RoadSettings();     // Unity's road numbers (SubLevelGen_*.asset)
         public DecorSettings Decor = new DecorSettings();   // Unity's "Trees" decor numbers; quadrant themes are temporary
+        public float ArenaWallWidth;                        // metres: a rock wall round the map's edge (ArenaWall); 0 = none
+        public float ArenaWallHeight;                       // metres above the map's highest point
     }
 
     public static class MissionPresets
@@ -54,12 +57,14 @@ namespace Crucible.@Scripts
         public const string Capture = "Capture";
         public const string Escort = "Escort";           // mission name
         public const string Checkpoint = "Checkpoint";   // Escort's checkpoints
+        public const string Liberation = "Liberation";   // mission name (the whole walled map is its objective area)
 
-        /// <summary>The default preset for a mission name ("Capture", "Escort"): its layout script's defaults; null when there is none (yet).</summary>
+        /// <summary>The default preset for a mission name ("Capture", "Escort", "Liberation"): its layout script's defaults; null when there is none (yet).</summary>
         public static MissionPreset For(string mission, int seed)
         {
             if (mission == Capture) return new CaptureLayout().BuildPreset(seed);
             if (mission == Escort) return new EscortLayout().BuildPreset(seed);
+            if (mission == Liberation) return new LiberationLayout().BuildPreset(seed);
             return null;
         }
     }
