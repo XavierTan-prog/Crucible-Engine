@@ -192,6 +192,20 @@
                                     "entityId": 0,
                                     "assetId": 6254902734716076759,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "trailVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 18130199270424111163,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -251,6 +265,14 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
                 }
             }
         },

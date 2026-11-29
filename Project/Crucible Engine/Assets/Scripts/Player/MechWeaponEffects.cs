@@ -109,8 +109,6 @@ namespace Crucible.Scripts
             foreach (var weapon in Weapons)
                 if (weapon != null && weapon.Def.Mechanic == MechWeaponMechanic.Shield
                     && now < shieldUntil[(int)weapon.Socket]) return true;
-            foreach (var ability in Abilities)   // the Dome head's Shield
-                if (ability != null && ability.Kind == MechAbilityKind.Shield && ability.IsActive(now)) return true;
             return false;
         }
 

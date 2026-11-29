@@ -93,6 +93,10 @@
 *    v1.7  target lock sounds: lock on when Hard Lock takes a target (entering
 *          Hard Lock, or it moves to another enemy), lock off when Hard Lock
 *          ends or loses its target with none to take. Soft Lock is silent.
+*    v1.8  the Spinner set's head and legs (MechSetAbilities.cs, Docs/SpinnerSet.md):
+*          Dome (Shield head), SpeedBoost (Big Ball legs); their cooldowns start
+*          when the effect ends. A menu torso slot can bring its own head and
+*          legs (TorsoSlot). The Spinner torso's own ability is a teammate's.
 *
 **************************************************************************/
 using System;
@@ -241,7 +245,7 @@ namespace Crucible.Scripts
         public float QuickBoostCooldownRemaining { get { return quickBoostRecoveryTimer; } }
         public bool IsAutoRunning { get; private set; }
         public float AutoRunProgress { get { return autoRunDelay > 0f ? MechMath.Clamp01(uninterruptedMoveTime / autoRunDelay) : IsAutoRunning ? 1f : 0f; } }
-        public float WalkSpeed { get { return baseSpeed * speedMultiplier; } }
+        public float WalkSpeed { get { return baseSpeed * speedMultiplier * AbilitySpeedMultiplier; } }   // x1.7 during Big Ball's boost
         public float RunSpeed { get { return WalkSpeed * Math.Max(1f, autoRunSpeedMultiplier); } }
         public bool GameplayInputActive { get; private set; }
 
@@ -357,6 +361,7 @@ namespace Crucible.Scripts
         public override void OnDestroy()
         {
             StopLowHealthLoop();
+            LowerDome();
             if (gameplayCamera != null && baseFov > 0f) gameplayCamera.FieldOfView = baseFov;
             if (active == this) active = null;
         }
@@ -385,7 +390,9 @@ namespace Crucible.Scripts
 
             if (Health.IsDead)
             {
+                UpdateDeathRagdoll(now);   // MechDeathRagdoll.cs
                 CloseSwap();
+                EndAbilityEffects(now);   // running effects stop: the dome, the boost
                 lockSoundTarget = null;   // dead: the lock is forgotten silently (no lock-off sound)
                 attacksArmed = false;
                 meleeWeapon = null;   // a swing still sliding in dies with the mech
@@ -443,6 +450,7 @@ namespace Crucible.Scripts
                 UpdateWeaponEffects(deltaTime);
                 UpdateLegsAnimation();
             }
+            UpdateSetAbilities();   // after movement: the Shield head's dome follows the mech
             ApplyAimSettings();
             Targeting.Update(gameplayCamera, deltaTime);
             UpdateLockSound();
@@ -470,6 +478,13 @@ namespace Crucible.Scripts
                 MechPart part = authored != null ? FirstPartUnder(authored) : null;
                 // A rig without this socket (the Spinner has one shoulder): the part that started there is put away.
                 if (part != null && mounts[s] == null) { part.Entity.SetActive(false); part = null; }
+                part = SetHeadPart(socket, part, mounts[s]);   // a set's own head model (MechBodyAnimation.cs)
+                // A menu set's head replaces the head mounted in the scene: same model (a placeholder
+                // until the set has its own), the set's part.
+                string setPart = MenuSetPart(socket);
+                MechPartDef setDef = setPart != null ? MechPartCatalogue.Find(setPart) : null;
+                if (part != null && setDef != null && MechPartDef.Fits(setDef.Kind, socket) && (part.Def == null || part.Def.Id != setDef.Id))
+                    part.BecomePart(setDef, null);
                 if (part != null && part.Def != null && MechPartDef.Fits(part.Def.Kind, socket))
                 {
                     // Unity: a part placed under a socket starts in that socket.
@@ -512,11 +527,21 @@ namespace Crucible.Scripts
                 case MechSocket.ShoulderR: return startShoulderR;
                 case MechSocket.ArmL:      return startArmL;
                 case MechSocket.ArmR:      return startArmR;
-                case MechSocket.Head:      return startHead;
-                // The torso confirmed in the main menu's carousel wins over the Inspector's.
+                // The torso confirmed in the main menu's carousel wins over the Inspector's, and so do
+                // the head and legs of a torso that comes as a set (the Spinner).
+                case MechSocket.Head:      return MenuSetPart(socket) ?? startHead;
                 case MechSocket.Torso:     return TorsoSelector.HasChoice ? TorsoSelector.ChosenPartId : startTorso;
-                default:                   return startLegs;
+                default:                   return MenuSetPart(socket) ?? startLegs;
             }
+        }
+
+        // The head / legs the menu's confirmed torso set brings (TorsoSlot.headPartId / legsPartId), or null.
+        static string MenuSetPart(MechSocket socket)
+        {
+            if (!TorsoSelector.HasChoice) return null;
+            string id = socket == MechSocket.Head ? TorsoSelector.ChosenHeadPartId
+                      : socket == MechSocket.Legs ? TorsoSelector.ChosenLegsPartId : null;
+            return string.IsNullOrEmpty(id) ? null : id;
         }
 
         static MechPart FirstPartUnder(Entity mount)
@@ -1654,7 +1679,7 @@ namespace Crucible.Scripts
                 if (ability.Kind == MechAbilityKind.Heal) PlaySound2D(healSound, healVolume);
                 if (ability.Kind == MechAbilityKind.DamageAmp) PlaySound2D(damageAmpSound, damageAmpVolume);
                 if (ability.Kind == MechAbilityKind.Spin) PlaySound2D(damageAmpSound, damageAmpVolume);   // no sound of its own yet
-                if (ability.Kind == MechAbilityKind.Shield) PlaySound2D(damageAmpSound, damageAmpVolume); // no sound of its own yet
+                StartSetAbility(ability);   // SpeedBoost, Dome (MechSetAbilities.cs)
                 if (AbilityActivated != null) AbilityActivated(ability);
                 return;
             }
