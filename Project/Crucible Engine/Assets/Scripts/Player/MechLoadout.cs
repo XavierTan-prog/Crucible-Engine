@@ -182,7 +182,7 @@ namespace Crucible.Scripts
             new MechPartDef { Id = "golem_torso", Name = "GOLEM TORSO", Kind = MechPartKind.Torso, Health = 150f, AbilityCooldown = 30f,
                               Ability = MechAbilityKind.DamageAmp, AbilityPower = 50f, AbilityDuration = 20f },
             // Set 1 Spinner torso (TORSO_Spinner). Its model and sockets come from a rig prefab: TorsoSlot.gameTorso.
-            new MechPartDef { Id = "spinner_torso", Name = "SPINNER TORSO", Kind = MechPartKind.Torso, Health = 150f, Speed = -4f, AbilityCooldown = 20f,
+            new MechPartDef { Id = "spinner_torso", Name = "SPINNER TORSO", Kind = MechPartKind.Torso, Health = 150f, AbilityCooldown = 20f,
                               Ability = MechAbilityKind.Spin, AbilityDuration = 4f },
             new MechPartDef { Id = "golem_legs", Name = "GOLEM LEGS", Kind = MechPartKind.Legs, Health = 50f, AbilityCooldown = 6f },
             new MechPartDef { Id = "fast_legs", Name = "FAST LEGS", Kind = MechPartKind.Legs, Health = 50f, Speed = 10f, AbilityCooldown = 4f,
@@ -193,7 +193,7 @@ namespace Crucible.Scripts
             // The Spinner torso itself (with its Spin ability) is the spinner_torso entry further up.
             new MechPartDef { Id = "shield_head", Name = "SHIELD HEAD", Kind = MechPartKind.Head, Health = 30f,
                               AbilityCooldown = 10f, Ability = MechAbilityKind.Dome, AbilityPower = 12f, AbilityDuration = 10f, CooldownAfterEffect = true },
-            new MechPartDef { Id = "big_ball_legs", Name = "BIG BALL LEGS", Kind = MechPartKind.Legs, Health = 50f,
+            new MechPartDef { Id = "big_ball_legs", Name = "BIG BALL LEGS", Kind = MechPartKind.Legs, Health = 50f, Speed = 10f,   // as fast as the Fast Legs; its boost goes on top
                               AbilityCooldown = 4f, Ability = MechAbilityKind.SpeedBoost, AbilityPower = 70f, AbilityDuration = 5f, CooldownAfterEffect = true },
         };
 

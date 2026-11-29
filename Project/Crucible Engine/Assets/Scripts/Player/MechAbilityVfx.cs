@@ -25,6 +25,20 @@ using System.Collections.Generic;
 
 namespace Crucible.Scripts
 {
+    /// <summary>
+    /// The effect prefabs (Assets/Prefabs/VFX) are saved with their emitters stopped, so a spawned
+    /// effect shows nothing until it is started: this starts every emitter on it and under it.
+    /// </summary>
+    public static class MechVfx
+    {
+        public static void Play(Entity effect)
+        {
+            if (effect == null || !effect.IsAlive) return;
+            if (effect.HasComponent<ParticleEmitter>()) effect.ParticleEmitter.Restart();
+            for (int i = 0; i < effect.Transform.ChildCount; i++) Play(effect.Transform.GetChild(i));
+        }
+    }
+
     public sealed partial class MechPlayer
     {
         // --- Ability / damage effects (MechAbilityVfx.cs) ------------------------------------ //
@@ -77,6 +91,7 @@ namespace Crucible.Scripts
             if (effect != null)
             {
                 Entity spawned = effect.Instantiate(Entity);   // a child: it follows the mech
+                MechVfx.Play(spawned);
                 if (spawned != null) Entity.Destroy(spawned, Math.Max(0.5f, ability.Def.AbilityDuration));
             }
             if (ability.Kind == MechAbilityKind.DamageAmp && Time.ElapsedTime >= torsoBusyUntil)
@@ -100,6 +115,7 @@ namespace Crucible.Scripts
         {
             if (effect == null) return;
             Entity spawned = effect.Instantiate(position, Quaternion.Identity);
+            MechVfx.Play(spawned);
             if (spawned != null) Entity.Destroy(spawned, Math.Max(0.1f, burstVfxSeconds));
         }
 

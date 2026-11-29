@@ -173,6 +173,7 @@ namespace Crucible.Scripts
         public float muzzleOffsetX = 0.65f;     // MechCombat.muzzleOffset (0.65, 0.5, 0.65): parts without a muzzle
         public float muzzleOffsetY = 0.5f;
         public float muzzleOffsetZ = 0.65f;
+        public float armMuzzleMinHeight = 0.2f; // arm weapons: shots start at least this far above the mech's centre (metres; its muzzle hangs lower)
         public float weaponIdleDelay = 3f;      // MechWeaponIdle: stand still this long, then one weapon idles
 
         // --- Presentation / debug --------------------------------------------------- //
@@ -245,7 +246,7 @@ namespace Crucible.Scripts
         public float QuickBoostCooldownRemaining { get { return quickBoostRecoveryTimer; } }
         public bool IsAutoRunning { get; private set; }
         public float AutoRunProgress { get { return autoRunDelay > 0f ? MechMath.Clamp01(uninterruptedMoveTime / autoRunDelay) : IsAutoRunning ? 1f : 0f; } }
-        public float WalkSpeed { get { return baseSpeed * speedMultiplier * AbilitySpeedMultiplier; } }   // x1.7 during Big Ball's boost
+        public float WalkSpeed { get { return baseSpeed * speedMultiplier * AbilitySpeedMultiplier * SpinSpeedMultiplier; } }   // x1.7 during Big Ball's boost
         public float RunSpeed { get { return WalkSpeed * Math.Max(1f, autoRunSpeedMultiplier); } }
         public bool GameplayInputActive { get; private set; }
 
@@ -1296,6 +1297,11 @@ namespace Crucible.Scripts
                 Vector3 side = Vector3.Cross(forward, Vector3.Up).Normalized;
                 Vector3 muzzle = part.HasMuzzle ? part.MuzzlePosition
                     : origin + (side * muzzleOffsetX + Vector3.Up * muzzleOffsetY + forward * muzzleOffsetZ) * unityScale;
+                // An arm weapon hangs at the mech's side with its muzzle near the ground, and a shot from
+                // down there skims the terrain and dies on the first bump. Shots leave no lower than this.
+                float lowest = origin.Y + armMuzzleMinHeight;
+                if ((weapon.Socket == MechSocket.ArmL || weapon.Socket == MechSocket.ArmR) && muzzle.Y < lowest)
+                    muzzle = new Vector3(muzzle.X, lowest, muzzle.Z);
                 Vector3 direction = (aimPoint - muzzle).Normalized;
                 if (MechMath.SqrLength(direction) < 0.0001f) direction = MechMath.Flat(Transform.Forward).Normalized;
                 if (FireWeaponProjectiles(weapon, part.projectile, muzzle, direction, aimPoint, shotCount)) return;
