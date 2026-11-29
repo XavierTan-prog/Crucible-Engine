@@ -227,7 +227,7 @@
                     "materialAsset": 0
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 5349696062991956255,
+                    "controllerAsset": 14493064904084552529,
                     "clip": 1,
                     "speed": 1.0,
                     "loop": true,
@@ -283,7 +283,7 @@
                 },
                 "AnimatedModel": {
                     "controllerAsset": 0,
-                    "clip": 2,
+                    "clip": 4,
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
@@ -353,7 +353,7 @@
                     "enabled": true,
                     "socketName": "ShoulderL",
                     "modelAsset": 12862501394589843471,
-                    "node": 16
+                    "node": 14
                 },
                 "EntityName": {
                     "name": "Mount ShoulderL"
@@ -386,7 +386,7 @@
                     "enabled": true,
                     "socketName": "ShoulderR",
                     "modelAsset": 12862501394589843471,
-                    "node": 27
+                    "node": 25
                 },
                 "EntityName": {
                     "name": "Mount ShoulderR"
@@ -550,7 +550,7 @@
                     "materialAsset": 0
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 0,
+                    "controllerAsset": 15710864040086829967,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,
