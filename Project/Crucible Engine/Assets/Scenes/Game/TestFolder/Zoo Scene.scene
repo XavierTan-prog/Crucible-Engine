@@ -13720,7 +13720,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756225
+                    "materialAsset": 0
                 },
                 "EntityName": {
                     "name": "Model"
@@ -13993,7 +13993,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756225
+                    "materialAsset": 0
                 },
                 "EntityName": {
                     "name": "Model"
@@ -15662,7 +15662,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756229
+                    "materialAsset": 0
                 },
                 "EntityName": {
                     "name": "Model"
@@ -16275,7 +16275,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756225
+                    "materialAsset": 0
                 },
                 "AudioSource": {
                     "clip": 5612796659169525767,
@@ -16348,7 +16348,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756227
+                    "materialAsset": 0
                 },
                 "EntityName": {
                     "name": "Torso"
@@ -16773,7 +16773,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756229
+                    "materialAsset": 0
                 },
                 "EntityName": {
                     "name": "Model"
