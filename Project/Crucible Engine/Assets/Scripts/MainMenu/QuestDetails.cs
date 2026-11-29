@@ -55,10 +55,13 @@ namespace Crucible.Scripts
         public AudioClip clickSound;         // button_click.mp3, when one is clicked
         public float buttonVolume = 0.155f;  // Unity's menu one-shots (volume 1 through a 0.155 source)
 
-        // ---- Where it sits (Unity's numbers) ----
-        public float viewportLeft = 0.52f;   // the screen area it fits in, 0..1 across...
-        public float viewportRight = 0.98f;
-        public float viewportBottom = 0.06f; // ...and 0..1 up
+        // ---- Where it sits ----
+        // The screen area it fits in, 0..1 across. Unity's 0.52..0.98 put the tablet's right edge on (and a
+        // little past) the screen edge here, as it comes out a few percent wider than the area, so the
+        // area is shifted 0.05 left (Hugo); the open stone ends at ~0.34, so it stays clear.
+        public float viewportLeft = 0.44f;
+        public float viewportRight = 0.90f;
+        public float viewportBottom = 0.06f; // ...and 0..1 up (Unity's)
         public float viewportTop = 0.94f;
         // Metres above the tray floor (Unity's 2.4 board units): clear of the rocks (up to ~0.13).
         public float tabletHeight = 0.16f;
