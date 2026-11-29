@@ -134,7 +134,9 @@ namespace Crucible.Scripts
             switch (partId)
             {
                 case "golem_head":  return abilityIconHead;
+                case "dome_head":   return abilityIconHead;
                 case "golem_torso": return abilityIconTorso;
+                case "spinner_torso": return abilityIconTorso;
                 case "golem_legs":
                 case "fast_legs":   return abilityIconLegs;
                 default:            return null;

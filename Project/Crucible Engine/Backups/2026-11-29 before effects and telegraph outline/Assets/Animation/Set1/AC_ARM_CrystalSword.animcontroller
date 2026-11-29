@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "entryState": 0,
+  "parameters": [
+    {
+      "name": "Fire",
+      "type": "Trigger",
+      "default": false
+    },
+    {
+      "name": "Idle",
+      "type": "Bool",
+      "default": false
+    }
+  ],
+  "states": [
+    {
+      "name": "Hold",
+      "clip": 4294967295,
+      "speed": 1.0,
+      "loop": true
+    }
+  ],
+  "transitions": []
+}

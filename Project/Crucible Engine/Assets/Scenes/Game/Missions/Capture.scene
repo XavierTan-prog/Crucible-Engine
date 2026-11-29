@@ -4726,15 +4726,15 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 2.843831777572632,
-                        "y": 0.25856468081474304,
-                        "z": -0.8868635296821594
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": 0.5223868489265442,
-                        "y": -0.4813676178455353,
-                        "z": -0.5456447005271912,
-                        "w": -0.44459977746009827
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
                         "x": 1.0,
@@ -4744,21 +4744,9 @@
                 },
                 "MeshRenderer": {
                     "visible": true,
-                    "modelAsset": 11181561406948196535,
-                    "modelRoot": 31,
-                    "materialOverrides": [
-                        6507507179800756225,
-                        6507507179800756229,
-                        6507507179800756227,
-                        6507507179800756231,
-                        6507507179800756233,
-                        6507507179800756237,
-                        6507507179800756235,
-                        6507507179800756239,
-                        6507507179800756241,
-                        6507507179800756243,
-                        6507507179800756245
-                    ],
+                    "modelAsset": 12241928266432380943,
+                    "modelRoot": 10,
+                    "materialOverrides": [],
                     "colour": {
                         "x": 0.5,
                         "y": 0.5,
@@ -4772,7 +4760,7 @@
                     "name": "Model"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 15044359590195862093,
+                    "controllerAsset": 17066226622940138641,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,
@@ -18202,6 +18190,118 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "healVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 14323479699606815943,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "damageAmpVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6253029167364785365,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "spinVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6253029167364785365,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "jumpVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 4523646910467065067,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "hurtVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 1064882396639937763,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "spinRing",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 517653879853330296,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "shieldVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 9845696320034174394,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "axeBoomerang",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3472455303768694924,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -19572,7 +19672,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756225
+                    "materialAsset": 0
                 },
                 "AudioSource": {
                     "clip": 5612796659169525767,
@@ -19591,7 +19691,7 @@
                     "name": "Legs"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 5349696062991956255,
+                    "controllerAsset": 14493064904084552529,
                     "clip": 1,
                     "speed": 1.0,
                     "loop": true,
@@ -20990,7 +21090,7 @@
                     "enabled": true,
                     "socketName": "ShoulderR",
                     "modelAsset": 12862501394589843471,
-                    "node": 27
+                    "node": 25
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -23989,13 +24089,13 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756227
+                    "materialAsset": 0
                 },
                 "EntityName": {
                     "name": "Torso"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 0,
+                    "controllerAsset": 2199402895900782546,
                     "clip": 2,
                     "speed": 1.0,
                     "loop": true,
@@ -25216,7 +25316,7 @@
                     "enabled": true,
                     "socketName": "ShoulderL",
                     "modelAsset": 12862501394589843471,
-                    "node": 16
+                    "node": 14
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -26643,13 +26743,13 @@
                         "w": 0.5
                     },
                     "meshAsset": 0,
-                    "materialAsset": 6507507179800756229
+                    "materialAsset": 0
                 },
                 "EntityName": {
                     "name": "Model"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 0,
+                    "controllerAsset": 15710864040086829967,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,

@@ -12719,7 +12719,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 2564268186835684825,
+                                    "assetId": 10411694872405014872,
                                     "componentType": ""
                                 },
                                 {
@@ -12733,7 +12733,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 6470788248598646955,
+                                    "assetId": 0,
                                     "componentType": ""
                                 },
                                 {
@@ -12747,7 +12747,21 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 9139294163134455095,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.TorsoSelector",
+                                    "name": "torso5",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
                                     "componentType": ""
                                 },
                                 {
@@ -12776,6 +12790,20 @@
                                     "stringIsNull": false,
                                     "entityId": 0,
                                     "assetId": 11565411953404756043,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.TorsoSelector",
+                                    "name": "ringRadius",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 5.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
                                     "componentType": ""
                                 }
                             ]

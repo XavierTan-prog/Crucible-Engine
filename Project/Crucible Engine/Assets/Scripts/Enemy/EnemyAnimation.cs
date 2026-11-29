@@ -33,6 +33,18 @@ namespace Crucible.Scripts
     public sealed partial class Enemy
     {
         public string attackAnimation = "Slash";   // "Slash", "Cannon" or "None" - see above
+        // "Slash" only, with AC_ENEMY_Fodder: which melee clip each attack plays, in turn. Empty = the claw slash
+        // (0). "1,2" alternates the sword slashes left / right; 3 is the overhead sword slam.
+        public string attackTypes = "";
+        int attackTypeIndex;
+
+        int NextAttackType()
+        {
+            if (string.IsNullOrEmpty(attackTypes)) return 0;
+            string[] types = attackTypes.Split(',');
+            int type;
+            return int.TryParse(types[attackTypeIndex++ % types.Length].Trim(), out type) ? type : 0;
+        }
 
         // Everything with an Animator that moves with the golem: the "Body", and the parts
         // mounted on it, found by name - "Head" (the melee golems' ENEMYPART_Head, which carries
@@ -113,7 +125,7 @@ namespace Crucible.Scripts
                 if (attackAnimation == "Spinner") Trigger("Spin");
                 return;
             }
-            if (attackAnimation == "Slash") Trigger("Attack");
+            if (attackAnimation == "Slash") { SetInteger("AttackType", NextAttackType()); Trigger("Attack"); }
             else if (attackAnimation == "Cannon") Trigger("Charge");
             if (melee && WeaponSwingTime <= 0f) SwingWeapon();   // else EnemyWeapon starts it so it connects on the hit
         }
@@ -128,6 +140,7 @@ namespace Crucible.Scripts
 
         void AnimateAttackRelease()
         {
+            if (!melee) SpawnFireVfx();   // EnemyWeapon.cs
             if (attackAnimation == "Cannon") Trigger("Fire");
             else if (!melee) equippedWeaponAnimator?.SetTrigger("Fire");
         }

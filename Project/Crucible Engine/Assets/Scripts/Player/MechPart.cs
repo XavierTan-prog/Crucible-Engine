@@ -74,6 +74,9 @@ namespace Crucible.Scripts
         public float firingShakeDuration = 0.12f;
         // Unity's PartData.projectilePrefab: what a ranged attack launches (a MechProjectile prefab).
         public Prefab projectile;
+        // A one-burst particle prefab (Assets/Prefabs/VFX/*_FireVFX) spawned at the Muzzle on every accepted attack.
+        public Prefab fireVfx;
+        public float fireVfxSeconds = 3f;   // removed after this long
         // Unity's Socket.weaponAttachments: a correction of this part's pose on particular sockets,
         // "Socket:px,py,pz,qx,qy,qz,qw;..." in the mount's frame (SceneGen converts Unity's values).
         public string socketPoses = "";
@@ -160,6 +163,13 @@ namespace Crucible.Scripts
         public void PlayAttack()
         {
             SetIdle(false);   // MechWeaponAnimator.PlayAttack resets the weapon idle
+            if (fireVfx != null)
+            {
+                Entity muzzle = Entity.FindChild("Muzzle");
+                Transform at = muzzle != null ? muzzle.Transform : Transform;
+                Entity flash = fireVfx.Instantiate(at.WorldPosition, at.WorldRotation);
+                if (flash != null) Entity.Destroy(flash, Math.Max(0.1f, fireVfxSeconds));
+            }
             Entity model = Entity.FindChild("Model");
             if (model != null && model.HasComponent<Animator>() && !model.Animator.SetTrigger("Fire") && !fireWarned)
             {

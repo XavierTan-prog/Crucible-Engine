@@ -234,6 +234,20 @@
                                     "entityId": 0,
                                     "assetId": 6254902734716076759,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "fireVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 1526131921960468543,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -268,7 +282,7 @@
                 },
                 "MeshRenderer": {
                     "visible": true,
-                    "modelAsset": 2654220400306328953,
+                    "modelAsset": 11665467514128957461,
                     "modelRoot": 9,
                     "materialOverrides": [],
                     "colour": {
@@ -284,7 +298,7 @@
                     "name": "Model"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 7054762963741619783,
+                    "controllerAsset": 2565733456454177057,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,
@@ -324,7 +338,7 @@
                 "SocketAttachment": {
                     "enabled": true,
                     "socketName": "Muzzle",
-                    "modelAsset": 2654220400306328953,
+                    "modelAsset": 11665467514128957461,
                     "node": 3
                 },
                 "EntityTag": {

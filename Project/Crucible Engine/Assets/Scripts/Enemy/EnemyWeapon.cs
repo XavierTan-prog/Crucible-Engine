@@ -42,6 +42,9 @@ namespace Crucible.Scripts
         public float meleeHeight = 3.5f;
         public bool respectAttackRangeAtRelease = true;   // melee: re-check range at the hit, so backing off dodges
         public float aimSpreadDegrees = 0f;       // ranged: random cone round the aim point
+        public float telegraphOutlineWidth = 0.1f;   // metres: the outline of the whole strike lane, there from the first frame
+        public Prefab fireVfx;                       // a one-burst particle prefab spawned at "Weapon Muzzle" when a shot leaves
+        readonly Entity[] telegraphEdges = new Entity[4];
         public Prefab boltPrefab;                 // shared MechProjectile or a legacy Bolt
         public bool telegraph = true;             // the orange warning lane during the wind-up
         public string equippedWeaponId = "";
@@ -91,6 +94,12 @@ namespace Crucible.Scripts
             }
             weaponMuzzle = Entity.FindChild("Weapon Muzzle");
             telegraphEntity = Entity.FindChild("Telegraph");
+            // Optional: "Telegraph Edge 1..4", flat boxes like the Telegraph, drawn as its outline.
+            for (int i = 0; i < telegraphEdges.Length; i++)
+            {
+                Entity edge = Entity.FindChild("Telegraph Edge " + (i + 1));
+                telegraphEdges[i] = edge != null && edge.HasComponent<MeshRenderer>() ? edge : null;
+            }
             if (telegraph && (telegraphEntity == null || !telegraphEntity.HasComponent<MeshRenderer>()))
             {
                 Log.Warning("[Enemy] " + Entity.Name + ": no child \"Telegraph\" with a MeshRenderer - no attack warning");
@@ -382,6 +391,7 @@ namespace Crucible.Scripts
             bool show = telegraph && attacking && !released && !IsDead;
             MeshRenderer renderer = telegraphEntity.MeshRenderer;
             if (renderer.Visible != show) renderer.Visible = show;
+            ShowTelegraphEdges(show);
             UpdateSplashTelegraph(show);
             if (!show) return;
 
@@ -404,11 +414,54 @@ namespace Crucible.Scripts
             float width = previewSpinnerWindup ? 2f * contactRadius : melee ? meleeWidth : 0.55f;
             telegraphEntity.Transform.Scale = new Vector3(width / Math.Max(.001f, Math.Abs(scale.X)),
                 telegraphThickness, filled / Math.Max(.001f, Math.Abs(scale.Z)));
+            PlaceTelegraphEdges(start, direction, length, width, scale);
+        }
+
+        // The outline: four thin bars round the WHOLE lane (near, far, left, right), there from the first
+        // frame of the wind-up, so the area is readable at once; the box above fills it as the hit comes
+        // and the hit lands as it reaches the far bar.
+        void PlaceTelegraphEdges(Vector3 start, Vector3 direction, float length, float width, Vector3 rootScale)
+        {
+            if (telegraphEdges[0] == null && telegraphEdges[1] == null && telegraphEdges[2] == null && telegraphEdges[3] == null) return;
+            float line = Math.Max(0.02f, telegraphOutlineWidth);
+            float sx = Math.Max(.001f, Math.Abs(rootScale.X)), sz = Math.Max(.001f, Math.Abs(rootScale.Z));
+            Vector3 side = Vector3.Cross(direction, Vector3.Up).Normalized;
+            Quaternion facing = Quaternion.LookRotation(direction);
+            Vector3 lift = Vector3.Up * 0.01f;   // just above the fill, so the two never flicker
+            Vector3 middle = start + direction * (length * 0.5f) + lift;
+            PlaceTelegraphEdge(telegraphEdges[0], start + lift, facing, width + line, line, sx, sz);
+            PlaceTelegraphEdge(telegraphEdges[1], start + direction * length + lift, facing, width + line, line, sx, sz);
+            PlaceTelegraphEdge(telegraphEdges[2], middle - side * (width * 0.5f), facing, line, length, sx, sz);
+            PlaceTelegraphEdge(telegraphEdges[3], middle + side * (width * 0.5f), facing, line, length, sx, sz);
+        }
+
+        void PlaceTelegraphEdge(Entity edge, Vector3 position, Quaternion rotation, float width, float depth, float sx, float sz)
+        {
+            if (edge == null) return;
+            edge.Transform.WorldPosition = position;
+            edge.Transform.WorldRotation = rotation;
+            edge.Transform.Scale = new Vector3(width / sx, telegraphThickness, depth / sz);
+        }
+
+        void ShowTelegraphEdges(bool show)
+        {
+            foreach (Entity edge in telegraphEdges)
+                if (edge != null && edge.MeshRenderer.Visible != show) edge.MeshRenderer.Visible = show;
+        }
+
+        // A shot leaves: the muzzle flash, where the weapon's muzzle is.
+        void SpawnFireVfx()
+        {
+            if (fireVfx == null) return;
+            Entity at = Entity.FindChild("Weapon Muzzle") ?? Entity.FindChild("Weapon Model") ?? Entity;
+            Entity flash = fireVfx.Instantiate(at.Transform.WorldPosition, at.Transform.WorldRotation);
+            if (flash != null) Entity.Destroy(flash, 3f);
         }
 
         void HideTelegraph()
         {
             if (telegraphEntity != null && telegraphEntity.MeshRenderer.Visible) telegraphEntity.MeshRenderer.Visible = false;
+            ShowTelegraphEdges(false);
             if (splashEntity != null && splashEntity.MeshRenderer.Visible) splashEntity.MeshRenderer.Visible = false;
         }
 

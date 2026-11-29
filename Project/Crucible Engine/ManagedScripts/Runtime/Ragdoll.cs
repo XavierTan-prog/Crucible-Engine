@@ -31,7 +31,8 @@ namespace Crucible
     {
         /// <summary>
         /// Turns this entity's model into a ragdoll at the end of this frame (it needs a MeshRenderer
-        /// with a model, and an AnimatedModel), every piece starting at velocity (m/s, world space).
+        /// with a model, and an AnimatedModel), thrown at velocity (m/s, world space): the core takes
+        /// the launch and the limbs trail after it, so it flops in the air.
         /// owner (say the enemy's root) is destroyed together with the ragdoll when the engine removes
         /// it; null means the model entity itself. False if there is no ragdoll system, the entity is
         /// gone, the velocity is not a real number, this model was already asked for, or it cannot

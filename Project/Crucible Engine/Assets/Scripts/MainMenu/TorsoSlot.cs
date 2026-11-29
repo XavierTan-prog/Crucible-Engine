@@ -21,6 +21,9 @@ namespace Crucible.Scripts
     public sealed class TorsoSlot : EntityScript
     {
         public string partId = "golem_torso";   // a MechLoadout part id (MechPartKind.Torso)
+        // A torso with its own sockets (the Spinner): the rig MechPlayer spawns on the legs in place of
+        // its authored torso - the torso model with its "Mount ..." children. Empty: the authored torso stays.
+        public Prefab gameTorso;
 
     }   // TORSOSLOT CLASS
 

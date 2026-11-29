@@ -62,6 +62,9 @@ namespace Crucible.Scripts
         // Part drop (EnemyPartDrop): a chance to spawn a loose part when it dies.
         public Prefab dropPrefab;
         public float dropChancePercent = 25f;
+        // A second, rarer drop (the Dome head). Rolled first; when it drops, the usual part does not.
+        public Prefab rareDropPrefab;
+        public float rareDropChancePercent = 0f;
         public float dropSpawnHeight = 1f;
         public float dropPopVelocity = 3f;    // small upward pop so the drop reads as an event; 0 = just falls
         public AudioClip dropSound;           // plays in 3D where the part spawns (empty = silent)
@@ -217,15 +220,16 @@ namespace Crucible.Scripts
             if (!(ragdollOnDeath && StartRagdoll()) && toppleOnDeath) Topple();
 
             // Unity's death particles (CombatFeedback) are not ported.
-            if (dropPrefab == null) return;
-            if (random.NextDouble() * 100.0 >= dropChancePercent) return;
+            Prefab dropping = dropPrefab;
+            if (rareDropPrefab != null && random.NextDouble() * 100.0 < rareDropChancePercent) dropping = rareDropPrefab;
+            else if (dropPrefab == null || random.NextDouble() * 100.0 >= dropChancePercent) return;
 
             Vector3 position = Transform.WorldPosition + Vector3.Up * dropSpawnHeight;
             Quaternion rotation = Quaternion.Euler(0f, (float)(random.NextDouble() * 360.0), 0f);
 
             // A root entity, not a child: this enemy is switched off right after OnDied,
             // and a child would vanish with it.
-            Entity drop = dropPrefab.Instantiate(position, rotation);
+            Entity drop = dropping.Instantiate(position, rotation);
             if (drop != null && dropPopVelocity > 0f && drop.HasComponent<RigidBody>())
                 drop.RigidBody.Velocity = Vector3.Up * dropPopVelocity;   // Unity's ForceMode.VelocityChange
             // 3D (PlayClipAtPoint's default) so the player hears where the part landed.

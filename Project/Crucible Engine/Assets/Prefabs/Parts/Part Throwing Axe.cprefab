@@ -222,26 +222,26 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 0.13401725888252258,
-                        "y": -0.10800005495548248,
-                        "z": -0.8672464489936829
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": 0.41807597875595093,
-                        "y": -0.5702739953994751,
-                        "z": -0.5702741146087646,
-                        "w": 0.41807588934898376
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
-                        "x": 0.7552420496940613,
-                        "y": 0.7552420496940613,
-                        "z": 0.7552420496940613
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
                     }
                 },
                 "MeshRenderer": {
                     "visible": true,
-                    "modelAsset": 11181561406948196535,
-                    "modelRoot": 37,
+                    "modelAsset": 15286300041883680787,
+                    "modelRoot": 17,
                     "materialOverrides": [],
                     "colour": {
                         "x": 0.5,
@@ -256,7 +256,7 @@
                     "name": "Model"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 18179462202213845313,
+                    "controllerAsset": 5063561479483433454,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,
@@ -296,8 +296,8 @@
                 "SocketAttachment": {
                     "enabled": true,
                     "socketName": "Muzzle",
-                    "modelAsset": 11181561406948196535,
-                    "node": 33
+                    "modelAsset": 15286300041883680787,
+                    "node": 16
                 },
                 "EntityTag": {
                     "tag": "Untagged"
