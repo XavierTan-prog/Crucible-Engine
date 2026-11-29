@@ -61,11 +61,13 @@ namespace Crucible.Scripts
         public float spinMeleeRadiusScale = 1.25f;  // Spin with only melee weapons: this x the longest melee range
         public float spinRangedRadiusGolems = 4f;   // Spin with a ranged weapon: its range, but never more than this
         public float spinDamagePercent = 100f;      // Spin: this share of the equipped weapons' damage per second (damage x attacks per second, summed)
+        public float spinMoveScale = 0.6f;          // Spin: walking / running speed x this while it runs (1 = no slow-down)
         public float spinTickSeconds = 0.25f;       // Spin: how often that damage is applied   // Spin: a melee weapon hits everything this close (or its own range, if longer)
 
         Entity torsoRig;                // the spawned torso rig (Spinner), or null with the authored torso
         Entity authoredTorso;           // with a rig: the mech's own torso entity (hidden), whose mounts hold the starting parts
         Entity legsRig;                 // a set rig's own legs (the Spinner set's ball legs), or null with the mech's own
+        Entity pendingHead; int pendingHeadFrames;
         int lastBodySide = -1, lastBodyKind, lastBodyCombo;
         float lastBodyAttackAt = -100f, lastBodyInterval, torsoBusyUntil;
         float spinRadius, spinNextTick;
@@ -81,6 +83,9 @@ namespace Crucible.Scripts
         sealed class TrailRun { public MechPart Part; public float From, Until; public bool On; }
         readonly List<TrailRun> trailRuns = new List<TrailRun>();
         bool spinning;
+
+        /// <summary>Walking / running speed scale while the Spinner's Spin runs (1 otherwise).</summary>
+        public float SpinSpeedMultiplier { get { return spinning ? MechMath.Clamp(spinMoveScale, 0.05f, 1f) : 1f; } }
 
         /// <summary>The torso came from a rig prefab (the Spinner) rather than the one authored on the mech.</summary>
         public bool HasTorsoRig { get { return torsoRig != null; } }
@@ -165,13 +170,40 @@ namespace Crucible.Scripts
             MechPart part = spawned != null ? spawned.GetComponent<MechPart>() : null;
             if (part == null)
             {
-                Log.Warning("MechPlayer: head " + head.Name + " could not be mounted (it needs a MechPart).");
-                if (spawned != null) Entity.Destroy(spawned);
+                // Spawned while the level starts: its MechPart does not exist yet. The mech's own head
+                // stays for now and UpdatePendingHead swaps them when it does.
+                pendingHead = spawned; pendingHeadFrames = 0;
                 return own;
             }
             if (part.Def == null) part.BecomePart(MechPartCatalogue.Find(part.partId), null);   // spawned this frame: its OnCreate may not have run
             if (own != null) own.Entity.SetActive(false);
             return part;
+        }
+
+        // UpdateBodyAnimation: the set's head, once its script is there (see SetHeadPart).
+        void UpdatePendingHead()
+        {
+            if (pendingHead == null) return;
+            int s = (int)MechSocket.Head;
+            MechPart part = pendingHead.IsAlive ? pendingHead.GetComponent<MechPart>() : null;
+            if (part == null || part.Def == null)
+            {
+                if (pendingHead.IsAlive && ++pendingHeadFrames < 300) return;
+                Log.Warning("MechPlayer: the set's head could not be mounted (its prefab needs a MechPart).");
+                if (pendingHead.IsAlive) Entity.Destroy(pendingHead);
+                pendingHead = null;
+                return;
+            }
+            pendingHead = null;
+            if (mounts[s] == null) { Entity.Destroy(part.Entity); return; }
+            MechPart own = mountedParts[s];
+            if (own != null && own != part) own.Entity.SetActive(false);
+            part.AttachTo(mounts[s], MechSocket.Head);
+            mountedParts[s] = part;
+            equipped[s] = part.Def;
+            socketWeapons[s] = part.Weapon;
+            RefreshLoadout(false);
+            Log.Info("MechPlayer: the set's head (" + part.Def.Name + ") is mounted.");
         }
 
         // The mount a socket uses: the rig's when there is one (null if the rig has no such socket).
@@ -386,6 +418,7 @@ namespace Crucible.Scripts
         // UpdateAbilities, every frame: lets the Spinner's mace combo wind down, and runs Spin.
         void UpdateBodyAnimation(float now)
         {
+            UpdatePendingHead();
             UpdateTrails(now);
             UpdateBuffGlow(now);   // MechAbilityVfx.cs
             if (maceHeld && now > maceHeldUntil)

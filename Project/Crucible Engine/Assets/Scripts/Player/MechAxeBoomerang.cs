@@ -14,11 +14,12 @@
 *      press            the attack is accepted; the arm and torso play the throw
 *      + axeReleaseSeconds   (the clips' release frame, 25 at 30 fps) the axe on the
 *                       arm is hidden and the flying one appears at its Muzzle
-*      flight           a loop, level with the ground: out along the mech's facing to
-*                       axeReachGolems, bulging axeArcWidth to one side going out and
-*                       to the other coming back, and ending at wherever the mech is
-*                       THEN. Every enemy within axeHitRadius of it is hit once on the
-*                       way out and once on the way back (the weapon's damage each).
+*      flight           straight at the enemy that was locked at the press (following it
+*                       if it moves), or at the point under the crosshair; it turns
+*                       round there, or at axeMaxReachGolems if that is nearer, and
+*                       flies straight back to wherever the mech is THEN. Every enemy
+*                       within axeHitRadius of it is hit once on the way out and once
+*                       on the way back (the weapon's damage each).
 *      caught           the flying axe goes, the arm's axe is shown and plays its Catch
 *                       clip, and the weapon is ready after axeCatchSeconds.
 *
@@ -37,42 +38,53 @@ namespace Crucible.Scripts
         // --- Throwing axe boomerang (MechAxeBoomerang.cs) -------------------------------------- //
         public Prefab axeBoomerang;                 // the flying axe; empty = the old straight projectile
         public float axeReleaseSeconds = 25f / 30f; // the throw clips' release frame
-        public float axeReachGolems = 3.5f;         // how far out it goes (never beyond the weapon's range)
-        public float axeArcWidth = 4f;              // metres it swings out to the side of the straight line
-        public float axeSpeed = 24f;                // metres per second along the loop
+        public float axeMaxReachGolems = 6f;        // how far out it can go (never beyond the weapon's range)
+        public float axeSpeed = 28f;                // metres per second, out and back
         public float axeHitRadius = 1.6f;           // metres from the axe that count as hit
-        public float axeHeight = 0.4f;              // above the mech's centre
+        public float axeHeight = 0.4f;              // above the mech's centre: where it comes back to
+        public float axeCatchRadius = 1.2f;         // this close to the mech on the way back = caught
         public float axeCatchSeconds = 0.3f;        // after the catch, before the next throw
 
         sealed class AxeFlight
         {
             public MechWeapon Weapon; public MechPart Part; public Entity Flyer;
-            public float ReleaseAt, Duration, Reach, Damage, Progress; public int Attack;
-            public Vector3 From, Forward, Side;
+            public float ReleaseAt, Reach, Damage, Travelled, GiveUpAt; public int Attack;
+            public bool Returning;
+            public MechCombatTargets.Target Target;   // the enemy locked when it was thrown, or null
+            public Vector3 AimPoint;                  // free aim: the point under the crosshair then
             public readonly List<MechCombatTargets.Target> HitOut = new List<MechCombatTargets.Target>();
             public readonly List<MechCombatTargets.Target> HitBack = new List<MechCombatTargets.Target>();
         }
         readonly List<AxeFlight> axeFlights = new List<AxeFlight>();
 
         // ResolveHit: true when this attack is a boomerang throw (and so not a projectile).
+        // The axe flies STRAIGHT at the locked enemy (following it if it moves), or at the point under
+        // the crosshair, and then straight back to the mech wherever it is by then.
         bool BeginAxeThrow(MechWeapon weapon)
         {
             if (axeBoomerang == null || weapon == null || weapon.Def.Id != "throwing_axe") return false;
             MechPart part = mountedParts[(int)weapon.Socket];
             if (part == null) return false;
             float now = Time.ElapsedTime;
-            float reach = Math.Max(2f, Math.Min(weapon.Def.Range, axeReachGolems * MechPartDef.MetresPerGolem));
-            // The loop is about 2.3 x its reach long.
-            float duration = Math.Max(0.4f, 2.3f * reach / Math.Max(1f, axeSpeed));
-            int side = weapon.Socket == MechSocket.ArmR ? 1 : -1;   // it leaves toward its own arm's side
-            Vector3 forward = MechMath.Flat(Transform.Forward).Normalized;
+            float reach = Math.Max(2f, Math.Min(weapon.Def.Range, axeMaxReachGolems * MechPartDef.MetresPerGolem));
+
+            // Free aim, as a shot would: what is under the screen centre, else straight ahead at full reach.
+            Vector3 origin = Transform.WorldPosition;
+            Vector3 aimPoint = origin + MechMath.Flat(Transform.Forward).Normalized * reach;
+            Ray ray;
+            if (gameplayCamera != null && gameplayCamera.ViewportPointToRay(new Vector2(0.5f, 0.5f), out ray))
+            {
+                float far = reach + (origin - ray.Origin).Length;
+                RaycastHit hit;
+                aimPoint = Physics.Raycast(ray, out hit, far, Entity) ? hit.Point : ray.Origin + ray.Direction.Normalized * far;
+            }
             axeFlights.Add(new AxeFlight
             {
-                Weapon = weapon, Part = part, ReleaseAt = now + Math.Max(0f, axeReleaseSeconds), Duration = duration, Reach = reach,
+                Weapon = weapon, Part = part, ReleaseAt = now + Math.Max(0f, axeReleaseSeconds), Reach = reach,
                 Damage = weapon.Def.Damage * DamageMultiplier, Attack = hitSoundAttack,
-                Forward = forward, Side = Vector3.Cross(forward, Vector3.Up).Normalized * side,
+                Target = Targeting.CurrentTarget, AimPoint = aimPoint,
             });
-            weapon.SetReadyIn(now, axeReleaseSeconds + duration + 5f);   // until the catch sets the real time
+            weapon.SetReadyIn(now, axeReleaseSeconds + 2f * reach / Math.Max(1f, axeSpeed) + 5f);   // until the catch sets the real time
             return true;
         }
 
@@ -96,24 +108,30 @@ namespace Crucible.Scripts
                 if (flight.Flyer == null)
                 {
                     // Release: the axe leaves the arm.
-                    flight.From = flight.Part.MuzzlePosition;
-                    flight.Flyer = axeBoomerang.Instantiate(flight.From, Quaternion.Identity);
+                    flight.Flyer = axeBoomerang.Instantiate(flight.Part.MuzzlePosition, Quaternion.Identity);
                     if (flight.Flyer == null) { EndAxeFlight(flight, true, now); axeFlights.RemoveAt(i); continue; }
                     ShowAxeOnArm(flight.Part, false);
                 }
 
-                flight.Progress += deltaTime / flight.Duration;
-                float t = Math.Min(1f, flight.Progress);
-                // Out and back along the facing it was thrown on, swinging wide of the line one way then the other,
-                // while the straight line's own end slides to where the mech is now.
+                // Out: straight at the enemy it was thrown at (where it is now), else at the aimed point.
+                // Back: straight at the mech, wherever it has gone.
                 Vector3 home = Transform.WorldPosition + Vector3.Up * axeHeight;
-                Vector3 line = flight.From + (home - flight.From) * t;
-                float ahead = (float)Math.Sin(Math.PI * t) * flight.Reach;
-                float aside = (float)Math.Sin(2.0 * Math.PI * t) * axeArcWidth;
-                Vector3 position = line + flight.Forward * ahead + flight.Side * aside;
+                bool chasing = !flight.Returning && flight.Target != null && flight.Target.Entity != null
+                               && flight.Target.Entity.IsAlive && flight.Target.Entity.IsActive;
+                if (!flight.Returning && flight.Target != null && !chasing) flight.Returning = true;   // its enemy is gone: come back
+                Vector3 goal = flight.Returning ? home : chasing ? flight.Target.AimPosition : flight.AimPoint;
+                Vector3 position = flight.Flyer.Transform.WorldPosition;
+                Vector3 toGoal = goal - position;
+                float distance = toGoal.Length;
+                float step = Math.Max(1f, axeSpeed) * deltaTime;
+                bool arrived = distance <= Math.Max(step, flight.Returning ? axeCatchRadius : 0.3f);
+                if (!arrived) position += toGoal * (step / distance);
+                else if (!flight.Returning) position = goal;
+                flight.Travelled += step;
                 flight.Flyer.Transform.WorldPosition = position;
+                if (flight.GiveUpAt <= 0f) flight.GiveUpAt = now + 2f * flight.Reach / Math.Max(1f, axeSpeed) + 3f;
 
-                List<MechCombatTargets.Target> hit = t < 0.5f ? flight.HitOut : flight.HitBack;
+                List<MechCombatTargets.Target> hit = flight.Returning ? flight.HitBack : flight.HitOut;
                 var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
                 foreach (var target in targets)
                 {
@@ -125,7 +143,12 @@ namespace Crucible.Scripts
                     ConfirmHit(target.Entity, MechHitKind.Projectile, flight.Part, flight.Attack);
                 }
 
-                if (t >= 1f) { EndAxeFlight(flight, true, now); axeFlights.RemoveAt(i); }
+                if (!flight.Returning)
+                {
+                    // It turns round at its goal, or at the end of its reach if the goal is further.
+                    if (arrived || flight.Travelled >= flight.Reach) flight.Returning = true;
+                }
+                else if (arrived || now >= flight.GiveUpAt) { EndAxeFlight(flight, true, now); axeFlights.RemoveAt(i); }
             }
         }
 

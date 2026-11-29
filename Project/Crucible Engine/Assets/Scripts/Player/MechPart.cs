@@ -172,6 +172,7 @@ namespace Crucible.Scripts
                 Entity muzzle = Entity.FindChild("Muzzle");
                 Transform at = muzzle != null ? muzzle.Transform : Transform;
                 Entity flash = fireVfx.Instantiate(at.WorldPosition, at.WorldRotation);
+                MechVfx.Play(flash);   // saved stopped (MechAbilityVfx.cs)
                 if (flash != null) Entity.Destroy(flash, Math.Max(0.1f, fireVfxSeconds));
             }
             Entity model = Entity.FindChild("Model");

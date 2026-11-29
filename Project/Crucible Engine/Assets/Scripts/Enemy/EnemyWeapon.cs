@@ -484,6 +484,7 @@ namespace Crucible.Scripts
             if (fireVfx == null) return;
             Entity at = Entity.FindChild("Weapon Muzzle") ?? Entity.FindChild("Weapon Model") ?? Entity;
             Entity flash = fireVfx.Instantiate(at.Transform.WorldPosition, at.Transform.WorldRotation);
+            MechVfx.Play(flash);   // saved stopped (MechAbilityVfx.cs)
             if (flash != null) Entity.Destroy(flash, 3f);
         }
 
