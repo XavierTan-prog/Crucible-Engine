@@ -367,6 +367,9 @@ namespace Crucible.Scripts
             return true;
         }
 
+        /// <summary>Replaces the wait after the attack just made (melee: the clip's cancel time instead of 1 / FireRate).</summary>
+        public void SetReadyIn(float now, float seconds) { readyStartedAt = now; readyAt = now + Math.Max(0f, seconds); }
+
         /// <summary>R: refill a partly empty magazine from the reserve (moves rounds, never creates them).</summary>
         public bool TryReload(float now)
         {

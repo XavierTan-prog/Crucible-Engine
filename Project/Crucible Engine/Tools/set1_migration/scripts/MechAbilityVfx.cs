@@ -17,7 +17,7 @@
 *                                         while it blocks damage (MechWeaponEffects.cs)
 *      spinRing                           a flat ring (radius 0.5) kept on the
 *                                         ground under the mech while Spin runs,
-*                                         as wide as the Spin melee reach
+*                                         as wide as Spin's reach
 *    Damage Amp also plays the torso's and head's PowerUp clip (Set 1).
 *
 **************************************************************************/
@@ -114,7 +114,7 @@ namespace Crucible.Scripts
                 spinRingEntity = spinRing.Instantiate(FeetPosition(), Quaternion.Identity);
                 if (spinRingEntity == null) return;
             }
-            float diameter = 2f * Math.Max(0.5f, spinMeleeReachGolems * MechPartDef.MetresPerGolem);
+            float diameter = 2f * Math.Max(0.5f, spinRadius);
             spinRingEntity.Transform.WorldPosition = FeetPosition() + Vector3.Up * 0.06f;
             spinRingEntity.Transform.WorldRotation = Quaternion.Identity;
             spinRingEntity.Transform.Scale = new Vector3(diameter, 1f, diameter);

@@ -1248,7 +1248,7 @@ namespace Crucible.Scripts
         void ResolveHit(MechWeapon weapon, int shotCount)
         {
             Vector3 origin = Transform.WorldPosition;
-            if (weapon.IsMelee) { StartMelee(weapon, origin); return; }
+            if (weapon.IsMelee) { QueueMelee(weapon); return; }   // lands on the clip's hit frame: MechBodyAnimation.cs
 
             // Free aim (Unity's AimSolver): the point under the screen centre, or the ray's end at range.
             Ray ray;

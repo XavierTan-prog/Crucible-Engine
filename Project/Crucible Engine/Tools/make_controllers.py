@@ -105,7 +105,7 @@ def finish(c):
 
 # ------------------------------------------------------------------------------------------------ legs
 def legs(out, model, prefix):
-    c = Controller(out, model, 'Legs. Pose and Speed work as in the old "Mech Legs" controller (same states and speeds), which is what MechPlayer sends; the rest is new.')
+    c = Controller(out, model, 'Legs. Pose and Speed are what MechPlayer sends, as with the old "Mech Legs" controller, but the cycle plays slower for the same speed (see the tiers in make_controllers.py); the rest is new.')
     c.exits = []
     c.param('Pose', 'Integer', 0, '0 stand, 1 move, 2 boost, 3 boost stop, 4 in the air (MechPlayer.LegPose)')
     c.param('Speed', 'Float', 0.0, 'ground speed in m/s; picks how fast the jog plays')
@@ -113,17 +113,21 @@ def legs(out, model, prefix):
     melee_params(c)
     c.param('PowerUp', 'Trigger', note='play the power-up clip once')
     idle = c.state('Neutral', prefix + 'Idle')
-    tiers = (('Slow', 1.0, None, 4.5), ('', 2.0, 4.5, 7.5), ('Fast', 3.3, 7.5, 11.5), ('Run', 4.0, 11.5, None))
+    # How fast the cycle plays at each ground speed. The jog covers 3.9 m/s at speed 1, so matching the feet exactly
+    # would be Speed / 3.9; the faster tiers sit below that on purpose (a 10 m/s mech at 2.6 cycles a second looks
+    # frantic). The old "Mech Legs" tiers were 1 / 2 / 3.3 / 4. Below 2.5 m/s the walk clip is used instead.
+    tiers = (('Walk', 0, 1.2, None, 2.5), ('Slow', 1, 0.95, 2.5, 4.5), ('', 1, 1.25, 4.5, 6.5), ('Fast', 1, 1.6, 6.5, 9.0),
+             ('Run', 1, 2.0, 9.0, 12.0), ('Sprint', 1, 2.4, 12.0, None))
     ground = [(idle, [('Pose', '==', 0)], 0.0)]
-    for label, clip, strafe in (('Locomotion', 'Jog', [('Strafe', '>', -0.6), ('Strafe', '<', 0.6)]),
-                                ('Strafe Left', 'StrafeJog_L', [('Strafe', '>', 0.6)]),
-                                ('Strafe Right', 'StrafeJog_R', [('Strafe', '<', -0.6)])):
-        for tier, speed, low, high in tiers:
-            s = c.state(f'{label} {tier}'.strip(), prefix + clip, speed=speed)
+    for label, clips, strafe in (('Locomotion', ('Walk', 'Jog'), [('Strafe', '>', -0.6), ('Strafe', '<', 0.6)]),
+                                ('Strafe Left', ('StrafeWalk_L', 'StrafeJog_L'), [('Strafe', '>', 0.6)]),
+                                ('Strafe Right', ('StrafeWalk_R', 'StrafeJog_R'), [('Strafe', '<', -0.6)])):
+        for tier, which, speed, low, high in tiers:
+            s_ = c.state(f'{label} {tier}'.strip(), prefix + clips[which], speed=speed)
             when = [('Pose', '==', 1)] + strafe
             if low is not None:  when.append(('Speed', '>', low))
             if high is not None: when.append(('Speed', '<', high))
-            ground.append((s, when, 0.0))
+            ground.append((s_, when, 0.0))
     boost = c.state('Boost', prefix + 'Dash', loop=False)
     stop = c.state('BoostStop', prefix + 'Dash', loop=False)
     jump = c.state('Jump', prefix + 'JumpAir')

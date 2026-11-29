@@ -16,7 +16,7 @@ Mace on the Specialist: Combo 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight 
 
 ## AC_LEGS_Biped
 
-Model: `LEGS_Biped.glb`. Legs. Pose and Speed work as in the old "Mech Legs" controller (same states and speeds), which is what MechPlayer sends; the rest is new.
+Model: `LEGS_Biped.glb`. Legs. Pose and Speed are what MechPlayer sends, as with the old "Mech Legs" controller, but the cycle plays slower for the same speed (see the tiers in make_controllers.py); the rest is new.
 
 | Parameter | Type | Default | What it does |
 |---|---|---|---|
@@ -29,11 +29,11 @@ Model: `LEGS_Biped.glb`. Legs. Pose and Speed work as in the old "Mech Legs" con
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
 
-States: Neutral, Locomotion Slow, Locomotion, Locomotion Fast, Locomotion Run, Strafe Left Slow, Strafe Left, Strafe Left Fast, Strafe Left Run, Strafe Right Slow, Strafe Right, Strafe Right Fast, Strafe Right Run, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
+States: Neutral, Locomotion Walk, Locomotion Slow, Locomotion, Locomotion Fast, Locomotion Run, Locomotion Sprint, Strafe Left Walk, Strafe Left Slow, Strafe Left, Strafe Left Fast, Strafe Left Run, Strafe Left Sprint, Strafe Right Walk, Strafe Right Slow, Strafe Right, Strafe Right Fast, Strafe Right Run, Strafe Right Sprint, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
 
 ## AC_LEGS_Ball
 
-Model: `LEGS_Ball.glb`. Legs. Pose and Speed work as in the old "Mech Legs" controller (same states and speeds), which is what MechPlayer sends; the rest is new.
+Model: `LEGS_Ball.glb`. Legs. Pose and Speed are what MechPlayer sends, as with the old "Mech Legs" controller, but the cycle plays slower for the same speed (see the tiers in make_controllers.py); the rest is new.
 
 | Parameter | Type | Default | What it does |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Model: `LEGS_Ball.glb`. Legs. Pose and Speed work as in the old "Mech Legs" cont
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
 
-States: Neutral, Locomotion Slow, Locomotion, Locomotion Fast, Locomotion Run, Strafe Left Slow, Strafe Left, Strafe Left Fast, Strafe Left Run, Strafe Right Slow, Strafe Right, Strafe Right Fast, Strafe Right Run, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
+States: Neutral, Locomotion Walk, Locomotion Slow, Locomotion, Locomotion Fast, Locomotion Run, Locomotion Sprint, Strafe Left Walk, Strafe Left Slow, Strafe Left, Strafe Left Fast, Strafe Left Run, Strafe Left Sprint, Strafe Right Walk, Strafe Right Slow, Strafe Right, Strafe Right Fast, Strafe Right Run, Strafe Right Sprint, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
 
 ## AC_TORSO_Specialist
 
