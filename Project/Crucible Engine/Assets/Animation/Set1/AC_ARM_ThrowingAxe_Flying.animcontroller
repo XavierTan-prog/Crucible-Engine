@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "entryState": 0,
+  "parameters": [],
+  "states": [
+    {
+      "name": "SpinLoop",
+      "clip": 1,
+      "speed": 1.0,
+      "loop": true
+    }
+  ],
+  "transitions": []
+}

@@ -49,7 +49,9 @@ namespace Crucible.Scripts
     /// DamageAmp: weapon damage x (1 + AbilityPower %) for AbilityDuration.
     /// Jump: an instant leap of AbilityPower golem lengths, only from the ground.
     /// </summary>
-    public enum MechAbilityKind { None, DamageAmp, Heal, Jump }
+    /// Spin (Spinner torso): for AbilityDuration every weapon attacks as fast as it can (MechBodyAnimation.cs).
+    /// Shield (Dome head): no damage gets through for AbilityDuration (MechWeaponEffects.cs: BlocksWeaponDamage).
+    public enum MechAbilityKind { None, DamageAmp, Heal, Jump, Spin, Shield }
 
     /// <summary>One part type's stats. Unity: a PartData asset.</summary>
     public sealed class MechPartDef
@@ -105,12 +107,12 @@ namespace Crucible.Scripts
     {
         static readonly MechPartDef[] parts =
         {
-            new MechPartDef { Id = "sword", Name = "SWORD", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
+            new MechPartDef { Id = "sword", Name = "CRYSTAL SWORD", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
                               Damage = 100f, FireRate = .7f, RangeGolems = 1f, Speed = -2f },
-            new MechPartDef { Id = "mace", Name = "MACE", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
+            new MechPartDef { Id = "mace", Name = "CRYSTAL MACE", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
                               Damage = 70f, FireRate = 1f, RangeGolems = 1f, Speed = -1f },
             new MechPartDef { Id = "throwing_axe", Name = "THROWING AXE", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
-                              Damage = 50f, Ammo = 50, Magazine = 1, FireRate = .5f, Reload = 1f, RangeGolems = 8f, Speed = -2.5f,
+                              Damage = 50f, FireRate = .5f, RangeGolems = 8f, Speed = -2.5f,   // no ammo: it comes back (MechAxeBoomerang.cs)
                               ProjectileSpeed = 100f, ProjectileSize = .18f },
             new MechPartDef { Id = "small_crossbow", Name = "CROSSBOW ARM", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
                               Damage = 70f, Ammo = 80, Magazine = 1, FireRate = .6f, Reload = 1.2f, RangeGolems = 10f, Speed = -1f,
@@ -118,7 +120,7 @@ namespace Crucible.Scripts
             // Unity's PartData_Arm_Blaster has no stats yet (0 damage, no ammo); these are placeholders.
             new MechPartDef { Id = "blaster", Name = "BLASTER", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
                               Damage = 35f, FireRate = 2f, RangeGolems = 8f, ProjectileSpeed = 100f, ProjectileSize = .18f },
-            new MechPartDef { Id = "large_crossbow", Name = "LARGE CROSSBOW", Kind = MechPartKind.Shoulder, Attack = MechAttackType.Projectile,
+            new MechPartDef { Id = "large_crossbow", Name = "SNIPER", Kind = MechPartKind.Shoulder, Attack = MechAttackType.Projectile,
                               Damage = 180f, Ammo = 30, Magazine = 1, FireRate = 1f, Reload = 2.5f,
                               RangeGolems = 20f, Speed = -5f, ProjectileSpeed = 160f, ProjectileSize = .07f, Piercing = true },
             new MechPartDef { Id = "cannon", Name = "CANNON", Kind = MechPartKind.Shoulder, Attack = MechAttackType.Splash,
@@ -174,6 +176,12 @@ namespace Crucible.Scripts
                               Ability = MechAbilityKind.Heal, AbilityPower = 5f, AbilityDuration = 10f },
             new MechPartDef { Id = "golem_torso", Name = "GOLEM TORSO", Kind = MechPartKind.Torso, Health = 150f, AbilityCooldown = 30f,
                               Ability = MechAbilityKind.DamageAmp, AbilityPower = 50f, AbilityDuration = 20f },
+            // Set 1 Spinner torso (TORSO_Spinner). Its model and sockets come from a rig prefab: TorsoSlot.gameTorso.
+            new MechPartDef { Id = "spinner_torso", Name = "SPINNER TORSO", Kind = MechPartKind.Torso, Health = 150f, AbilityCooldown = 20f,
+                              Ability = MechAbilityKind.Spin, AbilityDuration = 4f },
+            // Set 1 Dome head (HEAD_Dome): an enemy drop (Enemy.rareDropPrefab).
+            new MechPartDef { Id = "dome_head", Name = "DOME HEAD", Kind = MechPartKind.Head, Health = 50f, AbilityCooldown = 20f,
+                              Ability = MechAbilityKind.Shield, AbilityDuration = 4f },
             new MechPartDef { Id = "golem_legs", Name = "GOLEM LEGS", Kind = MechPartKind.Legs, Health = 50f, AbilityCooldown = 6f },
             new MechPartDef { Id = "fast_legs", Name = "FAST LEGS", Kind = MechPartKind.Legs, Health = 50f, Speed = 10f, AbilityCooldown = 4f,
                               Ability = MechAbilityKind.Jump, AbilityPower = 1f },
@@ -358,6 +366,9 @@ namespace Crucible.Scripts
             readyAt = Math.Max(readyAt, reloadEndsAt);
             return true;
         }
+
+        /// <summary>Replaces the wait after the attack just made (melee: the clip's cancel time instead of 1 / FireRate).</summary>
+        public void SetReadyIn(float now, float seconds) { readyStartedAt = now; readyAt = now + Math.Max(0f, seconds); }
 
         /// <summary>R: refill a partly empty magazine from the reserve (moves rounds, never creates them).</summary>
         public bool TryReload(float now)

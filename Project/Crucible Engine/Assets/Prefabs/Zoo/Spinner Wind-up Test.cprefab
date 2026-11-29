@@ -274,7 +274,7 @@
                     }
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 7930011071109024257,
+                    "controllerAsset": 13252970485244390386,
                     "clip": 8,
                     "speed": 1,
                     "loop": true,
@@ -413,8 +413,8 @@
                     }
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 7930011071109024257,
-                    "clip": 8,
+                    "controllerAsset": 0,
+                    "clip": 0,
                     "speed": 1,
                     "loop": true,
                     "previewInEditor": true,
