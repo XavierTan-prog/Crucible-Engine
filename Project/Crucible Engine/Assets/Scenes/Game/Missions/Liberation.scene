@@ -6969,7 +6969,7 @@
                                     "name": "killsRequired",
                                     "type": "Int",
                                     "boolean": false,
-                                    "integer": 5,
+                                    "integer": 200,
                                     "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
@@ -6979,6 +6979,13 @@
                                     "componentType": ""
                                 }
                             ]
+                        },
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "LiberationWaves",
+                            "fields": []
                         }
                     ]
                 },
@@ -10042,7 +10049,7 @@
                                     "name": "resourceTotal",
                                     "type": "Int",
                                     "boolean": false,
-                                    "integer": 100,
+                                    "integer": 70,
                                     "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
@@ -10057,7 +10064,7 @@
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 0.20000000298023224,
+                                    "single": 0.30000001192092896,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -10071,7 +10078,7 @@
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 20.0,
+                                    "single": 15.0,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -23392,7 +23399,7 @@
                     "prefabAsset": 9888449180139706663,
                     "fileId": 12268337129916383591,
                     "isRoot": true,
-                    "prefabHash": 2134701040213846797,
+                    "prefabHash": 11525710848485259874,
                     "overrides": []
                 },
                 "EntityTag": {
