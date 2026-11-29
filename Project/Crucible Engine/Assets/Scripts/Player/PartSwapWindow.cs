@@ -281,21 +281,14 @@ namespace Crucible.Scripts
                     case "sword":          return hud.iconSword;
                     case "mace":           return hud.iconMace;
                     case "throwing_axe":   return hud.iconThrowingAxe;
-                    case "small_crossbow": return hud.iconCrossbowArm;
+                    case "small_crossbow":
+                    case "blaster":        return hud.iconCrossbowArm;
                     case "large_crossbow": return hud.iconLargeCrossbow;
                     case "cannon":         return hud.iconCannon;
                     default:               return null;
                 }
             }
-            switch (def.Id)
-            {
-                case "golem_head":  return hud.abilityIconHead;
-                case "golem_torso": return hud.abilityIconTorso;
-                case "spinner_torso": return hud.abilityIconTorso;
-                case "golem_legs":
-                case "fast_legs":   return hud.abilityIconLegs;
-                default:            return null;
-            }
+            return hud.AbilityIconFor(def);   // the ability's own icon, else the slot's
         }
 
         // Stat names and values, one per line and lined up. Short on purpose: the value column is narrow.

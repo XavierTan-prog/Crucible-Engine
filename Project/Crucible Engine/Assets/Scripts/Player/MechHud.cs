@@ -77,12 +77,20 @@ namespace Crucible.Scripts
         public Texture abilityIconHead;     // Golem Head: Heal
         public Texture abilityIconTorso;    // Golem Torso: Damage Amp
         public Texture abilityIconLegs;     // Golem / Fast Legs: Jump (Heavy Legs has none in Unity)
+        // One icon per ABILITY, whatever part carries it. An empty one falls back to the part's slot icon above.
+        public Texture abilityIconHeal;
+        public Texture abilityIconDome;
+        public Texture abilityIconDamageAmp;
+        public Texture abilityIconSpin;
+        public Texture abilityIconJump;
+        public Texture abilityIconSpeedBoost;
 
         // Unity's LockOnCursor sprites: free camera, an automatically locked enemy, camera lock (Z).
         public Texture cursorFree;
         public Texture cursorLockOn;
         public Texture cursorCamLock;
         public bool showCursorWhenUnlocked = true;   // LockOnCursor.showAtScreenCenterWhenUnlocked
+        public float cursorSize = 110f;              // the crosshair's width and height in reference pixels (1920 x 1080); 0 = as laid out in the prefab
 
         UIRect cursorRect;
         UIImage cursorImage;
@@ -125,11 +133,29 @@ namespace Crucible.Scripts
                 case "sword":          return iconSword;
                 case "mace":           return iconMace;
                 case "throwing_axe":   return iconThrowingAxe;
-                case "small_crossbow": return iconCrossbowArm;
+                case "small_crossbow":
+                case "blaster":        return iconCrossbowArm;
                 case "large_crossbow": return iconLargeCrossbow;
                 case "cannon":         return iconCannon;
                 default:               return null;
             }
+        }
+
+        /// <summary>The icon of a part's ability: the ability's own, else the part's slot icon.</summary>
+        public Texture AbilityIconFor(MechPartDef def)
+        {
+            if (def == null) return null;
+            Texture icon = null;
+            switch (def.Ability)
+            {
+                case MechAbilityKind.Heal:       icon = abilityIconHeal; break;
+                case MechAbilityKind.Dome:       icon = abilityIconDome; break;
+                case MechAbilityKind.DamageAmp:  icon = abilityIconDamageAmp; break;
+                case MechAbilityKind.Spin:       icon = abilityIconSpin; break;
+                case MechAbilityKind.Jump:       icon = abilityIconJump; break;
+                case MechAbilityKind.SpeedBoost: icon = abilityIconSpeedBoost; break;
+            }
+            return icon != null ? icon : AbilityIcon(def.Id);
         }
 
         Texture AbilityIcon(string partId)
@@ -210,6 +236,7 @@ namespace Crucible.Scripts
             Entity cursor = Entity.FindChild("Cursor");
             cursorRect = cursor != null ? cursor.GetComponent<UIRect>() : null;
             cursorImage = cursor != null ? cursor.GetComponent<UIImage>() : null;
+            if (cursorRect != null && cursorSize > 0f) cursorRect.Size = new Vector2(cursorSize, cursorSize);
             cursorBase = cursorImage != null ? cursorImage.Color : Color.White;
             FindPlayer();
         }
@@ -313,7 +340,7 @@ namespace Crucible.Scripts
                 pod.Root.SetActive(pod.Ability != null);
                 if (pod.Name != null) pod.Name.Text = pod.Ability != null ? pod.Ability.Name : string.Empty;
                 if (pod.Key != null) pod.Key.Text = MechAbility.KeyLabelFor(socket);
-                SetIcon(pod, pod.Ability != null ? AbilityIcon(pod.Ability.Def.Id) : null);
+                SetIcon(pod, pod.Ability != null ? AbilityIconFor(pod.Ability.Def) : null);
                 pods.Add(pod);
             }
         }
