@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          27 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         Joins a mission's placed chunks with roads: finds each
 *                road's route over the terrain grid with A*, evens out its
 *                height, presses it into the ground and paints it as Road.
@@ -55,6 +55,8 @@
 *                ends are held at their chunks' heights during the slope
 *                sweeps (Unity reset the far end afterwards, which could
 *                leave a steep last step)
+*    -v1.1       edgeKeepOut: roads stay this far from the map's edge (the
+*                tree border's walls would cut a road that detours into it)
 *
 **************************************************************************/
 using System;
@@ -74,6 +76,7 @@ namespace Crucible.@Scripts
         public bool carveIfNoWayRound = true; // when no route avoids cliffs, carve a ramp through instead of skipping the road
         public int smoothing = 3;           // cells either side averaged when evening out the road
         public float maxWalkableSlope = 35f; // the generator's; walkability is recomputed after pressing
+        public float edgeKeepOut = 0f;      // metres from the map's edge a road's centre line never enters (the tree border); 0 = anywhere
     }
 
     // One road between two placed chunks: its centre line, as points with heights.
@@ -99,6 +102,7 @@ namespace Crucible.@Scripts
             float halfWidth = Math.Max(0.5f, s.roadWidth * 0.5f);
             float leadOut = halfWidth + map.CellSize;
             bool[] blocked = FootprintCells(map, placed, requests, halfWidth);
+            BlockEdge(map, blocked, s.edgeKeepOut);
 
             int start = -1, end = -1;
             for (int i = 0; i < placed.Count; i++)
@@ -263,6 +267,18 @@ namespace Crucible.@Scripts
                 foreach (ChunkPlacement p in placed)
                     if (requests[p.Request].Footprint.Inside(CellX(map, c) - p.X, CellZ(map, c) - p.Z, pad)) { blocked[c] = true; break; }
             return blocked;
+        }
+
+        // Cells whose centre is within keepOut metres of the map's edge (the tree border) are blocked too.
+        private static void BlockEdge(TerrainMap map, bool[] blocked, float keepOut)
+        {
+            if (!(keepOut > 0f)) return;
+            float width = map.Cols * map.CellSize, depth = map.Rows * map.CellSize;
+            for (int c = 0; c < blocked.Length; c++)
+            {
+                float lx = CellX(map, c) - map.MinX, lz = CellZ(map, c) - map.MinZ;
+                if (Math.Min(Math.Min(lx, width - lx), Math.Min(lz, depth - lz)) < keepOut) blocked[c] = true;
+            }
         }
 
         // ---------------------------------------------------------------- 3. Route (A*)

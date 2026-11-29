@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          28 November 2026
-* \version       1.3
+* \version       1.4
 * \brief         A mission level's layout numbers in the Inspector: the base
 *                every mission's layout script derives from (Unity's
 *                SubLevelGenSettings asset, one per mission).
@@ -31,6 +31,9 @@
 *                mission's own chunk on its layout script); PrefabFor(role)
 *    -v1.3       arenaWallWidth / arenaWallHeight: an optional rock wall
 *                round the map (Liberation; 0 = none)
+*    -v1.4       border*: the tree border round the map (BorderPlanner;
+*                Unity's border, lighter numbers; 0 width = none); roads
+*                keep out of it (RoadSettings.edgeKeepOut)
 *
 **************************************************************************/
 namespace Crucible.@Scripts
@@ -60,6 +63,17 @@ namespace Crucible.@Scripts
         public float roadCliffCost = 10f;       // carved roads: how strongly they still avoid cliffs
         public bool carveIfNoWayRound = true;   // no route round the cliffs: carve a ramp instead of skipping
         public int roadSmoothing = 3;           // cells either side averaged when evening out a road
+
+        // Tree border round the map (BorderPlanner): tall trees along every edge, closed off by invisible walls.
+        public float borderWidth = 12f;         // metres of trees inward from each edge; 0 = no border. Keep edgeMargin above it + 4
+        public float borderSpacing = 5f;        // metres between border trees (smaller = denser, more trees to draw)
+        public float borderMinScale = 2f;       // border trees are scaled between these (taller than the scattered ones)
+        public float borderMaxScale = 2.8f;
+        public float borderBroadleaf = 1f;      // how often each theme's tree is used where the map's theme allows it; 0 = never
+        public float borderPine = 1f;
+        public float borderDead = 0f;           // leafless trees left out of the border by default
+        public float borderBurnt = 0f;
+        public bool borderWalls = true;         // invisible walls over the band: nobody walks into the trees, nothing paths or spawns there
 
         // Trees (DecorScatter).
         public float treeSpacing = 6f;          // metres: no two trees closer than this
@@ -113,6 +127,15 @@ namespace Crucible.@Scripts
             p.Decor.maxScale = treeMaxScale;
             p.Decor.themeFavour = themeFavour;
             p.Decor.themeBlend = themeBlend;
+
+            p.Border.width = borderWidth;
+            p.Border.spacing = borderSpacing;
+            p.Border.minScale = borderMinScale;
+            p.Border.maxScale = borderMaxScale;
+            p.Border.themeWeights = new float[] { borderBroadleaf, borderPine, borderDead, borderBurnt };
+            p.Border.walls = borderWalls;
+            // Roads keep out of the band and its walls (a road surface reaches half its width past its centre line).
+            p.Roads.edgeKeepOut = borderWidth > 0f && borderWalls ? borderWidth + BorderPlanner.kWallInside + roadWidth * 0.5f : 0f;
 
             AddChunks(p, seed);
             return p;

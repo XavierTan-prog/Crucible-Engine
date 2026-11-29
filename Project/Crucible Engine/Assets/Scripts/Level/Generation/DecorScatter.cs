@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          27 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         Scatters decor (trees for now) over a generated map, as
 *                plain data (no engine calls), so it can be tested alone.
 *
@@ -32,6 +32,8 @@
 *
 * \history
 *    -v1.0       ported from Unity; quadrant themes (temporary)
+*    -v1.1       ThemeTurn / ThemeWeights shared with BorderPlanner (the
+*                border trees take the same themes); no change here
 *
 **************************************************************************/
 using System;
@@ -70,7 +72,7 @@ namespace Crucible.@Scripts
             int themes = Math.Max(1, g.themes);
             SeededRandom random = new SeededRandom(seed);
             SeededNoise woods = new SeededNoise(seed ^ 0x3c6ef372);
-            int themeTurn = new SeededRandom(seed ^ 0x6c8e9cf5).Next(themes);   // which quadrant gets which theme
+            int themeTurn = ThemeTurn(seed, themes);   // which quadrant gets which theme
             float spacing = Math.Max(0.5f, g.spacing);
             float minX = map.MinX, minZ = map.MinZ, size = map.Cols * map.CellSize;
             float centreX = minX + size * 0.5f, centreZ = minZ + size * 0.5f;
@@ -110,7 +112,7 @@ namespace Crucible.@Scripts
         // TEMPORARY (until level themes are decided): how likely each theme is at (dx, dz) from the
         // map's centre. Quadrant q (0 = -X-Z, 1 = +X-Z, 2 = -X+Z, 3 = +X+Z) favours theme (q + turn) %
         // themes; near the centre lines the four quadrants' weights are blended over themeBlend metres.
-        private static void ThemeWeights(float dx, float dz, int turn, DecorSettings g, float[] weights)
+        internal static void ThemeWeights(float dx, float dz, int turn, DecorSettings g, float[] weights)
         {
             int themes = weights.Length;
             float own = Math.Max(0f, Math.Min(1f, g.themeFavour));
@@ -124,6 +126,12 @@ namespace Crucible.@Scripts
                 int favoured = (q + turn) % themes;
                 for (int t = 0; t < themes; t++) weights[t] += influence * (t == favoured ? own : other);
             }
+        }
+
+        /// <summary>TEMPORARY quadrants: which quadrant gets which theme, from the scatter's seed.</summary>
+        internal static int ThemeTurn(int seed, int themes)
+        {
+            return new SeededRandom(seed ^ 0x6c8e9cf5).Next(Math.Max(1, themes));
         }
 
         // Walkable, gentle enough, and no road cell within the clearance.
