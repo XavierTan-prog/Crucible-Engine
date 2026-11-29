@@ -5143,6 +5143,14 @@
                     "meshAsset": 0,
                     "materialAsset": 0
                 },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
                 "EntityName": {
                     "name": "Model"
                 },
@@ -5163,14 +5171,6 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
                 }
             }
         },
@@ -7497,6 +7497,34 @@
                                     "boolean": false,
                                     "integer": 0,
                                     "single": 1.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.EscortObjective",
+                                    "name": "speed",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 4.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.EscortObjective",
+                                    "name": "maxHealth",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 500.0,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -13687,7 +13715,7 @@
                     "prefabAsset": 11441175937985266355,
                     "fileId": 14323479699502383363,
                     "isRoot": true,
-                    "prefabHash": 762865496117800020,
+                    "prefabHash": 12856356364678302889,
                     "overrides": []
                 },
                 "EntityTag": {
@@ -16309,7 +16337,7 @@
                     "stepOffset": 0.4000000059604645,
                     "pushStrength": 100.0,
                     "layer": "Player",
-                    "gravityScale": 1.8
+                    "gravityScale": 1.7999999523162842
                 },
                 "PlayerController": {
                     "moveSpeed": 6.0,
@@ -16727,7 +16755,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 7484301000467757919,
+                    "prefabHash": 913965911066766083,
                     "overrides": [
                         "EntityTag/tag"
                     ]
@@ -17989,6 +18017,14 @@
                     "maxDistance": 30.0,
                     "rolloffMode": "Linear"
                 },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
                 "EntityName": {
                     "name": "Legs"
                 },
@@ -18009,14 +18045,6 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
                 }
             }
         },
@@ -23327,6 +23355,14 @@
                     "meshAsset": 0,
                     "materialAsset": 0
                 },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
                 "EntityName": {
                     "name": "Torso"
                 },
@@ -23353,14 +23389,6 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
                 }
             }
         },
@@ -26533,6 +26561,14 @@
                     "meshAsset": 0,
                     "materialAsset": 0
                 },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
                 "EntityName": {
                     "name": "Model"
                 },
@@ -26553,14 +26589,6 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
                 }
             }
         },
