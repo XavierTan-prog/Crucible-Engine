@@ -1,0 +1,294 @@
+{
+    "version": 3,
+    "name": "Cannon_FireVFX",
+    "entities": [
+        {
+            "id": "AD2DE8E5B0D68039",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Cannon_FireVFX"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "C52DE8E5B0D6803B",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.4999999701976776,
+                        "y": 0.4999999701976776,
+                        "z": -0.4999999701976776,
+                        "w": 0.4999999701976776
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 30,
+                    "maxParticles": 500,
+                    "shape": "Cone",
+                    "shapeRadius": 0.25,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.10000000149011612,
+                    "lifetimeMax": 0.15000000596046448,
+                    "speedMin": 7.0,
+                    "speedMax": 20.0,
+                    "sizeMin": 0.10000000149011612,
+                    "sizeMax": 0.20000000298023224,
+                    "endSizeScale": 1.0,
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.0,
+                    "stretch": 0.05000000074505806,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "brightness": 1.0,
+                    "blend": "Additive",
+                    "textureAsset": 14027271262969987109,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "emitLight": true,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "Sparks"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "752DE8E5B0D6803D",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.5000863075256348,
+                        "y": 0.4999136626720429,
+                        "z": -0.4999136626720429,
+                        "w": 0.5000863075256348
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 20,
+                    "maxParticles": 500,
+                    "shape": "Circle",
+                    "shapeRadius": 0.25,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.800000011920929,
+                    "lifetimeMax": 1.5,
+                    "speedMin": 2.0,
+                    "speedMax": 3.0,
+                    "sizeMin": 0.5,
+                    "sizeMax": 1.0,
+                    "endSizeScale": 1.0,
+                    "gravityScale": -0.25,
+                    "drag": 3.0,
+                    "spinDeg": 0.0,
+                    "stretch": 0.0,
+                    "colourStart": {
+                        "x": 0.20888888835906982,
+                        "y": 0.20888888835906982,
+                        "z": 0.20888888835906982
+                    },
+                    "colourEnd": {
+                        "x": 0.6088888645172119,
+                        "y": 0.6088888645172119,
+                        "z": 0.6088888645172119
+                    },
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "brightness": 1.0,
+                    "blend": "Alpha",
+                    "textureAsset": 14603732015273410595,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "Smoke"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "9234D0E5B50CC001",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.4999999701976776,
+                        "y": 0.4999999701976776,
+                        "z": -0.4999999701976776,
+                        "w": 0.4999999701976776
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 20,
+                    "maxParticles": 500,
+                    "shape": "Cone",
+                    "shapeRadius": 0.25,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 15.387999534606934,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.800000011920929,
+                    "lifetimeMax": 1.5,
+                    "speedMin": 1.399999976158142,
+                    "speedMax": 9.350000381469727,
+                    "sizeMin": 0.699999988079071,
+                    "sizeMax": 0.949999988079071,
+                    "endSizeScale": 1.0,
+                    "gravityScale": 0.0,
+                    "drag": 3.4000000953674316,
+                    "spinDeg": 0.0,
+                    "stretch": 0.15000000596046448,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.2666666507720947,
+                        "z": 0.0
+                    },
+                    "colourEnd": {
+                        "x": 0.4933333396911621,
+                        "y": 0.4870479106903076,
+                        "z": 0.48237037658691406
+                    },
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "brightness": 1.0,
+                    "blend": "Additive",
+                    "textureAsset": 17322599640338691763,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "emitLight": true,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.826962947845459,
+                        "z": 0.6755555868148804
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "SmokeFlash"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

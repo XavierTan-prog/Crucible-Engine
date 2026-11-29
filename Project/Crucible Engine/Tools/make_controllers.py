@@ -266,6 +266,11 @@ def axe(out):
     c.go(ANY, k, [('Catch',)], fade=0.0, again=True); c.exits.append((k, 'Hold', 0.1))
     finish(c); return c
 
+def axe_flying(out):
+    c = Controller(out, 'ARM_ThrowingAxe', 'The thrown axe in the air (Prefabs/Player/Projectile Axe Boomerang): just the flat spin loop, no parameters.')
+    c.state('SpinLoop', 'Axe_SpinLoop')
+    return c
+
 def shoulder(out, model, prefix, reload=False):
     c = weapon_base(out, model, 'Shoulder weapon. Fire alone works with MechPart; Charge / Cancel are for a charged shot.')
     c.param('Charge', 'Trigger', note='start charging: ChargeStart, then ChargeLoop until Fire or Cancel')
@@ -340,7 +345,7 @@ def controllers():
     o = lambda model: OUT.format(model)
     return [legs(o('LEGS_Biped'), 'LEGS_Biped', 'LegsBiped_'), legs(o('LEGS_Ball'), 'LEGS_Ball', 'LegsBall_'),
             torso_specialist(o('TORSO_Specialist')), head_specialist(o('HEAD_Specialist')), torso_spinner(o('TORSO_Spinner')),
-            sword(o('ARM_CrystalSword')), blaster(o('ARM_Blaster')), mace(o('ARM_CrystalMace')), axe(o('ARM_ThrowingAxe')),
+            sword(o('ARM_CrystalSword')), blaster(o('ARM_Blaster')), mace(o('ARM_CrystalMace')), axe(o('ARM_ThrowingAxe')), axe_flying(o('ARM_ThrowingAxe_Flying')),
             shoulder(o('SHOULDER_Cannon'), 'SHOULDER_Cannon', 'Cannon_'), shoulder(o('SHOULDER_Sniper'), 'SHOULDER_Sniper', 'Sniper_', reload=True),
             fodder(o('ENEMY_Fodder')), elite(o('ENEMY_Elite'))]
 

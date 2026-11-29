@@ -68,7 +68,7 @@ namespace Crucible.Scripts
         float spinRadius, spinNextTick;
         readonly float[] spinVisualAt = new float[SocketCount];
 
-        sealed class PendingMelee { public MechWeapon Weapon; public float Due; }
+        sealed class PendingMelee { public MechWeapon Weapon; public float Due; public bool AllRound; }
         readonly List<PendingMelee> pendingMelee = new List<PendingMelee>();
         bool maceHeld; float maceHeldUntil; Animator maceHeldModel;
         bool spinning;
@@ -202,7 +202,9 @@ namespace Crucible.Scripts
             float hitAfter, freeAfter;
             if (meleeFollowsAnimation && MoveTiming(torsoRig != null, kind, combo, out hitAfter, out freeAfter))
             {
-                DelayQueuedMelee(weapon, hitAfter);    // the damage lands on the clip's hit frame, from where the mech is then
+                // The damage lands on the clip's hit frame, from where the mech is then. The Spinner's sword hit 3
+                // is a full turn, so it hits all round instead of in front.
+                DelayQueuedMelee(weapon, hitAfter, torsoRig != null && kind == 1 && combo == 3);
                 weapon.SetReadyIn(now, freeAfter);     // and the next attack is free at its cancel frame
                 lastBodyInterval = freeAfter;
             }
@@ -251,10 +253,15 @@ namespace Crucible.Scripts
             pendingMelee.Add(new PendingMelee { Weapon = weapon, Due = Time.ElapsedTime });
         }
 
-        void DelayQueuedMelee(MechWeapon weapon, float seconds)
+        void DelayQueuedMelee(MechWeapon weapon, float seconds, bool allRound = false)
         {
             for (int i = pendingMelee.Count - 1; i >= 0; i--)
-                if (pendingMelee[i].Weapon == weapon) { pendingMelee[i].Due = Time.ElapsedTime + Math.Max(0f, seconds); return; }
+                if (pendingMelee[i].Weapon == weapon)
+                {
+                    pendingMelee[i].Due = Time.ElapsedTime + Math.Max(0f, seconds);
+                    pendingMelee[i].AllRound = allRound;
+                    return;
+                }
         }
 
         void UpdatePendingMelee(float now)
@@ -266,8 +273,26 @@ namespace Crucible.Scripts
                 pendingMelee.RemoveAt(i);
                 if (Health.IsDead || !IsStillEquipped(pending.Weapon)) continue;   // swapped off before it landed
                 UseHitSoundOf(pending.Weapon);
-                StartMelee(pending.Weapon, Transform.WorldPosition);
+                if (pending.AllRound) AllRoundMeleeHit(pending.Weapon);
+                else StartMelee(pending.Weapon, Transform.WorldPosition);
                 hitSoundPart = null;
+            }
+        }
+
+        // A melee hit on everything within the weapon's range, whichever way the mech faces (a spinning attack).
+        void AllRoundMeleeHit(MechWeapon weapon)
+        {
+            Vector3 origin = Transform.WorldPosition;
+            float reach = Math.Max(1f, weapon.Def.Range) * 1.1f;
+            float damage = weapon.Def.Damage * DamageMultiplier;
+            var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
+            foreach (var target in targets)
+            {
+                if (!target.Entity.IsAlive) continue;
+                Vector3 offset = MechMath.Flat(target.Entity.Transform.WorldPosition - origin);
+                if (offset.Length > reach) continue;
+                Vector3 away = offset.Length > 1e-3f ? offset.Normalized : MechMath.Flat(Transform.Forward).Normalized;
+                if (ApplyMeleeDamage(target, damage, origin, away)) ConfirmHit(target.Entity, MechHitKind.Melee);
             }
         }
 
@@ -284,6 +309,7 @@ namespace Crucible.Scripts
                 torsoBusyUntil = now + 1f;
             }
             UpdatePendingMelee(now);
+            UpdateAxeFlights(now, Time.DeltaTime);   // MechAxeBoomerang.cs
             UpdateSpin(now);
             UpdateSpinRing();   // MechAbilityVfx.cs
         }

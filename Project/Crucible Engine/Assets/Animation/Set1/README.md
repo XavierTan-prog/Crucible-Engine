@@ -147,6 +147,15 @@ Model: `ARM_ThrowingAxe.glb`. Throwing axe. Fire alone plays the throw, so it wo
 
 States: Hold, Throw_L, Throw_R, SpinLoop, Catch.
 
+## AC_ARM_ThrowingAxe_Flying
+
+Model: `ARM_ThrowingAxe.glb`. The thrown axe in the air (Prefabs/Player/Projectile Axe Boomerang): just the flat spin loop, no parameters.
+
+| Parameter | Type | Default | What it does |
+|---|---|---|---|
+
+States: SpinLoop.
+
 ## AC_SHOULDER_Cannon
 
 Model: `SHOULDER_Cannon.glb`. Shoulder weapon. Fire alone works with MechPart; Charge / Cancel are for a charged shot.

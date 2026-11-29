@@ -1249,6 +1249,7 @@ namespace Crucible.Scripts
         {
             Vector3 origin = Transform.WorldPosition;
             if (weapon.IsMelee) { QueueMelee(weapon); return; }   // lands on the clip's hit frame: MechBodyAnimation.cs
+            if (BeginAxeThrow(weapon)) return;                    // the throwing axe flies out and back: MechAxeBoomerang.cs
 
             // Free aim (Unity's AimSolver): the point under the screen centre, or the ray's end at range.
             Ray ray;
