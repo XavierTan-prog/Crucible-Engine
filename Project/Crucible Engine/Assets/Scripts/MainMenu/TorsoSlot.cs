@@ -21,6 +21,10 @@ namespace Crucible.Scripts
     public sealed class TorsoSlot : EntityScript
     {
         public string partId = "golem_torso";   // a MechLoadout part id (MechPartKind.Torso)
+        // A torso that comes as a set (the Spinner: shield_head + big_ball_legs) also picks the head
+        // and legs the mech starts with. Empty = the mech keeps its own (MechPlayer's startHead / startLegs).
+        public string headPartId = "";          // MechPartKind.Head id, or empty
+        public string legsPartId = "";          // MechPartKind.Legs id, or empty
 
     }   // TORSOSLOT CLASS
 

@@ -74,6 +74,8 @@ namespace Crucible.Scripts
         // ---- The confirmed torso, for the game (MechPlayer reads these when a level starts) ----
         public static bool HasChoice;
         public static string ChosenPartId = "golem_torso";
+        public static string ChosenHeadPartId = "";   // the slot's set head / legs (TorsoSlot), empty = the mech's own
+        public static string ChosenLegsPartId = "";
         public static Color ChosenTint = Color.White;
 
         /// <summary>True from Open until Close: the ring is out and takes the arrows and drags.</summary>
@@ -217,7 +219,11 @@ namespace Crucible.Scripts
             HasChoice = true;
             ChosenPartId = info != null && !string.IsNullOrEmpty(info.partId) ? info.partId : "golem_torso";
             ChosenTint = TintOf(slot);
-            Log.Info("TorsoSelector: confirmed slot " + (equipped + 1) + " (" + ChosenPartId + ", tint " + ChosenTint + ")");
+            ChosenHeadPartId = info != null && info.headPartId != null ? info.headPartId : "";
+            ChosenLegsPartId = info != null && info.legsPartId != null ? info.legsPartId : "";
+            Log.Info("TorsoSelector: confirmed slot " + (equipped + 1) + " (" + ChosenPartId
+                + (ChosenHeadPartId.Length > 0 ? " + " + ChosenHeadPartId : "") + (ChosenLegsPartId.Length > 0 ? " + " + ChosenLegsPartId : "")
+                + ", tint " + ChosenTint + ")");
         }
 
         // ------------------------------------------------------------------ the ring

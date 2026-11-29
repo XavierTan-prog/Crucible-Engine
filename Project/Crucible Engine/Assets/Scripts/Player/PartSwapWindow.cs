@@ -350,6 +350,8 @@ namespace Crucible.Scripts
                 case MechAbilityKind.Heal:      return "Heal";
                 case MechAbilityKind.DamageAmp: return "Dmg Amp";
                 case MechAbilityKind.Jump:      return "Jump";
+                case MechAbilityKind.SpeedBoost: return "Speed Boost";
+                case MechAbilityKind.Dome:      return "Dome Shield";
                 default:                        return string.Empty;
             }
         }
@@ -362,6 +364,8 @@ namespace Crucible.Scripts
                 case MechAbilityKind.Heal:      return Num(def.AbilityPower) + "%/s";
                 case MechAbilityKind.DamageAmp: return "+" + Num(def.AbilityPower) + "%";
                 case MechAbilityKind.Jump:      return Num(def.AbilityPower) + " golem";
+                case MechAbilityKind.SpeedBoost: return "+" + Num(def.AbilityPower) + "% speed";
+                case MechAbilityKind.Dome:      return Num(def.AbilityPower) + "m radius";
                 default:                        return Num(def.AbilityPower);
             }
         }
