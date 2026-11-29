@@ -53,8 +53,7 @@ namespace Crucible.Scripts
     /// AbilityDuration and stops enemy projectiles crossing it (MechProjectileShields).
     /// </summary>
     /// Spin (Spinner torso): everything inside a circle round the mech takes a share of the weapons' damage per second (MechBodyAnimation.cs).
-    /// Shield (dome_head): no damage gets through for AbilityDuration (MechWeaponEffects.cs: BlocksWeaponDamage).
-    public enum MechAbilityKind { None, DamageAmp, Heal, Jump, SpeedBoost, Dome, Spin, Shield }
+    public enum MechAbilityKind { None, DamageAmp, Heal, Jump, SpeedBoost, Dome, Spin }
 
     /// <summary>One part type's stats. Unity: a PartData asset.</summary>
     public sealed class MechPartDef
@@ -114,9 +113,9 @@ namespace Crucible.Scripts
         static readonly MechPartDef[] parts =
         {
             new MechPartDef { Id = "sword", Name = "CRYSTAL SWORD", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
-                              Damage = 100f, FireRate = .7f, RangeGolems = 1f, Speed = -2f },
+                              Damage = 100f, FireRate = .7f, RangeGolems = 1.25f, Speed = -2f },
             new MechPartDef { Id = "mace", Name = "CRYSTAL MACE", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
-                              Damage = 70f, FireRate = 1f, RangeGolems = 1f, Speed = -1f },
+                              Damage = 70f, FireRate = 1f, RangeGolems = 1.25f, Speed = -1f },
             new MechPartDef { Id = "throwing_axe", Name = "THROWING AXE", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
                               Damage = 50f, FireRate = .5f, RangeGolems = 8f, Speed = -2.5f,   // no ammo: it comes back (MechAxeBoomerang.cs)
                               ProjectileSpeed = 100f, ProjectileSize = .18f },

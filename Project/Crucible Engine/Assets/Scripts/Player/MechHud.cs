@@ -137,7 +137,6 @@ namespace Crucible.Scripts
             switch (partId)
             {
                 case "golem_head":
-                case "dome_head":
                 case "shield_head":   return abilityIconHead;    // placeholder icon until the set has art
                 case "golem_torso": return abilityIconTorso;
                 case "spinner_torso": return abilityIconTorso;

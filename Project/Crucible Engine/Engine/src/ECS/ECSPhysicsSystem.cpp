@@ -1587,7 +1587,9 @@ namespace Crucible {
         CharacterController* controller = ecs.GetComponent<CharacterController>(record.entity);
         if (controller == nullptr || !record.character.IsValid()) return;
 
-        const float gravity  = settings.m_gravity.y;      // -9.81
+        // The controller's own weight: gravity times its gravityScale (1 = the world's). The jump below
+        // uses the same number, so a heavier mech still reaches the height it asked for, only sooner.
+        const float gravity  = settings.m_gravity.y * std::max(controller->m_gravityScale, 0.0f);      // -9.81 x scale
         const bool  grounded = physics.IsGrounded(record.character);
 
         // THE GROUND ------------------------------------------------------------- //

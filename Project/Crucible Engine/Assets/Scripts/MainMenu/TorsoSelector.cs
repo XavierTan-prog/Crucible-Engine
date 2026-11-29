@@ -48,6 +48,8 @@ namespace Crucible.Scripts
         public Entity golemTorso;            // the golem's "TORSO_Specialist" (needs a MaterialParams for tints)
         public Entity viewFrom;              // camPosition3: the ring extends away from this spot
         public Entity head;                  // lifted while the torsos are out (empty: the "Head" next to golemTorso)
+        public Entity golemLegs;             // the golem's legs mesh, hidden while whole sets are out (empty: "LEGS_Biped" under the golem)
+        public Entity golemHeadMesh;         // the golem's head mesh, likewise (empty: the first mesh under head)
         public float headLift = 1.5f;        // metres up, so the torsos don't clip through it
         public float headSeconds = 0.4f;
         public Prefab torso1;                // the slots in order: each a torso with a TorsoSlot
@@ -78,6 +80,8 @@ namespace Crucible.Scripts
         public static string ChosenLegsPartId = "";
         public static Color ChosenTint = Color.White;
         public static Prefab ChosenGameTorso;     // the slot's own rig (TorsoSlot.gameTorso), or null
+        public static Prefab ChosenGameSet;       // the slot's whole rig, legs included (TorsoSlot.gameSet), or null
+        public static Prefab ChosenGameHead;      // the slot's head part (TorsoSlot.gameHead), or null
 
         /// <summary>True from Open until Close: the ring is out and takes the arrows and drags.</summary>
         public bool IsOpen { get; private set; }
@@ -100,6 +104,14 @@ namespace Crucible.Scripts
         private Vector3 front;               // where the golem's torso stands: the ring's front slot
         private Quaternion frontRotation;
         private Vector3 away;                // flat direction from viewFrom through the torso
+        // Whole sets (a slot with "Set Legs" / "Set Head" children): the golem's own legs and head hide
+        // while the ring is out, and a set that is not the golem's own stays standing in its place.
+        private bool wholeSets;
+        private bool headLifted;
+        private bool wearingCopy;            // the equipped slot's copy stands in for the golem
+        private Model golemTorsoModel;       // the golem's own torso model, before any swap
+        private Vector3 legsHome;            // the golem's feet (its legs mesh), at each Open
+        private Quaternion legsRotation = Quaternion.Identity;
 
         public override void OnCreate()
         {
@@ -111,6 +123,7 @@ namespace Crucible.Scripts
                 head = parent != null ? parent.FindChild("Head") : null;
                 if (head == null) Log.Warning("TorsoSelector: no head found to lift (set the head field).");
             }
+            FindGolemParts();
             CapturePose();
 
             foreach (Prefab prefab in new[] { torso1, torso2, torso3, torso4, torso5, torso6 })
@@ -118,6 +131,7 @@ namespace Crucible.Scripts
                 if (prefab == null) continue;
                 Entity copy = prefab.Instantiate(front, frontRotation);
                 if (copy == null) { Log.Warning("TorsoSelector: a torso prefab could not be spawned."); continue; }
+                if (copy.FindChild("Set Legs") != null || copy.FindChild("Set Head") != null) wholeSets = true;
                 copy.SetActive(false);   // hidden until Open
                 slots.Add(copy);
             }
@@ -169,14 +183,16 @@ namespace Crucible.Scripts
             selected = equipped;
             turn = 0f; spin = 0f; dragging = false;
             foreach (Entity slot in slots) slot.SetActive(true);
-            golemTorso.SetEnabled<MeshRenderer>(false);   // the front copy stands in its place
+            ShowGolem(false);                             // the front copy stands in its place
             SetHeadLightActive(false);                    // no head light while the ring is out
             drop = dropHeight;
             Layout();
             // Ease In: they speed up as they fall, so they land hard instead of floating down.
             dropping = MenuTween.Value(dropHeight, 0f, dropSeconds, h => { drop = h; Layout(); }, Ease.In);
             // The head rises out of the way meanwhile (Ease Out: quick off, gentle stop).
-            if (head != null)
+            // Whole sets bring their own head: the golem's is hidden instead of lifted.
+            headLifted = head != null && !wholeSets;
+            if (headLifted)
             {
                 headHome = head.Transform.WorldPosition;
                 headRise = MenuTween.Move(head.Transform, headHome + new Vector3(0f, headLift, 0f), headSeconds, Ease.Out);
@@ -197,14 +213,14 @@ namespace Crucible.Scripts
             LandTurn();   // a turn in progress lands first, so the lift starts from a clean layout
             float fromSpin = spin;
             // From wherever the head got to (Back pressed before it finished rising, say).
-            float fromHead = head != null ? head.Transform.WorldPosition.Y - headHome.Y : 0f;
+            float fromHead = headLifted ? head.Transform.WorldPosition.Y - headHome.Y : 0f;
             return MenuTween.Value(0f, 1f, liftSeconds, k =>
             {
                 drop = dropHeight * k;
                 spin = fromSpin * (1f - k);   // the front torso turns back to forward meanwhile
                 Layout();
                 // The head drops back onto the torso as the others rise (Ease In: it lands, not floats).
-                if (head != null) head.Transform.WorldPosition = headHome + new Vector3(0f, fromHead * (1f - k), 0f);
+                if (headLifted) head.Transform.WorldPosition = headHome + new Vector3(0f, fromHead * (1f - k), 0f);
                 if (k >= 1f) PutBack();   // exactly 1 at the end (Finish writes the end value)
             }, Ease.In);
         }
@@ -221,6 +237,8 @@ namespace Crucible.Scripts
             ChosenPartId = info != null && !string.IsNullOrEmpty(info.partId) ? info.partId : "golem_torso";
             ChosenTint = TintOf(slot);
             ChosenGameTorso = info != null ? info.gameTorso : null;
+            ChosenGameSet = info != null ? info.gameSet : null;
+            ChosenGameHead = info != null ? info.gameHead : null;
             ChosenHeadPartId = info != null && info.headPartId != null ? info.headPartId : "";
             ChosenLegsPartId = info != null && info.legsPartId != null ? info.legsPartId : "";
             Log.Info("TorsoSelector: confirmed slot " + (equipped + 1) + " (" + ChosenPartId
@@ -249,8 +267,49 @@ namespace Crucible.Scripts
                 // Each copy turns with the ring (so the front one faces like the golem's torso);
                 // the front one also carries the drag spin.
                 float own = i == selected ? spin : 0f;
-                t.WorldRotation = Quaternion.Euler(0f, angle + own, 0f) * frontRotation;
+                Quaternion ringTurn = Quaternion.Euler(0f, angle + own, 0f);
+                // A whole set stands on its own legs: the torso legsDrop above the golem's feet, the
+                // legs straight under it and upright whatever way the torso leans.
+                TorsoSlot info = slots[i].GetComponent<TorsoSlot>();
+                Entity legs = slots[i].FindChild("Set Legs");
+                if (legs != null && info != null && info.legsDrop > 0f)
+                {
+                    Vector3 p = t.WorldPosition;
+                    t.WorldPosition = new Vector3(p.X, p.Y - front.Y + legsHome.Y + info.legsDrop, p.Z);
+                }
+                t.WorldRotation = ringTurn * frontRotation;
+                if (legs != null)
+                {
+                    Vector3 p = t.WorldPosition;
+                    legs.Transform.WorldPosition = new Vector3(p.X, p.Y - (info != null ? info.legsDrop : 0f), p.Z);
+                    legs.Transform.WorldRotation = ringTurn * legsRotation;
+                }
             }
+        }
+
+        // The golem's own legs and head meshes (whole sets hide them with the torso).
+        private void FindGolemParts()
+        {
+            MeshRenderer own = golemTorso.GetComponent<MeshRenderer>();
+            golemTorsoModel = own != null ? own.Model : null;
+            Entity torsoGroup = golemTorso.Transform.Parent;
+            Entity golem = torsoGroup != null ? torsoGroup.Transform.Parent : null;
+            if (golemLegs == null && golem != null) golemLegs = golem.FindChild("LEGS_Biped");
+            if (golemHeadMesh == null && head != null)
+            {
+                if (head.HasComponent<MeshRenderer>() && head.MeshRenderer.Model != null) golemHeadMesh = head;
+                else golemHeadMesh = head.FindChild("HEAD_Specialist");
+            }
+        }
+
+        // The golem's own meshes: all hidden while the ring is out (with whole sets) or while a set's
+        // copy stands in for it; otherwise only the torso is swapped for its copy.
+        private void ShowGolem(bool show)
+        {
+            golemTorso.SetEnabled<MeshRenderer>(show);
+            if (!wholeSets) return;
+            if (golemLegs != null) golemLegs.SetEnabled<MeshRenderer>(show);
+            if (golemHeadMesh != null) golemHeadMesh.SetEnabled<MeshRenderer>(show);
         }
 
         // One slot along: the next (Right) or previous (Left) torso swings into the front.
@@ -283,6 +342,12 @@ namespace Crucible.Scripts
         {
             front = golemTorso.Transform.WorldPosition;
             frontRotation = golemTorso.Transform.WorldRotation;
+            if (golemLegs != null)
+            {
+                legsHome = golemLegs.Transform.WorldPosition;
+                legsRotation = golemLegs.Transform.WorldRotation;
+            }
+            else { legsHome = front; legsRotation = Quaternion.Identity; }
             away = new Vector3(0f, 0f, -1f);   // no viewFrom: behind a golem facing +Z
             if (viewFrom == null) return;
             Vector3 d = front - viewFrom.Transform.WorldPosition;
@@ -336,13 +401,17 @@ namespace Crucible.Scripts
         // The lift has ended: copies away, and the golem wears the equipped slot's model and tint.
         private void PutBack()
         {
-            foreach (Entity slot in slots) slot.SetActive(false);
-            golemTorso.SetEnabled<MeshRenderer>(true);
-            SetHeadLightActive(true);   // the ring is away and the head is back down: light on again
-            if (slots.Count == 0) return;
+            if (slots.Count == 0) { ShowGolem(true); SetHeadLightActive(true); return; }
             Entity worn = slots[equipped];
             MeshRenderer target = golemTorso.GetComponent<MeshRenderer>();
             MeshRenderer source = worn.GetComponent<MeshRenderer>();
+            // A whole set that is not the golem's own (the Spinner on its ball legs) cannot be shown by
+            // swapping the torso model: its copy stays standing where the golem is, golem hidden.
+            wearingCopy = wholeSets && source != null && golemTorsoModel != null && source.Model != golemTorsoModel;
+            foreach (Entity slot in slots) slot.SetActive(wearingCopy && slot == worn);
+            ShowGolem(!wearingCopy);
+            SetHeadLightActive(!wearingCopy);   // the ring is away and the head is back down: light on again
+            if (wearingCopy) return;
             // Only swap the model when it differs: setting it also clears the slot's material
             // overrides (the golem's texture), so the same model is left alone.
             if (target != null && source != null && source.Model != null && target.Model != source.Model)

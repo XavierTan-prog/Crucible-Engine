@@ -390,6 +390,7 @@ namespace Crucible.Scripts
 
             if (Health.IsDead)
             {
+                UpdateDeathRagdoll(now);   // MechDeathRagdoll.cs
                 CloseSwap();
                 EndAbilityEffects(now);   // running effects stop: the dome, the boost
                 lockSoundTarget = null;   // dead: the lock is forgotten silently (no lock-off sound)
@@ -477,6 +478,7 @@ namespace Crucible.Scripts
                 MechPart part = authored != null ? FirstPartUnder(authored) : null;
                 // A rig without this socket (the Spinner has one shoulder): the part that started there is put away.
                 if (part != null && mounts[s] == null) { part.Entity.SetActive(false); part = null; }
+                part = SetHeadPart(socket, part, mounts[s]);   // a set's own head model (MechBodyAnimation.cs)
                 // A menu set's head replaces the head mounted in the scene: same model (a placeholder
                 // until the set has its own), the set's part.
                 string setPart = MenuSetPart(socket);
@@ -1677,7 +1679,6 @@ namespace Crucible.Scripts
                 if (ability.Kind == MechAbilityKind.Heal) PlaySound2D(healSound, healVolume);
                 if (ability.Kind == MechAbilityKind.DamageAmp) PlaySound2D(damageAmpSound, damageAmpVolume);
                 if (ability.Kind == MechAbilityKind.Spin) PlaySound2D(damageAmpSound, damageAmpVolume);   // no sound of its own yet
-                if (ability.Kind == MechAbilityKind.Shield) PlaySound2D(damageAmpSound, damageAmpVolume); // no sound of its own yet
                 StartSetAbility(ability);   // SpeedBoost, Dome (MechSetAbilities.cs)
                 if (AbilityActivated != null) AbilityActivated(ability);
                 return;
