@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          20 November 2026
-* \version       0.9
+* \version       1.0
 * \brief
 *                Ragdolls built at death from an animated model's bones.
 *                Port of Gam3333's CombatRagdoll (Unity).
@@ -64,6 +64,9 @@
 *                a mirrored bone is warned about; the list clears on Stop
 *    -v0.9       removed GetRagdoll and Part::anchorInParent: only the
 *                deleted ragdoll test used them
+*    -v1.0       the launch goes on the core alone (scaled to keep the
+*                momentum), limbs start still: they flop in the air instead
+*                of flying as a statue until the first contact
 *
 **************************************************************************/
 #pragma once
@@ -164,7 +167,9 @@ namespace Crucible {
         void Update(World& world, SystemContext& ctx) override;
 
         /*! \brief  Ragdolls this entity's model (it needs a MeshRenderer and an AnimatedModel)
-                    at the next PreRender, every piece starting at velocity (m/s, world space).
+                    at the next PreRender, thrown at velocity (m/s, world space): the core takes
+                    the whole launch and the joints drag the limbs after it, so the ragdoll as a
+                    whole leaves at velocity with its limbs trailing.
                     owner is destroyed together with the ragdoll when it is removed (after
                     resting kRestSeconds, after kMaxLifetime, or replaced at the cap); kNullEntity
                     means the model itself.

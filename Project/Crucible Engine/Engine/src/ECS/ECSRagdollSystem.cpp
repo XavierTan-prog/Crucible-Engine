@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          20 November 2026
-* \version       0.9
+* \version       1.0
 * \brief         See ECSRagdollSystem.h.
 *
 **************************************************************************/
@@ -318,13 +318,31 @@ namespace Crucible {
             rigidbody.mass        = i == 0 ? kCoreMass : kPartMass;
             rigidbody.drag        = kDrag;
             rigidbody.angularDrag = kAngularDrag;
-            rigidbody.velocity    = request.velocity;   // the body is created moving (ECSPhysicsSystem reads it)
+            // Starts still: the launch goes on the core alone, below, once every body exists.
             world.AddComponent(body, rigidbody);
 
             partOfBone[piece.bone] = ragdoll.parts.size();
             ragdoll.parts.push_back(RagdollInstance::Part{body, kNullEntity, piece.bone, scale, rotation});
         }
         if (ragdoll.parts.empty()) return;
+
+        // --- the launch: the hit lands on the core ------------------------- //
+        // NOT the same velocity on every piece (Unity's CombatRagdoll did that): gravity and drag
+        // then change every piece's speed by exactly the same amount, nothing ever moves relative
+        // to anything else, and the ragdoll flies as a statue in its death pose until something
+        // stops one piece (measured in the game: 0.0 degrees of limb swing over a 1 s throw).
+        // So, like a real hit (Unreal's AddImpulseAtLocation on the struck bone), only the core
+        // moves; the joints then drag the limbs after it, so they trail and flop from the first
+        // physics step, and the hanging legs pitch the body into a tumble. The core's speed is
+        // scaled by total mass / core mass (24 / 8 = 3x for the golem) so the ragdoll's momentum,
+        // and so how far it flies as a whole, is still what the caller asked for: the joints
+        // share it out in that first step.
+        float totalMass = 0.0f;
+        for (const RagdollInstance::Part& part : ragdoll.parts)
+            if (const RigidBody* body = world.Read<RigidBody>(part.body)) totalMass += body->mass;
+        RigidBody* core = world.GetComponent<RigidBody>(ragdoll.parts[0].body);
+        if (core && core->mass > 0.0f)
+            core->velocity = request.velocity * (totalMass / core->mass);   // the body is created moving (ECSPhysicsSystem reads it)
 
         // --- the joints: each part holds on to the nearest ancestor that is a part, else the core
         for (std::size_t i = 1; i < ragdoll.parts.size(); ++i) {
