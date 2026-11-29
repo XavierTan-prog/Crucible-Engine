@@ -1825,6 +1825,88 @@
             }
         },
         {
+            "id": "13AEA62B8463130A",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "AudioSource": {
+                    "clip": 4346924604826304513,
+                    "loadType": "Streaming",
+                    "output": "Music",
+                    "playOnAwake": false,
+                    "loop": true,
+                    "volume": 0.6000000238418579,
+                    "pitch": 1.0,
+                    "spatialBlend": 0.0,
+                    "minDistance": 1.0,
+                    "maxDistance": 500.0,
+                    "rolloffMode": "Logarithmic"
+                },
+                "EntityName": {
+                    "name": "Game BGM"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "MainMenuBGM",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.MainMenuBGM",
+                                    "name": "music",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 4346924604826304513,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MainMenuBGM",
+                                    "name": "volume",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "16C738E5CC660325",
             "parent": "5EC738E5CC65C2B7",
             "siblingIndex": 0,
@@ -7177,6 +7259,20 @@
                                     "entityId": 0,
                                     "assetId": 14781331929458031831,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.SubLevelGenerator",
+                                    "name": "maxWalkableSlope",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 50.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
                                 }
                             ]
                         },
@@ -8934,7 +9030,7 @@
                                     "name": "resourceTotal",
                                     "type": "Int",
                                     "boolean": false,
-                                    "integer": 100,
+                                    "integer": 70,
                                     "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
@@ -8949,7 +9045,7 @@
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 0.20000000298023224,
+                                    "single": 0.30000001192092896,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -8963,7 +9059,7 @@
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 20.0,
+                                    "single": 15.0,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -12342,6 +12438,48 @@
             }
         },
         {
+            "id": "742A36474A4893BE",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "AudioSource": {
+                    "clip": 16631196276276626479,
+                    "loadType": "Streaming",
+                    "output": "SFX",
+                    "playOnAwake": true,
+                    "loop": true,
+                    "volume": 0.4000000059604645,
+                    "pitch": 1.0,
+                    "spatialBlend": 0.0,
+                    "minDistance": 1.0,
+                    "maxDistance": 500.0,
+                    "rolloffMode": "Logarithmic"
+                },
+                "EntityName": {
+                    "name": "Ambience"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "76C738E5CC65C2E7",
             "parent": "2EC738E5CC660391",
             "siblingIndex": 0,
@@ -13527,7 +13665,7 @@
                     "prefabAsset": 11441175937985266355,
                     "fileId": 14323479699502383363,
                     "isRoot": true,
-                    "prefabHash": 5901364058489689690,
+                    "prefabHash": 762865496117800020,
                     "overrides": []
                 },
                 "EntityTag": {
@@ -21755,7 +21893,7 @@
                     "prefabAsset": 9888449180139706663,
                     "fileId": 12268337129916383591,
                     "isRoot": true,
-                    "prefabHash": 2134701040213846797,
+                    "prefabHash": 11525710848485259874,
                     "overrides": []
                 },
                 "EntityTag": {
@@ -27639,130 +27777,6 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
-            "id": "13AEA62B8463130A",
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "AudioSource": {
-                    "clip": 4346924604826304513,
-                    "loadType": "Streaming",
-                    "output": "Music",
-                    "playOnAwake": false,
-                    "loop": true,
-                    "volume": 0.6000000238418579,
-                    "pitch": 1.0,
-                    "spatialBlend": 0.0,
-                    "minDistance": 1.0,
-                    "maxDistance": 500.0,
-                    "rolloffMode": "Logarithmic"
-                },
-                "EntityName": {
-                    "name": "Game BGM"
-                },
-                "ScriptComponent": {
-                    "scripts": [
-                        {
-                            "enabled": true,
-                            "assembly": "Managed/Crucible.Scripts.dll",
-                            "namespace": "Crucible.Scripts",
-                            "class": "MainMenuBGM",
-                            "fields": [
-                                {
-                                    "declaringType": "Crucible.Scripts.MainMenuBGM",
-                                    "name": "music",
-                                    "type": "AudioClip",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 4346924604826304513,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MainMenuBGM",
-                                    "name": "volume",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                }
-                            ]
-                        }
-                    ]
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
-            "id": "742A36474A4893BE",
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "AudioSource": {
-                    "clip": 16631196276276626479,
-                    "loadType": "Streaming",
-                    "output": "SFX",
-                    "playOnAwake": true,
-                    "loop": true,
-                    "volume": 0.4,
-                    "pitch": 1.0,
-                    "spatialBlend": 0.0,
-                    "minDistance": 1.0,
-                    "maxDistance": 500.0,
-                    "rolloffMode": "Logarithmic"
-                },
-                "EntityName": {
-                    "name": "Ambience"
                 },
                 "EntityTag": {
                     "tag": "Untagged"

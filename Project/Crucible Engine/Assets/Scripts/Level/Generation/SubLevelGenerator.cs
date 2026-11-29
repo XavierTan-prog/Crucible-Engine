@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          10 November 2026
-* \version       2.9
+* \version       2.11
 * \brief         Generates a sub-level from a seed: the terrain and, for a
 *                mission level, its chunks. Roads and decor are later port
 *                steps.
@@ -95,6 +95,11 @@
 *                the seed; the chunk prefab fields moved to the layout
 *                scripts (MissionLayout.PrefabFor), so the generator holds
 *                no per-mission fields
+*    -v2.10      Liberation: an optional rock wall round the map (the
+*                layout's arenaWallWidth; ArenaWall) after the terrain and
+*                caves, before the chunks
+*    -v2.11      Map: the built terrain map (read-only use: Liberation's
+*                spawn spots)
 **************************************************************************/
 using System;
 using System.Collections.Generic;
@@ -108,7 +113,7 @@ namespace Crucible.@Scripts
         public bool randomSeedOnPlay = false;   // pick a new seed each time Play starts
 
         // --- mission (its layout script on this entity; empty = terrain only) -- //
-        public string mission = "";             // "Capture", "Escort"; its layout script sets the map, the chunks and their prefabs
+        public string mission = "";             // "Capture", "Escort", "Liberation"; its layout script sets the map, the chunks and their prefabs
         public Prefab broadleafTree;            // scattered trees, one prefab per theme (StaticObstacle trunk collider);
         public Prefab pineTree;                 // themes are TEMPORARY quadrants (DecorScatter) until level themes are set
         public Prefab deadTree;
@@ -173,6 +178,8 @@ namespace Crucible.@Scripts
         public int Generation { get; private set; }
         /// <summary>Play: the chunks are spawned and set up (Setup and outposts done).</summary>
         public bool ChunksReady { get { return chunksSpawned && pending.Count == 0; } }
+        /// <summary>The terrain map as built (heights, walkable cells), in the Terrain's space; null before the first Generate. Read it, don't change it.</summary>
+        public TerrainMap Map { get { return map; } }
         private const int kScriptWaitFrames = 30;                                  // frames to wait for a chunk's scripts
 
         // A chunk just spawned: its prefab's scripts are attached a frame later, so Setup and the outpost wait.
@@ -244,11 +251,17 @@ namespace Crucible.@Scripts
             layout = null;
             preset = string.IsNullOrEmpty(mission) ? null : LoadPreset();
             if (!string.IsNullOrEmpty(mission) && preset == null)
-                Log.Warning("SubLevelGenerator: no layout for mission '" + mission + "' (so far: Capture, Escort) - terrain only");
+                Log.Warning("SubLevelGenerator: no layout for mission '" + mission + "' (so far: Capture, Escort, Liberation) - terrain only");
 
             TerrainSettings terrainSettings = ToTerrainSettings();
             map = TerrainGenerator.Generate(seed, terrainSettings);
             if (caves) AddCaves(terrainSettings);
+            if (preset != null && preset.ArenaWallWidth > 0f)
+            {
+                int walls = ArenaWall.Raise(map, preset.ArenaWallWidth, preset.ArenaWallHeight);
+                Log.Info("SubLevelGenerator: arena wall " + preset.ArenaWallWidth.ToString("F0") + " m wide, " + preset.ArenaWallHeight.ToString("F0") +
+                         " m high round the map (" + walls + " wall cells)");
+            }
             placements.Clear();
             route = null;
             if (preset != null) PlaceChunks();

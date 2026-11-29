@@ -12,8 +12,8 @@
 *    PLACEHOLDER DATA: Unity's six prototype side quests (titles, types and
 *    rewards from Gam3333's PrototypeQuest_2..7), each with a one-line
 *    stand-in briefing. KOTH quests load the Capture mission and Escort
-*    quests the Escort mission (SceneFor); Elimination loads TutorialMap
-*    for now.
+*    quests the Escort mission and Elimination quests the Liberation
+*    mission (SceneFor).
 *
 *    How the menu uses it:
 *        QuestBoard.Offers(6)    a fresh board: one QuestInfo per slab;
@@ -51,7 +51,7 @@ namespace Crucible.Scripts
         public string ScenePath;    // inside Assets, for Scene.Load
         public int Seed;            // for level generation: same seed, same level
 
-        /// <summary>"CAPTURE" (QuestType.Koth), "ELIMINATION" or "ESCORT": the label the slab and tablet show.</summary>
+        /// <summary>"CAPTURE" (QuestType.Koth), "LIBERATION" (QuestType.Elimination) or "ESCORT": the label the slab and tablet show.</summary>
         public string TypeName { get { return QuestSlab.Types[(int)Type]; } }
 
         public QuestInfo Copy() { return (QuestInfo)MemberwiseClone(); }
@@ -68,11 +68,15 @@ namespace Crucible.Scripts
         /// <summary>Escort quests: the generated Escort mission (Jean David, M3).</summary>
         public const string EscortScene = "Scenes/Game/Missions/Escort.scene";
 
+        /// <summary>Elimination quests: the generated Liberation mission (Jean David, M3).</summary>
+        public const string LiberationScene = "Scenes/Game/Missions/Liberation.scene";
+
         /// <summary>The scene a quest of this type loads.</summary>
         public static string SceneFor(QuestType type)
         {
             if (type == QuestType.Koth) return CaptureScene;
             if (type == QuestType.Escort) return EscortScene;
+            if (type == QuestType.Elimination) return LiberationScene;
             return PlaceholderScene;
         }
 
