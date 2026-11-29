@@ -48,6 +48,8 @@ namespace Crucible.Scripts
         Entity owner;
         CombatHealth enemyTarget;
         Action<Entity, Vector3> onContact;
+        MechPart hitSoundPart;    // the player's part that fired this (its hit sound), or null
+        int hitSoundAttack;       // and which of its attacks, so a shotgun / piercing bolt plays it once
         Vector3 direction, arcVelocity;
         float speed, radius, remaining, arcTime, damageScale;
         bool groundShot;
@@ -68,6 +70,8 @@ namespace Crucible.Scripts
             public Action<Entity, Vector3> OnContact;
             public Vector3? ArcTarget;
             public Vector3? GroundTarget;
+            public MechPart HitSoundPart;
+            public int HitSoundAttack;
         }
 
         static readonly Dictionary<ulong, PendingLaunch> pending = new Dictionary<ulong, PendingLaunch>();
@@ -81,14 +85,15 @@ namespace Crucible.Scripts
         public static void Fire(Entity shot, MechPartDef definition, Entity shooter, Vector3 shotDirection, float damageScale,
                                 float speedMultiplier = 1f, CombatHealth enemyTarget = null,
                                 Action<Entity, Vector3> onContact = null, Vector3? arcTarget = null,
-                                Vector3? groundTarget = null)
+                                Vector3? groundTarget = null, MechPart hitSoundPart = null, int hitSoundAttack = 0)
         {
             if (shot == null) return;
             var launch = new PendingLaunch
             {
                 Definition = definition, Owner = shooter, Direction = shotDirection, DamageScale = damageScale,
                 SpeedMultiplier = speedMultiplier, EnemyTarget = enemyTarget, OnContact = onContact, ArcTarget = arcTarget,
-                GroundTarget = enemyTarget != null ? groundTarget : null
+                GroundTarget = enemyTarget != null ? groundTarget : null,
+                HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack
             };
             MechProjectile ready = shot.GetComponent<MechProjectile>();
             if (ready != null) ready.Launch(launch);
@@ -119,6 +124,8 @@ namespace Crucible.Scripts
             owner = launch.Owner;
             enemyTarget = launch.EnemyTarget;
             onContact = launch.OnContact;
+            hitSoundPart = launch.HitSoundPart;
+            hitSoundAttack = launch.HitSoundAttack;
             damageScale = Math.Max(0f, launch.DamageScale);
             direction = launch.Direction.Normalized;
             speed = Math.Max(0.01f, definition.ProjectileSpeed * launch.SpeedMultiplier);
@@ -332,7 +339,7 @@ namespace Crucible.Scripts
                 bool wasDead = IsDead(directTarget.Entity);
                 directTarget.OnDamage(damage, from);
                 if (!wasDead && IsDead(directTarget.Entity)) kills++;
-                shooter?.ConfirmHit(directTarget.Entity, MechHitKind.Projectile);
+                shooter?.ConfirmHit(directTarget.Entity, MechHitKind.Projectile, hitSoundPart, hitSoundAttack);
             }
 
             // Splash is additive for the direct target, as in CombatBlast.
@@ -346,7 +353,7 @@ namespace Crucible.Scripts
                     bool wasDead = IsDead(target.Entity);
                     target.OnDamage(definition.SplashDamage * damageScale, from);
                     if (!wasDead && IsDead(target.Entity)) kills++;
-                    shooter?.ConfirmHit(target.Entity, MechHitKind.Blast);
+                    shooter?.ConfirmHit(target.Entity, MechHitKind.Blast, hitSoundPart, hitSoundAttack);
                 }
                 shooter?.ConfirmExplosion(point, kills);
             }

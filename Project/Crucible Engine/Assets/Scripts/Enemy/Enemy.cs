@@ -64,6 +64,10 @@ namespace Crucible.Scripts
         public float dropChancePercent = 25f;
         public float dropSpawnHeight = 1f;
         public float dropPopVelocity = 3f;    // small upward pop so the drop reads as an event; 0 = just falls
+        public AudioClip dropSound;           // plays in 3D where the part spawns (empty = silent)
+        public float dropVolume = 1f;
+        public float dropSoundMinDistance = 15f;   // full volume this close to the listener (the camera, ~9 m behind the mech)
+        public float dropSoundMaxDistance = 60f;   // stops getting quieter past this
 
         // Unity's hit colour (2, 1.3, 0.6). Tint multiplies the base colour, so values above
         // 1 brighten it, like Unity's HDR colour did.
@@ -224,6 +228,17 @@ namespace Crucible.Scripts
             Entity drop = dropPrefab.Instantiate(position, rotation);
             if (drop != null && dropPopVelocity > 0f && drop.HasComponent<RigidBody>())
                 drop.RigidBody.Velocity = Vector3.Up * dropPopVelocity;   // Unity's ForceMode.VelocityChange
+            // 3D (PlayClipAtPoint's default) so the player hears where the part landed.
+            if (drop != null && dropSound != null && dropVolume > 0f)
+            {
+                Entity voice = Audio.PlayClipAtPoint(dropSound, position, Math.Min(1f, dropVolume), AudioBus.SFX);
+                if (voice != null)   // set before the audio system starts it (later this frame)
+                {
+                    float near = Math.Max(0.1f, dropSoundMinDistance);
+                    voice.AudioSource.MinDistance = near;
+                    voice.AudioSource.MaxDistance = Math.Max(near, dropSoundMaxDistance);
+                }
+            }
         }
 
         // The death ragdoll (Unity's CombatDeathRagdoll.OnDeath). A melee kill throws every

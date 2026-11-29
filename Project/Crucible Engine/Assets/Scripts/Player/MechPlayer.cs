@@ -81,6 +81,18 @@
 *          it (PartSwapWorldC, always facing the camera) instead of a WorldText
 *          prompt; F (not 1 / 2) opens the PartSwapHUD cards for the sockets the
 *          part fits, and clicking a card swaps (CompletePartSwap).
+*    v1.5  player sounds (Inspector AudioClip slots, 2D, SFX bus): dodge on Quick
+*          Boost, auto-run speed-up, landing after landingMinAirTime in the
+*          air, death, and a low-health loop at or below lowHealthLoopThreshold;
+*          jump (legs ability) and heal (head ability) when they start.
+*    v1.6  Damage Amp start, ability not ready (key pressed on cooldown) and
+*          ability ready (cooldown finished) sounds; weapon hit sounds
+*          (MechPart.hitSound, 3D at the enemy, once per attack); part swap
+*          sounds (swap cards open / cancelled here, MechPart equip / unequip);
+*          damaged sound, a random one of three variants.
+*    v1.7  target lock sounds: lock on when Hard Lock takes a target (entering
+*          Hard Lock, or it moves to another enemy), lock off when Hard Lock
+*          ends or loses its target with none to take. Soft Lock is silent.
 *
 **************************************************************************/
 using System;
@@ -164,6 +176,45 @@ namespace Crucible.Scripts
         public float boostStopDuration = 0.4f;          // LegsBiped_Dash frames 18-30 (Unity's boostStopClip)
         public float movingStopDuration = 0.18f;        // steering cuts the brake short after this
         public float movementVolume = 0.3f;             // the legs' looping walk sound (on the Legs AudioSource)
+
+        // --- Player sounds (drag clips in the Inspector; an empty slot plays nothing) ------- //
+        // All 2D (same volume wherever the camera is) on the SFX bus, so the SFX slider controls them.
+        public AudioClip dodgeSound;                    // Shift Quick Boost starts (ground or air)
+        public float dodgeVolume = 1f;
+        public AudioClip autoRunSound;                  // the speed-up after autoRunDelay s of walking (Dashing.wav)
+        public float autoRunVolume = 1f;
+        public AudioClip landingSound;                  // touching the ground after landingMinAirTime s in the air
+        public float landingVolume = 1f;
+        public float landingMinAirTime = 0.3f;          // shorter hops (steps, bumps) stay silent
+        public AudioClip deathSound;                    // health reaches 0
+        public float deathVolume = 1f;
+        public AudioClip lowHealthLoop;                 // loops while alive at or below lowHealthLoopThreshold
+        public float lowHealthVolume = 1f;
+        public float lowHealthLoopThreshold = 0.25f;    // fraction of max health (the HUD's red bar is also 0.25)
+        public AudioClip jumpSound;                     // the legs ability's jump (Space, Fast Legs) actually starts
+        public float jumpVolume = 1f;
+        public AudioClip healSound;                     // the head ability's Heal (Tab) actually starts; plays once
+        public float healVolume = 1f;
+        public AudioClip damageAmpSound;                // the torso ability's Damage Amp (Ctrl) actually starts
+        public float damageAmpVolume = 1f;
+        public AudioClip abilityNotReadySound;          // an ability key pressed while it is cooling down or still running
+        public float abilityNotReadyVolume = 1f;
+        public AudioClip abilityReadySound;             // an ability's cooldown just finished
+        public float abilityReadyVolume = 1f;
+        public AudioClip damagedSound1;                 // the mech takes damage: one of these at random (never the
+        public AudioClip damagedSound2;                 // same one twice in a row); empty slots are skipped. Not on
+        public AudioClip damagedSound3;                 // the killing hit (deathSound plays instead).
+        public float damagedVolume = 1f;
+        public float damagedSoundInterval = 0.2f;       // seconds: rapid hits (minigun, tesla) don't stack voices
+        public AudioClip swapOpenSound;                // F opens the part swap cards
+        public float swapOpenVolume = 1f;
+        public AudioClip swapCloseSound;                // the swap cards close without a swap (F again, walked away)
+        public float swapCloseVolume = 1f;
+        public AudioClip lockOnSound;                   // Hard Lock takes a target (entering it, or switching enemy)
+        public float lockOnVolume = 1f;
+        public AudioClip lockOffSound;                  // Hard Lock ends, or loses its target with no other to take
+        public float lockOffVolume = 1f;
+
         public bool debugKeys = true;
         public float debugDamage = 25f;
 
@@ -206,6 +257,9 @@ namespace Crucible.Scripts
         Entity legsEntity;
         Animator legsAnimator;
         AudioSource legsAudio;
+        Entity lowHealthVoice;    // the low-health loop's temporary sound entity, or null
+        float airTime;            // seconds since the mech last stood on the ground
+        bool hasLanded;           // grounded at least once: the spawn drop is not a landing
         bool legsWarned;
         float legStopAge;
         bool legWasBoosting;
@@ -295,11 +349,14 @@ namespace Crucible.Scripts
             Health.Damaged += amount => { if (hitStop) MechHitStop.Request(Entity, damageHitStop); };   // refused if it killed
             MechHitStop.Reset();   // Unity resets its statics on play start: last session's stops and clock are gone
             Health.Died += () => Log.Info("MechPlayer: destroyed. Press H to revive (showcase debug key).");
+            Health.Died += () => { StopLowHealthLoop(); PlaySound2D(deathSound, deathVolume); };
+            Health.Damaged += amount => PlayDamagedSound();
             State = MechMovementState.Airborne;
         }
 
         public override void OnDestroy()
         {
+            StopLowHealthLoop();
             if (gameplayCamera != null && baseFov > 0f) gameplayCamera.FieldOfView = baseFov;
             if (active == this) active = null;
         }
@@ -324,9 +381,12 @@ namespace Crucible.Scripts
             MechHitStop.Update();
             bool blocked = MechHitStop.BlocksNewActions(Entity);
 
+            UpdateLowHealthLoop();
+
             if (Health.IsDead)
             {
                 CloseSwap();
+                lockSoundTarget = null;   // dead: the lock is forgotten silently (no lock-off sound)
                 attacksArmed = false;
                 meleeWeapon = null;   // a swing still sliding in dies with the mech
                 ClearWeaponEffects();
@@ -385,6 +445,7 @@ namespace Crucible.Scripts
             }
             ApplyAimSettings();
             Targeting.Update(gameplayCamera, deltaTime);
+            UpdateLockSound();
             UpdateLockCamera(deltaTime);
             UpdateWeaponIdle(deltaTime, now);
             PlaceCamera(deltaTime);
@@ -520,6 +581,13 @@ namespace Crucible.Scripts
             Entity mount = mounts[s];
             shieldUntil[s] = 0f;
             RemoveNearbyPart(part);
+
+            if (loadoutBuilt)   // a swap, not the starting loadout: the parts' swap sounds
+            {
+                if (old != null) old.PlayUnequipSound();
+                else if (mount == null && oldDef != null) part.PlayUnequipSound();   // legs: the pickup becomes the old part
+                part.PlayEquipSound();
+            }
 
             if (mount != null)
             {
@@ -734,6 +802,7 @@ namespace Crucible.Scripts
 
             swapPart = part;
             swapOpen = true;
+            PlaySound2D(swapOpenSound, swapOpenVolume);
             Input.SetMouseLocked(false);   // the cards are clicked: free the cursor until the swap closes
             return true;
         }
@@ -754,9 +823,11 @@ namespace Crucible.Scripts
             if (hudLeft != null) hudLeft.SetActive(false);
         }
 
-        void CloseSwap()
+        // cancelled: closed without swapping (F, walked away, the part is gone, died) - the close sound.
+        void CloseSwap(bool cancelled = true)
         {
             if (!swapOpen) return;
+            if (cancelled) PlaySound2D(swapCloseSound, swapCloseVolume);
             swapOpen = false;
             swapPart = null;
             HideSwapCards();
@@ -772,7 +843,7 @@ namespace Crucible.Scripts
             if (!swapOpen || swapPart == null) return false;
             MechPart part = swapPart;
             bool swapped = Equip(part, socket);
-            CloseSwap();
+            CloseSwap(!swapped);   // a swap plays the parts' equip sounds instead
             return swapped;
         }
 
@@ -799,6 +870,7 @@ namespace Crucible.Scripts
             { uninterruptedMoveTime = 0f; IsAutoRunning = false; }
             else
             { uninterruptedMoveTime += deltaTime; IsAutoRunning = uninterruptedMoveTime >= autoRunDelay; }
+            if (!wasRunning && IsAutoRunning) PlaySound2D(autoRunSound, autoRunVolume);   // the speed-up kicks in
             if (wasRunning && !IsAutoRunning && !IsQuickBoosting)
                 planarVelocity = MechMath.ClampLength(planarVelocity, WalkSpeed);
             bool sprint = IsAutoRunning;
@@ -841,6 +913,17 @@ namespace Crucible.Scripts
 
             if (boostStarted && QuickBoostStarted != null) QuickBoostStarted();
             if (boostEnded && QuickBoostEnded != null) QuickBoostEnded();
+            if (boostStarted) PlaySound2D(dodgeSound, dodgeVolume);
+
+            // Landing: back on the ground after at least landingMinAirTime in the air. The drop
+            // onto the ground when the scene starts is skipped (hasLanded).
+            if (!IsGrounded) airTime += deltaTime;
+            else
+            {
+                if (!wasGrounded && hasLanded && airTime >= landingMinAirTime) PlaySound2D(landingSound, landingVolume);
+                hasLanded = true;
+                airTime = 0f;
+            }
 
             // Unity's QuickDashFeedback: a kick on every dash, and a small dip when one ends on the
             // ground. Not when the mech is landing this very frame: that is a landing, not a stop.
@@ -1131,9 +1214,12 @@ namespace Crucible.Scripts
             if (!weapon.TryAttack(now, mechanic == MechWeaponMechanic.Katyusha ? shotCount : 1)) return false;
 
             NotifyCombatAction();
+            MechPart mounted = mountedParts[(int)weapon.Socket];
+            hitSoundPart = mounted;   // this attack's hits play its hit sound (ConfirmHit), once
+            hitSoundAttack = mounted != null ? mounted.BeginAttack() : 0;
             if (weapon.Def.Attack == MechAttackType.Special) UseSpecialWeapon(weapon, specialTarget, now);
             else ResolveHit(weapon, shotCount);
-            MechPart mounted = mountedParts[(int)weapon.Socket];
+            hitSoundPart = null;
             if (mounted != null) mounted.PlayAttack();
             StartShake(mounted);
             ResetWeaponIdle();
@@ -1267,9 +1353,12 @@ namespace Crucible.Scripts
             }
             meleeApproachTime += deltaTime;
             if (meleeApproachTime < meleeApproachDuration) return;
+            MechWeapon swing = meleeWeapon;
             meleeWeapon = null;
             // From where the mech is now (it may have walked a little), along the swing's own direction.
+            UseHitSoundOf(swing);
             MeleeHit(meleeDamage, Transform.WorldPosition, meleeForward, meleeExtension);
+            hitSoundPart = null;
         }
 
         // Unity's FindApproach: how far the box must slide forward to reach the current target, or 0
@@ -1417,9 +1506,16 @@ namespace Crucible.Scripts
         /// One of the mech's attacks landed on victim (Unity's CombatFeedback.OnConfirmedHit): the mech
         /// stops for that kind's hit stop. MechProjectile calls it too, for shots and splashes.
         /// </summary>
-        public void ConfirmHit(Entity victim, MechHitKind kind)
+        public void ConfirmHit(Entity victim, MechHitKind kind, MechPart soundPart = null, int soundAttack = 0)
         {
             float now = Time.ElapsedTime;
+            // The weapon's hit sound, 3D at the victim. A projectile passes the part that fired it;
+            // everything else is resolved while hitSoundPart is set. MechPart plays it once per attack.
+            MechPart part = soundPart ?? hitSoundPart;
+            int attack = soundPart != null ? soundAttack : hitSoundAttack;
+            if (part != null && victim != null && victim.IsAlive)
+                part.PlayHitSound(victim.Transform.WorldPosition + Vector3.Up * 1f, attack);
+
             if (victim != null && now >= nextHitShake)
             {
                 CombatHealth health = CombatHealth.Find(victim);
@@ -1434,6 +1530,19 @@ namespace Crucible.Scripts
         }
 
         float nextHitShake;
+
+        // The attack being resolved right now, for its hit sound: set around TryUseWeapon's hits
+        // and around the delayed ones (assisted swing, punches, rock sweep). Null otherwise.
+        MechPart hitSoundPart;
+        int hitSoundAttack;
+
+        // A delayed hit belongs to weapon's last attack: that part's current attack number (the
+        // melee slot / sweep keeps the weapon from attacking again before the hit).
+        void UseHitSoundOf(MechWeapon weapon)
+        {
+            hitSoundPart = weapon != null ? mountedParts[(int)weapon.Socket] : null;
+            hitSoundAttack = hitSoundPart != null ? hitSoundPart.AttackCount : 0;
+        }
 
         /// <summary>
         /// One of the mech's splash shots burst at point, killing "kills" targets (Unity's
@@ -1523,11 +1632,20 @@ namespace Crucible.Scripts
             {
                 if (ability == null || ability.Socket != socket) continue;
                 if (ability.Kind == MechAbilityKind.Jump && !body.IsGrounded) return;
-                if (!ability.ConfirmActivation(now)) return;
+                if (!ability.ConfirmActivation(now))
+                {
+                    PlaySound2D(abilityNotReadySound, abilityNotReadyVolume);
+                    return;
+                }
                 // Jump is instant: the engine's own jump, Power golem lengths high. Heal and Damage
                 // Amp just run for their duration (UpdateAbilities, DamageMultiplier).
                 if (ability.Kind == MechAbilityKind.Jump)
+                {
                     body.Jump(ability.Power * MechPartDef.MetresPerGolem);
+                    PlaySound2D(jumpSound, jumpVolume);
+                }
+                if (ability.Kind == MechAbilityKind.Heal) PlaySound2D(healSound, healVolume);
+                if (ability.Kind == MechAbilityKind.DamageAmp) PlaySound2D(damageAmpSound, damageAmpVolume);
                 if (AbilityActivated != null) AbilityActivated(ability);
                 return;
             }
@@ -1535,12 +1653,23 @@ namespace Crucible.Scripts
 
         // Unity's ITickingAbilityEffect: Heal restores Power % of maximum health per second while
         // it runs. The other kinds need nothing per frame.
+        // Also the ready sound: an ability that was cooling down last frame and isn't now. Compared
+        // by object, so swapping to a different part (a fresh, ready ability) plays nothing.
         void UpdateAbilities(float deltaTime, float now)
         {
-            foreach (var ability in Abilities)
+            for (int i = 0; i < Abilities.Length; i++)
+            {
+                MechAbility ability = Abilities[i];
                 if (ability != null && ability.Kind == MechAbilityKind.Heal && ability.IsActive(now))
                     Health.Heal(Health.Maximum * ability.Power / 100f * deltaTime);
+                bool cooling = ability != null && ability.IsCoolingDown(now);
+                if (ability != null && ability == coolingAbilities[i] && !cooling)
+                    PlaySound2D(abilityReadySound, abilityReadyVolume);
+                coolingAbilities[i] = cooling ? ability : null;
+            }
         }
+
+        readonly MechAbility[] coolingAbilities = new MechAbility[MechLoadout.AbilitySockets.Length];   // per ability socket: cooling down last frame
 
         /// <summary>
         /// Weapon damage scale right now: x (1 + Power %) for each running Damage Amp, multiplied
@@ -1556,6 +1685,72 @@ namespace Crucible.Scripts
                         total *= 1f + ability.Power / 100f;
                 return total;
             }
+        }
+
+        // --- player sounds -------------------------------------------------------------- //
+
+        // Plays clip once at the mech, 2D (SpatialBlend 0) on the SFX bus, through a temporary
+        // Audio.PlayClipAtPoint entity (removed when the sound ends). Returns it, or null when the
+        // slot is empty or the volume is 0.
+        Entity PlaySound2D(AudioClip clip, float volume)
+        {
+            if (clip == null || volume <= 0f) return null;
+            Entity voice = Audio.PlayClipAtPoint(clip, Entity.Transform.WorldPosition, MechMath.Clamp01(volume), AudioBus.SFX);
+            if (voice != null) voice.AudioSource.SpatialBlend = 0f;   // set before the audio system starts it (later this frame)
+            return voice;
+        }
+
+        // Low health: loops while alive at or below lowHealthLoopThreshold; stops when healed above
+        // it, on death (also Health.Died) and when the mech is removed.
+        int lastDamagedSound = -1;
+        float nextDamagedSound;
+
+        // Health.Damaged: a random filled damagedSound slot, not the last one played (when there is
+        // another), at most once per damagedSoundInterval. Damaged runs before Died, so IsDead here
+        // means this hit killed: the death sound has it.
+        void PlayDamagedSound()
+        {
+            float now = Time.ElapsedTime;
+            if (Health.IsDead || now < nextDamagedSound) return;
+            AudioClip[] slots = { damagedSound1, damagedSound2, damagedSound3 };
+            var choices = new List<int>(3);
+            for (int i = 0; i < slots.Length; i++) if (slots[i] != null && i != lastDamagedSound) choices.Add(i);
+            if (choices.Count == 0 && lastDamagedSound >= 0 && slots[lastDamagedSound] != null) choices.Add(lastDamagedSound);
+            if (choices.Count == 0) return;
+            lastDamagedSound = choices[idleRandom.Next(choices.Count)];
+            nextDamagedSound = now + Math.Max(0f, damagedSoundInterval);
+            PlaySound2D(slots[lastDamagedSound], damagedVolume);
+        }
+
+        void UpdateLowHealthLoop()
+        {
+            bool low = !Health.IsDead && Health.Normalized <= lowHealthLoopThreshold;
+            bool playing = lowHealthVoice != null && lowHealthVoice.IsAlive;
+            if (low && !playing)
+            {
+                lowHealthVoice = PlaySound2D(lowHealthLoop, lowHealthVolume);
+                if (lowHealthVoice != null) lowHealthVoice.AudioSource.Loop = true;
+            }
+            else if (!low && playing) StopLowHealthLoop();
+        }
+
+        // Target lock: compared once a frame after Targeting.Update, so a target that dies and is
+        // replaced in the same frame plays one lock-on (the new enemy), not a lock-off as well.
+        MechCombatTargets.Target lockSoundTarget;
+
+        void UpdateLockSound()
+        {
+            MechCombatTargets.Target locked = Targeting.IsHardLockMode ? Targeting.CurrentTarget : null;
+            if (ReferenceEquals(locked, lockSoundTarget)) return;
+            if (locked != null) PlaySound2D(lockOnSound, lockOnVolume);
+            else PlaySound2D(lockOffSound, lockOffVolume);
+            lockSoundTarget = locked;
+        }
+
+        void StopLowHealthLoop()
+        {
+            if (lowHealthVoice != null && lowHealthVoice.IsAlive) lowHealthVoice.AudioSource.Stop();
+            lowHealthVoice = null;
         }
 
         void UpdateDebugKeys()

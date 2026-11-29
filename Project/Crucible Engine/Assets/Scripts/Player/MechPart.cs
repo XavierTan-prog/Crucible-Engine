@@ -38,6 +38,9 @@
 *          on the ground below it.
 *    v1.3  rollLootStats: a part that starts loose rolls its stats +-10%
 *          (MechPartStatRoll, Unity's PartStatRoll); mounted parts don't.
+*    v1.4  hitSound: played (3D, SFX bus) where one of the player's attacks with
+*          this weapon lands, once per attack. equipSound / unequipSound for
+*          part swaps (2D).
 *
 **************************************************************************/
 using System;
@@ -54,6 +57,18 @@ namespace Crucible.Scripts
         // Unity's MechWeaponAnimationSet: the attack sound and the "Model" child's Fire trigger.
         public AudioClip attackSound;
         public float attackVolume = 0.75f;
+        // When one of this weapon's attacks lands on an enemy (the player's weapon only): 3D at the
+        // first enemy hit, once per attack however many it hits (splash, shotgun, piercing bolt).
+        public AudioClip hitSound;
+        public float hitVolume = 1f;
+        public float hitSoundMinDistance = 15f;   // full volume this close to the listener (metres)
+        public float hitSoundMaxDistance = 60f;
+        // Part swap (2D, SFX bus): this part going onto the mech, and this part coming off it (it
+        // lands at the mech's feet). Legs swap without moving the pickup, so it plays both.
+        public AudioClip equipSound;
+        public float equipVolume = 1f;
+        public AudioClip unequipSound;
+        public float unequipVolume = 1f;
         // Unity's WeaponVisualSettings.firingShake / firingShakeDuration (camera shake per shot).
         public float firingShake = 0.02f;
         public float firingShakeDuration = 0.12f;
@@ -157,6 +172,39 @@ namespace Crucible.Scripts
             AudioSource.Clip = attackSound;
             AudioSource.Volume = attackVolume;
             AudioSource.Play();
+        }
+
+        /// <summary>Numbers this weapon's attacks (1, 2, ...) so a hit sound plays once per attack.</summary>
+        public int AttackCount { get; private set; }
+        int hitSoundAttack;
+
+        /// <summary>A new accepted attack; returns its number (MechPlayer.TryUseWeapon).</summary>
+        public int BeginAttack() { return ++AttackCount; }
+
+        /// <summary>One of attack number "attack"'s hits: plays hitSound at position, the first time only.</summary>
+        public void PlayHitSound(Vector3 position, int attack)
+        {
+            if (attack <= 0 || attack == hitSoundAttack) return;
+            hitSoundAttack = attack;
+            if (hitSound == null || hitVolume <= 0f) return;
+            Entity voice = Audio.PlayClipAtPoint(hitSound, position, MechMath.Clamp01(hitVolume), AudioBus.SFX);
+            if (voice == null) return;
+            float near = Math.Max(0.1f, hitSoundMinDistance);
+            voice.AudioSource.MinDistance = near;
+            voice.AudioSource.MaxDistance = Math.Max(near, hitSoundMaxDistance);
+        }
+
+        /// <summary>Swapped onto the mech (MechPlayer.Equip).</summary>
+        public void PlayEquipSound() { Play2D(equipSound, equipVolume); }
+
+        /// <summary>Swapped off the mech (MechPlayer.Equip).</summary>
+        public void PlayUnequipSound() { Play2D(unequipSound, unequipVolume); }
+
+        void Play2D(AudioClip clip, float volume)
+        {
+            if (clip == null || volume <= 0f) return;
+            Entity voice = Audio.PlayClipAtPoint(clip, Transform.WorldPosition, MechMath.Clamp01(volume), AudioBus.SFX);
+            if (voice != null) voice.AudioSource.SpatialBlend = 0f;
         }
 
         /// <summary>
