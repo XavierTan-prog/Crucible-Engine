@@ -12,7 +12,7 @@
 *
 *   1. Copies the plain files the game reads from Assets into the same place in Resources,
 *      each with its .meta (so it keeps its GUID): scenes, prefabs, .mat, audio, animator
-*      controllers and Config/*.json.
+*      controllers, enemy AI graphs (.stategraph, .behaviorgraph) and Config/*.json.
 *   2. Removes the copies whose original is gone from Assets, and image copies older Cooks
 *      made (never a compiled file).
 *   3. Checks every source that needs compiling has its compiled file: a .glb its .cmodel

@@ -184,8 +184,10 @@
                     "prefabAsset": 15549549511937359987,
                     "fileId": 14973088759633936487,
                     "isRoot": true,
-                    "prefabHash": 2600632465404186365,
-                    "overrides": []
+                    "prefabHash": 2186903295062322037,
+                    "overrides": [
+                        "UIRect/position"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -286,7 +288,9 @@
                     "fileId": 11514324245813395561,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "UIRect/size"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -399,7 +403,9 @@
                     "fileId": 2867412961262043243,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "UIRect/position"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -512,7 +518,10 @@
                     "fileId": 10361402741206548589,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "UIRect/position",
+                        "UIText/fontSize"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -625,7 +634,10 @@
                     "fileId": 4020334465868890223,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "UIRect/position",
+                        "UIText/fontSize"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -695,7 +707,10 @@
                     "fileId": 9784941988903125105,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "UIRect/position",
+                        "UIRect/size"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -741,8 +756,8 @@
                         "y": 0.5
                     },
                     "position": {
-                        "x": 124.61614990234376,
-                        "y": -95.34268188476564
+                        "x": 124.61614990234375,
+                        "y": -95.34268188476563
                     },
                     "size": {
                         "x": 110.0,
@@ -808,7 +823,9 @@
                     "fileId": 11138212104286011393,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "UIRect/position"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"

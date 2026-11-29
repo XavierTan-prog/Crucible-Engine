@@ -66,7 +66,8 @@ namespace Crucible.Scripts
                 Entity shot = projectile.Instantiate(start, Quaternion.LookRotation(heading, Vector3.Up));
                 if (shot == null) continue;
                 MechProjectile.Fire(shot, def, Entity, heading, shotgun ? damage / count : damage,
-                    onContact: hookContact, arcTarget: arcTarget);
+                    onContact: hookContact, arcTarget: arcTarget,
+                    hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack);   // this attack's hit sound
                 spawned = true;
             }
             return spawned;
@@ -186,7 +187,9 @@ namespace Crucible.Scripts
                     {
                         punchAge -= spacing;
                         punchesLeft--;
+                        UseHitSoundOf(punchWeapon);
                         ResolveAuthoredMelee(punchWeapon, Transform.WorldPosition, punchDirection, punchDamageScale);
+                        hitSoundPart = null;
                     }
                     if (punchesLeft == 0) punchWeapon = null;
                 }
@@ -196,7 +199,9 @@ namespace Crucible.Scripts
             {
                 RockSweep sweep = rockSweeps[i];
                 if (!IsStillEquipped(sweep.Weapon)) { rockSweeps.RemoveAt(i); continue; }
+                UseHitSoundOf(sweep.Weapon);
                 TickRockSweep(sweep, deltaTime);
+                hitSoundPart = null;
                 if (sweep.Age >= .8f) rockSweeps.RemoveAt(i);
             }
         }
