@@ -173,6 +173,11 @@ namespace Crucible.Scripts
 
         public override void OnCreate()
         {
+            // The menu is used with the mouse. A mission locks the cursor for mouse-look (MechPlayer,
+            // CursorLock) and nothing unlocks it when the mission sends everyone back here
+            // (MissionExit), so without this the cursor stayed hidden and Start could not be clicked.
+            Input.SetMouseLocked(false);
+
             // The options menu starts hidden, whatever the scene saved.
             if (optionsCanvas == null) optionsCanvas = Entity.Find("OptionsCanvas");
             if (optionsCanvas == null) Log.Warning("MainMenuFlow: optionsCanvas is not set (no \"OptionsCanvas\" found).");
