@@ -187,7 +187,7 @@
                                     "integer": 0,
                                     "single": 0.0,
                                     "real": 0.0,
-                                    "text": "ShoulderR:-1.549961,-0.325813,-0.509266,0.017451,0.101288,0.001045,0.994704;ShoulderL:1.465237,-0.326869,-0.517258,0.01674,-0.253446,-0.003697,0.967198",
+                                    "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
                                     "assetId": 0,
@@ -262,6 +262,20 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "fireVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10749503958878650447,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -278,15 +292,15 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 0.35226958990097046,
-                        "y": 0.36796632409095764,
-                        "z": 1.9779694080352783
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": -0.07733281701803207,
-                        "y": -0.017372390255331993,
-                        "z": -0.9968531727790833,
-                        "w": 0.0013478390173986554
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
                         "x": 1.0,
@@ -296,8 +310,8 @@
                 },
                 "MeshRenderer": {
                     "visible": true,
-                    "modelAsset": 11181561406948196535,
-                    "modelRoot": 23,
+                    "modelAsset": 17015682298793951255,
+                    "modelRoot": 21,
                     "materialOverrides": [],
                     "colour": {
                         "x": 0.5,
@@ -312,7 +326,7 @@
                     "name": "Model"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 9278189073237395443,
+                    "controllerAsset": 6547345458667748671,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,
@@ -330,9 +344,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": -0.00801118090748787,
-                        "y": 4.3538947105407715,
-                        "z": 0.1194581538438797
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
                         "x": 0.0,
@@ -352,8 +366,8 @@
                 "SocketAttachment": {
                     "enabled": true,
                     "socketName": "Muzzle",
-                    "modelAsset": 11181561406948196535,
-                    "node": 21
+                    "modelAsset": 17015682298793951255,
+                    "node": 12
                 },
                 "EntityTag": {
                     "tag": "Untagged"

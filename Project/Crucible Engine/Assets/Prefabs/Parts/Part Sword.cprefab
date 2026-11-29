@@ -208,15 +208,15 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 2.843831777572632,
-                        "y": 0.25856468081474304,
-                        "z": -0.8868635296821594
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": 0.5223868489265442,
-                        "y": -0.4813676178455353,
-                        "z": -0.5456447005271912,
-                        "w": -0.44459977746009827
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
                         "x": 1.0,
@@ -226,8 +226,8 @@
                 },
                 "MeshRenderer": {
                     "visible": true,
-                    "modelAsset": 11181561406948196535,
-                    "modelRoot": 31,
+                    "modelAsset": 12241928266432380943,
+                    "modelRoot": 10,
                     "materialOverrides": [],
                     "colour": {
                         "x": 0.5,
@@ -242,7 +242,7 @@
                     "name": "Model"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 15044359590195862093,
+                    "controllerAsset": 17066226622940138641,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,

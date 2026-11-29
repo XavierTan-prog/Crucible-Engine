@@ -75,6 +75,7 @@ namespace Crucible.Scripts
         public static bool HasChoice;
         public static string ChosenPartId = "golem_torso";
         public static Color ChosenTint = Color.White;
+        public static Prefab ChosenGameTorso;     // the slot's own rig (TorsoSlot.gameTorso), or null
 
         /// <summary>True from Open until Close: the ring is out and takes the arrows and drags.</summary>
         public bool IsOpen { get; private set; }
@@ -217,6 +218,7 @@ namespace Crucible.Scripts
             HasChoice = true;
             ChosenPartId = info != null && !string.IsNullOrEmpty(info.partId) ? info.partId : "golem_torso";
             ChosenTint = TintOf(slot);
+            ChosenGameTorso = info != null ? info.gameTorso : null;
             Log.Info("TorsoSelector: confirmed slot " + (equipped + 1) + " (" + ChosenPartId + ", tint " + ChosenTint + ")");
         }
 

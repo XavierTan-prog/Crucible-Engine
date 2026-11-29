@@ -461,11 +461,15 @@ namespace Crucible.Scripts
         void BuildLoadout()
         {
             loadoutBuilt = true;
+            InstallTorsoRig();   // a torso with its own sockets (the Spinner): MechBodyAnimation.cs
             for (int s = 0; s < SocketCount; s++)
             {
                 var socket = (MechSocket)s;
-                mounts[s] = Entity.FindChild(MountName(socket));
-                MechPart part = mounts[s] != null ? FirstPartUnder(mounts[s]) : null;
+                Entity authored = AuthoredMount(socket);
+                mounts[s] = RigMount(socket, authored);
+                MechPart part = authored != null ? FirstPartUnder(authored) : null;
+                // A rig without this socket (the Spinner has one shoulder): the part that started there is put away.
+                if (part != null && mounts[s] == null) { part.Entity.SetActive(false); part = null; }
                 if (part != null && part.Def != null && MechPartDef.Fits(part.Def.Kind, socket))
                 {
                     // Unity: a part placed under a socket starts in that socket.
@@ -494,7 +498,7 @@ namespace Crucible.Scripts
         void ApplyMenuTorsoTint()
         {
             if (!TorsoSelector.HasChoice) return;
-            Entity torso = string.IsNullOrEmpty(torsoEntityName) ? null : Entity.FindChild(torsoEntityName);
+            Entity torso = TorsoVisual();
             MaterialParams look = torso != null ? torso.GetComponent<MaterialParams>() : null;
             if (look != null) look.Tint = TorsoSelector.ChosenTint;
             else Log.Warning("MechPlayer: '" + torsoEntityName + "' needs a MaterialParams to show the torso colour picked in the menu.");
@@ -579,6 +583,7 @@ namespace Crucible.Scripts
             MechPartDef oldDef = equipped[s];
             MechPart old = mountedParts[s];
             Entity mount = mounts[s];
+            if (torsoRig != null && mount == null && socket <= MechSocket.ArmR) return false;   // the rig has no such socket
             shieldUntil[s] = 0f;
             RemoveNearbyPart(part);
 
@@ -1224,6 +1229,7 @@ namespace Crucible.Scripts
             StartShake(mounted);
             ResetWeaponIdle();
             WeaponFired?.Invoke(weapon);
+            AnimateBodyAttack(weapon, mounted, now);   // MechBodyAnimation.cs
             return true;
         }
 
@@ -1646,6 +1652,8 @@ namespace Crucible.Scripts
                 }
                 if (ability.Kind == MechAbilityKind.Heal) PlaySound2D(healSound, healVolume);
                 if (ability.Kind == MechAbilityKind.DamageAmp) PlaySound2D(damageAmpSound, damageAmpVolume);
+                if (ability.Kind == MechAbilityKind.Spin) PlaySound2D(damageAmpSound, damageAmpVolume);   // no sound of its own yet
+                if (ability.Kind == MechAbilityKind.Shield) PlaySound2D(damageAmpSound, damageAmpVolume); // no sound of its own yet
                 if (AbilityActivated != null) AbilityActivated(ability);
                 return;
             }
@@ -1667,6 +1675,7 @@ namespace Crucible.Scripts
                     PlaySound2D(abilityReadySound, abilityReadyVolume);
                 coolingAbilities[i] = cooling ? ability : null;
             }
+            UpdateBodyAnimation(now);   // the Spinner's Spin and mace combo: MechBodyAnimation.cs
         }
 
         readonly MechAbility[] coolingAbilities = new MechAbility[MechLoadout.AbilitySockets.Length];   // per ability socket: cooling down last frame

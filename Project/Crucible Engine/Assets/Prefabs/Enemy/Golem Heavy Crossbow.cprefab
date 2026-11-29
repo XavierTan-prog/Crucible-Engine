@@ -88,19 +88,19 @@
                                     "assetId": 0,
                                     "componentType": ""
                                 },
-                        {
-                            "declaringType": "Crucible.Scripts.Enemy",
-                            "name": "healthBarHeight",
-                            "type": "Float",
-                            "boolean": false,
-                            "integer": 0,
-                            "single": 2.8,
-                            "real": 0.0,
-                            "text": "",
-                            "stringIsNull": false,
-                            "entityId": 0,
-                            "assetId": 0
-                        },
+                                {
+                                    "declaringType": "Crucible.Scripts.Enemy",
+                                    "name": "healthBarHeight",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 2.8,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0
+                                },
                                 {
                                     "declaringType": "Crucible.Scripts.Enemy",
                                     "name": "arriveRadius",
@@ -464,6 +464,48 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Enemy",
+                                    "name": "fireVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10749503958878650447,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Enemy",
+                                    "name": "rareDropPrefab",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10320159810256787052,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Enemy",
+                                    "name": "rareDropChancePercent",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 4.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -541,7 +583,7 @@
                     "name": "Body"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 7930011071109024257,
+                    "controllerAsset": 13252970485244390386,
                     "clip": 8,
                     "speed": 1.0,
                     "loop": true,
@@ -561,13 +603,13 @@
                     "positions": {
                         "x": 0.0,
                         "y": 0.0,
-                        "z": 1.8300000429153442
+                        "z": 0.0
                     },
                     "rotation": {
                         "x": 0.0,
                         "y": 0.0,
-                        "z": 1.0,
-                        "w": 0.0
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
                         "x": 1.0,
@@ -577,8 +619,8 @@
                 },
                 "MeshRenderer": {
                     "visible": true,
-                    "modelAsset": 11181561406948196535,
-                    "modelRoot": 23,
+                    "modelAsset": 17015682298793951255,
+                    "modelRoot": 21,
                     "materialOverrides": [],
                     "colour": {
                         "x": 0.5,
@@ -593,7 +635,7 @@
                     "name": "Weapon Model"
                 },
                 "AnimatedModel": {
-                    "controllerAsset": 9278189073237395443,
+                    "controllerAsset": 6547345458667748671,
                     "clip": 0,
                     "speed": 1.0,
                     "loop": true,
@@ -617,9 +659,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": -0.00801118090748787,
-                        "y": 4.3538947105407715,
-                        "z": 0.1194581538438797
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
                         "x": 0.0,
@@ -639,8 +681,8 @@
                 "SocketAttachment": {
                     "enabled": true,
                     "socketName": "Muzzle",
-                    "modelAsset": 11181561406948196535,
-                    "node": 21
+                    "modelAsset": 17015682298793951255,
+                    "node": 12
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -831,6 +873,182 @@
                 },
                 "EntityName": {
                     "name": "Health Bar Missing"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "50D8BD33A4BDBD54",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.9399999976158142,
+                        "z": 1.5
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 2.0,
+                        "y": 0.019999999552965164,
+                        "z": 3.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": false,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.15000000596046448,
+                        "z": 0.10000000149011612,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 4396596060807954433
+                },
+                "EntityName": {
+                    "name": "Telegraph Edge 1"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "50D8BD33A4BDBD55",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.9399999976158142,
+                        "z": 1.5
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 2.0,
+                        "y": 0.019999999552965164,
+                        "z": 3.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": false,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.15000000596046448,
+                        "z": 0.10000000149011612,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 4396596060807954433
+                },
+                "EntityName": {
+                    "name": "Telegraph Edge 2"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "50D8BD33A4BDBD56",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.9399999976158142,
+                        "z": 1.5
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 2.0,
+                        "y": 0.019999999552965164,
+                        "z": 3.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": false,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.15000000596046448,
+                        "z": 0.10000000149011612,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 4396596060807954433
+                },
+                "EntityName": {
+                    "name": "Telegraph Edge 3"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "50D8BD33A4BDBD57",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.9399999976158142,
+                        "z": 1.5
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 2.0,
+                        "y": 0.019999999552965164,
+                        "z": 3.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": false,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.15000000596046448,
+                        "z": 0.10000000149011612,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 4396596060807954433
+                },
+                "EntityName": {
+                    "name": "Telegraph Edge 4"
                 },
                 "EntityTag": {
                     "tag": "Untagged"
