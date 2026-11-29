@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          29 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         Liberation's level layout in the Inspector: a small walled
 *                map that is itself the objective area, with the spawn and
 *                the extract inside it (plus the shared map / road / tree
@@ -13,9 +13,9 @@
 *    On the Sub Level Generator entity of a Liberation scene (mission
 *    "Liberation"). Defaults are the GDD's M3 Liberation (Unity's M2
 *    Elimination had 3-4 camps on a 500 m map instead):
-*      map 150 m, closed in by a rock wall (arenaWallWidth 8 m,
-*      arenaWallHeight 15 m above the highest ground: ArenaWall), edge
-*      margin 14 m (the wall + room) so nothing is placed on it;
+*      map 150 m, closed in by the tree border (borderWidth 12 m, as on
+*      every mission; the rock wall, ArenaWall, is off: arenaWallWidth
+*      0), edge margin 20 m (the border + room) so nothing is placed on it;
 *      spawn (placed first) and extract (farthest from the spawn): 24 m
 *      boxes, both inside; no objective chunk - the whole map is the
 *      objective area (the GDD's "chunk radius 150, as a box");
@@ -26,6 +26,8 @@
 *
 * \history
 *    -v1.0       new: the GDD's Liberation numbers
+*    -v1.1       tree border instead of the rock wall (arenaWallWidth 0,
+*                edgeMargin 14 -> 20)
 *
 **************************************************************************/
 namespace Crucible.@Scripts
@@ -39,9 +41,8 @@ namespace Crucible.@Scripts
         public LiberationLayout()
         {
             mapSize = 150f;                     // GDD
-            arenaWallWidth = 8f;                // GDD: walls keep everyone inside
-            arenaWallHeight = 15f;
-            edgeMargin = 14f;                   // the wall + 6 m, so the pads sit inside the arena
+            arenaWallWidth = 0f;                // GDD: walls keep everyone inside - the tree border does it (rock wall: set a width)
+            edgeMargin = 20f;                   // the tree border (12 m + 1 m wall) + room, so the pads sit inside it
             minSpacing = 0f;                    // GDD: spacing range 0
             maxSpacing = 0f;
             treeStartClearance = 20f;           // a small map: keep only a little clearing round the spawn

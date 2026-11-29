@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          10 November 2026
-* \version       2.11
+* \version       2.12
 * \brief         Generates a sub-level from a seed: the terrain and, for a
 *                mission level, its chunks. Roads and decor are later port
 *                steps.
@@ -100,6 +100,9 @@
 *                caves, before the chunks
 *    -v2.11      Map: the built terrain map (read-only use: Liberation's
 *                spawn spots)
+*    -v2.12      Tree border in Play (BorderPlanner; the layout's border*
+*                numbers): broadleaf/pine trees along the edges + the
+*                borderWall prefab over the band, before the nav rebake
 **************************************************************************/
 using System;
 using System.Collections.Generic;
@@ -118,6 +121,7 @@ namespace Crucible.@Scripts
         public Prefab pineTree;                 // themes are TEMPORARY quadrants (DecorScatter) until level themes are set
         public Prefab deadTree;
         public Prefab burntTree;
+        public Prefab borderWall;               // the tree border's invisible wall: a 1 m Box collider tagged StaticObstacle, scaled to each side's band
 
         // --- terrain (Unity's TerrainSettings) ------------------------------- //
         public float mapSize = 500f;            // metres, square (a mission's preset sets its own)
@@ -162,6 +166,7 @@ namespace Crucible.@Scripts
         private List<ChunkPlacement> placements = new List<ChunkPlacement>();
         private readonly List<Entity> chunks = new List<Entity>();                 // spawned in Play
         private readonly List<Entity> trees = new List<Entity>();                  // spawned in Play
+        private readonly List<Entity> border = new List<Entity>();                 // spawned in Play: border trees + walls
         private List<Road> roads = new List<Road>();                               // this map's roads (entrances for interiors)
         private EscortRoute route;                                                 // levels with checkpoints: the escort's path
         private readonly List<PendingChunk> pending = new List<PendingChunk>();    // spawned chunks waiting for their scripts
@@ -278,6 +283,7 @@ namespace Crucible.@Scripts
                 SpawnGround.Register(Entity, (x, z) => DecorScatter.HeightAt(built, x, z));
                 SpawnChunks();
                 SpawnTrees();
+                SpawnBorder();
                 CheckNavigation();
                 ApplyPlayerSlope();
                 if (pending.Count == 0) Navigation.Rebake();   // else once the chunks' outposts are in (FinishChunks)
@@ -534,6 +540,52 @@ namespace Crucible.@Scripts
             for (int t = 0; t < names.Length; t++) line += (t > 0 ? ", " : "") + counts[t] + " " + names[t];
             Log.Info(line + ")");
             if (skipped > 0) Log.Warning("SubLevelGenerator: " + skipped + " trees skipped - set the tree prefab fields");
+        }
+
+        // Play only, on a mission level: the tree border (BorderPlanner) - border trees from the same
+        // theme prefabs as the scattered trees, under the Terrain, then the borderWall boxes over the band.
+        // Spawned before navigation re-bakes, so the walls (StaticObstacle) block the whole band. One log line.
+        private void SpawnBorder()
+        {
+            foreach (Entity old in border) if (old.IsAlive) Destroy(old);
+            border.Clear();
+            if (preset == null || !(preset.Border.width > 0f)) return;
+            if (preset.Placement.edgeMargin < preset.Border.width + BorderPlanner.kWallInside + 3f)
+                Log.Warning("SubLevelGenerator: Edge Margin (" + preset.Placement.edgeMargin.ToString("F0") + " m) should be at least Border Width + 4 (" +
+                            (preset.Border.width + BorderPlanner.kWallInside + 3f).ToString("F0") + " m) so no chunk reaches into the tree border");
+
+            Prefab[] byTheme = { broadleafTree, pineTree, deadTree, burntTree };
+            int treesPlaced = 0, skipped = 0;
+            foreach (DecorItem item in BorderPlanner.Plan(map, seed, preset.Border, seed ^ 0x7f4a7c15, preset.Decor))
+            {
+                Prefab prefab = item.Theme < byTheme.Length ? byTheme[item.Theme] : null;
+                if (prefab == null) { skipped++; continue; }
+                Entity tree = prefab.Instantiate(terrain);
+                if (tree == null) continue;
+                tree.Transform.Position = new Vector3(item.X, item.Height, item.Z);
+                tree.Transform.Rotation = Quaternion.Euler(0f, item.Yaw, 0f);
+                tree.Transform.Scale = tree.Transform.Scale * item.Scale;
+                border.Add(tree);
+                treesPlaced++;
+            }
+
+            int wallsPlaced = 0;
+            List<BorderWall> walls = BorderPlanner.Walls(map, preset.Border);
+            if (walls.Count > 0 && borderWall == null)
+                Log.Warning("SubLevelGenerator: no Border Wall prefab - the tree border is open (players can walk into it, enemies can spawn in it)");
+            else
+                foreach (BorderWall w in walls)
+                {
+                    Entity wall = borderWall.Instantiate(terrain);
+                    if (wall == null) continue;
+                    wall.Transform.Position = new Vector3(w.X, w.Y, w.Z);
+                    wall.Transform.Scale = new Vector3(w.SizeX, w.SizeY, w.SizeZ);
+                    border.Add(wall);
+                    wallsPlaced++;
+                }
+
+            Log.Info("SubLevelGenerator: tree border " + preset.Border.width.ToString("F0") + " m wide, " + treesPlaced + " trees, " + wallsPlaced + " walls");
+            if (skipped > 0) Log.Warning("SubLevelGenerator: " + skipped + " border trees skipped - set the tree prefab fields");
         }
 
         // The prefab for a chunk role comes from the mission's layout script (none without one).

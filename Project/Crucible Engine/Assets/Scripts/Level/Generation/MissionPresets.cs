@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          26 November 2026
-* \version       1.10
+* \version       1.11
 * \brief         A mission level's preset (its chunks, placement, roads and
 *                trees as plain data) and the chunk role names.
 *
@@ -31,6 +31,8 @@
 *                the seed
 *    -v1.10      Liberation (LiberationLayout); MissionPreset.ArenaWallWidth /
 *                ArenaWallHeight (a rock wall round the map: ArenaWall)
+*    -v1.11      MissionPreset.Border (the tree border round the map:
+*                BorderPlanner)
 *
 **************************************************************************/
 using System.Collections.Generic;
@@ -47,6 +49,7 @@ namespace Crucible.@Scripts
         public DecorSettings Decor = new DecorSettings();   // Unity's "Trees" decor numbers; quadrant themes are temporary
         public float ArenaWallWidth;                        // metres: a rock wall round the map's edge (ArenaWall); 0 = none
         public float ArenaWallHeight;                       // metres above the map's highest point
+        public BorderSettings Border = new BorderSettings(); // the tree border round the map (BorderPlanner); width 0 = none
     }
 
     public static class MissionPresets
