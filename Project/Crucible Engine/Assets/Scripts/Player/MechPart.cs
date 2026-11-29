@@ -77,6 +77,10 @@ namespace Crucible.Scripts
         // A one-burst particle prefab (Assets/Prefabs/VFX/*_FireVFX) spawned at the Muzzle on every accepted attack.
         public Prefab fireVfx;
         public float fireVfxSeconds = 3f;   // removed after this long
+        // A melee weapon's swing trail (Assets/Prefabs/VFX/* Trail): particle emitters "Trail 1..3" placed
+        // along the blade, spawned under this part at its first swing and switched on by MechPlayer
+        // for the fast part of each swing (MechBodyAnimation.cs).
+        public Prefab trailVfx;
         // Unity's Socket.weaponAttachments: a correction of this part's pose on particular sockets,
         // "Socket:px,py,pz,qx,qy,qz,qw;..." in the mount's frame (SceneGen converts Unity's values).
         public string socketPoses = "";
@@ -168,6 +172,7 @@ namespace Crucible.Scripts
                 Entity muzzle = Entity.FindChild("Muzzle");
                 Transform at = muzzle != null ? muzzle.Transform : Transform;
                 Entity flash = fireVfx.Instantiate(at.WorldPosition, at.WorldRotation);
+                MechVfx.Play(flash);   // saved stopped (MechAbilityVfx.cs)
                 if (flash != null) Entity.Destroy(flash, Math.Max(0.1f, fireVfxSeconds));
             }
             Entity model = Entity.FindChild("Model");

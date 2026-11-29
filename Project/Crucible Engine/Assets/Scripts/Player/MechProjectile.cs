@@ -53,6 +53,7 @@ namespace Crucible.Scripts
         Vector3 direction, arcVelocity;
         float speed, radius, remaining, arcTime, damageScale;
         bool groundShot;
+        bool shieldable;          // an enemy's shot: a Shield head's dome stops it (MechProjectileShields)
         const float ArcGravity = 25f;
         List<ulong> pierced;
         RaycastHit[] piercingHits;
@@ -126,6 +127,8 @@ namespace Crucible.Scripts
             onContact = launch.OnContact;
             hitSoundPart = launch.HitSoundPart;
             hitSoundAttack = launch.HitSoundAttack;
+            // Enemy launches aim at a CombatHealth; anything the player did not fire counts as an enemy's.
+            shieldable = enemyTarget != null || owner == null || !owner.IsAlive || owner.GetComponent<MechPlayer>() == null;
             damageScale = Math.Max(0f, launch.DamageScale);
             direction = launch.Direction.Normalized;
             speed = Math.Max(0.01f, definition.ProjectileSpeed * launch.SpeedMultiplier);
@@ -192,6 +195,16 @@ namespace Crucible.Scripts
         {
             if (!(step > 0f)) return;
             Vector3 from = Transform.WorldPosition;
+            // A Shield head's dome in the way (and nothing before it): the shot stops on it, harmlessly.
+            Vector3 blocked;
+            if (shieldable && MechProjectileShields.Blocks(from, from + direction * step, out blocked)
+                && !FindContact(from, (blocked - from).Length, out _, out _))
+            {
+                Transform.WorldPosition = blocked;
+                MechProjectileShields.CountAbsorbed();
+                Finish();
+                return;
+            }
             // Resolve the nearest contact first so aim volumes do not hit through geometry.
             while (FindContact(from, step, out Entity hit, out Vector3 point))
             {

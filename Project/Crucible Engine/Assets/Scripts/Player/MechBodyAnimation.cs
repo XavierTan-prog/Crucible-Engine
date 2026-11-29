@@ -54,15 +54,20 @@ namespace Crucible.Scripts
     {
         // --- Set 1 body animation / torso rigs ------------------------------------------- //
         public Prefab torsoRigOverride;             // testing without the menu: a torso rig prefab (set startTorso to its part id too)
+        public Prefab setRigOverride;               // testing without the menu: a whole set's rig (legs with a "Torso Rig" child); wins over torsoRigOverride
+        public Prefab headOverride;                 // testing without the menu: the head part prefab mounted in place of the mech's own
         public float comboResetSeconds = 0.9f;      // after a weapon's own interval, how long the next attack still continues the combo
         public bool meleeFollowsAnimation = true;   // sword / mace: the hit lands on the clip's hit frame and the next attack is free at its cancel frame (no FireRate wait)
         public float spinMeleeRadiusScale = 1.25f;  // Spin with only melee weapons: this x the longest melee range
         public float spinRangedRadiusGolems = 4f;   // Spin with a ranged weapon: its range, but never more than this
         public float spinDamagePercent = 100f;      // Spin: this share of the equipped weapons' damage per second (damage x attacks per second, summed)
+        public float spinMoveScale = 0.6f;          // Spin: walking / running speed x this while it runs (1 = no slow-down)
         public float spinTickSeconds = 0.25f;       // Spin: how often that damage is applied   // Spin: a melee weapon hits everything this close (or its own range, if longer)
 
         Entity torsoRig;                // the spawned torso rig (Spinner), or null with the authored torso
         Entity authoredTorso;           // with a rig: the mech's own torso entity (hidden), whose mounts hold the starting parts
+        Entity legsRig;                 // a set rig's own legs (the Spinner set's ball legs), or null with the mech's own
+        Entity pendingHead; int pendingHeadFrames;
         int lastBodySide = -1, lastBodyKind, lastBodyCombo;
         float lastBodyAttackAt = -100f, lastBodyInterval, torsoBusyUntil;
         float spinRadius, spinNextTick;
@@ -71,7 +76,16 @@ namespace Crucible.Scripts
         sealed class PendingMelee { public MechWeapon Weapon; public float Due; public bool AllRound; }
         readonly List<PendingMelee> pendingMelee = new List<PendingMelee>();
         bool maceHeld; float maceHeldUntil; Animator maceHeldModel;
+        // Melee trails: particle emitters "Trail 1..3" on the weapon part (along a blade), switched on
+        // for the fast part of each swing. They emit in world space, so the swing leaves a streak.
+        public float trailLeadSeconds = 0.22f;      // on this long before the hit lands
+        public float trailTailSeconds = 0.12f;      // and off this long after it
+        sealed class TrailRun { public MechPart Part; public float From, Until; public bool On; }
+        readonly List<TrailRun> trailRuns = new List<TrailRun>();
         bool spinning;
+
+        /// <summary>Walking / running speed scale while the Spinner's Spin runs (1 otherwise).</summary>
+        public float SpinSpeedMultiplier { get { return spinning ? MechMath.Clamp(spinMoveScale, 0.05f, 1f) : 1f; } }
 
         /// <summary>The torso came from a rig prefab (the Spinner) rather than the one authored on the mech.</summary>
         public bool HasTorsoRig { get { return torsoRig != null; } }
@@ -97,7 +111,11 @@ namespace Crucible.Scripts
         void InstallTorsoRig()
         {
             HookAbilityVfx();   // MechAbilityVfx.cs
-            Prefab rig = torsoRigOverride != null ? torsoRigOverride
+            HookDeathRagdoll(); // MechDeathRagdoll.cs
+            Prefab set = setRigOverride != null ? setRigOverride
+                       : TorsoSelector.HasChoice ? TorsoSelector.ChosenGameSet : null;
+            Prefab rig = set != null ? set
+                       : torsoRigOverride != null ? torsoRigOverride
                        : TorsoSelector.HasChoice ? TorsoSelector.ChosenGameTorso : null;
             if (rig == null) return;
             Entity legs = string.IsNullOrEmpty(legsEntityName) ? null : Entity.FindChild(legsEntityName);
@@ -107,7 +125,26 @@ namespace Crucible.Scripts
                 Log.Warning("MechPlayer: cannot fit torso rig " + rig.Name + " (needs '" + legsEntityName + "' and '" + torsoEntityName + "').");
                 return;
             }
-            torsoRig = rig.Instantiate(legs);   // its SocketAttachment puts it on the legs' hip socket
+            if (set != null)
+            {
+                // A whole set: its own legs stand where the mech's are (same parent, same pose), with
+                // the torso rig on their hip socket. The mech's legs stay as they are, unseen.
+                Entity visual = legs.Transform.Parent;
+                legsRig = visual != null ? set.Instantiate(visual) : null;
+                torsoRig = legsRig != null ? legsRig.FindChild("Torso Rig") : null;
+                if (torsoRig == null)
+                {
+                    Log.Warning("MechPlayer: set rig " + set.Name + " could not be fitted (it needs a 'Torso Rig' child).");
+                    if (legsRig != null) Entity.Destroy(legsRig);
+                    legsRig = null;
+                    return;
+                }
+                legs.SetEnabled<MeshRenderer>(false);
+                legsEntity = legsRig;              // the movement drives these legs from now on
+                legsAnimator = legsRig.Animator;
+                legsAudio = legs.GetComponent<AudioSource>();
+            }
+            else torsoRig = rig.Instantiate(legs);   // its SocketAttachment puts it on the legs' hip socket
             if (torsoRig == null) { Log.Warning("MechPlayer: torso rig " + rig.Name + " could not be spawned."); return; }
             authored.SetEnabled<MeshRenderer>(false);   // its mounts stay where they are, emptied below
             authoredTorso = authored;
@@ -119,6 +156,54 @@ namespace Crucible.Scripts
         Entity AuthoredMount(MechSocket socket)
         {
             return (torsoRig != null && authoredTorso != null ? authoredTorso : Entity).FindChild(MountName(socket));
+        }
+
+        // BuildLoadout, per socket: a set's head (the Dome head) is mounted in place of the mech's own,
+        // so the head that has the ability is the head that is seen.
+        MechPart SetHeadPart(MechSocket socket, MechPart own, Entity mount)
+        {
+            if (socket != MechSocket.Head || mount == null) return own;
+            Prefab head = headOverride != null ? headOverride
+                        : TorsoSelector.HasChoice ? TorsoSelector.ChosenGameHead : null;
+            if (head == null) return own;
+            Entity spawned = head.Instantiate(mount);
+            MechPart part = spawned != null ? spawned.GetComponent<MechPart>() : null;
+            if (part == null)
+            {
+                // Spawned while the level starts: its MechPart does not exist yet. The mech's own head
+                // stays for now and UpdatePendingHead swaps them when it does.
+                pendingHead = spawned; pendingHeadFrames = 0;
+                return own;
+            }
+            if (part.Def == null) part.BecomePart(MechPartCatalogue.Find(part.partId), null);   // spawned this frame: its OnCreate may not have run
+            if (own != null) own.Entity.SetActive(false);
+            return part;
+        }
+
+        // UpdateBodyAnimation: the set's head, once its script is there (see SetHeadPart).
+        void UpdatePendingHead()
+        {
+            if (pendingHead == null) return;
+            int s = (int)MechSocket.Head;
+            MechPart part = pendingHead.IsAlive ? pendingHead.GetComponent<MechPart>() : null;
+            if (part == null || part.Def == null)
+            {
+                if (pendingHead.IsAlive && ++pendingHeadFrames < 300) return;
+                Log.Warning("MechPlayer: the set's head could not be mounted (its prefab needs a MechPart).");
+                if (pendingHead.IsAlive) Entity.Destroy(pendingHead);
+                pendingHead = null;
+                return;
+            }
+            pendingHead = null;
+            if (mounts[s] == null) { Entity.Destroy(part.Entity); return; }
+            MechPart own = mountedParts[s];
+            if (own != null && own != part) own.Entity.SetActive(false);
+            part.AttachTo(mounts[s], MechSocket.Head);
+            mountedParts[s] = part;
+            equipped[s] = part.Def;
+            socketWeapons[s] = part.Weapon;
+            RefreshLoadout(false);
+            Log.Info("MechPlayer: the set's head (" + part.Def.Name + ") is mounted.");
         }
 
         // The mount a socket uses: the rig's when there is one (null if the rig has no such socket).
@@ -207,6 +292,7 @@ namespace Crucible.Scripts
                 DelayQueuedMelee(weapon, hitAfter, torsoRig != null && kind == 1 && combo == 3);
                 weapon.SetReadyIn(now, freeAfter);     // and the next attack is free at its cancel frame
                 lastBodyInterval = freeAfter;
+                StartTrail(mounted, now + Math.Max(0f, hitAfter - trailLeadSeconds), now + hitAfter + Math.Max(0f, trailTailSeconds));
             }
 
             // The Spinner's head stays put; the Specialist's follows its torso.
@@ -248,6 +334,39 @@ namespace Crucible.Scripts
 
         // ResolveHit: a melee attack was accepted. It lands at once unless AnimateBodyAttack (later in the same
         // TryUseWeapon) moves it to the clip's hit frame.
+        void StartTrail(MechPart part, float from, float until)
+        {
+            if (part == null) return;
+            if (part.Entity.FindChild("Trail 1") == null)
+            {
+                if (part.trailVfx == null || part.trailVfx.Instantiate(part.Entity) == null) return;
+            }
+            for (int i = trailRuns.Count - 1; i >= 0; i--)
+                if (trailRuns[i].Part == part) { if (trailRuns[i].On) SetTrail(part, false); trailRuns.RemoveAt(i); }
+            trailRuns.Add(new TrailRun { Part = part, From = from, Until = until });
+        }
+
+        void UpdateTrails(float now)
+        {
+            for (int i = trailRuns.Count - 1; i >= 0; i--)
+            {
+                TrailRun run = trailRuns[i];
+                if (!run.Part.Entity.IsAlive) { trailRuns.RemoveAt(i); continue; }
+                if (!run.On && now >= run.From) { run.On = true; SetTrail(run.Part, true); }
+                if (now >= run.Until || !run.Part.IsMounted) { SetTrail(run.Part, false); trailRuns.RemoveAt(i); }
+            }
+        }
+
+        static void SetTrail(MechPart part, bool on)
+        {
+            for (int i = 1; i <= 3; i++)
+            {
+                Entity trail = part.Entity.FindChild("Trail " + i);
+                if (trail == null || !trail.HasComponent<ParticleEmitter>()) continue;
+                if (on) trail.ParticleEmitter.Play(); else trail.ParticleEmitter.Stop();
+            }
+        }
+
         void QueueMelee(MechWeapon weapon)
         {
             pendingMelee.Add(new PendingMelee { Weapon = weapon, Due = Time.ElapsedTime });
@@ -299,6 +418,9 @@ namespace Crucible.Scripts
         // UpdateAbilities, every frame: lets the Spinner's mace combo wind down, and runs Spin.
         void UpdateBodyAnimation(float now)
         {
+            UpdatePendingHead();
+            UpdateTrails(now);
+            UpdateBuffGlow(now);   // MechAbilityVfx.cs
             if (maceHeld && now > maceHeldUntil)
             {
                 maceHeld = false;

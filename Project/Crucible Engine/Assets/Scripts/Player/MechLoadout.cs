@@ -48,10 +48,12 @@ namespace Crucible.Scripts
     /// Heal: AbilityPower % of maximum health per second for AbilityDuration.
     /// DamageAmp: weapon damage x (1 + AbilityPower %) for AbilityDuration.
     /// Jump: an instant leap of AbilityPower golem lengths, only from the ground.
+    /// SpeedBoost (Big Ball legs): walking / running speed x (1 + AbilityPower %) for AbilityDuration.
+    /// Dome (Shield head): a dome of AbilityPower metres radius stands where the mech was for
+    /// AbilityDuration and stops enemy projectiles crossing it (MechProjectileShields).
     /// </summary>
-    /// Spin (Spinner torso): for AbilityDuration every weapon attacks as fast as it can (MechBodyAnimation.cs).
-    /// Shield (Dome head): no damage gets through for AbilityDuration (MechWeaponEffects.cs: BlocksWeaponDamage).
-    public enum MechAbilityKind { None, DamageAmp, Heal, Jump, Spin, Shield }
+    /// Spin (Spinner torso): everything inside a circle round the mech takes a share of the weapons' damage per second (MechBodyAnimation.cs).
+    public enum MechAbilityKind { None, DamageAmp, Heal, Jump, SpeedBoost, Dome, Spin }
 
     /// <summary>One part type's stats. Unity: a PartData asset.</summary>
     public sealed class MechPartDef
@@ -75,6 +77,9 @@ namespace Crucible.Scripts
         public MechAbilityKind Ability; // None = the part has no ability (no HUD pod, its key does nothing)
         public float AbilityPower;      // meaning depends on Ability (see MechAbilityKind)
         public float AbilityDuration;   // seconds; 0 = instant (Jump)
+        // false (Unity's parts): the cooldown runs while the effect lasts. true (the Spinner set):
+        // the cooldown starts only when the effect ends; the HUD pod is greyed out meanwhile.
+        public bool CooldownAfterEffect;
 
         // Loot: set on a rolled copy (MechPartStatRoll) - the catalogue entry it was rolled from
         // and the seed. Null / 0 on the catalogue's own, authored entries.
@@ -108,9 +113,9 @@ namespace Crucible.Scripts
         static readonly MechPartDef[] parts =
         {
             new MechPartDef { Id = "sword", Name = "CRYSTAL SWORD", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
-                              Damage = 100f, FireRate = .7f, RangeGolems = 1f, Speed = -2f },
+                              Damage = 100f, FireRate = .7f, RangeGolems = 1.25f, Speed = -2f },
             new MechPartDef { Id = "mace", Name = "CRYSTAL MACE", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
-                              Damage = 70f, FireRate = 1f, RangeGolems = 1f, Speed = -1f },
+                              Damage = 70f, FireRate = 1f, RangeGolems = 1.25f, Speed = -1f },
             new MechPartDef { Id = "throwing_axe", Name = "THROWING AXE", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
                               Damage = 50f, FireRate = .5f, RangeGolems = 8f, Speed = -2.5f,   // no ammo: it comes back (MechAxeBoomerang.cs)
                               ProjectileSpeed = 100f, ProjectileSize = .18f },
@@ -179,13 +184,17 @@ namespace Crucible.Scripts
             // Set 1 Spinner torso (TORSO_Spinner). Its model and sockets come from a rig prefab: TorsoSlot.gameTorso.
             new MechPartDef { Id = "spinner_torso", Name = "SPINNER TORSO", Kind = MechPartKind.Torso, Health = 150f, AbilityCooldown = 20f,
                               Ability = MechAbilityKind.Spin, AbilityDuration = 4f },
-            // Set 1 Dome head (HEAD_Dome): an enemy drop (Enemy.rareDropPrefab).
-            new MechPartDef { Id = "dome_head", Name = "DOME HEAD", Kind = MechPartKind.Head, Health = 50f, AbilityCooldown = 20f,
-                              Ability = MechAbilityKind.Shield, AbilityDuration = 4f },
             new MechPartDef { Id = "golem_legs", Name = "GOLEM LEGS", Kind = MechPartKind.Legs, Health = 50f, AbilityCooldown = 6f },
             new MechPartDef { Id = "fast_legs", Name = "FAST LEGS", Kind = MechPartKind.Legs, Health = 50f, Speed = 10f, AbilityCooldown = 4f,
                               Ability = MechAbilityKind.Jump, AbilityPower = 1f },
             new MechPartDef { Id = "heavy_legs", Name = "HEAVY LEGS", Kind = MechPartKind.Legs, Health = 50f, Speed = 5f, AbilityCooldown = 5f },
+            // The Spinner set (design sheet: Torso 4 Spinner, Head 4 Shield, Legs 10 Big Ball). The head's
+            // and legs' cooldowns start when the effect ends. Placeholder models: the golem's own.
+            // The Spinner torso itself (with its Spin ability) is the spinner_torso entry further up.
+            new MechPartDef { Id = "shield_head", Name = "SHIELD HEAD", Kind = MechPartKind.Head, Health = 30f,
+                              AbilityCooldown = 10f, Ability = MechAbilityKind.Dome, AbilityPower = 12f, AbilityDuration = 10f, CooldownAfterEffect = true },
+            new MechPartDef { Id = "big_ball_legs", Name = "BIG BALL LEGS", Kind = MechPartKind.Legs, Health = 50f, Speed = 10f,   // as fast as the Fast Legs; its boost goes on top
+                              AbilityCooldown = 4f, Ability = MechAbilityKind.SpeedBoost, AbilityPower = 70f, AbilityDuration = 5f, CooldownAfterEffect = true },
         };
 
         /// <summary>The part with this id, or null (logs an error).</summary>
@@ -417,24 +426,46 @@ namespace Crucible.Scripts
             return socket == MechSocket.Head ? "Tab" : socket == MechSocket.Torso ? "Ctrl" : socket == MechSocket.Legs ? "Spc" : string.Empty;
         }
 
+        /// <summary>Seconds until it can be used again (for a CooldownAfterEffect part, the effect's rest included).</summary>
         public float Remaining(float now) { return Math.Max(0f, readyAt - now); }
         public bool IsCoolingDown(float now) { return Remaining(now) > 0f; }
         public float Progress(float now) { return duration > 0f ? MechMath.Clamp01(1f - Remaining(now) / duration) : 1f; }
 
-        /// <summary>Its effect is running (Heal, Damage Amp). Always false for an instant ability.</summary>
+        /// <summary>Its effect is running (Heal, Damage Amp, Dome ...). Always false for an instant ability.</summary>
         public bool IsActive(float now) { return now < activeUntil; }
 
+        /// <summary>Seconds left of the running effect, 0 when none runs.</summary>
+        public float ActiveRemaining(float now) { return Math.Max(0f, activeUntil - now); }
+
+        /// <summary>The cooldown starts when the effect ends (MechPartDef.CooldownAfterEffect).</summary>
+        public bool CooldownAfterEffect { get { return Def.CooldownAfterEffect; } }
+
+        /// <summary>The effect runs and its cooldown has not started yet: the HUD greys the pod out, no countdown.</summary>
+        public bool IsWaitingForEffect(float now) { return CooldownAfterEffect && IsActive(now); }
+
         /// <summary>
-        /// Starts the effect window and the cooldown together, as Unity does (the cooldown runs
-        /// while the effect lasts). Refused while either is still running.
+        /// Starts the effect window. Unity's parts start the cooldown with it (it runs while the
+        /// effect lasts); a CooldownAfterEffect part starts it when the effect ends. Refused while
+        /// either is still running.
         /// </summary>
         public bool ConfirmActivation(float now)
         {
             if (IsCoolingDown(now) || IsActive(now)) return false;
             activeUntil = now + Math.Max(0f, Def.AbilityDuration);
             duration = Cooldown;
-            readyAt = now + Cooldown;
+            readyAt = (CooldownAfterEffect ? activeUntil : now) + Cooldown;
             return true;
+        }
+
+        /// <summary>
+        /// Stops a running effect now (the mech died). A CooldownAfterEffect part's cooldown starts
+        /// from here instead of from the planned end.
+        /// </summary>
+        public void EndEffect(float now)
+        {
+            if (!IsActive(now)) return;
+            if (CooldownAfterEffect) readyAt = now + Cooldown;
+            activeUntil = now;
         }
 
         /// <summary>Zoo respawn: ends a running effect (Heal, Damage Amp) and clears the cooldown.</summary>

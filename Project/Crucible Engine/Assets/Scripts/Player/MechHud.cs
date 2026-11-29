@@ -54,6 +54,9 @@ namespace Crucible.Scripts
         // Weapon / ability pods
         public float reloadDim = 0.75f;              // sprite and ammo multiplier while unavailable
         public float abilityCooldownAlpha = 0.5f;
+        // A Spinner-set ability while its effect runs (its cooldown has not started): the icon goes
+        // grey at this brightness, with no countdown and no sweep until the effect ends.
+        public float abilityActiveGrey = 0.45f;
         public Color cooldownLineColor = new Color(1f, 0.93f, 0.6f, 1f);
 
         // Low-health vignette (PlayerDamageVignette)
@@ -133,12 +136,13 @@ namespace Crucible.Scripts
         {
             switch (partId)
             {
-                case "golem_head":  return abilityIconHead;
-                case "dome_head":   return abilityIconHead;
+                case "golem_head":
+                case "shield_head":   return abilityIconHead;    // placeholder icon until the set has art
                 case "golem_torso": return abilityIconTorso;
                 case "spinner_torso": return abilityIconTorso;
                 case "golem_legs":
-                case "fast_legs":   return abilityIconLegs;
+                case "fast_legs":
+                case "big_ball_legs": return abilityIconLegs;    // placeholder
                 default:            return null;
             }
         }
@@ -380,6 +384,14 @@ namespace Crucible.Scripts
             else
             {
                 MechAbility ability = pod.Ability;
+                if (ability.IsWaitingForEffect(now))
+                {
+                    // Still running (Spinner set): greyed out; the countdown starts when it ends.
+                    if (pod.Icon != null) pod.Icon.Color = Grey(pod.IconBase, abilityActiveGrey);
+                    if (pod.Cooldown != null) { pod.Cooldown.Text = string.Empty; pod.Cooldown.Color = WithAlpha(pod.CooldownBase, 0f); }
+                    SetSweep(pod, false, 1f);
+                    return;
+                }
                 float remaining = ability.Remaining(now);
                 cooling = remaining > 0f;
                 progress = ability.Progress(now);
@@ -450,5 +462,10 @@ namespace Crucible.Scripts
 
         static Color Dim(Color c, float dim) { return new Color(c.R * dim, c.G * dim, c.B * dim, c.A * dim); }
         static Color WithAlpha(Color c, float a) { return new Color(c.R, c.G, c.B, a); }
+        static Color Grey(Color c, float brightness)
+        {
+            float l = (c.R * 0.3f + c.G * 0.59f + c.B * 0.11f) * MechMath.Clamp01(brightness);
+            return new Color(l, l, l, c.A);
+        }
     }
 }

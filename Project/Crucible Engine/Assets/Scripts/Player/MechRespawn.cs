@@ -92,6 +92,7 @@ namespace Crucible.Scripts
             shakeTime = shakeAmplitude = 0f;
             MechHitStop.End(Entity);              // and its held animation speeds
             foreach (MechWeapon weapon in socketWeapons) if (weapon != null) weapon.Rearm();
+            EndAbilityEffects(Time.ElapsedTime);  // the dome (MechSetAbilities.cs)
             foreach (MechAbility ability in Abilities) if (ability != null) ability.Reset();
             ResetWeaponIdle();
             if (Targeting != null) Targeting.ClearTarget();

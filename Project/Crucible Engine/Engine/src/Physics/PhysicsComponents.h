@@ -181,6 +181,7 @@ namespace Crucible {
         float        m_stepOffset   = 0.3f;         // metres it steps up without jumping
         float        m_pushStrength = 100.0f;       // newtons it shoves crates with. Raise it a lot for a mech
         PhysicsLayer m_layer        = PhysicsLayer::Player;
+        float        m_gravityScale = 1.0f;         // times the world's gravity. More = heavier: it rises and falls faster, and Jump still reaches the height asked for
 
         // MOVING IT ----------------------------------------------------------- //
 

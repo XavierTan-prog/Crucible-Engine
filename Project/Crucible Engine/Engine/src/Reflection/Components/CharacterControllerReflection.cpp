@@ -52,6 +52,7 @@ RTTR_REGISTRATION
         .property("stepOffset",   &CharacterController::m_stepOffset)
         .property("pushStrength", &CharacterController::m_pushStrength)
         .property("layer",        &CharacterController::m_layer)
+        .property("gravityScale", &CharacterController::m_gravityScale)
         .property("isGrounded",    &CharacterController::m_isGrounded)
             (rttr::metadata(MetaDataTypes::DO_NOT_SERIALIZE, true),
              rttr::metadata(MetaDataTypes::DISABLED_ON_IMGUI, true))

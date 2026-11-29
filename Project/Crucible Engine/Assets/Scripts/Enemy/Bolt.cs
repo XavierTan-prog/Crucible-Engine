@@ -24,7 +24,17 @@ namespace Crucible.Scripts
             Vector3 direction = Transform.Forward;
             float step = speed * deltaTime;
 
+            // A Shield head's dome in the way (and nothing before it) stops the bolt harmlessly.
             RaycastHit hit;
+            Vector3 blocked;
+            if (MechProjectileShields.Blocks(Transform.WorldPosition, Transform.WorldPosition + direction * step, out blocked)
+                && !Physics.Raycast(Transform.WorldPosition, direction, out hit, (blocked - Transform.WorldPosition).Length, Entity))
+            {
+                MechProjectileShields.CountAbsorbed();
+                Destroy(Entity);
+                return;
+            }
+
             if (Physics.Raycast(Transform.WorldPosition, direction, out hit, step, Entity))
             {
                 // Enemies don't hurt each other (no friendly fire), as in Gam3333.

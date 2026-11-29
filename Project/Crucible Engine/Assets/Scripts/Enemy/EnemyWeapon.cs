@@ -45,6 +45,16 @@ namespace Crucible.Scripts
         public float telegraphOutlineWidth = 0.1f;   // metres: the outline of the whole strike lane, there from the first frame
         public Prefab fireVfx;                       // a one-burst particle prefab spawned at "Weapon Muzzle" when a shot leaves
         readonly Entity[] telegraphEdges = new Entity[4];
+        // The see-through fill: an optional child "Telegraph Fill" (a world-space UICanvas, 1 x 1 m) with
+        // a "Fill" UIImage. With it the lane's fill is drawn by that image instead of the solid Telegraph
+        // box, and goes from faint to strong as the hit comes (meshes cannot be see-through).
+        public float telegraphAlphaStart = 0.12f;    // how solid the fill is when the wind-up starts (0..1)
+        public float telegraphAlphaEnd = 0.85f;      // and when the hit lands
+        public bool telegraphFillGrows = true;       // the fill also grows along the lane; off = the whole lane from the start
+        Entity fillCanvasEntity;
+        UICanvas fillCanvas;
+        UIImage fillImage;
+        Color fillColour = Color.White;
         public Prefab boltPrefab;                 // shared MechProjectile or a legacy Bolt
         public bool telegraph = true;             // the orange warning lane during the wind-up
         public string equippedWeaponId = "";
@@ -106,6 +116,12 @@ namespace Crucible.Scripts
                 telegraphEntity = null;
             }
             if (telegraphEntity != null) telegraphThickness = telegraphEntity.Transform.Scale.Y;
+            fillCanvasEntity = Entity.FindChild("Telegraph Fill");
+            Entity fill = fillCanvasEntity != null ? fillCanvasEntity.FindChild("Fill") : null;
+            fillCanvas = fillCanvasEntity != null ? fillCanvasEntity.GetComponent<UICanvas>() : null;
+            fillImage = fill != null ? fill.GetComponent<UIImage>() : null;
+            if (fillCanvas == null || fillImage == null) { fillCanvas = null; fillImage = null; }
+            else fillColour = fillImage.Color;
             splashEntity = Entity.FindChild("Telegraph Splash");
             if (splashEntity != null && !splashEntity.HasComponent<MeshRenderer>()) splashEntity = null;
             HideTelegraph();
@@ -390,7 +406,9 @@ namespace Crucible.Scripts
             if (telegraphEntity == null) return;
             bool show = telegraph && attacking && !released && !IsDead;
             MeshRenderer renderer = telegraphEntity.MeshRenderer;
-            if (renderer.Visible != show) renderer.Visible = show;
+            bool solid = show && fillImage == null;   // the see-through fill replaces the box
+            if (renderer.Visible != solid) renderer.Visible = solid;
+            if (fillCanvas != null && fillCanvas.Enabled != show) fillCanvas.Enabled = show;
             ShowTelegraphEdges(show);
             UpdateSplashTelegraph(show);
             if (!show) return;
@@ -415,6 +433,17 @@ namespace Crucible.Scripts
             telegraphEntity.Transform.Scale = new Vector3(width / Math.Max(.001f, Math.Abs(scale.X)),
                 telegraphThickness, filled / Math.Max(.001f, Math.Abs(scale.Z)));
             PlaceTelegraphEdges(start, direction, length, width, scale);
+            if (fillImage == null) return;
+
+            // The canvas page is 1 x 1 m standing up (x across, y up): laid flat with y along the lane.
+            float shown = telegraphFillGrows ? filled : Math.Max(0.01f, length);
+            Transform page = fillCanvasEntity.Transform;
+            page.WorldPosition = start + direction * (shown * 0.5f) + Vector3.Up * 0.015f;
+            page.WorldRotation = Quaternion.LookRotation(direction) * Quaternion.Euler(-90f, 0f, 0f);
+            page.Scale = new Vector3(width / Math.Max(.001f, Math.Abs(scale.X)), shown / Math.Max(.001f, Math.Abs(scale.Z)), 1f);
+            float t = Math.Max(0f, Math.Min(1f, (progress - 0.1f) / 0.9f));
+            float alpha = telegraphAlphaStart + (telegraphAlphaEnd - telegraphAlphaStart) * t;
+            fillImage.Color = new Color(fillColour.R, fillColour.G, fillColour.B, Math.Max(0f, Math.Min(1f, alpha)));
         }
 
         // The outline: four thin bars round the WHOLE lane (near, far, left, right), there from the first
@@ -455,12 +484,14 @@ namespace Crucible.Scripts
             if (fireVfx == null) return;
             Entity at = Entity.FindChild("Weapon Muzzle") ?? Entity.FindChild("Weapon Model") ?? Entity;
             Entity flash = fireVfx.Instantiate(at.Transform.WorldPosition, at.Transform.WorldRotation);
+            MechVfx.Play(flash);   // saved stopped (MechAbilityVfx.cs)
             if (flash != null) Entity.Destroy(flash, 3f);
         }
 
         void HideTelegraph()
         {
             if (telegraphEntity != null && telegraphEntity.MeshRenderer.Visible) telegraphEntity.MeshRenderer.Visible = false;
+            if (fillCanvas != null && fillCanvas.Enabled) fillCanvas.Enabled = false;
             ShowTelegraphEdges(false);
             if (splashEntity != null && splashEntity.MeshRenderer.Visible) splashEntity.MeshRenderer.Visible = false;
         }

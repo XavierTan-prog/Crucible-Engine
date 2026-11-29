@@ -4776,6 +4776,14 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
                 }
             }
         },
@@ -15247,6 +15255,20 @@
                                     "entityId": 0,
                                     "assetId": 6254902734716076759,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "trailVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 18130199270424111163,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -17907,7 +17929,8 @@
                     "slopeLimit": 45.0,
                     "stepOffset": 0.4000000059604645,
                     "pushStrength": 100.0,
-                    "layer": "Player"
+                    "layer": "Player",
+                    "gravityScale": 1.8
                 },
                 "PlayerController": {
                     "moveSpeed": 6.0,
@@ -17925,6 +17948,20 @@
                             "namespace": "Crucible.Scripts",
                             "class": "MechPlayer",
                             "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "shieldDomePrefab",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3435278569054283477,
+                                    "componentType": ""
+                                },
                                 {
                                     "declaringType": "Crucible.Scripts.MechPlayer",
                                     "name": "dodgeSound",
@@ -18277,20 +18314,6 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "shieldVfx",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 9845696320034174394,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
                                     "name": "axeBoomerang",
                                     "type": "Prefab",
                                     "boolean": false,
@@ -18301,6 +18324,20 @@
                                     "stringIsNull": false,
                                     "entityId": 0,
                                     "assetId": 3472455303768694924,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "corpseKit",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 18389355696912826124,
                                     "componentType": ""
                                 }
                             ]
@@ -19707,6 +19744,14 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
                 }
             }
         },
@@ -24117,6 +24162,14 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
                 }
             }
         },
@@ -26765,6 +26818,14 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
                 }
             }
         },
