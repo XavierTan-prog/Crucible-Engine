@@ -24,6 +24,10 @@ namespace Crucible.Scripts
         // A torso with its own sockets (the Spinner): the rig MechPlayer spawns on the legs in place of
         // its authored torso - the torso model with its "Mount ..." children. Empty: the authored torso stays.
         public Prefab gameTorso;
+        // A torso that comes as a set (the Spinner: shield_head + big_ball_legs) also picks the head
+        // and legs the mech starts with. Empty = the mech keeps its own (MechPlayer's startHead / startLegs).
+        public string headPartId = "";          // MechPartKind.Head id, or empty
+        public string legsPartId = "";          // MechPartKind.Legs id, or empty
 
     }   // TORSOSLOT CLASS
 

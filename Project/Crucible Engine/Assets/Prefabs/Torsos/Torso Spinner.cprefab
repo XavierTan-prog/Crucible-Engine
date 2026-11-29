@@ -79,6 +79,34 @@
                             "entityId": 0,
                             "assetId": 9034326756578216886,
                             "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.TorsoSlot",
+                            "name": "headPartId",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "shield_head",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.TorsoSlot",
+                            "name": "legsPartId",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "big_ball_legs",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
                         }
                     ]
                 },
