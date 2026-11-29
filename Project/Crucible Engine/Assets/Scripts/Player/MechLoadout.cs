@@ -115,7 +115,7 @@ namespace Crucible.Scripts
             new MechPartDef { Id = "sword", Name = "CRYSTAL SWORD", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
                               Damage = 100f, FireRate = .7f, RangeGolems = 1.25f, Speed = -2f },
             new MechPartDef { Id = "mace", Name = "CRYSTAL MACE", Kind = MechPartKind.Arm, Attack = MechAttackType.Melee,
-                              Damage = 70f, FireRate = 1f, RangeGolems = 1.25f, Speed = -1f },
+                              Damage = 150f, FireRate = 1f, RangeGolems = 1.25f, Speed = -1f   /* the slow heavy hitter: 1.5 x the sword per hit */ },
             new MechPartDef { Id = "throwing_axe", Name = "THROWING AXE", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
                               Damage = 50f, FireRate = .5f, RangeGolems = 8f, Speed = -2.5f,   // no ammo: it comes back (MechAxeBoomerang.cs)
                               ProjectileSpeed = 100f, ProjectileSize = .18f },

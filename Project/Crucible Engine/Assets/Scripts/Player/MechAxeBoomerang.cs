@@ -17,7 +17,8 @@
 *      flight           straight at the enemy that was locked at the press (following it
 *                       if it moves), or at the point under the crosshair; it turns
 *                       round there, or at axeMaxReachGolems if that is nearer, and
-*                       flies straight back to wherever the mech is THEN. Every enemy
+*                       hangs there spinning for axeLingerSeconds (hitting whatever is
+*                       in reach every axeLingerHitSeconds), then flies straight back to wherever the mech is THEN. Every enemy
 *                       within axeHitRadius of it is hit once on the way out and once
 *                       on the way back (the weapon's damage each).
 *      caught           the flying axe goes, the arm's axe is shown and plays its Catch
@@ -43,13 +44,16 @@ namespace Crucible.Scripts
         public float axeHitRadius = 1.6f;           // metres from the axe that count as hit
         public float axeHeight = 0.4f;              // above the mech's centre: where it comes back to
         public float axeCatchRadius = 1.2f;         // this close to the mech on the way back = caught
+        public float axeLingerSeconds = 1.5f;       // it hangs spinning at its goal this long before coming back (0 = turns round at once)
+        public float axeLingerHitSeconds = 0.5f;    // while it hangs, everything in reach is hit again this often
         public float axeCatchSeconds = 0.3f;        // after the catch, before the next throw
 
         sealed class AxeFlight
         {
             public MechWeapon Weapon; public MechPart Part; public Entity Flyer;
             public float ReleaseAt, Reach, Damage, Travelled, GiveUpAt; public int Attack;
-            public bool Returning;
+            public bool Returning, Lingering;
+            public float LingerUntil, LingerNextHit;
             public MechCombatTargets.Target Target;   // the enemy locked when it was thrown, or null
             public Vector3 AimPoint;                  // free aim: the point under the crosshair then
             public readonly List<MechCombatTargets.Target> HitOut = new List<MechCombatTargets.Target>();
@@ -118,19 +122,27 @@ namespace Crucible.Scripts
                 Vector3 home = Transform.WorldPosition + Vector3.Up * axeHeight;
                 bool chasing = !flight.Returning && flight.Target != null && flight.Target.Entity != null
                                && flight.Target.Entity.IsAlive && flight.Target.Entity.IsActive;
-                if (!flight.Returning && flight.Target != null && !chasing) flight.Returning = true;   // its enemy is gone: come back
+                if (!flight.Returning && !flight.Lingering && flight.Target != null && !chasing) flight.Returning = true;   // its enemy is gone before it got there: come back
                 Vector3 goal = flight.Returning ? home : chasing ? flight.Target.AimPosition : flight.AimPoint;
                 Vector3 position = flight.Flyer.Transform.WorldPosition;
                 Vector3 toGoal = goal - position;
                 float distance = toGoal.Length;
-                float step = Math.Max(1f, axeSpeed) * deltaTime;
-                bool arrived = distance <= Math.Max(step, flight.Returning ? axeCatchRadius : 0.3f);
-                if (!arrived) position += toGoal * (step / distance);
+                float step = flight.Lingering ? 0f : Math.Max(1f, axeSpeed) * deltaTime;
+                bool arrived = !flight.Lingering && distance <= Math.Max(step, flight.Returning ? axeCatchRadius : 0.3f);
+                if (flight.Lingering) { }                       // it hangs where it stopped
+                else if (!arrived) position += toGoal * (step / distance);
                 else if (!flight.Returning) position = goal;
                 flight.Travelled += step;
                 flight.Flyer.Transform.WorldPosition = position;
-                if (flight.GiveUpAt <= 0f) flight.GiveUpAt = now + 2f * flight.Reach / Math.Max(1f, axeSpeed) + 3f;
+                if (flight.GiveUpAt <= 0f) flight.GiveUpAt = now + 2f * flight.Reach / Math.Max(1f, axeSpeed) + 3f + Math.Max(0f, axeLingerSeconds);
 
+                // Hanging: the "already hit" list is emptied every axeLingerHitSeconds, so whatever stands in
+                // it, or walks into it, keeps being hit.
+                if (flight.Lingering && now >= flight.LingerNextHit)
+                {
+                    flight.HitOut.Clear();
+                    flight.LingerNextHit = now + Math.Max(0.1f, axeLingerHitSeconds);
+                }
                 List<MechCombatTargets.Target> hit = flight.Returning ? flight.HitBack : flight.HitOut;
                 var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
                 foreach (var target in targets)
@@ -143,10 +155,23 @@ namespace Crucible.Scripts
                     ConfirmHit(target.Entity, MechHitKind.Projectile, flight.Part, flight.Attack);
                 }
 
-                if (!flight.Returning)
+                if (flight.Lingering)
                 {
-                    // It turns round at its goal, or at the end of its reach if the goal is further.
-                    if (arrived || flight.Travelled >= flight.Reach) flight.Returning = true;
+                    if (now >= flight.LingerUntil) { flight.Lingering = false; flight.Returning = true; }
+                }
+                else if (!flight.Returning)
+                {
+                    // At its goal, or at the end of its reach if the goal is further: it hangs there, then turns round.
+                    if (arrived || flight.Travelled >= flight.Reach)
+                    {
+                        if (axeLingerSeconds > 0f)
+                        {
+                            flight.Lingering = true;
+                            flight.LingerUntil = now + axeLingerSeconds;
+                            flight.LingerNextHit = now + Math.Max(0.1f, axeLingerHitSeconds);
+                        }
+                        else flight.Returning = true;
+                    }
                 }
                 else if (arrived || now >= flight.GiveUpAt) { EndAxeFlight(flight, true, now); axeFlights.RemoveAt(i); }
             }

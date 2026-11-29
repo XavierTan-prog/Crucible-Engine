@@ -646,7 +646,10 @@
                     "visible": true,
                     "modelAsset": 15286300041883680787,
                     "modelRoot": 17,
-                    "materialOverrides": [],
+                    "materialOverrides": [
+                        9834004636170190147,
+                        17992633862613284287
+                    ],
                     "colour": {
                         "x": 0.5,
                         "y": 0.5,

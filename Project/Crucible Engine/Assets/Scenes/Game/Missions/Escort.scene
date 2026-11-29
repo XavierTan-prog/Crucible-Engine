@@ -25951,7 +25951,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 622412291195352009,
+                                    "assetId": 6748929731038523477,
                                     "componentType": ""
                                 },
                                 {
@@ -25965,7 +25965,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 9014176733288286011,
+                                    "assetId": 6637335591212371755,
                                     "componentType": ""
                                 },
                                 {
@@ -25979,7 +25979,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 616390483680401729,
+                                    "assetId": 9475266347668684149,
                                     "componentType": ""
                                 },
                                 {
@@ -25993,7 +25993,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 450031819975808859,
+                                    "assetId": 1161888871497291889,
                                     "componentType": ""
                                 },
                                 {
@@ -26007,7 +26007,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 4048650784662808433,
+                                    "assetId": 5395378567377108927,
                                     "componentType": ""
                                 },
                                 {
@@ -26021,7 +26021,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 11299834254788047717,
+                                    "assetId": 10735640907385419649,
                                     "componentType": ""
                                 },
                                 {
@@ -26035,7 +26035,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 14968275498998059301,
+                                    "assetId": 15267469794788776537,
                                     "componentType": ""
                                 },
                                 {
@@ -26049,7 +26049,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 7895307268312597709,
+                                    "assetId": 14790008783071815835,
                                     "componentType": ""
                                 },
                                 {
@@ -26063,7 +26063,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 1983698792991175011,
+                                    "assetId": 6586571245856446533,
                                     "componentType": ""
                                 },
                                 {
@@ -26106,6 +26106,90 @@
                                     "stringIsNull": false,
                                     "entityId": 0,
                                     "assetId": 5871780077074202627,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechHud",
+                                    "name": "abilityIconHeal",
+                                    "type": "Texture",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10156266340865766617,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechHud",
+                                    "name": "abilityIconDome",
+                                    "type": "Texture",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 16173250461033246525,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechHud",
+                                    "name": "abilityIconDamageAmp",
+                                    "type": "Texture",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 12142536170191815663,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechHud",
+                                    "name": "abilityIconSpin",
+                                    "type": "Texture",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 4380963869613866355,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechHud",
+                                    "name": "abilityIconJump",
+                                    "type": "Texture",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 15108234241013224771,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechHud",
+                                    "name": "abilityIconSpeedBoost",
+                                    "type": "Texture",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 948829793702212145,
                                     "componentType": ""
                                 }
                             ]

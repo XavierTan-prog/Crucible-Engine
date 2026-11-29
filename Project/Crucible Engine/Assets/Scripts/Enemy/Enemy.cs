@@ -93,7 +93,11 @@ namespace Crucible.Scripts
 
             // The mech's lock-on and weapons only see what is in this list. The root is the
             // golem's middle, so that is where they aim.
-            MechCombatTargets.Register(Entity, (amount, from) => ApplyDamage(amount), 0f);
+            // ... on the melee golems. The ranged ones have their root at their FEET (their collider sits
+            // above it), and a shot aimed there dug into the ground in front of them: aim at the
+            // collider's middle instead, which is the root itself where the root is the middle.
+            float aimHeight = HasComponent<Collider>() ? Entity.Collider.Center.Y * Transform.Scale.Y : 0f;
+            MechCombatTargets.Register(Entity, (amount, from) => ApplyDamage(amount), aimHeight);
 
             body = Entity.FindChild("Body");
             bar = Entity.FindChild("Health Bar");
