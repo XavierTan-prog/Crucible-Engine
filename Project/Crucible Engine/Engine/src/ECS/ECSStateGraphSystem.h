@@ -5,7 +5,7 @@
 * \par:          Email: low.h@digipen.edu,
 *                Email: jeandavidvidal.c@digipen.edu
 * \date          3 November 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                Runs every StateGraphAgent's state graph, once per frame,
 *                while Playing.
@@ -33,6 +33,7 @@
 *    -v1.0       first version
 *    -v1.1       SetTargetOverride: a per-enemy Target instead of the
 *                nearest player (Jean David, for the escort payload)
+*    -v1.2       InstanceOf (exported) for the Editor's live view
 *
 **************************************************************************/
 #pragma once
@@ -46,6 +47,7 @@
 
 // Crucible engine
 #include "AI/NodeHostBridge.h"
+#include "EngineExport.h"
 #include "AI/StateGraph.h"
 #include "Math/Math.h"
 #include "Systems/IECSSystems.h"
@@ -56,7 +58,7 @@ namespace Crucible {
     class ResourceManager;
     class ScriptRuntime;
 
-    // Not exported (like the other ECS systems): nothing outside the engine calls it yet.
+    // Not exported (like the other ECS systems); only InstanceOf is, for the Editor.
     class ECSStateGraphSystem final : public IECSSystem {
 
     public:
@@ -87,6 +89,12 @@ namespace Crucible {
         // player. Kept with its running copy (dropped with it, never saved).
         // False: no StateGraphAgent, or its graph didn't load.
         bool SetTargetOverride(World& world, Entity entity, Entity target);
+
+        // --- For the Editor's State Graph window (live view) ------------- //
+
+        // An enemy's running copy, to look at: null before its first frame, while
+        // its StateGraphAgent is switched off (asleep), or if its graph didn't load.
+        ENGINE_API const StateGraphInstance* InstanceOf(Entity entity) const;
 
         // --- IECSSystem ---------------------------------------------------- //
 

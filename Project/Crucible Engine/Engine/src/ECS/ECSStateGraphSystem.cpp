@@ -5,7 +5,7 @@
 * \par:          Email: low.h@digipen.edu,
 *                Email: jeandavidvidal.c@digipen.edu
 * \date          3 November 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                Making, running and dropping each enemy's state graph copy.
 *
@@ -13,6 +13,7 @@
 *    -v1.0       first version
 *    -v1.1       SetTargetOverride; an overridden enemy's Target is its
 *                override while that entity is alive
+*    -v1.2       InstanceOf, for the Editor's live view
 *
 **************************************************************************/
 #include "ECSStateGraphSystem.h"
@@ -73,6 +74,13 @@ namespace Crucible {
         return (it != m_running.end() && it->second.instance) ? it->second.instance->CurrentStateName() : std::string_view{};
 
     }   // ECSStateGraphSystem::CurrentStateOf()
+
+    const StateGraphInstance* ECSStateGraphSystem::InstanceOf(Entity entity) const {
+
+        const auto it = m_running.find(KeyOf(entity));
+        return it != m_running.end() ? it->second.instance.get() : nullptr;
+
+    }   // ECSStateGraphSystem::InstanceOf()
 
     void ECSStateGraphSystem::SyncSession() {
 

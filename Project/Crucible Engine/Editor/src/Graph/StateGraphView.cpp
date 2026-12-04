@@ -3,12 +3,13 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Drawing a state graph and turning clicks into edits.
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       the live state outline (SetLiveState)
 *
 **************************************************************************/
 #include "StateGraphView.h"
@@ -283,6 +284,19 @@ namespace Crucible {
             m_canvas.DrawNode(topLeftOf(i), size, entry ? IM_COL32(40, 150, 90, 255) : IM_COL32(60, 95, 150, 255),
                               state.m_name.c_str(), subtitle.c_str(), IsSelected(i), false);
             if (!readOnly) m_canvas.DrawPort(portOf(i), i == hoveredPort);
+        }
+
+        // The live state (Play, an enemy selected): a green outline just outside
+        // the box and "LIVE" above it, drawn last so nothing covers it. Like the
+        // Animator window's highlight of the playing state.
+        if (m_liveState >= 0 && m_liveState < drawCount) {
+            const ImVec2 topLeft = topLeftOf(m_liveState);
+            const float  zoom    = m_canvas.Zoom();
+            const float  pad     = 3.0f * zoom;
+            const ImU32  green   = IM_COL32(90, 230, 120, 255);
+            m_canvas.DrawList()->AddRect({ topLeft.x - pad, topLeft.y - pad }, { topLeft.x + size.x + pad, topLeft.y + size.y + pad },
+                                         green, 8.0f * zoom, 0, 3.0f);
+            m_canvas.DrawLabel({ topLeft.x, topLeft.y - 18.0f * zoom }, green, "LIVE", 0.9f);
         }
 
         m_canvas.End();

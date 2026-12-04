@@ -3,13 +3,15 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The State Graph window: layout, the state and arrow side
 *                panels, editing a state's tree in place, open / save.
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       live view: the selected enemy's state outlined, and a
+*                "Live enemy" block with its variables (Play only)
 *
 **************************************************************************/
 #include "ImGuiPanel_StateGraph.h"
@@ -17,8 +19,12 @@
 // STL
 #include <algorithm>    // std::any_of
 #include <array>
+#include <cstdio>       // snprintf, for the live values
 #include <filesystem>   // a dropped file's name, for its new state
+#include <string>
 #include <string_view>
+#include <type_traits>
+#include <variant>      // std::visit, for the live values
 #include <vector>
 
 // ImGui
@@ -28,6 +34,9 @@
 #include "AI/NodeCatalog.h"   // the C# node and condition types
 #include "AssetPipe/Assetmanager.h"
 #include "Core.h"
+#include "ECS/Components/Components.h"   // StateGraphAgent, EntityName
+#include "ECS/ECSStateGraphSystem.h"     // the enemies' running copies (live view)
+#include "ECS/World.h"
 #include "Resources/ResourceManager.h"
 #include "Scene/SceneManager.h"
 
@@ -38,10 +47,43 @@
 #include "Graph/StateGraphEdit.h"
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"
 #include "ImGui/Panels/ImGuiPanel_BehaviorGraph.h"
+#include "ImGui/Panels/ImGuiPanel_Inspector.h"   // which enemy is selected (live view)
 
 namespace Crucible {
 
     namespace {
+
+        // "Name (entity 12)", or "none" for an empty or destroyed entity.
+        std::string EntityLabel(World& world, Entity entity) {
+            if (!entity.IsValid() || !world.IsAlive(entity)) return "none";
+            const EntityName* name  = world.Read<EntityName>(entity);
+            const std::string shown = name && !name->name.empty() ? name->name : std::string("Unnamed");
+            return shown + " (entity " + std::to_string(entity.index) + ")";
+        }
+
+        // A live variable's value as text, for the read-only table.
+        std::string ValueText(World& world, const BlackboardValue& value) {
+            return std::visit([&world](const auto& v) -> std::string {
+                using T = std::decay_t<decltype(v)>;
+                if constexpr (std::is_same_v<T, Entity>) {
+                    return EntityLabel(world, v);
+                } else if constexpr (std::is_same_v<T, Math::vec3>) {
+                    char text[64];
+                    std::snprintf(text, sizeof(text), "(%.1f, %.1f, %.1f)", static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z));
+                    return text;
+                } else if constexpr (std::is_same_v<T, float>) {
+                    char text[32];
+                    std::snprintf(text, sizeof(text), "%.2f", static_cast<double>(v));
+                    return text;
+                } else if constexpr (std::is_same_v<T, int>) {
+                    return std::to_string(v);
+                } else if constexpr (std::is_same_v<T, bool>) {
+                    return v ? "true" : "false";
+                } else {
+                    return std::to_string(v.size()) + (v.size() == 1 ? " entity" : " entities");   // an entity list
+                }
+            }, value);
+        }
 
         using StateGraphEdit::Content;
 
@@ -138,6 +180,7 @@ namespace Crucible {
                     if (m_treeView.Draw(state.m_behavior, readOnly)) m_pendingCommit = true;
                 } else {
                     ImGui::TextDisabled("Right-click to add states. Drag from a state's right dot onto another to add an arrow. Double-click a state to open what it runs.");
+                    m_view.SetLiveState(LiveStateIndex(graph));   // Play: outline the selected enemy's state
                     const StateGraphView::Result result = m_view.Draw(graph, readOnly);
                     if (result.changed) m_pendingCommit = true;
                     if (result.openState >= 0) OpenState(result.openState);
@@ -151,6 +194,7 @@ namespace Crucible {
                 // Right: what's selected.
                 ImGui::SameLine();
                 ImGui::BeginChild("Details", { 0.0f, 0.0f }, ImGuiChildFlags_Borders);
+                if (readOnly) DrawLive();   // Play: the selected enemy, above what's selected in the graph
                 if (m_treeState >= 0) {
                     if (m_treeView.DrawInspector(graph.m_states[static_cast<std::size_t>(m_treeState)].m_behavior, graph.m_variables, readOnly)) m_pendingCommit = true;
                 } else if (m_view.SelectedStates().size() > 1) {
@@ -832,4 +876,109 @@ namespace Crucible {
 
     }   // StateGraphPanel::AssetPath()
 
+    /*!
+        \brief
+        The running copy of the enemy selected in the Inspector, during Play,
+        if it runs the open graph. Null otherwise (nothing selected, not an
+        enemy, another graph, asleep, or not Playing).
+    */
+    const StateGraphInstance* StateGraphPanel::LiveInstance() const {
+
+        if (!m_hasDocument || !m_core.GetScenes().IsPlaySessionActive()) return nullptr;
+        const auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
+        const Entity entity  = inspector ? inspector->GetSelectedEntity() : kNullEntity;
+
+        World& world = m_core.GetWorld();
+        if (!world.IsAlive(entity)) return nullptr;
+        const StateGraphAgent* agent = world.Read<StateGraphAgent>(entity);
+        if (!agent || agent->m_graph != m_asset) return nullptr;
+
+        const ECSStateGraphSystem* system = m_core.Systems().FindSystem<ECSStateGraphSystem>();
+        return system ? system->InstanceOf(entity) : nullptr;
+
+    }   // StateGraphPanel::LiveInstance()
+
+    /*!
+        \brief
+        The live enemy's state as an index into the OPEN graph, or -1. The
+        enemy runs the saved graph, so if the open one has unsaved changes the
+        same index could be another state: the names must match too.
+    */
+    int StateGraphPanel::LiveStateIndex(const StateGraph& graph) const {
+
+        const StateGraphInstance* live = LiveInstance();
+        if (!live) return -1;
+
+        const int state = live->CurrentState();
+        const std::vector<GraphState>& running = live->Graph().m_states;
+        if (state < 0 || state >= static_cast<int>(graph.m_states.size()) || state >= static_cast<int>(running.size())) return -1;
+        const std::size_t at = static_cast<std::size_t>(state);
+        return graph.m_states[at].m_name == running[at].m_name ? state : -1;
+
+    }   // StateGraphPanel::LiveStateIndex()
+
+    /*!
+        \brief
+        The "Live enemy" block at the top of the right column during Play:
+        which enemy, its state and for how long, how its tree last finished,
+        and its variables' values. Or why there is nothing to show.
+    */
+    void StateGraphPanel::DrawLive() {
+
+        ImGui::SeparatorText("Live enemy");
+
+        const auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
+        const Entity entity  = inspector ? inspector->GetSelectedEntity() : kNullEntity;
+        World& world = m_core.GetWorld();
+        const StateGraphAgent* agent = world.IsAlive(entity) ? world.Read<StateGraphAgent>(entity) : nullptr;
+
+        if (!agent) {
+            ImGui::TextWrapped("Select an enemy (Hierarchy or Scene view) to see its state and variables.");
+            ImGui::Spacing();
+            return;
+        }
+        if (agent->m_graph != m_asset) {
+            ImGui::TextWrapped("The selected enemy runs another state graph.");
+            if (agent->m_graph != 0 && ImGui::Button("Open its graph")) RequestOpen(agent->m_graph);
+            ImGui::Spacing();
+            return;
+        }
+        const StateGraphInstance* live = LiveInstance();
+        if (!live) {
+            ImGui::TextWrapped("Not running: asleep (its StateGraphAgent is switched off), not started yet, or its graph failed to load.");
+            ImGui::Spacing();
+            return;
+        }
+
+        ImGui::TextUnformatted(EntityLabel(world, entity).c_str());
+
+        const std::vector<GraphState>& states = live->Graph().m_states;
+        const int        state = live->CurrentState();
+        const StateInfo& info  = live->Info();
+        ImGui::Text("State: %s", state >= 0 && state < static_cast<int>(states.size()) ? states[static_cast<std::size_t>(state)].m_name.c_str() : "-");
+        ImGui::Text("In it for %.1f s", static_cast<double>(info.timeInState));
+        if (info.finished) ImGui::Text("Its tree finished: %s", info.finishedWith == BehaviorStatus::Success ? "Success" : "Failure");
+        else               ImGui::TextDisabled("Its tree has not finished yet");
+        if (state >= 0 && LiveStateIndex(m_document.Graph()) < 0) {
+            ImGui::BeginDisabled();   // greyed, and wrapped: the column is narrow
+            ImGui::TextWrapped("Not outlined: this graph has unsaved changes, and the enemy runs the saved one.");
+            ImGui::EndDisabled();
+        }
+
+        if (ImGui::BeginTable("LiveVariables", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp)) {
+            for (const BlackboardVariable& variable : live->Variables().Variables()) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(variable.name.c_str());
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(ValueText(world, variable.value).c_str());
+            }
+            ImGui::EndTable();
+        }
+        ImGui::BeginDisabled();
+        ImGui::TextWrapped("Read-only. Target is set to the nearest player every frame.");
+        ImGui::EndDisabled();
+        ImGui::Spacing();
+
+    }   // StateGraphPanel::DrawLive()
 }   // NAMESPACE CRUCIBLE

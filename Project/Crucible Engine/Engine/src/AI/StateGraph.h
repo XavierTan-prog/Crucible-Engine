@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       2.0
+* \version       2.1
 * \brief
 *                StateGraph: the state machine at the top of an enemy's
 *                behaviour (Idle, Patrol, Chase, Search), as an asset.
@@ -29,6 +29,8 @@
 * \history
 *    -v1.0       first version (ran C++ nodes)
 *    -v2.0       trees and conditions run in C#
+*    -v2.1       Graph, Info and const Variables getters, for the
+*                Editor's live view
 *
 **************************************************************************/
 #pragma once
@@ -150,6 +152,13 @@ namespace Crucible {
         int              CurrentState() const { return m_current; }
         std::string_view CurrentStateName() const;   // "" before the first Tick
         Blackboard&      Variables() { return m_variables; }
+
+        // For the Editor's live view, which only looks: the graph this copy
+        // runs (the saved one, even if the editor holds unsaved changes), its
+        // variables, and how long it has been in its state.
+        const StateGraph& Graph()     const { return *m_graph; }
+        const Blackboard& Variables() const { return m_variables; }
+        const StateInfo&  Info()      const { return m_info; }
 
     private:
 

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The State Graph window: edit a .stategraph visually -
 *                variables on the left, states and arrows in the middle, the
@@ -26,6 +26,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       live view: during Play, the enemy selected in the
+*                Inspector - its state outlined, its variables shown
 *
 **************************************************************************/
 #pragma once
@@ -45,6 +47,7 @@
 namespace Crucible {
 
     class Core;
+    class StateGraphInstance;
 
     class StateGraphPanel final : public EditorPanel {
 
@@ -86,6 +89,12 @@ namespace Crucible {
         bool DrawHook(const char* label, const char* help, std::unique_ptr<BehaviorNode>& hook, const Blackboard& variables, bool readOnly,
                       int state, bool enter);   // On Enter (enter) / On Exit of `state`
         void DrawDialogs();
+
+        // --- Live view (Play): the enemy selected in the Inspector ---------- //
+        // Like the Animator window's live instance. Read-only.
+        const StateGraphInstance* LiveInstance() const;              // its running copy, if it runs the open graph
+        int  LiveStateIndex(const StateGraph& graph) const;          // its state in the open graph, or -1
+        void DrawLive();                                             // the "Live enemy" block in the right column
 
         std::string AssetPath(std::uint64_t asset) const;          // "" if unknown
         void SetMessage(std::string text, bool error) { m_message = std::move(text); m_messageIsError = error; }
