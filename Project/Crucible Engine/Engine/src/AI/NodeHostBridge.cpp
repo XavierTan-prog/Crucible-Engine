@@ -3,12 +3,13 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          5 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Building and running the C# trees through NodeHost.
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       BuildTree lists node ids; Statuses (Editor live view)
 *
 **************************************************************************/
 #include "NodeHostBridge.h"
@@ -84,18 +85,32 @@ namespace Crucible {
 
     }   // NodeHostBridge::Create()
 
-    int NodeHostBridge::BuildTree(const BehaviorNode& root, Entity self, const SubgraphFinder& subgraphs) {
+    int NodeHostBridge::BuildTree(const BehaviorNode& root, Entity self, const SubgraphFinder& subgraphs, std::vector<int>* nodeIds) {
 
+        if (nodeIds) nodeIds->clear();
         if (!Ready()) return 0;
         std::vector<std::uint64_t> including;
-        return BuildNode(root, self, subgraphs, including);
+        return BuildNode(root, self, subgraphs, including, nodeIds);
 
     }   // NodeHostBridge::BuildTree()
 
-    int NodeHostBridge::BuildNode(const BehaviorNode& node, Entity self, const SubgraphFinder& subgraphs, std::vector<std::uint64_t>& including) {
+    int NodeHostBridge::BuildNode(const BehaviorNode& node, Entity self, const SubgraphFinder& subgraphs, std::vector<std::uint64_t>& including,
+                                  std::vector<int>* nodeIds) {
+
+        // This node's slot in the list goes first, so the list keeps the
+        // editor's order (a node, then its children's subtrees) - filled in
+        // once C# gives it an id.
+        const std::size_t slot = nodeIds ? nodeIds->size() : 0;
+        if (nodeIds) nodeIds->push_back(0);
 
         const int id = Create(node, self);
-        if (id == 0) return 0;
+        if (id == 0) {
+            // Left out with its subtree: a 0 for every node under it too, or
+            // every later node would line up with the wrong one in the editor.
+            if (nodeIds) nodeIds->resize(nodeIds->size() + CountBelow(node), 0);
+            return 0;
+        }
+        if (nodeIds) (*nodeIds)[slot] = id;
 
         const auto attach = [&](int child) {
             if (child == 0) return;
@@ -121,7 +136,7 @@ namespace Crucible {
                     if (entry && entry->TypeId() == "start") entry = entry->ChildAt(0);
                     if (entry) {
                         including.push_back(asset);
-                        attach(BuildNode(*entry, self, subgraphs, including));
+                        attach(BuildNode(*entry, self, subgraphs, including, nullptr));   // not listed: another graph's nodes
                         including.pop_back();
                     }
                 }
@@ -130,10 +145,36 @@ namespace Crucible {
 
         // Depth first. A child that can't be made is left out with its subtree,
         // so the rest of the tree still runs.
-        for (std::size_t i = 0; i < node.ChildCount(); ++i) attach(BuildNode(*node.ChildAt(i), self, subgraphs, including));
+        for (std::size_t i = 0; i < node.ChildCount(); ++i) attach(BuildNode(*node.ChildAt(i), self, subgraphs, including, nodeIds));
         return id;
 
     }   // NodeHostBridge::BuildNode()
+
+    std::size_t NodeHostBridge::CountBelow(const BehaviorNode& node) {
+
+        std::size_t count = 0;
+        for (std::size_t i = 0; i < node.ChildCount(); ++i) count += 1 + CountBelow(*node.ChildAt(i));
+        return count;
+
+    }   // NodeHostBridge::CountBelow()
+
+    std::string NodeHostBridge::Statuses(const std::vector<int>& nodeIds) {
+
+        if (nodeIds.empty() || !Ready()) return {};
+
+        // C++ can only hand C# numbers and strings, so the ids go as one
+        // "12,13,0,15" string: one call per frame, however big the tree.
+        std::string ids;
+        for (const int id : nodeIds) {
+            if (!ids.empty()) ids += ',';
+            ids += std::to_string(id);
+        }
+        ScriptValue result;
+        if (!Call("Statuses", { ids }, result)) return {};
+        const std::string* letters = std::get_if<std::string>(&result);
+        return letters ? *letters : std::string{};
+
+    }   // NodeHostBridge::Statuses()
 
     int NodeHostBridge::BuildCondition(const BehaviorNode& condition, Entity self) {
 

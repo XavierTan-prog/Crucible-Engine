@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       2.1
+* \version       2.2
 * \brief
 *                StateGraph: the state machine at the top of an enemy's
 *                behaviour (Idle, Patrol, Chase, Search), as an asset.
@@ -31,6 +31,7 @@
 *    -v2.0       trees and conditions run in C#
 *    -v2.1       Graph, Info and const Variables getters, for the
 *                Editor's live view
+*    -v2.2       CurrentNodeStatuses: the live view of the state's tree
 *
 **************************************************************************/
 #pragma once
@@ -160,6 +161,12 @@ namespace Crucible {
         const Blackboard& Variables() const { return m_variables; }
         const StateInfo&  Info()      const { return m_info; }
 
+        // The current state's tree, one letter per node in the editor's order
+        // (a node, then each child's subtree): R running, S / F last run
+        // succeeded / failed, - not run yet. Empty before the first frame or
+        // without C#. Asks C#, so call it once a frame at most.
+        std::string CurrentNodeStatuses() const;
+
     private:
 
         StateGraphInstance() = default;
@@ -172,6 +179,7 @@ namespace Crucible {
         std::uint64_t                     m_generation = 0;   // the script reload its C# ids belong to
         Blackboard                        m_variables;
         std::vector<int>                  m_roots;            // C# tree id per state (0: runs nothing)
+        std::vector<std::vector<int>>     m_nodeIds;          // per state: every node's C# id, for CurrentNodeStatuses
         std::vector<int>                  m_enters;           // C# On Enter id per state (0: none)
         std::vector<int>                  m_exits;            // C# On Exit id per state (0: none)
         std::vector<std::vector<int>>     m_conditions;       // C# condition ids per arrow (0: couldn't be built - never passes)

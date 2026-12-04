@@ -3,13 +3,14 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The Behavior Graph window: layout, toolbar, variables,
 *                open / save, and when undo steps are recorded.
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       live view: the selected enemy's running nodes (Play)
 *
 **************************************************************************/
 #include "ImGuiPanel_BehaviorGraph.h"
@@ -21,12 +22,15 @@
 // Crucible engine
 #include "AssetPipe/Assetmanager.h"
 #include "Core.h"
+#include "ECS/ECSStateGraphSystem.h"     // the enemies' running copies (live view)
+#include "ECS/World.h"
 #include "Resources/ResourceManager.h"
 #include "Scene/SceneManager.h"
 
 // Crucible editor
 #include "Graph/NodeCatalogSync.h"
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"
+#include "ImGui/Panels/ImGuiPanel_Inspector.h"   // which enemy is selected (live view)
 
 namespace Crucible {
 
@@ -87,6 +91,7 @@ namespace Crucible {
                 ImGui::BeginChild("Canvas", { std::max(100.0f, width - left - right - gap * 2.0f), 0.0f }, ImGuiChildFlags_Borders,
                                   ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
                 ImGui::TextDisabled("Right-click to add nodes. Drag from a bottom dot onto a node to connect. Shift+click selects several; Alt-drag brings children along. Ctrl+C / Ctrl+V copy and paste. Middle-drag pans; wheel zooms.");
+                m_view.SetLiveStatuses(LiveStatuses());   // Play: outline what the selected enemy's tree is running
                 if (m_view.Draw(m_document.Graph(), readOnly)) m_pendingCommit = true;
                 ImGui::EndChild();
 
@@ -115,6 +120,36 @@ namespace Crucible {
         if (!open) m_visible = false;   // hidden, not closed: the graph and its edits stay
 
     }   // BehaviorGraphPanel::Update()
+
+    /*!
+        \brief
+        The live view's letters (BehaviorTreeView::SetLiveStatuses) for the
+        enemy selected in the Inspector, during Play - if the state it is in
+        right now runs this .behaviorgraph as its Subgraph. "" otherwise
+        (nothing selected, not an enemy, asleep, another state or graph).
+
+        \details
+        Also "" while this graph has unsaved changes: the enemy runs the
+        saved one, so its nodes may no longer line up with the ones drawn.
+    */
+    std::string BehaviorGraphPanel::LiveStatuses() const {
+
+        if (!m_hasDocument || m_asset == 0 || m_document.Dirty() || !m_core.GetScenes().IsPlaySessionActive()) return {};
+        const auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
+        const Entity entity  = inspector ? inspector->GetSelectedEntity() : kNullEntity;
+        if (!m_core.GetWorld().IsAlive(entity)) return {};
+
+        const ECSStateGraphSystem* system   = m_core.Systems().FindSystem<ECSStateGraphSystem>();
+        const StateGraphInstance*  instance = system ? system->InstanceOf(entity) : nullptr;
+        if (!instance) return {};
+
+        const int state = instance->CurrentState();
+        const std::vector<GraphState>& states = instance->Graph().m_states;
+        if (state < 0 || state >= static_cast<int>(states.size())) return {};
+        if (states[static_cast<std::size_t>(state)].m_subgraph != m_asset) return {};
+        return system->NodeStatusesOf(entity);
+
+    }   // BehaviorGraphPanel::LiveStatuses()
 
     void BehaviorGraphPanel::DrawToolbar(bool readOnly) {
 

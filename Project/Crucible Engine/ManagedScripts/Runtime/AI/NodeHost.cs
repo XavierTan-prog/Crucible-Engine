@@ -198,6 +198,30 @@ namespace Crucible.AI
             }
         }
 
+        /// <summary>
+        /// For the editor's live view: one letter per id in <paramref name="ids"/> (comma-separated,
+        /// as C++ recorded the tree's nodes): R = running now, S / F = its last run succeeded / failed,
+        /// - = not run yet (or no such node). Only looks: nothing is ticked or changed.
+        /// </summary>
+        public static string Statuses(string ids)
+        {
+            var letters = new StringBuilder();
+            if (string.IsNullOrEmpty(ids)) return "";
+            foreach (string part in ids.Split(','))
+            {
+                int id;
+                object found;
+                var node = int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out id) && objects.TryGetValue(id, out found) ? found as Node : null;
+                // A node that never ran still has its starting CurrentStatus (Running) but isn't running.
+                if (node == null) letters.Append('-');
+                else if (node.IsRunning) letters.Append('R');
+                else if (node.CurrentStatus == Node.Status.Success) letters.Append('S');
+                else if (node.CurrentStatus == Node.Status.Failure) letters.Append('F');
+                else letters.Append('-');
+            }
+            return letters.ToString();
+        }
+
         // ================================================================== //
         // Forgetting
         // ================================================================== //

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The Behavior Graph window: edit a .behaviorgraph visually -
 *                variables on the left, the tree in the middle, the
@@ -19,6 +19,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       live view: during Play, the nodes the enemy selected in
+*                the Inspector is running are outlined
 *
 **************************************************************************/
 #pragma once
@@ -65,6 +67,10 @@ namespace Crucible {
 
         // New or Open, or ask first if there are unsaved changes.
         void Guard(Pending action, std::uint64_t asset = 0);
+
+        // Live view (Play): the selected enemy's node letters, if its current
+        // state runs this graph. Like the State Graph window's LiveInstance.
+        std::string LiveStatuses() const;
 
         void DrawToolbar(bool readOnly);
         bool DrawVariables(bool readOnly);   // true if a variable changed

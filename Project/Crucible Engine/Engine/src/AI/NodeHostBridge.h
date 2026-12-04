@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          5 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                NodeHostBridge: turns BehaviorNode data into C# node objects
 *                for one enemy, and runs them - through C#'s Crucible.AI.NodeHost.
@@ -26,6 +26,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       BuildTree can list its nodes' ids; Statuses, for the
+*                Editor's live view of a behaviour tree
 *
 **************************************************************************/
 #pragma once
@@ -75,7 +77,16 @@ namespace Crucible {
         // be built (no C#, or the root's type is unknown). A child whose type
         // is unknown is left out, with its subtree. Each Run Subgraph node gets
         // its graph's tree (without its On Start) as a hidden child.
-        int BuildTree(const BehaviorNode& root, Entity self, const SubgraphFinder& subgraphs = {});
+        // nodeIds (optional, for the Editor's live view): filled with the C# id
+        // of every node under `root`, root first, then each child's subtree in
+        // order - 0 for a node that was left out. A Run Subgraph's hidden tree
+        // isn't listed: its nodes belong to another graph.
+        int BuildTree(const BehaviorNode& root, Entity self, const SubgraphFinder& subgraphs = {}, std::vector<int>* nodeIds = nullptr);
+
+        // For the Editor's live view: one letter per id (as BuildTree listed
+        // them). R = running now, S / F = its last run succeeded / failed,
+        // - = not run yet. Empty when C# is down. Only looks.
+        std::string Statuses(const std::vector<int>& nodeIds);
 
         // A C# copy of one arrow condition. 0 if it couldn't be built.
         int BuildCondition(const BehaviorNode& condition, Entity self);
@@ -99,7 +110,11 @@ namespace Crucible {
 
         // BuildTree's work. `including` lists the subgraphs being built around
         // this node, so a graph that runs itself is refused instead of recursing forever.
-        int  BuildNode(const BehaviorNode& node, Entity self, const SubgraphFinder& subgraphs, std::vector<std::uint64_t>& including);
+        // nodeIds: as BuildTree's (null = don't list).
+        int  BuildNode(const BehaviorNode& node, Entity self, const SubgraphFinder& subgraphs, std::vector<std::uint64_t>& including,
+                       std::vector<int>* nodeIds);
+        // How many nodes are under `node`, at any depth (not counting it).
+        static std::size_t CountBelow(const BehaviorNode& node);
         bool Call(const char* method, const std::vector<ScriptValue>& arguments, ScriptValue& result);
         int  CallInt(const char* method, const std::vector<ScriptValue>& arguments);
 

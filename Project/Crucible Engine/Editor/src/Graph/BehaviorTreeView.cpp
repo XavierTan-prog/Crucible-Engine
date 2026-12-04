@@ -3,12 +3,13 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Drawing a behaviour tree and turning clicks into edits.
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       the live view's outlines (SetLiveStatuses)
 *
 **************************************************************************/
 #include "BehaviorTreeView.h"
@@ -319,6 +320,46 @@ namespace Crucible {
             if (info.node != root)              m_canvas.DrawPort(inPortOf(info.node), false);
             if (info.node->MaxChildren() > 0)   m_canvas.DrawPort(outPortOf(info.node), info.node == hoveredPort);
 
+        }
+
+        // The live view (Play, an enemy selected): one letter per node, in the
+        // engine's order - a node, then each child's subtree, from the root.
+        // Walked the same way here, so letter i belongs to the i-th node met.
+        // Running: green outline and "LIVE", as the State Graph window marks
+        // the live state. Its last run: a thin green (Success) or red
+        // (Failure) outline. Drawn after the nodes so nothing covers them.
+        if (!m_liveStatuses.empty() && root) {
+            std::vector<const BehaviorNode*> order;
+            std::vector<const BehaviorNode*> pending{ root };
+            while (!pending.empty()) {
+                const BehaviorNode* node = pending.back();
+                pending.pop_back();
+                order.push_back(node);
+                // Pushed last child first, so the first child comes off the stack next.
+                for (std::size_t i = node->ChildCount(); i-- > 0;) pending.push_back(node->ChildAt(i));
+            }
+
+            // A different count means the letters describe another shape of
+            // tree (the owner should have caught that): show nothing rather than lie.
+            if (order.size() == m_liveStatuses.size()) {
+                const float zoom = m_canvas.Zoom();
+                const float pad  = 3.0f * zoom;
+                for (std::size_t i = 0; i < order.size(); ++i) {
+                    const char letter = m_liveStatuses[i];
+                    if (letter != 'R' && letter != 'S' && letter != 'F') continue;
+                    const ImVec2 topLeft = topLeftOf(order[i]);
+                    const ImVec2 min{ topLeft.x - pad, topLeft.y - pad };
+                    const ImVec2 max{ topLeft.x + nodeSize.x + pad, topLeft.y + nodeSize.y + pad };
+                    if (letter == 'R') {
+                        const ImU32 green = IM_COL32(90, 230, 120, 255);
+                        m_canvas.DrawList()->AddRect(min, max, green, 8.0f * zoom, 0, 3.0f);
+                        m_canvas.DrawLabel({ topLeft.x, topLeft.y - 18.0f * zoom }, green, "LIVE", 0.9f);
+                    } else {
+                        const ImU32 colour = letter == 'S' ? IM_COL32(90, 230, 120, 110) : IM_COL32(240, 90, 80, 150);
+                        m_canvas.DrawList()->AddRect(min, max, colour, 8.0f * zoom, 0, 1.5f);
+                    }
+                }
+            }
         }
 
         m_canvas.End();

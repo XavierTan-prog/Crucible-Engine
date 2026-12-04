@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                The State Graph window: layout, the state and arrow side
 *                panels, editing a state's tree in place, open / save.
@@ -12,6 +12,7 @@
 *    -v1.0       first version
 *    -v1.1       live view: the selected enemy's state outlined, and a
 *                "Live enemy" block with its variables (Play only)
+*    -v1.2       live view of the open state's tree (LiveTreeStatuses)
 *
 **************************************************************************/
 #include "ImGuiPanel_StateGraph.h"
@@ -177,6 +178,7 @@ namespace Crucible {
                     ImGui::SameLine();
                     ImGui::Text("/  %s  (its behaviour tree)", state.m_name.c_str());
                     ImGui::TextDisabled("Right-click to add nodes. Drag from a bottom dot to connect. Shift+click selects several.");
+                    m_treeView.SetLiveStatuses(LiveTreeStatuses(graph));   // Play: outline what the selected enemy's tree is running
                     if (m_treeView.Draw(state.m_behavior, readOnly)) m_pendingCommit = true;
                 } else {
                     ImGui::TextDisabled("Right-click to add states. Drag from a state's right dot onto another to add an arrow. Double-click a state to open what it runs.");
@@ -916,6 +918,22 @@ namespace Crucible {
         return graph.m_states[at].m_name == running[at].m_name ? state : -1;
 
     }   // StateGraphPanel::LiveStateIndex()
+
+    /*!
+        \brief
+        The live view's letters (BehaviorTreeView::SetLiveStatuses) for the
+        open state's tree: only if the selected enemy is in that state now,
+        and the graph has no unsaved changes (the enemy runs the saved one,
+        so its nodes may not line up with the ones drawn). "" otherwise.
+    */
+    std::string StateGraphPanel::LiveTreeStatuses(const StateGraph& graph) const {
+
+        if (m_treeState < 0 || m_document.Dirty() || LiveStateIndex(graph) != m_treeState) return {};
+        const auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
+        const ECSStateGraphSystem* system = m_core.Systems().FindSystem<ECSStateGraphSystem>();
+        return inspector && system ? system->NodeStatusesOf(inspector->GetSelectedEntity()) : std::string{};
+
+    }   // StateGraphPanel::LiveTreeStatuses()
 
     /*!
         \brief

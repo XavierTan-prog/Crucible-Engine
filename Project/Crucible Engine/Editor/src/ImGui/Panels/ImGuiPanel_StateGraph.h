@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                The State Graph window: edit a .stategraph visually -
 *                variables on the left, states and arrows in the middle, the
@@ -28,6 +28,7 @@
 *    -v1.0       first version
 *    -v1.1       live view: during Play, the enemy selected in the
 *                Inspector - its state outlined, its variables shown
+*    -v1.2       live view of the open state's tree: its running nodes
 *
 **************************************************************************/
 #pragma once
@@ -94,6 +95,7 @@ namespace Crucible {
         // Like the Animator window's live instance. Read-only.
         const StateGraphInstance* LiveInstance() const;              // its running copy, if it runs the open graph
         int  LiveStateIndex(const StateGraph& graph) const;          // its state in the open graph, or -1
+        std::string LiveTreeStatuses(const StateGraph& graph) const; // the open state's tree, if the enemy is in it: node letters
         void DrawLive();                                             // the "Live enemy" block in the right column
 
         std::string AssetPath(std::uint64_t asset) const;          // "" if unknown
