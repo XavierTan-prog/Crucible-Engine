@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          20 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Ragdolls built at death from an animated model's bones.
 *                Port of Gam3333's CombatRagdoll (Unity).
@@ -67,6 +67,8 @@
 *    -v1.0       the launch goes on the core alone (scaled to keep the
 *                momentum), limbs start still: they flop in the air instead
 *                of flying as a statue until the first contact
+*    -v1.1       limbLaunch (0..1, default 0 = v1.0): the share of the launch
+*                each limb starts with, to soften the first-step flail
 *
 **************************************************************************/
 #pragma once
@@ -170,6 +172,10 @@ namespace Crucible {
                     at the next PreRender, thrown at velocity (m/s, world space): the core takes
                     the whole launch and the joints drag the limbs after it, so the ragdoll as a
                     whole leaves at velocity with its limbs trailing.
+                    limbLaunch (0..1, clamped) softens that: each limb starts at that share of
+                    velocity and the core takes the rest of the momentum. 0 (default) is the full
+                    flail: joints stretch and legs bend past their limits for about 0.3 s. 0.5
+                    halves the jolt; 1 throws every piece alike, a statue until it lands.
                     owner is destroyed together with the ragdoll when it is removed (after
                     resting kRestSeconds, after kMaxLifetime, or replaced at the cap); kNullEntity
                     means the model itself.
@@ -179,7 +185,7 @@ namespace Crucible {
                     with a loaded model, no AnimatedModel, or no rigid pieces (logged).
         */
         ENGINE_API bool RequestRagdoll(const World& world, Entity model, const Math::vec3& velocity,
-                                       Entity owner = kNullEntity);
+                                       Entity owner = kNullEntity, float limbLaunch = 0.0f);
 
         // How many ragdolls are alive now (C# Ragdoll.Count).
         ENGINE_API std::size_t RagdollCount() const noexcept;
@@ -196,6 +202,7 @@ namespace Crucible {
             Entity     model;
             Math::vec3 velocity{0.0f};
             Entity     owner;
+            float      limbLaunch = 0.0f;   // 0..1, clamped by RequestRagdoll
         };
 
         const RagdollRig& RigFor(std::uint64_t modelAsset, const std::shared_ptr<const ModelResource>& model);

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 November 2026
-* \version       1.2
+* \version       1.3
 * \brief         Internal call behind the C# Ragdoll class
 *                (ManagedScripts/Runtime/Ragdoll.cs).
 *
@@ -19,6 +19,7 @@
 *    -v1.1       owner (removed with the ragdoll); Ragdoll.Count
 *    -v1.2       passes the scripts' World, so RequestRagdoll can refuse a
 *                model it cannot build while the caller can still topple
+*    -v1.3       limbLaunch (see ECSRagdollSystem::RequestRagdoll)
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -47,7 +48,7 @@ namespace Crucible::ScriptBindings
 		         the size is unambiguous across the C#/C++ boundary).
 		 *********************************************************************/
 		int32_t ManagedRagdollSpawn(int32_t index, int32_t generation, const ScriptVec3* velocity,
-		                            int32_t ownerIndex, int32_t ownerGeneration) noexcept
+		                            int32_t ownerIndex, int32_t ownerGeneration, float limbLaunch) noexcept
 		{
 			try
 			{
@@ -60,7 +61,9 @@ namespace Crucible::ScriptBindings
 				// No owner (-1), or one already gone: the model itself is removed with the ragdoll.
 				Entity owner = kNullEntity;
 				if (ownerIndex >= 0 && !EntityContext::ResolveEntity(ownerIndex, ownerGeneration, owner)) owner = kNullEntity;
-				return ragdolls->RequestRagdoll(*world, entity, Math::vec3(velocity->x, velocity->y, velocity->z), owner) ? 1 : 0;
+				// limbLaunch is clamped to 0..1 by RequestRagdoll (a NaN becomes 0).
+				return ragdolls->RequestRagdoll(*world, entity, Math::vec3(velocity->x, velocity->y, velocity->z), owner,
+				                                limbLaunch) ? 1 : 0;
 			}
 			catch (...)
 			{

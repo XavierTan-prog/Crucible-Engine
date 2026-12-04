@@ -54,6 +54,11 @@ namespace Crucible.Scripts
         // Both off: it vanishes at once (CombatHealth's default).
         public bool ragdollOnDeath = true;
         public float deathKick = 1.5f;        // m/s backwards on a ragdoll death that isn't a melee kill (Unity's deathKick)
+        // How much of the death launch the limbs start with (0..1); the core takes the rest.
+        // 0: the core is thrown alone and yanks the limbs after it, a goofy flail for the first
+        // 0.3 s (joints stretch, legs fold the wrong way). 0.5: half that jolt. 1: stiff, the
+        // whole golem flies in its death pose until it lands.
+        public float ragdollLimbLaunch = 0f;
         public bool toppleOnDeath = true;
         public float toppleSeconds = 4f;
         public float toppleTorque = 6000f;    // newton-metres for toppleTwistSeconds: enough to lift a 200 kg golem over its edge (gravity resists with about 1700)
@@ -267,7 +272,7 @@ namespace Crucible.Scripts
             }
             // The golem is the ragdoll's owner: the engine removes the two together, once the
             // pieces have rested 5 s, after 30 s at most, or to make room (20 at most).
-            if (!Ragdoll.Spawn(body, velocity, Entity)) return false;
+            if (!Ragdoll.Spawn(body, velocity, Entity, ragdollLimbLaunch)) return false;
 
             StopForDeath();
             if (HasComponent<Collider>()) Entity.Collider.Layer = PhysicsLayer.Corpse;

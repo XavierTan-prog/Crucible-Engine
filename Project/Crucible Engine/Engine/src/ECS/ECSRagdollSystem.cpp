@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          20 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         See ECSRagdollSystem.h.
 *
 **************************************************************************/
@@ -209,7 +209,8 @@ namespace Crucible {
         return animation->poseValid;
     }   // ECSRagdollSystem::ApplyPose()
 
-    bool ECSRagdollSystem::RequestRagdoll(const World& world, Entity model, const Math::vec3& velocity, Entity owner) {
+    bool ECSRagdollSystem::RequestRagdoll(const World& world, Entity model, const Math::vec3& velocity, Entity owner,
+                                          float limbLaunch) {
         if (model == kNullEntity || !world.IsAlive(model)) return false;
         for (const Request& request : m_requests) if (request.model == model) return false;
         for (const RagdollInstance& ragdoll : m_ragdolls) if (ragdoll.model == model) return false;
@@ -230,7 +231,10 @@ namespace Crucible {
             return false;
         }
 
-        m_requests.push_back(Request{model, velocity, owner == kNullEntity ? model : owner});
+        // Clamped here so Spawn can trust it: below 0 a limb would be thrown backwards, above 1
+        // the core would be slower than its limbs. A NaN (no comparison is true) becomes 0.
+        const float share = limbLaunch > 0.0f ? std::min(limbLaunch, 1.0f) : 0.0f;
+        m_requests.push_back(Request{model, velocity, owner == kNullEntity ? model : owner, share});
         return true;
     }   // ECSRagdollSystem::RequestRagdoll()
 
@@ -337,12 +341,25 @@ namespace Crucible {
         // scaled by total mass / core mass (24 / 8 = 3x for the golem) so the ragdoll's momentum,
         // and so how far it flies as a whole, is still what the caller asked for: the joints
         // share it out in that first step.
+        // That first step is violent on purpose (the joints stretch and the legs bend past their
+        // limits for about 0.3 s: the goofy flail). limbLaunch softens it: every limb starts at
+        // that share of the velocity, and the core takes what momentum is left, so the whole
+        // still leaves at velocity. The core then outruns its limbs by velocity * (1 - share) *
+        // total / core mass, so the jolt shrinks in step with (1 - share): 0 is the full flail,
+        // 0.5 half of it, 1 Unity's statue (no relative motion at all, see above).
         float totalMass = 0.0f;
         for (const RagdollInstance::Part& part : ragdoll.parts)
             if (const RigidBody* body = world.Read<RigidBody>(part.body)) totalMass += body->mass;
         RigidBody* core = world.GetComponent<RigidBody>(ragdoll.parts[0].body);
-        if (core && core->mass > 0.0f)
-            core->velocity = request.velocity * (totalMass / core->mass);   // the body is created moving (ECSPhysicsSystem reads it)
+        if (core && core->mass > 0.0f) {
+            const float limbMass = totalMass - core->mass;
+            const float coreScale = (totalMass - request.limbLaunch * limbMass) / core->mass;
+            // Bodies are created moving: ECSPhysicsSystem reads RigidBody::velocity when it builds them.
+            core->velocity = request.velocity * coreScale;
+            for (std::size_t i = 1; i < ragdoll.parts.size(); ++i)
+                if (RigidBody* limb = world.GetComponent<RigidBody>(ragdoll.parts[i].body))
+                    limb->velocity = request.velocity * request.limbLaunch;
+        }
 
         // --- the joints: each part holds on to the nearest ancestor that is a part, else the core
         for (std::size_t i = 1; i < ragdoll.parts.size(); ++i) {

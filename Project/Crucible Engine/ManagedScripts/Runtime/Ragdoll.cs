@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 November 2026
-* \version       1.2
+* \version       1.3
 * \brief         C# access to the engine's ragdolls (ECSRagdollSystem).
 *                Part of Crucible.ScriptCore.dll.
 *
@@ -20,6 +20,7 @@
 *
 *    v1.1  owner, Count
 *    v1.2  Spawn checks the model at once (false = it cannot be built)
+*    v1.3  Spawn's limbLaunch: softens the first-step flail
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -38,14 +39,18 @@ namespace Crucible
         /// gone, the velocity is not a real number, this model was already asked for, or it cannot
         /// be built (no model, no AnimatedModel, or no rigid pieces; the log says which). Checked
         /// now, so on false the caller can still do something else (Enemy topples).
+        /// limbLaunch (0..1) is the share of velocity each limb starts with; the core takes the
+        /// rest, so the ragdoll still leaves at velocity. 0 (default): the full goofy flail, the
+        /// joints stretch and the legs fold for about 0.3 s. 0.5: half that jolt. 1: every piece
+        /// alike, flying stiff until it lands.
         /// </summary>
-        public static bool Spawn(Entity model, Vector3 velocity, Entity owner = null)
+        public static bool Spawn(Entity model, Vector3 velocity, Entity owner = null, float limbLaunch = 0f)
         {
             if (ReferenceEquals(model, null)) return false;
             int ownerIndex = ReferenceEquals(owner, null) ? -1 : unchecked((int)owner.Index);
             int ownerGeneration = ReferenceEquals(owner, null) ? 0 : unchecked((int)owner.Generation);
             return SpawnInternal(unchecked((int)model.Index), unchecked((int)model.Generation), ref velocity,
-                                 ownerIndex, ownerGeneration) != 0;
+                                 ownerIndex, ownerGeneration, limbLaunch) != 0;
         }
 
         /// <summary>How many ragdolls are alive now.</summary>
@@ -53,7 +58,7 @@ namespace Crucible
 
         // Implemented in C++: Engine/src/Scripting/Bindings/RagdollBindings.cpp.
         [MethodImpl(MethodImplOptions.InternalCall)]
-        private static extern int SpawnInternal(int index, int generation, ref Vector3 velocity, int ownerIndex, int ownerGeneration);
+        private static extern int SpawnInternal(int index, int generation, ref Vector3 velocity, int ownerIndex, int ownerGeneration, float limbLaunch);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int CountInternal();
     }
