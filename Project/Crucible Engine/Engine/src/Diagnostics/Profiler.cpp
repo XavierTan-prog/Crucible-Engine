@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          4 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The profiler's rows, its once-a-frame bookkeeping, and the
 *                table it writes to the log. See Profiler.h.
@@ -16,6 +16,7 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       WindowCount; Row gives the short display name
 *
 **************************************************************************/
 #include "Profiler.h"
@@ -79,6 +80,7 @@ namespace {
         float         frameAverageMs   = 0.0f;      // the last finished window
         float         frameWorstMs     = 0.0f;
         std::uint32_t publishedFrames  = 0;
+        std::uint32_t windowCount      = 0;         // windows published so far
 
         float         windowSeconds    = kDefaultWindowSeconds;
         bool          logging          = false;
@@ -313,6 +315,7 @@ namespace Crucible::Debug {
         s.frameAverageMs  = static_cast<float>(ToMs(s.windowFrameTicks) / frames);
         s.frameWorstMs    = static_cast<float>(ToMs(s.windowWorstFrame));
         s.publishedFrames = s.windowFrames;
+        ++s.windowCount;
 
         s.windowFrameTicks = 0;
         s.windowWorstFrame = 0;
@@ -337,11 +340,12 @@ namespace Crucible::Debug {
         const State& s = GetState();
         if (index >= s.slots.size()) return ProfileRow{};
         const Slot& slot = s.slots[index];
-        return ProfileRow{ slot.name.c_str(), slot.group, slot.averageMs, slot.worstMs };
+        return ProfileRow{ ShortName(slot.name), slot.group, slot.averageMs, slot.worstMs };
     }
 
     float         Profiler::FrameAverageMs() { return GetState().frameAverageMs; }
     float         Profiler::FrameWorstMs()   { return GetState().frameWorstMs; }
     std::uint32_t Profiler::WindowFrames()   { return GetState().publishedFrames; }
+    std::uint32_t Profiler::WindowCount()    { return GetState().windowCount; }
 
 }   // NAMESPACE CRUCIBLE::DEBUG

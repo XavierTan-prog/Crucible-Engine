@@ -45,6 +45,7 @@
 #include "ImGui/Panels/ImGuiPanel_BehaviorGraph.h"
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
+#include "ImGui/Panels/ImGuiPanel_Profiler.h"
 #include "Graphics/DebugDrawSystem.h"   // the Scene view's selection outline
 #include "SceneVisibility.h"            // entities hidden in the Scene view, kept across Play / Stop
 #include "Assets/BuildProblems.h"       // failed asset/script compiles block Play
@@ -427,6 +428,7 @@ void Crucible::EditorManager::Init(Core& core)
 	m_panels[ImguiPanels::STATEGRAPH] = std::make_shared<StateGraphPanel>(core);         // floating: edit .stategraph files (AI)
 	m_panels[ImguiPanels::SHADERGRAPH] = std::make_shared<ShaderGraphPanel>(core);       // floating: edit .shadergraph files (mesh shaders made of nodes)
 	m_panels[ImguiPanels::PACKAGEGAME] = std::make_shared<PackageGamePanel>(core);       // floating: File > Package Game... (zip for players)
+	m_panels[ImguiPanels::PROFILER] = std::make_shared<ProfilerPanel>();                  // floating: View > Profiler, live frame times (Diagnostics/Profiler.h)
 
 	for (auto& panel : m_panels)
 		panel.second->Init();

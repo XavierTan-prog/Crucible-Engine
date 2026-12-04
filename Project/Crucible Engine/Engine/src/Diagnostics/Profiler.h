@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          4 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The engine's CPU profiler: how many milliseconds each part
 *                of a frame takes, averaged over a few seconds.
@@ -32,6 +32,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       WindowCount and kFrameCapPhase for the Editor's Profiler
+*                window; Row gives the short display name
 *
 **************************************************************************/
 #pragma once
@@ -52,13 +54,17 @@ namespace Crucible::Debug {
         Scope       // a CRU_PROFILE_SCOPE block, listed slowest first
     };
 
+    // The name of Core::Run's last phase, the frame-cap wait. Shared so the
+    // Editor's Profiler window can take it out and show how busy a frame is.
+    inline constexpr const char* kFrameCapPhase = "Wait (frame cap)";
+
     // A row's number. Registered once, then reused every frame, so the
     // per-frame cost is an array index rather than a name lookup.
     using ProfileSlot = std::uint16_t;
 
     // One row's results over the last finished window (for an Editor panel).
     struct ProfileRow {
-        const char*  name      = "";            // valid until the program ends
+        const char*  name      = "";            // for display (no "Crucible::"); valid until the program ends
         ProfileGroup group     = ProfileGroup::Scope;
         float        averageMs = 0.0f;          // per frame, over the window
         float        worstMs   = 0.0f;          // the slowest single frame in the window
@@ -92,6 +98,7 @@ namespace Crucible::Debug {
         static float         FrameAverageMs();
         static float         FrameWorstMs();
         static std::uint32_t WindowFrames();
+        static std::uint32_t WindowCount();     // windows finished so far: changes when new results are in
 
     };  // PROFILER CLASS
 

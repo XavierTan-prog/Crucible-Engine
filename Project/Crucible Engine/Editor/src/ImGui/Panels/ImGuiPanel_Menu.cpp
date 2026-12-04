@@ -19,6 +19,7 @@
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
 #include "ImGui/Panels/ImGuiPanel_Network.h"
+#include "ImGui/Panels/ImGuiPanel_Profiler.h"
 #include "ImGui/EditorTheme.h"
 #include "ImGui/Panels/ImGuiPanel_GameView.h"
 #include "ImGui/Panels/ImGuiPanel_FontImporter.h"
@@ -265,6 +266,11 @@ void Crucible::Menu::Update(float) {
 			if (auto network = EditorManager::GetInstance().GetPanel<NetworkPanel>(ImguiPanels::NETWORK)) {
 				if (ImGui::MenuItem("Network", nullptr, network->IsOpen())) {
 					if (network->IsOpen()) { network->SetOpen(false); } else { network->Show(); }
+				}
+			}
+			if (auto profiler = EditorManager::GetInstance().GetPanel<ProfilerPanel>(ImguiPanels::PROFILER)) {
+				if (ImGui::MenuItem("Profiler", nullptr, profiler->IsOpen())) {
+					if (profiler->IsOpen()) { profiler->SetOpen(false); } else { profiler->Show(); }
 				}
 			}
 			// The third argument is a bool* that MenuItem toggles for us (shows a tick).

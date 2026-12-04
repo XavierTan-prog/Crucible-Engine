@@ -447,7 +447,7 @@ namespace Crucible {
             } else {
                 nextFrame = glfwGetTime();
             }
-            CRU_PROFILE_LAP(laps, "Wait (frame cap)");
+            CRU_PROFILE_LAP(laps, Debug::kFrameCapPhase);
             Debug::Profiler::EndFrame();
         }
         // Entity teardown precedes GPU shutdown as well as world destruction.
