@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          1 October 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Engine-private: struct Audio::Impl, every FMOD object the
 *                audio system owns.
@@ -14,6 +14,7 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       m_warnedVoiceCap, for Update's voice-cap warning
 *
 **************************************************************************/
 #pragma once
@@ -64,6 +65,10 @@ namespace Crucible {
 
         bool m_initialised    = false;
         bool m_comInitialised = false;   // our CoInitializeEx succeeded, so Shutdown owes Windows a CoUninitialize
+
+        // Update has already said "every voice is in use". Stops the warning
+        // repeating every frame; cleared once the count drops well below the cap.
+        bool m_warnedVoiceCap = false;
 
         // --- CLIPS ---------------------------------------------------------- //
 

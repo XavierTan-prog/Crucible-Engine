@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          1 October 2026
-* \version       1.6
+* \version       1.7
 * \brief
 *                Implementation of ECSAudioSystem. See the header for
 *                what happens each frame.
@@ -33,6 +33,9 @@
 *                folder name no longer hides every sound under it
 *    -v1.5       the player's bus volumes (UserSettings) reach the buses
 *    -v1.6       PlayOneShot(clip, volumeScale): AudioSource's queued per-shot clips
+*    -v1.7       fix: a one-shot keeps its volumeScale when the source's
+*                volume changes while it plays; edit mode holds the buses
+*                at full volume, so the editor preview is always heard
 *
 **************************************************************************/
 #include "ECSAudioSystem.h"
@@ -104,11 +107,22 @@ namespace {
 
     // --- one entity's audio, as the system remembers it --------------------- //
 
+    // One PlayOneShot voice. The scale is PlayOneShot(clip, volumeScale)'s
+    // second argument (1 for the plain PlayOneShot()). It is kept next to the
+    // voice because a live volume change has to send m_volume * scale again:
+    // FMOD only remembers the final number, not the two parts it came from.
+    struct OneShot {
+
+        AudioVoice voice {};
+        float      scale = 1.0f;
+
+    };  // ONESHOT STRUCT
+
     struct Record {
 
         Entity                  entity   {};
         AudioVoice              voice    {};        // the Play() voice
-        std::vector<AudioVoice> oneShots;           // PlayOneShot voices still sounding
+        std::vector<OneShot>    oneShots;           // PlayOneShot voices still sounding
 
         // What the voices were last told, so only changes are sent.
         float                   volume   = 1.0f;
@@ -256,7 +270,7 @@ namespace Crucible {
 
         for (auto& [key, record] : s.records) {
             s.audio.SetPaused(record.voice, paused);
-            for (const AudioVoice& shot : record.oneShots) s.audio.SetPaused(shot, paused);
+            for (const OneShot& shot : record.oneShots) s.audio.SetPaused(shot.voice, paused);
         }
 
     }   // ECSAudioSystem::SetPaused()
@@ -360,13 +374,23 @@ namespace Crucible {
         Read every frame rather than pushed by a "volume changed" call, so an
         options menu only has to write Core::GetUserSettings().audio and the
         slider is heard at once - there is no second call to forget.
+
+        In edit mode the buses are held at full volume instead. The only sound
+        then is the editor's preview, which plays on Master: with the player's
+        own Master at 0 it would be silent, and a designer auditioning clips
+        would think the file was broken. Pressing Play flips editMode, the
+        wanted values differ from what was sent, and the player's volumes go
+        out on that same frame.
     */
     void ECSAudioSystem::State::SyncBuses() {
 
-        if (volumes.masterVolume != sentVolumes.masterVolume) audio.SetBusVolume(AudioBus::Master, volumes.masterVolume);
-        if (volumes.musicVolume  != sentVolumes.musicVolume)  audio.SetBusVolume(AudioBus::Music,  volumes.musicVolume);
-        if (volumes.sfxVolume    != sentVolumes.sfxVolume)    audio.SetBusVolume(AudioBus::SFX,    volumes.sfxVolume);
-        sentVolumes = volumes;
+        AudioSettings wanted = volumes;
+        if (editMode) wanted = AudioSettings{};     // the struct's defaults: all three at 1
+
+        if (wanted.masterVolume != sentVolumes.masterVolume) audio.SetBusVolume(AudioBus::Master, wanted.masterVolume);
+        if (wanted.musicVolume  != sentVolumes.musicVolume)  audio.SetBusVolume(AudioBus::Music,  wanted.musicVolume);
+        if (wanted.sfxVolume    != sentVolumes.sfxVolume)    audio.SetBusVolume(AudioBus::SFX,    wanted.sfxVolume);
+        sentVolumes = wanted;
 
     }   // ECSAudioSystem::State::SyncBuses()
 
@@ -470,7 +494,7 @@ namespace Crucible {
             const AudioClip clip = ClipFor(source);
             for (std::uint8_t i = 0; i < oneShots && clip.IsValid(); ++i) {
                 const AudioVoice shot = audio.Play(clip, ToPlayDesc(source, position, false));
-                if (shot.IsValid()) record.oneShots.push_back(shot);
+                if (shot.IsValid()) record.oneShots.push_back(OneShot{ shot, 1.0f });
             }
         }
 
@@ -480,10 +504,11 @@ namespace Crucible {
         for (std::uint8_t i = 0; i < clipShots && i < AudioSource::kMaxClipShots; ++i) {
             const AudioClip clip = resources.GetAudioClip(source.m_pendingClipShots[i], AudioClipLoadType::DecompressOnLoad);
             if (!clip.IsValid()) continue;
-            AudioPlayDesc desc = ToPlayDesc(source, position, false);
-            desc.m_volume *= source.m_pendingClipShotVolumes[i];
+            const float   scale = source.m_pendingClipShotVolumes[i];
+            AudioPlayDesc desc  = ToPlayDesc(source, position, false);
+            desc.m_volume *= scale;
             const AudioVoice shot = audio.Play(clip, desc);
-            if (shot.IsValid()) record.oneShots.push_back(shot);
+            if (shot.IsValid()) record.oneShots.push_back(OneShot{ shot, scale });     // the scale is needed again on a live volume change
         }
 
         // Anything just started has the component's current values.
@@ -497,18 +522,22 @@ namespace Crucible {
         // Volume, pitch and position reach a sound while it plays, as in Unity.
         // Loop, spatialBlend, distances, output and clip take effect at the
         // next Play: Audio has no live setter for them yet.
-        std::erase_if(record.oneShots, [&](const AudioVoice& shot) { return !audio.IsPlaying(shot); });
+        std::erase_if(record.oneShots, [&](const OneShot& shot) { return !audio.IsPlaying(shot.voice); });
 
         const bool playing = audio.IsPlaying(record.voice);
         if (playing || !record.oneShots.empty()) {
 
             const auto eachVoice = [&](const auto& apply) {
                 apply(record.voice);
-                for (const AudioVoice& shot : record.oneShots) apply(shot);
+                for (const OneShot& shot : record.oneShots) apply(shot.voice);
             };
 
+            // Not through eachVoice: every one-shot has its own scale, and
+            // sending the plain m_volume would throw it away (a reload click
+            // played at 0.5 would jump to full volume mid-sound).
             if (source.m_volume != record.volume) {
-                eachVoice([&](const AudioVoice& voice) { audio.SetVolume(voice, source.m_volume); });
+                audio.SetVolume(record.voice, source.m_volume);
+                for (const OneShot& shot : record.oneShots) audio.SetVolume(shot.voice, source.m_volume * shot.scale);
                 record.volume = source.m_volume;
             }
             if (source.m_pitch != record.pitch) {
@@ -553,7 +582,7 @@ namespace Crucible {
     // Unity's Stop: the Play() voice and every one-shot.
     void ECSAudioSystem::State::Silence(Record& record) {
         audio.Stop(record.voice);
-        for (const AudioVoice& shot : record.oneShots) audio.Stop(shot);
+        for (const OneShot& shot : record.oneShots) audio.Stop(shot.voice);
         record.voice = AudioVoice{};
         record.oneShots.clear();
     }

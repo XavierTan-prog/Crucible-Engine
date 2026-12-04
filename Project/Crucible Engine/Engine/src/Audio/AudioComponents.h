@@ -98,9 +98,9 @@ namespace Crucible {
         // Unity's PlayOneShot(clip, volumeScale): plays another clip once on
         // top, WITHOUT changing m_clip - the gun's reload click from the same
         // source as its shots. clip is an audio asset id (0 is ignored);
-        // volumeScale multiplies m_volume. Up to kMaxClipShots a frame; more
-        // are dropped. Note: changing m_volume while one plays resets it to
-        // m_volume (the live change goes to every voice, scale not kept).
+        // volumeScale multiplies m_volume, and keeps doing so if m_volume is
+        // changed while the shot plays. Up to kMaxClipShots a frame; more
+        // are dropped.
         static constexpr std::uint8_t kMaxClipShots = 8;
         void PlayOneShot(const std::uint64_t& clip, const float& volumeScale = 1.0f) {
             if (clip == 0 || m_pendingClipShotCount >= kMaxClipShots) return;
