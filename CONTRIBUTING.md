@@ -37,6 +37,26 @@ Typical causes:
 | ShaderGraphTests | A change in `Editor/src/ShaderGraph` broke a test. Run it locally: `Build/Tools/ShaderGraphTests/Release/ShaderGraphTests.exe` |
 | Cook assets (strict) | A model, texture or shader graph is broken or missing its compiled file. The run summary and `cook.log` say which |
 
+## Discord updates
+
+Every pull request into `main` gets its own thread in the team's Discord forum channel, named
+after the PR (`#42 Throwing axe logic ...`). Its updates are posted there: opened, CI passed or
+failed (with the first error and a link to the run), approvals, change requests, review comments,
+and merged or closed. The PR also gets a short comment from the workflow; that comment is how it
+finds the PR's thread again, so leave it in place.
+
+Set up once (repo owner and a Discord admin):
+
+1. In Discord, create a **forum** channel (for example `#crucible-prs`). In its settings, go to
+   Integrations → Webhooks → New Webhook, and copy the webhook URL.
+2. On GitHub, go to Settings → Secrets and variables → Actions → New repository secret. Name it
+   `DISCORD_WEBHOOK_URL` and paste the URL. Treat the URL like a password: anyone who has it can
+   post to the channel.
+3. Optional: to get Dependabot's PRs in Discord too, add the same secret under the **Dependabot**
+   tab on that page. GitHub doesn't give Dependabot's PRs the normal Actions secrets.
+
+The workflow is `.github/workflows/discord.yml`, and the script it runs is `.github/scripts/discord_notify.py`.
+
 ## Keeping CI in step with team PCs
 
 `.github/actions/setup-crucible/action.yml` pins the **CMake** (4.3.1) and **Vulkan SDK**
