@@ -1,0 +1,53 @@
+# Working on Crucible Engine: branches and CI
+
+This is how the team gets code into `main`. The automation
+lives in `.github/workflows/`.
+
+## Day to day
+
+1. **Branch from `main`.** Keep your usual names (`Hugo-M3`, `Kwan_M3`, ...) or use one per feature.
+2. **Pull `main` into your branch often**, especially before opening a PR. Scenes and prefabs
+   are JSON and merge badly when they drift far apart.
+3. **Open a pull request into `main`** on GitHub. Fill in the short template.
+4. **CI runs automatically** on the PR (the *CI* check). It builds the whole solution in Release
+   with VS 2026 and VS 2022, runs `ShaderGraphTests`, and runs the strict Cook. It takes a while,
+   because Windows runners build Extern from scratch each time. Keep working; GitHub emails you
+   when it finishes.
+5. **Merge when CI is green** and a teammate has approved. Don't push straight to `main`.
+
+If CI fails, open the failed check. Each run's **Summary** page shows, for VS 2026 and VS 2022
+separately, which steps passed, how many build errors and warnings there were, the first errors,
+the end of the ShaderGraphTests output, any Cook problems, and any models or textures that failed to
+compile. For everything else, download **ci-reports-&lt;runner&gt;** from the run's *Artifacts*. It holds:
+
+| File | What's in it |
+|---|---|
+| `CIReports/build.log` | The full build output |
+| `CIReports/build-errors.log`, `build-warnings.log` | Only the errors, only the warnings |
+| `CIReports/ShaderGraphTests.txt` | Everything the tests printed |
+| `CIReports/cook.log` | The full Cook output |
+| `AssetBuildReports/Models.txt`, `Textures.txt` | Models and textures that failed to compile |
+
+Typical causes:
+
+| Failed step | Usually means |
+|---|---|
+| Configure | A CMakeLists.txt error, or `GameInfo.json` is invalid |
+| Build (Release) | A compile/link error. Often it only shows in Release, or only in one VS version. Shader errors also show here |
+| ShaderGraphTests | A change in `Editor/src/ShaderGraph` broke a test. Run it locally: `Build/Tools/ShaderGraphTests/Release/ShaderGraphTests.exe` |
+| Cook assets (strict) | A model, texture or shader graph is broken or missing its compiled file. The run summary and `cook.log` say which |
+
+## Keeping CI in step with team PCs
+
+`.github/actions/setup-crucible/action.yml` pins the **CMake** (4.3.1) and **Vulkan SDK**
+(1.4.357.0) versions. When the team upgrades either one, change it there too. Dependabot
+opens a PR once a month when the GitHub Actions themselves have updates.
+
+## One-time repo setup (repo owner)
+
+On GitHub, go to **Settings → Branches → Add branch ruleset** (or *Branch protection rule*) for `main`:
+
+- Require a pull request before merging (1 approval)
+- Require status checks to pass: **Build & test (VS 2026)** and **Build & test (VS 2022)**
+  (they appear in the list after CI has run once)
+- Block force pushes

@@ -1,5 +1,7 @@
 # Crucible Engine
 
+[![CI](https://github.com/XavierTan-prog/Crucible-Engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/XavierTan-prog/Crucible-Engine/actions/workflows/ci.yml)
+
 A C++23 / Vulkan 1.3 game engine and editor, built by **Team Medium-Well** for DigiPen's GAM300.
 The engine is being developed alongside its game, **Lithomachia**, a co-op horde shooter.
 
@@ -66,6 +68,12 @@ cmake --build Build --config Release --target PACKAGE
 ```
 
 This produces `Build/Lithomachia-<version>-win64.zip`. Players unzip it and run `Lithomachia.exe`.
+
+---
+
+## Contributing & CI
+
+Work goes into `main` through pull requests. GitHub Actions builds every PR with VS 2026 and VS 2022, then runs the shader graph tests and the strict asset Cook. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

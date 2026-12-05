@@ -1,0 +1,50 @@
+# Shared setup for every Crucible build job: the same CMake and Vulkan SDK the team uses
+# locally, then CMake configure into "Project/Crucible Engine/Build" (like run.bat does).
+# Used by .github/workflows/ci.yml.
+name: Set up Crucible build
+description: Install CMake + Vulkan SDK (with slangc) and configure the Visual Studio solution.
+
+inputs:
+  generator:
+    description: 'CMake generator, e.g. "Visual Studio 18 2026" or "Visual Studio 17 2022"'
+    required: true
+  cmake-version:
+    description: CMake version (4.3.1 is what VS 2026 ships and what the team configures with)
+    default: '4.3.1'
+  vulkan-version:
+    description: Vulkan SDK version (keep in step with the one on team PCs; it provides slangc)
+    default: '1.4.357.0'
+
+runs:
+  using: composite
+  steps:
+    - name: Install CMake ${{ inputs.cmake-version }}
+      uses: lukka/get-cmake@latest
+      with:
+        cmakeVersion: ${{ inputs.cmake-version }}
+
+    - name: Install Vulkan SDK ${{ inputs.vulkan-version }}
+      uses: jakoch/install-vulkan-sdk-action@v1
+      with:
+        vulkan_version: ${{ inputs.vulkan-version }}
+        install_runtime: false   # nothing in CI opens a window or a GPU device
+        cache: true
+
+    - name: Configure (${{ inputs.generator }})
+      shell: pwsh
+      run: |
+        $src   = Join-Path $env:GITHUB_WORKSPACE "Project/Crucible Engine"
+        $build = Join-Path $src "Build"
+        "CRUCIBLE_SRC=$src"     >> $env:GITHUB_ENV
+        "CRUCIBLE_BUILD=$build" >> $env:GITHUB_ENV
+        cmake --version
+        cmake -S "$src" -B "$build" -G "${{ inputs.generator }}" -A x64
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        # Without slangc the Shaders target is silently skipped (CompileShaders.cmake), which
+        # would let shader errors through. Fail loudly instead.
+        $slangc = Select-String -Path (Join-Path $build "CMakeCache.txt") -Pattern '^SLANGC_EXECUTABLE:FILEPATH=(.*)$'
+        if (-not $slangc -or $slangc.Matches[0].Groups[1].Value -like '*NOTFOUND*') {
+          Write-Error "slangc was not found in the Vulkan SDK; shaders would not be compiled."
+          exit 1
+        }
+        Write-Host "slangc: $($slangc.Matches[0].Groups[1].Value)"

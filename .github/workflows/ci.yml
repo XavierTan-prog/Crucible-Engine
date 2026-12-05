@@ -1,0 +1,135 @@
+# CI: every pull request into main, and every push to main, must build and pass the tests.
+#
+#   - Builds the whole solution in Release (Engine, Editor, Game, ConnectionServer, tools,
+#     C# scripts, Slang shaders, shader graphs) with BOTH Visual Studio 2026 and 2022,
+#     because team members use both (run.bat supports both).
+#   - Runs ShaderGraphTests.
+#   - Runs the strict Cook (a broken model, texture or shader graph fails here, not at
+#     packaging time).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same PR/branch cancels the older, still-running build.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & test (${{ matrix.vs.name }})
+    runs-on: ${{ matrix.vs.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        vs:
+          - { name: VS 2026, runner: windows-2025, generator: 'Visual Studio 18 2026' }
+          - { name: VS 2022, runner: windows-2022, generator: 'Visual Studio 17 2022' }
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/setup-crucible
+        with:
+          generator: ${{ matrix.vs.generator }}
+
+      # Every step writes its output into Build/CIReports. At the end the folder is uploaded as
+      # the "ci-reports-<runner>" artifact, and a summary is shown on the run's page.
+      - name: Build (Release)
+        id: build
+        run: |
+          $reports = Join-Path $env:CRUCIBLE_BUILD "CIReports"
+          New-Item -ItemType Directory -Force $reports | Out-Null
+          cmake --build "$env:CRUCIBLE_BUILD" --config Release --parallel -- /nodeReuse:false /v:minimal `
+            "/flp:LogFile=$reports/build.log;Verbosity=normal" `
+            "/flp1:LogFile=$reports/build-errors.log;errorsonly" `
+            "/flp2:LogFile=$reports/build-warnings.log;warningsonly"
+          exit $LASTEXITCODE
+
+      - name: ShaderGraphTests
+        id: tests
+        run: |
+          & "$env:CRUCIBLE_BUILD/Tools/ShaderGraphTests/Release/ShaderGraphTests.exe" 2>&1 |
+            Tee-Object -FilePath "$env:CRUCIBLE_BUILD/CIReports/ShaderGraphTests.txt"
+          exit $LASTEXITCODE
+
+      - name: Cook assets (strict)
+        id: cook
+        run: |
+          cmake --build "$env:CRUCIBLE_BUILD" --config Release --target Cook -- /nodeReuse:false /v:minimal `
+            "/flp:LogFile=$env:CRUCIBLE_BUILD/CIReports/cook.log;Verbosity=normal"
+          exit $LASTEXITCODE
+
+      - name: Write run summary
+        if: always()
+        run: |
+          $build   = $env:CRUCIBLE_BUILD
+          $reports = Join-Path $build "CIReports"
+          $md = [System.Collections.Generic.List[string]]::new()
+          function Icon($o) { switch ($o) { 'success' {'✅ passed'} 'failure' {'❌ failed'} 'skipped' {'⏭️ skipped (an earlier step failed)'} default {"⚪ $o"} } }
+          function Lines($file, $max) {
+            if (-not (Test-Path $file)) { return @() }
+            Get-Content $file | Where-Object { $_.Trim() } | Select-Object -First $max
+          }
+          function Block($title, $lines) {
+            if (-not $lines) { return }
+            $md.Add("<details><summary>$title</summary>`n`n``````text")
+            $lines | ForEach-Object { $md.Add($_) }
+            $md.Add("```````n</details>`n")
+          }
+
+          $md.Add("## ${{ matrix.vs.name }}`n")
+          $md.Add("| Step | Result |`n|---|---|")
+          $md.Add("| Build (Release) | $(Icon '${{ steps.build.outcome }}') |")
+          $md.Add("| ShaderGraphTests | $(Icon '${{ steps.tests.outcome }}') |")
+          $md.Add("| Cook (strict) | $(Icon '${{ steps.cook.outcome }}') |`n")
+
+          # Build: errors and the number of warnings
+          $errors   = @(Lines "$reports/build-errors.log" 1000 | Select-Object -Unique)
+          $warnings = @(Lines "$reports/build-warnings.log" 100000 | Select-Object -Unique)
+          $md.Add("**Build:** $($errors.Count) error(s), $($warnings.Count) warning(s)`n")
+          Block "Build errors (first 30)" ($errors | Select-Object -First 30)
+
+          # ShaderGraphTests: the last lines it printed (its verdict)
+          Block "ShaderGraphTests output (last 40 lines)" (Lines "$reports/ShaderGraphTests.txt" 100000 | Select-Object -Last 40)
+
+          # Cook: errors from its log
+          if ('${{ steps.cook.outcome }}' -eq 'failure') {
+            $cookErrors = @(Lines "$reports/cook.log" 100000 |
+              Where-Object { $_ -match '\berror\b|\bmissing\b|\bfailed\b|stopped' -and $_ -notmatch '^\s*\d+ (Warning|Error)\(s\)' } |
+              Select-Object -First 30)
+            Block "Cook problems (first 30)" $cookErrors
+          }
+
+          # Asset build reports (models/textures that failed to compile during the build)
+          foreach ($r in Get-ChildItem "$build/AssetBuildReports/*.txt" -ErrorAction SilentlyContinue) {
+            $failed = @(Get-Content $r | Where-Object { $_.Trim() -and -not $_.StartsWith('#') })
+            $md.Add("**$($r.BaseName):** $($failed.Count) asset(s) failed to compile`n")
+            Block "$($r.BaseName) failures" ($failed | Select-Object -First 30)
+          }
+
+          $md.Add("Full logs: download **ci-reports-${{ matrix.vs.runner }}** from this run's *Artifacts*.")
+          $md -join "`n" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-reports-${{ matrix.vs.runner }}
+          path: |
+            Project/Crucible Engine/Build/CIReports
+            Project/Crucible Engine/Build/AssetBuildReports
+          if-no-files-found: ignore
+          retention-days: 14
