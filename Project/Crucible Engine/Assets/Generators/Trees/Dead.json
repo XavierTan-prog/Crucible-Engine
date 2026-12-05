@@ -1,0 +1,65 @@
+{
+  "generator": "Tree",
+  "name": "Dead",
+  "version": 1,
+  "trunk": {
+    "height": [6.5, 9],
+    "visible": 1,
+    "radius": [0.45, 0.6],
+    "taper": 0.6,
+    "bend": 0.22,
+    "segments": 4,
+    "sides": 6,
+    "sink": 0.3
+  },
+  "branches": {
+    "count": [3, 5],
+    "from": [0.25, 0.75],
+    "length": [2.2, 3.6],
+    "shorterUp": 0.12,
+    "angle": [27, 50],
+    "radius": 0.55,
+    "bend": 0.35,
+    "sides": 4
+  },
+  "crown": {
+    "shape": "none",
+    "attach": "trunkTop",
+    "count": 0,
+    "start": [0.18, 0.26],
+    "radius": [2.6, 3.4],
+    "shrink": 0.22,
+    "rimDip": 0.35,
+    "spread": [0.9, 1.6],
+    "sideScale": [0.6, 0.85],
+    "squash": [0.75, 0.95],
+    "lumpiness": 0.18,
+    "sides": 8,
+    "subdivisions": 1
+  },
+  "colour": {
+    "bark": ["#A29990", "#ADA497", "#978E84"],
+    "leaf": [],
+    "variation": 0.06,
+    "underside": 0.72,
+    "ember": {
+      "colour": "#C47C50",
+      "share": 0
+    }
+  },
+  "far": {
+    "sides": 4,
+    "trunkSegments": 3,
+    "branchCount": 2,
+    "crownCount": 0,
+    "crownSides": 6,
+    "crownSubdivisions": 0
+  },
+  "collider": "auto",
+  "maxTriangles": 600,
+  "variants": {
+    "approvedSeeds": [1, 2, 3],
+    "useRandom": false,
+    "randomCount": 6
+  }
+}
