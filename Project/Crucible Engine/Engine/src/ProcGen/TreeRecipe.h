@@ -2,7 +2,7 @@
  * \file    TreeRecipe.h
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    6 December 2026
- * \version 1.0
+ * \version 1.1
  *
  * \brief   A tree species as data: the numbers the tree generator builds
  *          every variant from, read from and written to a recipe file
@@ -36,6 +36,8 @@
  *
  * \par History
  *   - v1.0  first version: format v1
+ *   - v1.1  TreeRecipe::far renamed farDetail (<windows.h> defines `far`); the file
+ *           key stays "far"
  */
 #pragma once
 
@@ -169,7 +171,7 @@ namespace Crucible::ProcGen {
         BranchParams  branches;
         CrownParams   crown;
         ColourParams  colour;
-        FarParams     far;
+        FarParams     farDetail;  //!< the "far" section (named so: <windows.h> defines `far` as a macro)
         ColliderMode  collider = ColliderMode::Auto;
         int           maxTriangles = 600;     //!< the preview warns above this (0 = no limit)
         VariantParams variants;

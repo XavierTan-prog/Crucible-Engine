@@ -2,7 +2,7 @@
  * \file    TreeRecipe.cpp
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    6 December 2026
- * \version 1.0
+ * \version 1.1
  *
  * \brief   Reading and writing tree recipe files (see TreeRecipe.h).
  *
@@ -22,6 +22,8 @@
  *
  * \par History
  *   - v1.0  first version: format v1
+ *   - v1.1  TreeRecipe::far renamed farDetail (<windows.h> defines `far`); the file
+ *           key stays "far"
  */
 #include "ProcGen/TreeRecipe.h"
 
@@ -427,7 +429,7 @@ namespace Crucible::ProcGen {
                 ember.Float("share", out.colour.emberShare, 0.0f, 1.0f);
             }
         }
-        if (Value const* s = root.Section("far"))      ReadFar(RecipeReader(*s, "far", warnings), out.far);
+        if (Value const* s = root.Section("far"))      ReadFar(RecipeReader(*s, "far", warnings), out.farDetail);
         out.collider = static_cast<ColliderMode>(root.Choice("collider", static_cast<int>(out.collider), { "auto", "none" }));
         root.Int("maxTriangles", out.maxTriangles, 0, 1000000);
         if (Value const* s = root.Section("variants")) ReadVariants(RecipeReader(*s, "variants", warnings), out.variants);
@@ -510,9 +512,9 @@ namespace Crucible::ProcGen {
         w.EndObject();
 
         w.Key("far"); w.StartObject();
-        Put(w, "sides", recipe.far.sides);              Put(w, "trunkSegments", recipe.far.trunkSegments);
-        Put(w, "branchCount", recipe.far.branchCount);  Put(w, "crownCount", recipe.far.crownCount);
-        Put(w, "crownSides", recipe.far.crownSides);    Put(w, "crownSubdivisions", recipe.far.crownSubdivisions);
+        Put(w, "sides", recipe.farDetail.sides);              Put(w, "trunkSegments", recipe.farDetail.trunkSegments);
+        Put(w, "branchCount", recipe.farDetail.branchCount);  Put(w, "crownCount", recipe.farDetail.crownCount);
+        Put(w, "crownSides", recipe.farDetail.crownSides);    Put(w, "crownSubdivisions", recipe.farDetail.crownSubdivisions);
         w.EndObject();
 
         Put(w, "collider", recipe.collider == ColliderMode::None ? "none" : "auto");
