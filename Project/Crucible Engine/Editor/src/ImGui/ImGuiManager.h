@@ -45,7 +45,8 @@ enum class ImguiPanels
 	BEHAVIORGRAPH,	// floating window: edit a .behaviorgraph (View > Behavior Graph, or double-click one in the Asset Browser)
 	STATEGRAPH,		// floating window: edit a .stategraph (View > State Graph, or double-click one in the Asset Browser)
 	PACKAGEGAME,	// floating window: File > Package Game... builds and zips the game (Packaging/PackageJob)
-	SHADERGRAPH		// floating window: edit a .shadergraph (View > Shader Graph, or double-click one in the Asset Browser)
+	SHADERGRAPH,		// floating window: edit a .shadergraph (View > Shader Graph, or double-click one in the Asset Browser)
+	ASSETGENERATOR	// floating window: preview environment asset recipes (View > Asset Generator; Jean David, ProcGen)
 };
 
 namespace Crucible {

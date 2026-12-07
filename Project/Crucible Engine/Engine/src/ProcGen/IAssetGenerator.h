@@ -2,7 +2,7 @@
  * \file    IAssetGenerator.h
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    6 December 2026
- * \version 1.0
+ * \version 1.1
  *
  * \brief   The one interface every environment asset generator implements
  *          (trees now; rocks, ruins later).
@@ -26,18 +26,20 @@
  *
  * \par History
  *   - v1.0  first version
+ *   - v1.1  ENGINE_API (TreeGenerator, exported, derives from it)
  */
 #pragma once
 
 #include <cstdint>
 #include <string_view>
 
+#include "EngineExport.h"
 #include "ProcGen/GenMesh.h"
 
 namespace Crucible::ProcGen {
 
     /// An environment asset generator: one recipe in, any number of seeded variants out.
-    class IAssetGenerator {
+    class ENGINE_API IAssetGenerator {
     public:
         virtual ~IAssetGenerator() = default;
 

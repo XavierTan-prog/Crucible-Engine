@@ -2,7 +2,7 @@
  * \file    TreeMesher.h
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    6 December 2026
- * \version 1.0
+ * \version 1.1
  *
  * \brief   Turns a tree skeleton into a flat-shaded, vertex-coloured mesh,
  *          at near or far detail.
@@ -30,9 +30,11 @@
  *
  * \par History
  *   - v1.0  first version (TreeGen's frustum_chain, blob, ragged_cone)
+ *   - v1.1  exported from Engine.dll (ENGINE_API)
  */
 #pragma once
 
+#include "EngineExport.h"
 #include "ProcGen/GenMesh.h"
 #include "ProcGen/GenRandom.h"
 #include "ProcGen/TreeRecipe.h"
@@ -53,6 +55,6 @@ namespace Crucible::ProcGen {
      * \param  detail    near or far
      * \param  colours   the random stream face colours are picked from
      */
-    GenMesh MeshTree(TreeSkeleton const& skeleton, TreeRecipe const& recipe, MeshDetail detail, GenRandom& colours);
+    ENGINE_API GenMesh MeshTree(TreeSkeleton const& skeleton, TreeRecipe const& recipe, MeshDetail detail, GenRandom& colours);
 
 }   // namespace Crucible::ProcGen

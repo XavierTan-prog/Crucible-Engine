@@ -2,7 +2,7 @@
  * \file    TreeStages.h
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    6 December 2026
- * \version 1.0
+ * \version 1.1
  *
  * \brief   The parts of a tree, each a stage that adds to the skeleton:
  *          trunk (part 1), branches (part 2), then the crown.
@@ -29,9 +29,11 @@
  *
  * \par History
  *   - v1.0  first version (TreeGen's rules)
+ *   - v1.1  exported from Engine.dll (ENGINE_API)
  */
 #pragma once
 
+#include "EngineExport.h"
 #include "ProcGen/GenRandom.h"
 #include "ProcGen/TreeRecipe.h"
 #include "ProcGen/TreeSkeleton.h"
@@ -39,13 +41,13 @@
 namespace Crucible::ProcGen {
 
     /// Part 1: picks the tree's height and grows the trunk as stems[0] (clears the skeleton first).
-    void GrowTrunk(TrunkParams const& trunk, GenRandom& random, TreeSkeleton& skeleton);
+    ENGINE_API void GrowTrunk(TrunkParams const& trunk, GenRandom& random, TreeSkeleton& skeleton);
 
     /// Part 2: grows branches off the trunk (stems[1..]). Needs the trunk.
-    void GrowBranches(BranchParams const& branches, GenRandom& random, TreeSkeleton& skeleton);
+    ENGINE_API void GrowBranches(BranchParams const& branches, GenRandom& random, TreeSkeleton& skeleton);
 
     /// The crown: one strategy per CrownShape (see the file comment).
-    class ICrownStage {
+    class ENGINE_API ICrownStage {
     public:
         virtual ~ICrownStage() = default;
         /// Adds this crown's pieces to `skeleton.crown`. Needs the trunk (and branches, for branch tips).
@@ -53,6 +55,6 @@ namespace Crucible::ProcGen {
     };
 
     /// The crown stage for a shape (shared, stateless instances: nothing to free).
-    ICrownStage const& CrownStageFor(CrownShape shape);
+    ENGINE_API ICrownStage const& CrownStageFor(CrownShape shape);
 
 }   // namespace Crucible::ProcGen

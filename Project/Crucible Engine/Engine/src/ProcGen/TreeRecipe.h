@@ -2,7 +2,7 @@
  * \file    TreeRecipe.h
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    6 December 2026
- * \version 1.1
+ * \version 1.2
  *
  * \brief   A tree species as data: the numbers the tree generator builds
  *          every variant from, read from and written to a recipe file
@@ -38,6 +38,7 @@
  *   - v1.0  first version: format v1
  *   - v1.1  TreeRecipe::far renamed farDetail (<windows.h> defines `far`); the file
  *           key stays "far"
+ *   - v1.2  exported from Engine.dll (ENGINE_API) for the editor's generator panel
  */
 #pragma once
 
@@ -48,6 +49,7 @@
 
 #include <glm/glm.hpp>
 
+#include "EngineExport.h"
 #include "ProcGen/GenRandom.h"
 
 namespace Crucible::ProcGen {
@@ -189,30 +191,30 @@ namespace Crucible::ProcGen {
      * \return false if the file is missing, is not valid JSON, or is not a "Tree" recipe
      *         (the reason is the last warning); true otherwise, even with warnings
      */
-    bool LoadTreeRecipe(std::filesystem::path const& path, TreeRecipe& out, std::vector<std::string>& warnings);
+    ENGINE_API bool LoadTreeRecipe(std::filesystem::path const& path, TreeRecipe& out, std::vector<std::string>& warnings);
 
     /*!
      * \brief  Reads a recipe from JSON text (LoadTreeRecipe without the file).
      * \param  json      the file's text
      * \param  fallbackName  the name used if the text has none (e.g. the file's name)
      */
-    bool ParseTreeRecipe(std::string const& json, std::string const& fallbackName, TreeRecipe& out,
+    ENGINE_API bool ParseTreeRecipe(std::string const& json, std::string const& fallbackName, TreeRecipe& out,
                          std::vector<std::string>& warnings);
 
     /// The recipe as JSON text, every field written (ranges as one number when fixed).
-    std::string WriteTreeRecipe(TreeRecipe const& recipe);
+    ENGINE_API std::string WriteTreeRecipe(TreeRecipe const& recipe);
 
     /*!
      * \brief  Writes a recipe file: to a temporary file first, then replacing `path`,
      *         so a failed save leaves the old file as it was.
      * \return false if the file couldn't be written
      */
-    bool SaveTreeRecipe(std::filesystem::path const& path, TreeRecipe const& recipe);
+    ENGINE_API bool SaveTreeRecipe(std::filesystem::path const& path, TreeRecipe const& recipe);
 
     /// "#RRGGBB" (sRGB) to linear RGB; false if the text isn't that form.
-    bool HexToLinear(std::string const& hex, glm::vec3& linear);
+    ENGINE_API bool HexToLinear(std::string const& hex, glm::vec3& linear);
 
     /// Linear RGB to "#RRGGBB" (sRGB), each channel clamped to [0, 1].
-    std::string LinearToHex(glm::vec3 const& linear);
+    ENGINE_API std::string LinearToHex(glm::vec3 const& linear);
 
 }   // namespace Crucible::ProcGen

@@ -18,6 +18,7 @@
 #include "ImGui/Panels/ImGuiPanel_BehaviorGraph.h"
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
+#include "ImGui/Panels/ImGuiPanel_AssetGenerator.h"
 #include "ImGui/Panels/ImGuiPanel_Network.h"
 #include "ImGui/EditorTheme.h"
 #include "ImGui/Panels/ImGuiPanel_GameView.h"
@@ -260,6 +261,11 @@ void Crucible::Menu::Update(float) {
 			if (auto shaders = EditorManager::GetInstance().GetPanel<ShaderGraphPanel>(ImguiPanels::SHADERGRAPH)) {
 				if (ImGui::MenuItem("Shader Graph", nullptr, shaders->IsOpen())) {
 					if (shaders->IsOpen()) { shaders->SetOpen(false); } else { shaders->Show(); }
+				}
+			}
+			if (auto generator = EditorManager::GetInstance().GetPanel<AssetGeneratorPanel>(ImguiPanels::ASSETGENERATOR)) {
+				if (ImGui::MenuItem("Asset Generator", nullptr, generator->IsOpen())) {
+					if (generator->IsOpen()) { generator->SetOpen(false); } else { generator->Show(); }
 				}
 			}
 			if (auto network = EditorManager::GetInstance().GetPanel<NetworkPanel>(ImguiPanels::NETWORK)) {

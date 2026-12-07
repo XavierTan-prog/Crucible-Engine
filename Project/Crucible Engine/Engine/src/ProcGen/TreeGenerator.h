@@ -2,7 +2,7 @@
  * \file    TreeGenerator.h
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    6 December 2026
- * \version 1.0
+ * \version 1.1
  *
  * \brief   The tree generator: one tree recipe in, seeded tree variants
  *          out (near and far meshes, a trunk collider, bounds).
@@ -32,9 +32,11 @@
  *
  * \par History
  *   - v1.0  first version
+ *   - v1.1  exported from Engine.dll (ENGINE_API) for the editor
  */
 #pragma once
 
+#include "EngineExport.h"
 #include "ProcGen/IAssetGenerator.h"
 #include "ProcGen/TreeRecipe.h"
 #include "ProcGen/TreeSkeleton.h"
@@ -42,7 +44,7 @@
 namespace Crucible::ProcGen {
 
     /// Builds tree variants from a TreeRecipe (see the file comment).
-    class TreeGenerator final : public IAssetGenerator {
+    class ENGINE_API TreeGenerator final : public IAssetGenerator {
     public:
         explicit TreeGenerator(TreeRecipe recipe) : m_recipe(std::move(recipe)) {}
 
