@@ -45,6 +45,50 @@
                     "tag": "Untagged"
                 }
             }
+        },
+        {
+            "id": "15B706389742EA34",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.03,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.15000000596046448,
+                        "z": 0.10000000149011612,
+                        "w": 0.5
+                    },
+                    "meshAsset": 5933818420240141953,
+                    "materialAsset": 7435067790942078818
+                },
+                "EntityName": {
+                    "name": "Fill"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
         }
     ]
 }

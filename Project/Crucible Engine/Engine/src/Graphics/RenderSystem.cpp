@@ -103,8 +103,9 @@ namespace Crucible {
         // others in the background as materials ask for them. After m_scenePass.Create(): they are
         // built with its layout.
         m_materialShaders.Init(m_context,
-            [this](vk::ShaderModule shader, uint32_t level, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout) {
-                m_scenePass.BuildMeshPipelines(m_context, shader, level, solid, cutout);
+            [this](vk::ShaderModule shader, uint32_t level, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout, vk::raii::Pipeline& additive,
+                   vk::raii::Pipeline& transparent) {
+                m_scenePass.BuildMeshPipelines(m_context, shader, level, solid, cutout, additive, transparent);
             },
             // A shader that moves vertices: its own pipelines for the depth-only passes, built
             // by each pass. Only called from the first Update() on, when those passes exist.

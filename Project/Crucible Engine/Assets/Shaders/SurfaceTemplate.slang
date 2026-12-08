@@ -51,6 +51,15 @@ static const uint kFlagOwnShade     = 8;
 // pc.alphaCutoff are discarded. Solid materials use pipelines with it off, where the discard is
 // compiled out entirely (a shader that can discard loses early depth testing).
 [[vk::constant_id(0)]] const bool kCutout = false;
+// Additive ("glow") pipelines (ScenePass's third) are built with this on: the surface is not lit,
+// its colour is ADDED to what is behind it (the pipeline blends ONE + ONE and writes no depth), and
+// it writes no line data. For effect meshes: a shield dome, a slash arc, a ring of light.
+[[vk::constant_id(1)]] const bool kAdditive = false;
+// Transparent pipelines (ScenePass's fourth) are built with this on: the surface is lit as usual
+// and laid over what is behind it by its alpha (the pipeline blends ONE + (1 - alpha) and writes no
+// depth). The object's glow multiplier (MaterialParams' emissiveScale) is its OPACITY here, and
+// does not scale the emissive. It writes no line data.
+[[vk::constant_id(2)]] const bool kTransparent = false;
 
 // Every object drawn this frame, by every view and pass (Renderer::UploadInstances). A draw's
 // instances are contiguous; drawIndexed's firstInstance points at the first one, and
@@ -396,6 +405,17 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     SurfaceData surface = EvaluateSurface(surfaceIn);
 
     if (kCutout && surface.alpha < pc.alphaCutoff) { discard; }
+    if (kAdditive) {
+        // Two parts. The PATTERN: albedo (texture x tint, and the object's own tint) times the alpha,
+        // so a texture's see-through parts add nothing. The GLOW: the emissive, over the whole surface,
+        // times the object's glow multiplier (a script fades it with MaterialParams.EmissiveScale).
+        // Black adds nothing. Fog only hides it. The line data's blend adds zero.
+        float4 mist = FogForPoint(inVert.worldPos, inVert.pos.xy / frame.clusterZ.zw);
+        SceneOutput glow;
+        glow.colour = float4((surface.albedo * saturate(surface.alpha) + surface.emissive * inVert.instanceParams.x) * mist.a, 0.0);
+        glow.lines  = float4(0.0, 0.0, 0.0, 0.0);
+        return glow;
+    }
 
     float3 albedo    = surface.albedo;
     float  metallic  = saturate(surface.metallic);
@@ -406,7 +426,7 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
 
     float  occlusion = surface.occlusion;
     // Per-object glow: MaterialParams' emissive multiplier (InstanceData::params.x, 1 by default).
-    float3 emissive  = surface.emissive * inVert.instanceParams.x;
+    float3 emissive  = surface.emissive * (kTransparent ? 1.0 : inVert.instanceParams.x);
 
     // The surface's normal, out of tangent space.
     float3 Nmapped = normalize(T * surface.normalTS.x + B * surface.normalTS.y + N * surface.normalTS.z);
@@ -498,6 +518,14 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     if (frame.time.z > 0.5) { colour *= CascadeDebugTint(inVert.worldPos); }
 
     SceneOutput output;
+    if (kTransparent) {
+        // Premultiplied: colour x opacity, with the opacity. Zero line data with zero alpha leaves
+        // the toon lines behind it as they are.
+        float opacity = saturate(surface.alpha * inVert.instanceParams.x);
+        output.colour = float4(colour * opacity, opacity);
+        output.lines  = float4(0.0, 0.0, 0.0, 0.0);
+        return output;
+    }
     output.colour = float4(colour, 1.0);
     output.lines  = LineData(inVert, N, toon, fog.a);   // the geometric direction: normal maps add no lines
     return output;

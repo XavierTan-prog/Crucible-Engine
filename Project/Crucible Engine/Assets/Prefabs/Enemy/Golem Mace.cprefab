@@ -556,13 +556,21 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 3910068380431113270
                 },
                 "EntityName": {
                     "name": "Telegraph"
                 },
                 "EntityTag": {
                     "tag": "Untagged"
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
                 }
             }
         },
@@ -644,7 +652,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 1"
@@ -688,7 +696,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 2"
@@ -732,7 +740,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 3"
@@ -776,7 +784,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 4"

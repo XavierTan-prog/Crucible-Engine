@@ -58,8 +58,9 @@ namespace Crucible.Scripts
         void CreateAnimation()
         {
             var found = new System.Collections.Generic.List<Entity>();
-            Entity weapon = Entity.FindChild("Weapon Model") ?? Entity.FindChild("Cannon");
-            foreach (Entity part in new[] { body, Entity.FindChild("Head"), weapon })
+            Entity weapon = eliteWeapon ?? Entity.FindChild("Weapon Model") ?? Entity.FindChild("Cannon");
+            // An elite's legs are a part of their own (a player's legs model and controller).
+            foreach (Entity part in new[] { body, Entity.FindChild("Head"), weapon, eliteLegs })
                 if (part != null && part.HasComponent<Animator>()) found.Add(part);
             animatedParts = found.ToArray();
             if (weapon != null && weapon.HasComponent<Animator>()) equippedWeaponAnimator = weapon.Animator;
@@ -85,6 +86,7 @@ namespace Crucible.Scripts
 
             SetFloat("Speed", speed);
             SetFloat("Strafe", strafe);
+            if (elite) SetInteger("Pose", speed > 0.4f ? 1 : 0);   // the players' legs controllers: 0 stand, 1 move
             if (!warnedNoAnimator && !body.Animator.SetFloat("Speed", speed))
             {
                 warnedNoAnimator = true;

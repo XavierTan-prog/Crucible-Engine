@@ -383,6 +383,37 @@ namespace Crucible {
             }
         });
 
+        // Transparent (alpha-blended) materials blend over what is behind them, so they cannot be
+        // drawn in (shader, material, mesh) order like the rest: their batches are taken out, split
+        // into one draw per object, sorted from the farthest to the nearest by the object's origin,
+        // and put back at the end of the list (ScenePass draws them in that order, after the sky).
+        // Objects only: the faces of one object are not sorted among themselves.
+        {
+            const std::vector<GpuMaterial>& materials = m_resources.Materials();
+            const glm::mat4 view = camera.GetView();
+            std::vector<std::pair<float, DrawBatch>> blended;
+            size_t kept = 0;
+            for (size_t i = 0; i < mainOut.size(); ++i) {
+                const DrawBatch batch = mainOut[i];
+                const bool transparent = m_resources.IsMaterialUsable(batch.material)
+                                      && materials[batch.material.id].data.transparent && !materials[batch.material.id].data.additive;
+                if (!transparent) { mainOut[kept++] = batch; continue; }
+                for (uint32_t k = 0; k < batch.instanceCount; ++k) {
+                    DrawBatch one = batch;
+                    one.firstInstance = batch.firstInstance + k;
+                    one.instanceCount = 1;
+                    const float viewZ = (view * m_instanceScratch[one.firstInstance].model[3]).z;   // more negative = farther
+                    blended.emplace_back(viewZ, one);
+                }
+            }
+            if (!blended.empty()) {
+                mainOut.resize(kept);
+                std::stable_sort(blended.begin(), blended.end(),
+                                 [](const std::pair<float, DrawBatch>& a, const std::pair<float, DrawBatch>& b) { return a.first < b.first; });
+                for (const std::pair<float, DrawBatch>& entry : blended) { mainOut.push_back(entry.second); }
+            }
+        }
+
         stats = RenderCullStats{};
         stats.proxies          = m_spatial.GetCount();
         stats.movingProxies    = m_spatial.GetActiveCount();

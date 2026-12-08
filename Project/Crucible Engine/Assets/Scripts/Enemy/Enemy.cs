@@ -99,6 +99,7 @@ namespace Crucible.Scripts
             float aimHeight = HasComponent<Collider>() ? Entity.Collider.Center.Y * Transform.Scale.Y : 0f;
             MechCombatTargets.Register(Entity, (amount, from) => ApplyDamage(amount), aimHeight);
 
+            if (elite) ChooseEliteLoadout();   // EnemyElite.cs: before anything looks its parts up
             body = Entity.FindChild("Body");
             bar = Entity.FindChild("Health Bar");
             if (hitFlash && (body == null || !body.HasComponent<MaterialParams>()))
@@ -224,6 +225,7 @@ namespace Crucible.Scripts
             if (!(ragdollOnDeath && StartRagdoll()) && toppleOnDeath) Topple();
 
             // Unity's death particles (CombatFeedback) are not ported.
+            if (elite) DropEliteExtras();   // EnemyElite.cs
             Prefab dropping = dropPrefab;
             if (rareDropPrefab != null && random.NextDouble() * 100.0 < rareDropChancePercent) dropping = rareDropPrefab;
             else if (dropPrefab == null || random.NextDouble() * 100.0 >= dropChancePercent) return;
@@ -268,6 +270,7 @@ namespace Crucible.Scripts
             // The golem is the ragdoll's owner: the engine removes the two together, once the
             // pieces have rested 5 s, after 30 s at most, or to make room (20 at most).
             if (!Ragdoll.Spawn(body, velocity, Entity)) return false;
+            if (elite) RagdollEliteParts(velocity);   // EnemyElite.cs: its legs, head and weapons too
 
             StopForDeath();
             if (HasComponent<Collider>()) Entity.Collider.Layer = PhysicsLayer.Corpse;

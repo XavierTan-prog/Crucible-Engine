@@ -115,11 +115,11 @@ namespace Crucible {
     }   // MaterialShaders::~MaterialShaders()
 
     void MaterialShaders::Build(std::span<const uint32_t> spirv, uint32_t level, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout,
-                                Moved& moved, bool& hasMoved) const {
+                                vk::raii::Pipeline& additive, vk::raii::Pipeline& transparent, Moved& moved, bool& hasMoved) const {
 
         // The module is only needed while the pipelines are being made.
         const vk::raii::ShaderModule shaderModule = CreateShaderModule(*m_context, spirv);
-        m_builder(*shaderModule, level, solid, cutout);
+        m_builder(*shaderModule, level, solid, cutout, additive, transparent);
 
         // A shader that moves vertices: its own pipelines for the depth-only passes as well, so
         // its shadow, its occlusion and its selection outline are where the scene pass draws it.
@@ -154,7 +154,7 @@ namespace Crucible {
         entry.version = 1;
         for (uint32_t level = 0; level < kLevels; ++level) {
             // m_depthBuilder is not set yet: the built-in shader does not move vertices.
-            Build(*entry.code, level, entry.levels[level].solid, entry.levels[level].cutout, entry.levels[level].moved, entry.levels[level].hasMoved);
+            Build(*entry.code, level, entry.levels[level].solid, entry.levels[level].cutout, entry.levels[level].additive, entry.levels[level].transparent, entry.levels[level].moved, entry.levels[level].hasMoved);
             entry.levels[level].built = entry.levels[level].requested = entry.version;
         }
         m_entries.clear();
@@ -170,7 +170,7 @@ namespace Crucible {
         } else {
             try {
                 for (uint32_t level = 0; level < kLevels; ++level) {
-                    Build(errorSpirv, level, m_error[level].solid, m_error[level].cutout, m_error[level].moved, m_error[level].hasMoved);
+                    Build(errorSpirv, level, m_error[level].solid, m_error[level].cutout, m_error[level].additive, m_error[level].transparent, m_error[level].moved, m_error[level].hasMoved);
                     m_error[level].built = 1;
                 }
                 m_hasError = true;
@@ -307,7 +307,7 @@ namespace Crucible {
 
     }   // MaterialShaders::MovedPipeline()
 
-    vk::Pipeline MaterialShaders::Pipeline(MaterialShaderHandle shader, uint32_t level, bool cutout) const {
+    vk::Pipeline MaterialShaders::Pipeline(MaterialShaderHandle shader, uint32_t level, bool cutout, bool additive, bool transparent) const {
 
         level = std::min(level, kLevels - 1);
         const Entry& entry = m_entries[shader.id < Count() ? shader.id : 0];
@@ -317,7 +317,7 @@ namespace Crucible {
         const Level& use = own.built != 0 && entry.code ? own
                          : Broken(entry) && m_hasError    ? m_error[level]
                          : m_entries[0].levels[level];   // the built-in shader always is built
-        return cutout ? *use.cutout : *use.solid;
+        return additive ? *use.additive : transparent ? *use.transparent : cutout ? *use.cutout : *use.solid;
 
     }   // MaterialShaders::Pipeline()
 
@@ -353,6 +353,8 @@ namespace Crucible {
             if (level.built != 0) {
                 retired.Retire(std::move(level.solid));
                 retired.Retire(std::move(level.cutout));
+                if (*level.additive) { retired.Retire(std::move(level.additive)); }
+                if (*level.transparent) { retired.Retire(std::move(level.transparent)); }
                 for (MovedPair& pair : level.moved) {
                     if (*pair.solid)  { retired.Retire(std::move(pair.solid)); }
                     if (*pair.cutout) { retired.Retire(std::move(pair.cutout)); }
@@ -360,6 +362,8 @@ namespace Crucible {
             }
             level.solid    = std::move(built.solid);
             level.cutout   = std::move(built.cutout);
+            level.additive = std::move(built.additive);
+            level.transparent = std::move(built.transparent);
             level.moved    = std::move(built.moved);   // null pipelines when the code does not move vertices
             level.hasMoved = built.hasMoved;
             level.built    = built.version;
@@ -404,10 +408,12 @@ namespace Crucible {
             built.version = job.version;
             built.level   = job.level;
             try {
-                Build(*job.code, job.level, built.solid, built.cutout, built.moved, built.hasMoved);
+                Build(*job.code, job.level, built.solid, built.cutout, built.additive, built.transparent, built.moved, built.hasMoved);
             } catch (const std::exception& e) {
                 built.solid    = nullptr;
                 built.cutout   = nullptr;
+                built.additive = nullptr;
+                built.transparent = nullptr;
                 built.moved    = Moved{};
                 built.hasMoved = false;
                 built.error  = e.what();
