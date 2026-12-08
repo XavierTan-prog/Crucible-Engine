@@ -192,7 +192,7 @@ namespace Crucible.Scripts
             // and legs' cooldowns start when the effect ends. Placeholder models: the golem's own.
             // The Spinner torso itself (with its Spin ability) is the spinner_torso entry further up.
             new MechPartDef { Id = "shield_head", Name = "SHIELD HEAD", Kind = MechPartKind.Head, Health = 30f,
-                              AbilityCooldown = 10f, Ability = MechAbilityKind.Dome, AbilityPower = 12f, AbilityDuration = 10f, CooldownAfterEffect = true },
+                              AbilityCooldown = 10f, Ability = MechAbilityKind.Dome, AbilityPower = 6f, AbilityDuration = 10f, CooldownAfterEffect = true },
             new MechPartDef { Id = "big_ball_legs", Name = "BIG BALL LEGS", Kind = MechPartKind.Legs, Health = 50f, Speed = 10f,   // as fast as the Fast Legs; its boost goes on top
                               AbilityCooldown = 4f, Ability = MechAbilityKind.SpeedBoost, AbilityPower = 70f, AbilityDuration = 5f, CooldownAfterEffect = true },
         };

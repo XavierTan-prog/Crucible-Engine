@@ -875,6 +875,20 @@ namespace Crucible {
         float            alphaCutoff = 0.0f;
         // Both sides drawn (leaf cards, thin sheets); the back side is lit as its own front.
         bool             doubleSided = false;
+        // Additive ("glow") blending, for effect meshes - a shield dome, a slash arc, a ring of light.
+        // The surface is not lit: its colour (albedo + emissive, times its alpha) is ADDED to what is
+        // behind it, so black adds nothing and overlaps get brighter. Drawn after everything solid and
+        // the sky, tested against the depth but not written to it; it casts no shadow, takes no part
+        // in ambient occlusion and has no toon outline. The alpha cutoff is ignored.
+        bool             additive = false;
+        // Transparent (alpha-blended): the surface is lit as usual and then laid OVER what is behind
+        // it by its alpha - albedo texture alpha x albedoTint alpha x the object's MaterialParams
+        // emissiveScale, which for these materials is the object's OPACITY (0 = gone, 1 = as the
+        // material says) and no longer scales the emissive. Drawn after everything solid and the
+        // sky, one object at a time from the farthest to the nearest (RenderScene sorts them), tested
+        // against the depth but not written to it; no shadow, no ambient occlusion, no toon outline.
+        // The alpha cutoff is ignored. additive wins when both are set.
+        bool             transparent = false;
         MaterialToon     toon{};
         // The mesh shader that draws it (Renderer::LoadMaterialShader). Invalid, the default, is
         // the built-in shader (DefaultShader.slang). Many materials share one shader.

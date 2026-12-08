@@ -74,8 +74,11 @@ namespace Crucible {
          \note  Safe to call from another thread once Create() has returned:
                 it only reads the layout and the formats Create() was given.
          *********************************************************************/
+        // additive: the pipeline for MaterialData::additive materials - the shader's kAdditive
+        // constant on, blending ONE + ONE on both outputs, depth tested but not written.
         void BuildMeshPipelines(VulkanContext& context, vk::ShaderModule shader, uint32_t msaaIndex,
-                                vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout) const;
+                                vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout, vk::raii::Pipeline& additive,
+                                vk::raii::Pipeline& transparent) const;   // transparent: kTransparent on, premultiplied alpha blending, no depth write
 
         /*********************************************************************
          \brief  Records the whole scene pass for one view, barriers included.

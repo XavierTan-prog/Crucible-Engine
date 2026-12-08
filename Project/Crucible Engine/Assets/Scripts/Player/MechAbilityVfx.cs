@@ -183,7 +183,7 @@ namespace Crucible.Scripts
                 if (spinRingEntity == null) return;
             }
             float diameter = 2f * Math.Max(0.5f, spinRadius);
-            spinRingEntity.Transform.WorldPosition = FeetPosition() + Vector3.Up * 0.06f;
+            spinRingEntity.Transform.WorldPosition = FeetPosition() + Vector3.Up * 0.08f;
             spinRingEntity.Transform.WorldRotation = Quaternion.Identity;
             spinRingEntity.Transform.Scale = new Vector3(diameter, 1f, diameter);
         }

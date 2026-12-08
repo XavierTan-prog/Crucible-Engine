@@ -638,6 +638,7 @@ namespace Crucible.Scripts
                 MechPartDef pickedDef = part.Def;
                 part.BecomePart(oldDef, socketWeapons[s]);
                 equipped[s] = pickedDef;
+                if (socket == MechSocket.Legs) SwapLegsModel(pickedDef, part);   // MechBodyAnimation.cs
                 socketWeapons[s] = pickedWeapon;
                 AddNearbyPart(part);
             }

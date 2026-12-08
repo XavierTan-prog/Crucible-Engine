@@ -1255,6 +1255,10 @@ bool Crucible::Inspector::DrawMaterialSection(MeshRenderer& renderer, bool impor
 	changed |= ImGui::SliderFloat("Alpha Cutoff", &data.alphaCutoff, 0.0f, 1.0f, data.alphaCutoff > 0.0f ? "%.2f" : "%.2f (off)");
 	ImGui::SetItemTooltip("Cut-out (leaves, fences): pixels whose alpha (albedo texture x tint alpha) is below\nthis are not drawn - in shadows and ambient occlusion too. 0 = off (solid).");
 	changed |= ImGui::Checkbox("Double-Sided", &data.doubleSided);
+	changed |= ImGui::Checkbox("Transparent (alpha blend)", &data.transparent);
+	ImGui::SetItemTooltip("See-through: lit as usual, then laid over what is behind it by its alpha\n(albedo texture alpha x Albedo Tint alpha x the object's MaterialParams Emissive Scale, which is its opacity here).\nNo shadow, no outline; the alpha cutoff is ignored. Objects are sorted far to near; one object's own faces are not.");
+	changed |= ImGui::Checkbox("Additive (glow)", &data.additive);
+	ImGui::SetItemTooltip("For effects: not lit, its colour (albedo + emissive, times alpha) is ADDED to what is behind it.\nBlack adds nothing. No shadow, no outline; the alpha cutoff is ignored.");
 	ImGui::SetItemTooltip("Draw both sides (leaf cards, thin sheets). The back is lit as its own front.");
 
 	// ---- Toon overrides: only used when this material is toon-shaded ----
