@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 namespace Crucible
 {
@@ -45,8 +46,14 @@ namespace Crucible
 		Font,      // a font (.ttf / .otf / .cfont), saved as its asset guid
 		Material,  // a material (.mat), saved as its asset guid
 		Model,     // a model (.gltf / .glb / .fbx ...), saved as its asset guid
-		Component  // a component of another entity (public Transform t;): saved as the
+		Component, // a component of another entity (public Transform t;): saved as the
 		           // entity's scene id (entityId) + which component (componentType)
+		DataAsset, // a data asset (public PartData weapon;): a field whose class derives from
+		           // Crucible.ScriptableObject. Saved as the .asset file's guid (assetId); componentType
+		           // holds the field's C# class ("Namespace.Class") so the picker only offers matching files
+		Enum       // an int-based C# enum (public MechPartKind kind;): saved as its number (integer);
+		           // componentType holds the enum's class ("Namespace.Enum") for the Inspector's list
+		           // of names (ScriptRuntime::GetEnumValues)
 	};
 
 	/*********************************************************************
@@ -90,8 +97,10 @@ namespace Crucible
 		std::string text;
 		bool stringIsNull = false; // distinguishes a null string from ""
 		uint64_t entityId = 0;     // Entity / Component: the target's scene id (Scene::EnsureId); 0 = none
-		std::string componentType; // Component: which one, e.g. "Transform" (see kScriptComponentTypes)
-		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model: the asset guid (from its .meta); 0 = none
+		std::string componentType; // Component: which one, e.g. "Transform" (see kScriptComponentTypes);
+		                           // DataAsset: the field's class, e.g. "Crucible.Scripts.PartData";
+		                           // Enum: the enum's class, e.g. "Crucible.Scripts.MechPartKind"
+		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model / DataAsset: the asset guid (from its .meta); 0 = none
 		bool operator==(const ScriptFieldValue&) const = default;
 	};
 
@@ -104,8 +113,29 @@ namespace Crucible
 	inline bool SameScriptField(const ScriptFieldValue& a, const ScriptFieldValue& b)
 	{
 		return a.declaringType == b.declaringType && a.name == b.name && a.type == b.type &&
-		       (a.type != ScriptFieldType::Component || a.componentType == b.componentType);
+		       ((a.type != ScriptFieldType::Component && a.type != ScriptFieldType::DataAsset &&
+		         a.type != ScriptFieldType::Enum) ||
+		        a.componentType == b.componentType);
 	}
+
+	/*********************************************************************
+	 \brief  The contents of a data asset (.asset): which C# class it is and
+	         the values of its public fields, in the same form a script's
+	         Inspector values are saved in scenes. Unity's ScriptableObject.
+	 \details
+	    { "namespace": "Crucible.Scripts", "class": "PartData",
+	      "fields": [ { "declaringType": "Crucible.Scripts.PartData",
+	                    "name": "damage", "type": "Float", "single": 12 }, ... ] }
+	    A field missing from "fields" keeps its C# initializer value.
+	    Loaded by ScriptRuntime (one shared object per file, see
+	    ScriptRuntime::ClearDataAssets) and edited in the Editor's Data Asset
+	    window. Registered with RTTR in ScriptComponentReflection.cpp.
+	 *********************************************************************/
+	struct DataAssetFile
+	{
+		std::string nameSpace, className;
+		std::vector<ScriptFieldValue> fields;
+	};
 
 	// Host-local handles, never serialized. Copying does not create another object.
 

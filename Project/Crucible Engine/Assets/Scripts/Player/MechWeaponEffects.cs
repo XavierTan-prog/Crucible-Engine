@@ -3,12 +3,18 @@ using System.Collections.Generic;
 
 namespace Crucible.Scripts
 {
-    public sealed partial class MechPlayer
+    // The mech as a weapon wielder (IWeaponUser, Weapons/WeaponMechanic.cs). What a weapon does
+    // beyond its stats is its mechanics' (Weapons/Mechanics.cs: numbers in Assets/Data/Mechanics);
+    // this file carries out the effects that need the mech's body: the hook pull, the shield's
+    // damage block, the rock sweep and the punch combo.
+    public sealed partial class MechPlayer : IWeaponUser, IKnockbackReceiver, IHurtFeedback   // Combat/CombatContracts.cs
     {
         readonly Random projectileSpread = new Random();
         readonly float[] shieldUntil = new float[SocketCount];
         readonly List<RockSweep> rockSweeps = new List<RockSweep>();
         MechWeapon punchWeapon, hookWeapon;
+        PunchComboMechanic punchCombo;
+        HookMechanic hookMechanic;
         int punchesLeft;
         float punchAge, punchDamageScale, hookRemaining;
         Vector3 punchDirection, hookPoint;
@@ -16,90 +22,86 @@ namespace Crucible.Scripts
         sealed class RockSweep
         {
             public MechWeapon Weapon;
+            public RockRingMechanic Ring;
             public float Age, Damage;
             public readonly List<MechCombatTargets.Target> Hit = new List<MechCombatTargets.Target>();
         }
+
+        // ---- IWeaponUser -----------------------------------------------------------------
+
+        Vector3 IWeaponUser.AttackOrigin { get { return Transform.WorldPosition + Vector3.Up * .5f; } }
+        Vector3 IWeaponUser.AttackFacing { get { return MechMath.Flat(Transform.Forward).Normalized; } }
+        bool IWeaponUser.SupportsLastingEffects { get { return true; } }
+        MechCombatTargets.Target IWeaponUser.FindWeaponTarget(Vector3 origin, float range, MechCombatTargets.Target preferred,
+                                                              List<MechCombatTargets.Target> excluded)
+        {
+            return FindWeaponTarget(origin, range, preferred, excluded);
+        }
+        bool IWeaponUser.HasWeaponLine(Vector3 origin, Vector3 point) { return HasWeaponLine(origin, point); }
+        float IWeaponUser.HitWithWeapon(MechCombatTargets.Target target, float damage, Vector3 origin, MechHitKind kind, Vector3 direction)
+        {
+            return HitWithWeapon(target, damage, origin, kind, direction);
+        }
+        void IWeaponUser.ResolveWeaponBox(MechWeapon weapon, Vector3 origin, Vector3 forward, float reach, float width,
+                                          float damage, float splashRadius, float splashDamage)
+        {
+            ResolveWeaponBox(weapon, origin, forward, reach, width, damage, splashRadius, splashDamage);
+        }
+        void IWeaponUser.Heal(float amount) { Health.Heal(amount); }
 
         bool IsStillEquipped(MechWeapon weapon)
         {
             return weapon != null && socketWeapons[(int)weapon.Socket] == weapon;
         }
 
+        // Unity's RangedAttack.Fire, shared with enemies (WeaponShots); the mechanics shape the volley.
         bool FireWeaponProjectiles(MechWeapon weapon, Prefab projectile, Vector3 muzzle, Vector3 direction,
                                    Vector3 aimPoint, int count)
         {
-            MechPartDef def = weapon.Def;
-            float damage = DamageMultiplier;
-            bool salvo = def.Mechanic == MechWeaponMechanic.Katyusha;
-            bool shotgun = def.Mechanic == MechWeaponMechanic.Shotgun;
-            Quaternion frame = Quaternion.LookRotation(direction, Vector3.Up);
-            var hookContact = def.Mechanic == MechWeaponMechanic.Hook
-                ? (Action<Entity, Vector3>)((hit, point) => BeginHookPull(weapon, hit, point)) : null;
-            Vector3? arcTarget = null;
-            if (def.Mechanic == MechWeaponMechanic.Mortar)
-            {
-                Vector3 offset = aimPoint - muzzle;
-                arcTarget = muzzle + MechMath.ClampLength(MechMath.Flat(offset), def.Range) + Vector3.Up * offset.Y;
-            }
-
-            bool spawned = false;
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 start = muzzle, heading = direction;
-                if (salvo)
-                {
-                    int columns = (count + 1) / 2;
-                    int rows = count > 1 ? 2 : 1;
-                    var offset = new Vector3(i % columns - (columns - 1) * .5f, i / columns - (rows - 1) * .5f, 0);
-                    start += frame * (offset * .3f);
-                    float angle = count > 1 ? (i / (float)(count - 1) - .5f) * 8f : 0f;
-                    heading = Quaternion.AngleAxis(angle, Vector3.Up) * direction;
-                }
-                else if (shotgun)
-                {
-                    double azimuth = projectileSpread.NextDouble() * 2 * Math.PI;
-                    float radius = (float)(Math.Sqrt(projectileSpread.NextDouble()) * Math.Tan(8 * Math.PI / 180));
-                    var offset = new Vector3((float)Math.Cos(azimuth) * radius, (float)Math.Sin(azimuth) * radius, -1);
-                    heading = (frame * offset).Normalized;
-                }
-
-                Entity shot = projectile.Instantiate(start, Quaternion.LookRotation(heading, Vector3.Up));
-                if (shot == null) continue;
-                MechProjectile.Fire(shot, def, Entity, heading, shotgun ? damage / count : damage,
-                    onContact: hookContact, arcTarget: arcTarget,
-                    hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack);   // this attack's hit sound
-                spawned = true;
-            }
-            return spawned;
+            return WeaponShots.Fire(this, weapon, projectile, muzzle, direction, aimPoint, count, DamageMultiplier,
+                projectileSpread, hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack);   // this attack's hit sound
         }
 
-        void BeginHookPull(MechWeapon weapon, Entity contact, Vector3 point)
+        // ---- Hook ---------------------------------------------------------------------------
+
+        bool IWeaponUser.StartHookPull(MechWeapon weapon, HookMechanic hook, Vector3 point)
         {
-            if (contact == null || Health.IsDead || IsQuickBoosting || !IsStillEquipped(weapon)) return;
+            if (Health.IsDead || IsQuickBoosting || !IsStillEquipped(weapon)) return false;
             hookWeapon = weapon;
+            hookMechanic = hook;
             hookPoint = point;
-            hookRemaining = 2f;
+            hookRemaining = hook.PullSeconds;
             planarVelocity = Vector3.Zero;
             NotifyCombatAction();
+            return true;
         }
 
         // SimpleMove exposes planar motion through the existing character controller.
         bool ApplyHookPull(bool boostPressed, float deltaTime)
         {
-            if (hookRemaining <= 0f) return false;
+            if (hookRemaining <= 0f || hookMechanic == null) return false;
             Vector3 offset = MechMath.Flat(hookPoint - Transform.WorldPosition);
             float distance = offset.Length;
-            if (boostPressed || !IsStillEquipped(hookWeapon) || distance <= 2.03f)
+            float stop = hookMechanic.StopDistance;
+            if (boostPressed || !IsStillEquipped(hookWeapon) || distance <= stop + .03f)
             {
                 hookRemaining = 0f;
                 return false;
             }
             hookRemaining -= deltaTime;
             KnockbackStep(deltaTime); // The active hook owns this motor step; the external impulse still expires.
-            float speed = Math.Min(24f, (distance - 2f) / deltaTime);
+            float speed = Math.Min(hookMechanic.MaxPullSpeed, (distance - stop) / deltaTime);
             body.SimpleMove(offset * (speed / distance));
             Velocity = body.Velocity;
             State = IsGrounded ? MechMovementState.Grounded : MechMovementState.Airborne;
+            return true;
+        }
+
+        // ---- Shield ---------------------------------------------------------------------------
+
+        bool IWeaponUser.StartDamageBlock(MechWeapon weapon, float seconds)
+        {
+            shieldUntil[(int)weapon.Socket] = Time.ElapsedTime + seconds;
             return true;
         }
 
@@ -107,52 +109,28 @@ namespace Crucible.Scripts
         {
             float now = Time.ElapsedTime;
             foreach (var weapon in Weapons)
-                if (weapon != null && weapon.Def.Mechanic == MechWeaponMechanic.Shield
-                    && now < shieldUntil[(int)weapon.Socket]) return true;
+                if (weapon != null && now < shieldUntil[(int)weapon.Socket]) return true;
             return false;
         }
+
+        // ---- Special weapons, melee boxes -----------------------------------------------------
 
         void UseSpecialWeapon(MechWeapon weapon, MechCombatTargets.Target target, float now)
         {
             float damage = weapon.Def.Damage * DamageMultiplier;
-            Vector3 origin = Transform.WorldPosition + Vector3.Up * .5f;
-            switch (weapon.Def.Mechanic)
-            {
-                case MechWeaponMechanic.Shield:
-                    shieldUntil[(int)weapon.Socket] = now + .5f;
-                    break;
-                case MechWeaponMechanic.RockRing:
-                    rockSweeps.Add(new RockSweep { Weapon = weapon, Damage = damage });
-                    break;
-                case MechWeaponMechanic.Tentacles:
-                    Vector3 aim = target.AimPosition - origin;
-                    ResolveWeaponBox(origin, aim.Normalized, Math.Min(weapon.Def.Range, aim.Length + .5f), 1.25f,
-                        damage, 0f, 0f, false);
-                    break;
-                case MechWeaponMechanic.Tesla:
-                    var hit = new List<MechCombatTargets.Target>(5);
-                    for (int i = 0; i < 5 && target != null; i++)
-                    {
-                        Vector3 point = target.AimPosition;
-                        hit.Add(target);
-                        HitWithWeapon(target, damage, origin, MechHitKind.Projectile);
-                        target = FindWeaponTarget(point, 4f, null, hit);
-                        origin = point;
-                    }
-                    break;
-            }
+            foreach (WeaponMechanic mechanic in WeaponMechanic.Of(weapon.Def))
+                mechanic.UseSpecial(this, weapon, target, damage);
         }
 
         void ResolveAuthoredMelee(MechWeapon weapon, Vector3 origin, Vector3 facing, float damageScale)
         {
-            MechPartDef def = weapon.Def;
-            ResolveWeaponBox(origin + Vector3.Up * .5f, facing, def.Range, def.MeleeWidth,
-                def.Damage * damageScale, def.SplashRadius, def.SplashDamage * damageScale,
-                def.Mechanic == MechWeaponMechanic.Scythe);
+            PartData def = weapon.Def;
+            ResolveWeaponBox(weapon, origin + Vector3.Up * .5f, facing, def.Range, def.MeleeWidth,
+                def.Damage * damageScale, def.SplashRadius, def.SplashDamage * damageScale);
         }
 
-        void ResolveWeaponBox(Vector3 origin, Vector3 forward, float reach, float width, float damage,
-                              float splashRadius, float splashDamage, bool lifesteal)
+        void ResolveWeaponBox(MechWeapon weapon, Vector3 origin, Vector3 forward, float reach, float width, float damage,
+                              float splashRadius, float splashDamage)
         {
             if (forward.Length < .01f) forward = Transform.Forward;
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
@@ -170,19 +148,40 @@ namespace Crucible.Scripts
                 bool splash = splashRadius > 0f && (target.AimPosition - tip).Length <= splashRadius;
                 if ((!inside && !splash) || !HasWeaponLine(origin, target.AimPosition)) continue;
                 float actual = HitWithWeapon(target, inside ? damage : splashDamage, origin, MechHitKind.Melee, forward);
-                if (lifesteal) Health.Heal(actual * .1f);
+                if (weapon != null)
+                    foreach (WeaponMechanic mechanic in WeaponMechanic.Of(weapon.Def))
+                        mechanic.OnDamageDealt(this, weapon, actual);   // lifesteal
             }
+        }
+
+        // ---- Punch combo, rock sweep --------------------------------------------------------
+
+        bool IWeaponUser.StartPunchCombo(MechWeapon weapon, PunchComboMechanic combo, Vector3 direction, float damageScale)
+        {
+            punchWeapon = weapon;
+            punchCombo = combo;
+            punchesLeft = combo.FollowUpPunches;
+            punchAge = 0f;
+            punchDamageScale = damageScale;
+            punchDirection = direction;
+            return true;
+        }
+
+        bool IWeaponUser.StartRockSweep(MechWeapon weapon, RockRingMechanic ring, float damage)
+        {
+            rockSweeps.Add(new RockSweep { Weapon = weapon, Ring = ring, Damage = damage });
+            return true;
         }
 
         void UpdateWeaponEffects(float deltaTime)
         {
             if (punchWeapon != null)
             {
-                if (!IsStillEquipped(punchWeapon)) punchWeapon = null;
+                if (!IsStillEquipped(punchWeapon) || punchCombo == null) punchWeapon = null;
                 else
                 {
                     punchAge += deltaTime;
-                    float spacing = Math.Min(.2f, punchWeapon.ShotInterval * .49f);
+                    float spacing = punchCombo.Spacing(punchWeapon);
                     while (punchesLeft > 0 && punchAge >= spacing)
                     {
                         punchAge -= spacing;
@@ -200,30 +199,9 @@ namespace Crucible.Scripts
                 RockSweep sweep = rockSweeps[i];
                 if (!IsStillEquipped(sweep.Weapon)) { rockSweeps.RemoveAt(i); continue; }
                 UseHitSoundOf(sweep.Weapon);
-                TickRockSweep(sweep, deltaTime);
+                sweep.Age = sweep.Ring.Tick(this, sweep.Weapon, sweep.Age, sweep.Damage, sweep.Hit, deltaTime);
                 hitSoundPart = null;
-                if (sweep.Age >= .8f) rockSweeps.RemoveAt(i);
-            }
-        }
-
-        void TickRockSweep(RockSweep sweep, float deltaTime)
-        {
-            float start = sweep.Age * 450f;
-            sweep.Age = Math.Min(.8f, sweep.Age + deltaTime);
-            float end = sweep.Age * 450f;
-            Vector3 origin = Transform.WorldPosition + Vector3.Up * .5f;
-            float outer = sweep.Weapon.Def.Range, inner = outer - sweep.Weapon.Def.SplashRadius;
-            var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
-            foreach (var target in targets)
-            {
-                if (!IsWeaponTarget(target) || sweep.Hit.Contains(target)) continue;
-                Vector3 offset = target.AimPosition - origin;
-                float radial = MechMath.Flat(offset).Length;
-                if (radial < inner || radial > outer || Math.Abs(offset.Y) > 1.5f) continue;
-                float angle = (float)(Math.Atan2(offset.X, offset.Z) * 180 / Math.PI + 360) % 360;
-                if (angle < start || angle > end || !HasWeaponLine(origin, target.AimPosition)) continue;
-                sweep.Hit.Add(target);
-                HitWithWeapon(target, sweep.Damage, origin, MechHitKind.Melee, MechMath.Flat(offset).Normalized);
+                if (sweep.Age >= sweep.Ring.SweepSeconds) rockSweeps.RemoveAt(i);
             }
         }
 
@@ -234,6 +212,8 @@ namespace Crucible.Scripts
             rockSweeps.Clear();
             Array.Clear(shieldUntil, 0, shieldUntil.Length);
         }
+
+        // ---- Targets ------------------------------------------------------------------------
 
         MechCombatTargets.Target FindWeaponTarget(Vector3 origin, float range, MechCombatTargets.Target preferred,
                                                    List<MechCombatTargets.Target> excluded)

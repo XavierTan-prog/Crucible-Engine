@@ -29,6 +29,8 @@
 #include "Scripting/ScriptInterop.h"
 #include "Scripting/Bindings/EntityContext.h"
 #include "Diagnostics/Logger.h"
+#include "AssetPipe/Assetmanager.h"      // data assets: .asset files by guid
+#include "Reflection/Serialization.h"     // data assets: DataAssetFile from JSON
 #include <cstdint>
 #include <cmath>
 #include <algorithm>
@@ -627,6 +629,58 @@ namespace Crucible
 		}
 
 		/*********************************************************************
+		 \brief  true if `klass` is Crucible.ScriptableObject (ScriptCore) or
+		         derives from it: a data asset class (Unity's ScriptableObject).
+		 *********************************************************************/
+		bool IsDataAssetClass(MonoClass* klass)
+		{
+			for (auto* current = klass; current; current = mono_class_get_parent(current))
+				if (std::strcmp(mono_class_get_namespace(current), "Crucible") == 0 &&
+				    std::strcmp(mono_class_get_name(current), "ScriptableObject") == 0)
+				{
+					const char* image = mono_image_get_name(mono_class_get_image(current));
+					return image && std::strcmp(image, "Crucible.ScriptCore") == 0;
+				}
+			return false;
+		}
+
+		/*********************************************************************
+		 \brief  A field type's class if it is a data asset class (see
+		         IsDataAssetClass), else nullptr.
+		 *********************************************************************/
+		MonoClass* DataAssetClassOf(MonoType* type)
+		{
+			if (!type || mono_type_is_byref(type) || mono_type_get_type(type) != MONO_TYPE_CLASS)
+				return nullptr;
+			MonoClass* klass = mono_class_from_mono_type(type);
+			return klass && IsDataAssetClass(klass) ? klass : nullptr;
+		}
+
+		/*********************************************************************
+		 \brief  "Namespace.Class" (or "Class" with no namespace).
+		 *********************************************************************/
+		std::string FullClassName(MonoClass* klass)
+		{
+			const std::string space = mono_class_get_namespace(klass);
+			return (space.empty() ? "" : space + ".") + mono_class_get_name(klass);
+		}
+
+		/*********************************************************************
+		 \brief  A field type's class if it is an enum stored as an int (the C#
+		         default), else nullptr. Other enum sizes are not inspectable.
+		 *********************************************************************/
+		MonoClass* IntEnumClassOf(MonoType* type)
+		{
+			if (!type || mono_type_is_byref(type) || mono_type_get_type(type) != MONO_TYPE_VALUETYPE)
+				return nullptr;
+			MonoClass* klass = mono_class_from_mono_type(type);
+			if (!klass || !mono_class_is_enum(klass))
+				return nullptr;
+			MonoType* base = mono_class_enum_basetype(klass);
+			return base && mono_type_get_type(base) == MONO_TYPE_I4 ? klass : nullptr;
+		}
+
+		/*********************************************************************
 		 \brief  Reads `assetId` out of a managed asset reference
 		         (Crucible.Prefab, AudioClip, Texture, Font, Material, Model).
 		 *********************************************************************/
@@ -816,6 +870,16 @@ namespace Crucible
 						value.type = ScriptFieldType::Material;
 					else if (IsScriptCoreClass(fieldType, "Model"))
 						value.type = ScriptFieldType::Model;
+					else if (MonoClass* dataClass = DataAssetClassOf(fieldType))
+					{
+						value.type = ScriptFieldType::DataAsset;
+						value.componentType = FullClassName(dataClass); // which data assets the picker offers
+					}
+					else if (MonoClass* enumClass = IntEnumClassOf(fieldType))
+					{
+						value.type = ScriptFieldType::Enum;
+						value.componentType = FullClassName(enumClass); // its names: GetEnumValues
+					}
 					else if (const char* component = ScriptCoreComponentType(fieldType))
 					{
 						value.type = ScriptFieldType::Component;
@@ -871,6 +935,7 @@ namespace Crucible
 					break;
 				}
 				case ScriptFieldType::Int32:
+				case ScriptFieldType::Enum: // an int underneath
 					mono_field_get_value(owner.Get(), entry.field, &value.integer);
 					break;
 				case ScriptFieldType::Single:
@@ -924,6 +989,7 @@ namespace Crucible
 				case ScriptFieldType::Font:
 				case ScriptFieldType::Material:
 				case ScriptFieldType::Model:
+				case ScriptFieldType::DataAsset: // ScriptableObject keeps its guid in `assetId` too
 				{
 					MonoObject* asset = nullptr;
 					mono_field_get_value(owner.Get(), entry.field, &asset);
@@ -937,6 +1003,8 @@ namespace Crucible
 			fields = std::move(result);
 			return true;
 		}
+
+		MonoObject* LoadDataAsset(MonoDomain* domain, MonoClass* wanted, uint64_t assetId, std::string& failure);
 
 		/*********************************************************************
 		 \brief  Writes saved field values into a C# object. All values are validated
@@ -989,6 +1057,7 @@ namespace Crucible
 					break;
 				}
 				case ScriptFieldType::Int32:
+				case ScriptFieldType::Enum: // any int is stored, as C# allows; the Inspector offers the names
 					mono_field_set_value(owner.Get(), field, &value.integer);
 					break;
 				case ScriptFieldType::Single:
@@ -1090,9 +1159,201 @@ namespace Crucible
 					mono_field_set_value(owner.Get(), field, asset.Get());
 					break;
 				}
+				case ScriptFieldType::DataAsset:
+				{
+					// Asset guid -> the one shared object for that .asset file (LoadDataAsset);
+					// unassigned, missing or the wrong class -> null, with a warning.
+					GcRoot asset;
+					if (value.assetId != 0)
+					{
+						std::string failure;
+						MonoObject* loaded = LoadDataAsset(
+						    domain, mono_class_from_mono_type(mono_field_get_type(field)), value.assetId, failure);
+						if (loaded)
+							asset = GcRoot(loaded);
+						else
+							CRU_USER_WARN("[Script] Field '{}': {}; it will be null", value.name, failure);
+					}
+					mono_field_set_value(owner.Get(), field, asset.Get());
+					break;
+				}
 				}
 			}
 			return true;
+		}
+
+		// ======================================================================
+		// 4b. Data assets (.asset): Unity's ScriptableObject
+		// ======================================================================
+		// One shared C# object per .asset file, made the first time a field or
+		// ScriptableObject.Load asks for it and kept until the file changes, Play
+		// starts or stops (ScriptRuntime::ClearDataAssets), or scripts reload.
+
+		/*********************************************************************
+		 \brief  A loaded data asset: a strong GC handle to its object and the
+		         file time it was read at (a newer file is read again).
+		 *********************************************************************/
+		struct CachedDataAsset
+		{
+			uint32_t handle = 0;
+			std::filesystem::file_time_type writeTime{};
+		};
+
+		// Asset guid -> loaded object (main thread only, like every script call).
+		std::map<uint64_t, CachedDataAsset>& DataAssetCache()
+		{
+			static std::map<uint64_t, CachedDataAsset> cache;
+			return cache;
+		}
+
+		// Guids being loaded right now: a data asset that (through its fields) refers
+		// back to itself gets null there instead of loading forever.
+		std::set<uint64_t>& DataAssetsLoading()
+		{
+			static std::set<uint64_t> loading;
+			return loading;
+		}
+
+		/*********************************************************************
+		 \brief  Drops every loaded data asset (their GC handles). The objects
+		         live on while scripts still reference them; the next request
+		         reads the file again.
+		 *********************************************************************/
+		// Bumped by every ForgetDataAssets: C# ScriptableObject.Generation, so a script's lookup
+		// table (part id -> PartData) knows to rebuild with the newly loaded objects.
+		int32_t& DataAssetGeneration()
+		{
+			static int32_t generation = 1;
+			return generation;
+		}
+
+		void ForgetDataAssets()
+		{
+			++DataAssetGeneration();
+			for (const auto& [id, cached] : DataAssetCache())
+			{
+				(void)id;
+				if (cached.handle)
+					mono_gchandle_free(cached.handle);
+			}
+			DataAssetCache().clear();
+		}
+
+		/*********************************************************************
+		 \brief  Reads a .asset file into a DataAssetFile. false (and why) if it
+		         is missing, too big or not valid JSON.
+		 *********************************************************************/
+		bool ReadDataAssetFile(const AssetEntry& entry, DataAssetFile& file, std::string& failure)
+		{
+			AssetManager* assets = ScriptBindings::EntityContext::GetAssets();
+			constexpr std::uintmax_t MaxBytes = 4u * 1024u * 1024u;
+			std::string text;
+			if (!assets || entry.sizeBytes > MaxBytes || !assets->ReadText(entry.virtualPath, text))
+			{
+				failure = "could not read data asset '" + entry.virtualPath + "'";
+				return false;
+			}
+			file = DataAssetFile{};
+			if (!Reflection::FromJson(text, file) || file.className.empty())
+			{
+				failure = "data asset '" + entry.virtualPath + "' is not valid (needs \"namespace\", \"class\", \"fields\")";
+				return false;
+			}
+			return true;
+		}
+
+		/*********************************************************************
+		 \brief  The shared object for a data asset, loading it if needed.
+		 \param  wanted  the class the caller needs (the field's type): the file's
+		                 class must be it or derive from it. The file's class is
+		                 looked up in the same DLL as `wanted`.
+		 \return the object (kept alive by the cache), or nullptr and why.
+		 *********************************************************************/
+		MonoObject* LoadDataAsset(MonoDomain* domain, MonoClass* wanted, uint64_t assetId, std::string& failure)
+		{
+			AssetManager* assets = ScriptBindings::EntityContext::GetAssets();
+			const AssetEntry* entry = assets && assetId ? assets->FindByGuid(xresource::instance_guid{assetId}) : nullptr;
+			if (!entry || entry->type != AssetType::DataAsset || !wanted)
+			{
+				failure = "it points to a data asset that no longer exists";
+				return nullptr;
+			}
+			std::error_code ec;
+			const auto writeTime = std::filesystem::last_write_time(entry->absolutePath, ec);
+			auto& cache = DataAssetCache();
+			if (const auto found = cache.find(assetId); found != cache.end())
+			{
+				MonoObject* object = mono_gchandle_get_target(found->second.handle);
+				if (object && !ec && found->second.writeTime == writeTime)
+				{
+					if (mono_object_isinst(object, wanted))
+						return object;
+					failure = "'" + entry->virtualPath + "' is a " + FullClassName(mono_object_get_class(object)) +
+					          ", not a " + FullClassName(wanted);
+					return nullptr;
+				}
+				mono_gchandle_free(found->second.handle); // the file changed: read it again
+				cache.erase(found);
+			}
+			if (DataAssetsLoading().count(assetId))
+			{
+				failure = "'" + entry->virtualPath + "' refers back to itself";
+				return nullptr;
+			}
+
+			DataAssetFile file;
+			if (!ReadDataAssetFile(*entry, file, failure))
+				return nullptr;
+			MonoClass* klass = mono_class_from_name(mono_class_get_image(wanted), file.nameSpace.c_str(),
+			                                        file.className.c_str());
+			const std::string className = (file.nameSpace.empty() ? "" : file.nameSpace + ".") + file.className;
+			if (!klass)
+			{
+				failure = "'" + entry->virtualPath + "' is a " + className + ", which is not in " +
+				          mono_image_get_name(mono_class_get_image(wanted)) + " (or no longer exists)";
+				return nullptr;
+			}
+			if (klass != wanted && !mono_class_is_subclass_of(klass, wanted, false))
+			{
+				failure = "'" + entry->virtualPath + "' is a " + className + ", not a " + FullClassName(wanted);
+				return nullptr;
+			}
+			MonoMethod* constructor = DefaultConstructor(klass);
+			if ((mono_class_get_flags(klass) & MONO_TYPE_ATTR_ABSTRACT) || !constructor)
+			{
+				failure = className + " needs to be a non-abstract class with a public no-argument constructor";
+				return nullptr;
+			}
+
+			// Construct (runs the C# field initializers), stamp its guid, then the saved fields.
+			GcRoot object(mono_object_new(domain, klass));
+			if (!object.Get())
+			{
+				failure = "could not create a " + className;
+				return nullptr;
+			}
+			{
+				ManagedCallScope scope;
+				MonoObject* exception = nullptr;
+				mono_runtime_invoke(constructor, object.Get(), nullptr, &exception);
+				if (exception)
+				{
+					failure = className + " constructor threw: " + ManagedException(exception);
+					return nullptr;
+				}
+			}
+			if (MonoClassField* id = mono_class_get_field_from_name(klass, "assetId"))
+				mono_field_set_value(object.Get(), id, &assetId);
+			DataAssetsLoading().insert(assetId);
+			const bool written = WriteFields(domain, object.Get(), klass, file.fields, failure);
+			DataAssetsLoading().erase(assetId);
+			if (!written)
+			{
+				failure = "'" + entry->virtualPath + "': " + failure;
+				return nullptr;
+			}
+			cache[assetId] = {mono_gchandle_new(object.Get(), false), writeTime};
+			return object.Get();
 		}
 
 		/*********************************************************************
@@ -1497,6 +1758,7 @@ namespace Crucible
 		 *********************************************************************/
 		void ReleaseManaged()
 		{
+			ForgetDataAssets(); // their objects belong to the domain being released
 			instances.clear();
 			for (const auto& [id, object] : objects)
 			{
@@ -2669,6 +2931,129 @@ namespace Crucible
 	bool ScriptRuntime::GetEntityFieldDefaults(ScriptAssemblyHandle assembly, const std::string& nameSpace,
 	                                           const std::string& name, std::vector<ScriptFieldValue>& fields)
 	{
+		return FieldDefaults(assembly, nameSpace, name, "EntityScript", fields);
+	}
+
+	bool ScriptRuntime::GetDataAssetFieldDefaults(ScriptAssemblyHandle assembly, const std::string& nameSpace,
+	                                              const std::string& name, std::vector<ScriptFieldValue>& fields)
+	{
+		return FieldDefaults(assembly, nameSpace, name, "ScriptableObject", fields);
+	}
+
+	bool ScriptRuntime::IsSameOrSubclass(ScriptAssemblyHandle assembly, const std::string& fullName,
+	                                     const std::string& baseFullName)
+	{
+		if (fullName == baseFullName)
+			return true;
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		ScriptAssemblyHandle core;
+		LoadAssembly("Managed/Crucible.ScriptCore.dll", core);
+		const auto find = [&](const std::string& name) -> MonoClass*
+		{
+			const auto dot = name.rfind('.');
+			const std::string nameSpace = dot == std::string::npos ? std::string() : name.substr(0, dot);
+			const std::string className = dot == std::string::npos ? name : name.substr(dot + 1);
+			for (ScriptAssemblyHandle handle : {assembly, core})
+				if (auto* loaded = handle ? data.GetAssembly(handle) : nullptr)
+					if (MonoClass* klass = mono_class_from_name(loaded->image, nameSpace.c_str(), className.c_str()))
+						return klass;
+			return nullptr;
+		};
+		MonoClass* klass = find(fullName);
+		MonoClass* base = find(baseFullName);
+		return klass && base && mono_class_is_subclass_of(klass, base, false);
+#else
+		(void)assembly;
+		return false;
+#endif
+	}
+
+	bool ScriptRuntime::GetEnumValues(ScriptAssemblyHandle assembly, const std::string& fullName,
+	                                  std::vector<std::pair<std::string, int32_t>>& values)
+	{
+		values.clear();
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		const auto dot = fullName.rfind('.');
+		const std::string nameSpace = dot == std::string::npos ? std::string() : fullName.substr(0, dot);
+		const std::string name = dot == std::string::npos ? fullName : fullName.substr(dot + 1);
+		ScriptAssemblyHandle core;
+		MonoClass* klass = nullptr;
+		for (ScriptAssemblyHandle handle : {assembly, core})
+		{
+			if (!handle && !LoadAssembly("Managed/Crucible.ScriptCore.dll", handle))
+				continue;
+			if (auto* loaded = data.GetAssembly(handle))
+				klass = mono_class_from_name(loaded->image, nameSpace.c_str(), name.c_str());
+			if (klass)
+				break;
+		}
+		if (!klass || !mono_class_is_enum(klass))
+			return data.Fail("No enum called " + fullName);
+		MonoVTable* table = mono_class_vtable(data.Domain(), klass);
+		void* iterator = nullptr;
+		while (auto* field = mono_class_get_fields(klass, &iterator))
+		{
+			const auto flags = mono_field_get_flags(field);
+			if (!(flags & MONO_FIELD_ATTR_STATIC) || !(flags & MONO_FIELD_ATTR_LITERAL) || !table)
+				continue;
+			int32_t number = 0;
+			mono_field_static_get_value(table, field, &number);
+			values.emplace_back(mono_field_get_name(field), number);
+		}
+		return true;
+#else
+		(void)assembly;
+		(void)fullName;
+		return false;
+#endif
+	}
+
+	void ScriptRuntime::ClearDataAssets()
+	{
+#if CRUCIBLE_WITH_MONO
+		if (m_impl->Ready())
+			ForgetDataAssets();
+#endif
+	}
+
+	bool ScriptRuntime::DiscoverDataAssetClasses(ScriptAssemblyHandle assembly, std::vector<ScriptClassInfo>& classes)
+	{
+		classes.clear();
+		std::vector<ScriptClassInfo> candidates;
+		ScriptAssemblyHandle core;
+		if (!LoadAssembly("Managed/Crucible.ScriptCore.dll", core) || !DiscoverClasses(assembly, candidates))
+			return false;
+#if CRUCIBLE_WITH_MONO
+		auto& data = *m_impl;
+		auto* loaded = data.GetAssembly(assembly);
+		if (!loaded)
+			return false;
+		for (const auto& candidate : candidates)
+		{
+			if (candidate.isAbstract || !candidate.hasPublicDefaultConstructor)
+				continue;
+			auto* type = data.GetClass(*loaded, candidate.nameSpace, candidate.name);
+			if (!type)
+				return false;
+			if (IsDataAssetClass(type))
+				classes.push_back(candidate);
+		}
+		return true;
+#else
+		return false;
+#endif
+	}
+
+	bool ScriptRuntime::FieldDefaults(ScriptAssemblyHandle assembly, const std::string& nameSpace,
+	                                  const std::string& name, const char* baseClass,
+	                                  std::vector<ScriptFieldValue>& fields)
+	{
 		fields.clear();
 		auto& data = *m_impl;
 		if (!data.Ready())
@@ -2679,12 +3064,12 @@ namespace Crucible
 			return false;
 		auto* framework = data.GetAssembly(core);
 		auto* loaded = data.GetAssembly(assembly);
-		auto* base = framework ? data.GetClass(*framework, "Crucible", "EntityScript") : nullptr;
+		auto* base = framework ? data.GetClass(*framework, "Crucible", baseClass) : nullptr;
 		auto* type = loaded ? data.GetClass(*loaded, nameSpace, name) : nullptr;
 		if (!base || !type)
 			return false;
 		if (!mono_class_is_subclass_of(type, base, false))
-			return data.Fail("Public fields require an EntityScript class");
+			return data.Fail(std::string("Public fields require a class deriving from ") + baseClass);
 		if (const auto found = data.fieldDefaults.find(type); found != data.fieldDefaults.end())
 		{
 			fields = found->second;
@@ -2719,6 +3104,7 @@ namespace Crucible
 		(void)assembly;
 		(void)nameSpace;
 		(void)name;
+		(void)baseClass;
 		return false;
 #endif
 	}
@@ -3495,3 +3881,144 @@ namespace Crucible
 		return true;
 	}
 }
+
+#if CRUCIBLE_WITH_MONO
+// ==========================================================================
+// C# ScriptableObject.Load / LoadAll / Name (ManagedScripts/Runtime/ScriptableObject.cs).
+// Here rather than in Bindings/ because they share the data asset cache above.
+// ==========================================================================
+namespace Crucible::ScriptBindings
+{
+	namespace
+	{
+		/*********************************************************************
+		 \brief  The class a C# System.Type names, or nullptr.
+		 *********************************************************************/
+		MonoClass* ClassOfType(MonoReflectionType* type)
+		{
+			MonoType* managed = type ? mono_reflection_type_get_type(type) : nullptr;
+			return managed ? mono_class_from_mono_type(managed) : nullptr;
+		}
+
+		/*********************************************************************
+		 \brief  ScriptableObject.LoadPathInternal: the data asset at a path in
+		         Assets ("Data/Parts/Rifle.asset"), or null.
+		 *********************************************************************/
+		MonoObject* ManagedDataAssetLoadPath(MonoString* path, MonoReflectionType* type) noexcept
+		{
+			try
+			{
+				AssetManager* assets = EntityContext::GetAssets();
+				MonoClass* wanted = ClassOfType(type);
+				std::string virtualPath;
+				if (!assets || !wanted || !path || !FromManagedString(path, virtualPath))
+					return nullptr;
+				const AssetEntry* entry = assets->Find(virtualPath);
+				if (!entry || entry->type != AssetType::DataAsset)
+				{
+					CRU_USER_WARN("[Script] ScriptableObject.Load: no data asset at '{}'", virtualPath);
+					return nullptr;
+				}
+				std::string failure;
+				MonoObject* object = LoadDataAsset(mono_domain_get(), wanted, entry->guid.m_Value, failure);
+				if (!object)
+					CRU_USER_WARN("[Script] ScriptableObject.Load: {}", failure);
+				return object;
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  ScriptableObject.LoadAllInternal: every data asset whose class
+		         is `type` or derives from it, ordered by path, as an object[].
+		         Files of other classes are skipped quietly; a matching file
+		         that fails to load is warned about and left out.
+		 *********************************************************************/
+		MonoArray* ManagedDataAssetLoadAll(MonoReflectionType* type) noexcept
+		{
+			try
+			{
+				AssetManager* assets = EntityContext::GetAssets();
+				MonoClass* wanted = ClassOfType(type);
+				if (!assets || !wanted)
+					return nullptr;
+				std::vector<const AssetEntry*> files;
+				for (const AssetEntry& entry : assets->GetAll())
+					if (entry.type == AssetType::DataAsset)
+						files.push_back(&entry);
+				std::sort(files.begin(), files.end(),
+				          [](const AssetEntry* a, const AssetEntry* b) { return a->virtualPath < b->virtualPath; });
+
+				MonoDomain* domain = mono_domain_get();
+				std::vector<GcRoot> found;
+				for (const AssetEntry* entry : files)
+				{
+					DataAssetFile file;
+					std::string failure;
+					if (!ReadDataAssetFile(*entry, file, failure))
+					{
+						CRU_USER_WARN("[Script] ScriptableObject.LoadAll: {}", failure);
+						continue;
+					}
+					MonoClass* klass = mono_class_from_name(mono_class_get_image(wanted), file.nameSpace.c_str(),
+					                                        file.className.c_str());
+					if (!klass || (klass != wanted && !mono_class_is_subclass_of(klass, wanted, false)))
+						continue; // another kind of data asset
+					if (MonoObject* object = LoadDataAsset(domain, wanted, entry->guid.m_Value, failure))
+						found.emplace_back(object);
+					else
+						CRU_USER_WARN("[Script] ScriptableObject.LoadAll: {}", failure);
+				}
+				MonoArray* result = mono_array_new(domain, mono_get_object_class(), found.size());
+				if (!result)
+					return nullptr;
+				for (std::size_t i = 0; i < found.size(); ++i)
+					mono_array_setref(result, i, found[i].Get());
+				return result;
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  ScriptableObject.Name: the file name without ".asset".
+		 *********************************************************************/
+		MonoString* ManagedDataAssetGetName(int32_t idLow, int32_t idHigh) noexcept
+		{
+			try
+			{
+				AssetManager* assets = EntityContext::GetAssets();
+				const uint64_t id = (static_cast<uint64_t>(static_cast<uint32_t>(idHigh)) << 32) |
+				                    static_cast<uint32_t>(idLow);
+				const AssetEntry* entry = assets ? assets->FindByGuid(xresource::instance_guid{id}) : nullptr;
+				std::wstring wide;
+				if (!entry || !ToUtf16(std::filesystem::path(entry->virtualPath).stem().string(), wide))
+					return nullptr;
+				return mono_string_new_utf16(mono_domain_get(), reinterpret_cast<const mono_unichar2*>(wide.data()),
+				                             static_cast<int32_t>(wide.size()));
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
+		}
+	}
+
+	void RegisterDataAssetBindings()
+	{
+		mono_add_internal_call("Crucible.ScriptableObject::GetGenerationInternal",
+		                       reinterpret_cast<const void*>(+[]() noexcept -> int32_t { return DataAssetGeneration(); }));
+		mono_add_internal_call("Crucible.ScriptableObject::LoadPathInternal",
+		                       reinterpret_cast<const void*>(ManagedDataAssetLoadPath));
+		mono_add_internal_call("Crucible.ScriptableObject::LoadAllInternal",
+		                       reinterpret_cast<const void*>(ManagedDataAssetLoadAll));
+		mono_add_internal_call("Crucible.ScriptableObject::GetNameInternal",
+		                       reinterpret_cast<const void*>(ManagedDataAssetGetName));
+	}
+}
+#endif

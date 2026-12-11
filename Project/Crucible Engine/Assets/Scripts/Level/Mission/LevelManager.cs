@@ -156,7 +156,7 @@ namespace Crucible.Scripts
         public event Action<LevelManager> StateUpdated;
 
         readonly List<EnemyInfo> enemies = new List<EnemyInfo>();
-        readonly Dictionary<string, MechPartDef> weapons = new Dictionary<string, MechPartDef>();
+        readonly Dictionary<string, PartData> weapons = new Dictionary<string, PartData>();
         readonly List<IMissionObjective> objectives = new List<IMissionObjective>();
         MissionController controller;
         SubLevelGenerator generator;
@@ -345,7 +345,7 @@ namespace Crucible.Scripts
             foreach (Enemy enemy in Enemy.All)
             {
                 if (enemy == null || enemy.Entity == null || !enemy.Entity.IsAlive || !enemy.Entity.IsActive || enemy.IsDead) continue;
-                MechPartDef weapon = Weapon(enemy.equippedWeaponId);
+                PartData weapon = Weapon(enemy.equippedWeaponId);
                 float multiplier = enemy.weaponDamageMultiplier;
                 enemies.Add(new EnemyInfo
                 {
@@ -371,13 +371,13 @@ namespace Crucible.Scripts
         }
 
         // Same lookup EnemyWeapon makes; null for no / an unknown id.
-        MechPartDef Weapon(string id)
+        PartData Weapon(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
-            MechPartDef def;
+            PartData def;
             if (!weapons.TryGetValue(id, out def))
             {
-                def = MechPartCatalogue.Find(id);
+                def = PartData.Find(id);
                 if (def != null && !def.IsWeapon) def = null;
                 weapons[id] = def;
             }

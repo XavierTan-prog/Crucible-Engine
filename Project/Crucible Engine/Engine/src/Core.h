@@ -224,6 +224,9 @@ namespace Crucible
         std::unique_ptr<NetworkSession> m_network;
         std::unique_ptr<NetContent>     m_netContent;   // created in Init(), next to the session
         Subscription m_networkPlayState;
+        // Play start and Stop drop the loaded data assets (ScriptRuntime::ClearDataAssets), so
+        // what a script changed on a shared .asset object during Play never reaches the next session.
+        Subscription m_dataAssetPlayState;
 
         std::unique_ptr<World> m_world;
         std::unique_ptr<AssetManager>    m_assets;      // created in Init()

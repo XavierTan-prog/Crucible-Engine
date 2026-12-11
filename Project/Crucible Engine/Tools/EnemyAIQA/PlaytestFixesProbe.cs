@@ -373,7 +373,7 @@ namespace Crucible.Scripts
             foreach (var t in Until(() => mace.AttackInProgress, 8f)) yield return t;
             Check(mace.AttackInProgress, "an enemy is attacking the player before death");
 
-            MechPartDef[] before = new MechPartDef[7];
+            PartData[] before = new PartData[7];
             for (int s = 0; s < 7; s++) before[s] = player.EquippedPart((MechSocket)s);
             player.ApplyKnockback(new Vector3(1f, 0f, 0f), 10f, .6f);
             float maximum = player.Health.Maximum;
@@ -669,20 +669,21 @@ namespace Crucible.Scripts
 
         IEnumerator<float> LootRoll()
         {
-            MechPartDef axe = MechPartCatalogue.Find("throwing_axe");
-            MechPartDef a = MechPartStatRoll.Create(axe, 1234), b = MechPartStatRoll.Create(axe, 1234);
+            // The Crossbow Arm: 80 rounds, a one-round magazine (the throwing axe has no ammo since it comes back).
+            PartData axe = PartData.Find("small_crossbow");
+            PartData a = MechPartStatRoll.Create(axe, 1234), b = MechPartStatRoll.Create(axe, 1234);
             Check(a.Damage == b.Damage && a.FireRate == b.FireRate && a.RangeGolems == b.RangeGolems, "same seed, same roll");
             bool inBounds = true, changed = false, magazineKept = true;
             for (int seed = 1; seed <= 200; seed++)
             {
-                MechPartDef r = MechPartStatRoll.Create(axe, seed);
+                PartData r = MechPartStatRoll.Create(axe, seed);
                 inBounds &= r.Damage >= axe.Damage * .9f - 1e-3f && r.Damage <= axe.Damage * 1.1f + 1e-3f
                          && r.Reload >= axe.Reload * .9f - 1e-3f && r.Reload <= axe.Reload * 1.1f + 1e-3f
-                         && r.Ammo >= 45 && r.Ammo <= 55 && r.Id == axe.Id && r.Name == axe.Name && r.Base == axe;
+                         && r.Ammo >= 72 && r.Ammo <= 88 && r.Id == axe.Id && r.Name == axe.Name && r.Base == axe;
                 magazineKept &= r.Magazine == 1;
                 changed |= r.Damage != axe.Damage;
             }
-            Check(inBounds && changed, "200 rolls of the axe stay within +-10%, ammo a whole number in 45..55, identity kept");
+            Check(inBounds && changed, "200 rolls of the crossbow arm stay within +-10%, ammo a whole number in 72..88, identity kept");
             Check(magazineKept, "a one-round magazine stays one round");
             Check(MechPartStatRoll.Create(a, 99).Base == axe, "re-rolling a rolled part rolls from the catalogue, not the roll");
 
@@ -716,7 +717,7 @@ namespace Crucible.Scripts
             bool startingAuthored = true;
             foreach (MechSocket socket in MechLoadout.WeaponSockets)
             {
-                MechPartDef def = player.EquippedPart(socket);
+                PartData def = player.EquippedPart(socket);
                 startingAuthored &= def == null || !def.IsRolled;
             }
             Check(startingAuthored, "the mech's starting parts keep the catalogue's stats");
@@ -759,7 +760,10 @@ namespace Crucible.Scripts
             foreach (var t in Until(() => !cannon.AttackInProgress, 3f)) yield return t;
             yield return .6f;
             float taken = hp - player.Health.Current;
-            Check(Math.Abs(taken - 27f) < .05f, "standing still: ground impact applies splash only (" + F(taken) + " of 27)");
+            // The weapon's numbers times the golem's multiplier (Data/Parts/Cannon.asset, Data/Enemies/Golem Cannon.asset).
+            float splashHit = PartData.Find("cannon").SplashDamage * cannon.weaponDamageMultiplier;
+            float directHit = PartData.Find("cannon").Damage * cannon.weaponDamageMultiplier;
+            Check(Math.Abs(taken - splashHit) < .05f, "standing still: ground impact applies splash only (" + F(taken) + " of " + F(splashHit) + ")");
             Check(disc == null || !disc.MeshRenderer.Visible, "splash disc hidden once the shot is away");
 
             // 2. Moving out before impact.
@@ -782,7 +786,7 @@ namespace Crucible.Scripts
             PutPlayer(new Vector3(mid.X, mid.Y, mid.Z));
             yield return .7f;
             taken = hp - player.Health.Current;
-            Check(Math.Abs(taken - 72f) < .05f, "intercepting the shell: direct 45 + splash 27 (" + F(taken) + ")");
+            Check(Math.Abs(taken - (directHit + splashHit)) < .05f, "intercepting the shell: direct " + F(directHit) + " + splash " + F(splashHit) + " (" + F(taken) + ")");
 
             // 4. Shield blocks it.
             PutPlayer(site + new Vector3(0f, 1f, 0f));

@@ -13,8 +13,10 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 $sourcePath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "$Probe.cs")).Path
 New-Item -ItemType Directory -Path $qa,$game,$assets -Force | Out-Null
 # Keep generated config, scene metadata, caches and the instrumented DLL in an isolated game.
+# /MIR: files removed or moved in the project are removed here too - a stale copy keeps its
+# old guid and can shadow the real file (the config and test scene are written below, after).
 foreach ($folder in @("Assets","Resources")) {
-    & robocopy (Join-Path $root $folder) (Join-Path $qa $folder) /E /XO /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    & robocopy (Join-Path $root $folder) (Join-Path $qa $folder) /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copy failed for $folder" }
 }
 & robocopy (Join-Path $root "Build/Game/Debug") $game /E /XO /XD Cache /XF *.pdb *.log *.txt /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null

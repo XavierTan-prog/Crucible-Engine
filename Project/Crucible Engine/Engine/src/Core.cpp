@@ -316,6 +316,10 @@ namespace Crucible {
             }
         });
         m_playMode->OnBeforeStop([this] { m_network->Stop("Play stopped"); });
+        m_dataAssetPlayState = m_events.engine.Subscribe<EngineEvents::PlayStateChanged>([this](const EngineEvents::PlayStateChanged& e) {
+            if ((e.from == PlayState::Edit && e.to == PlayState::Playing) || e.to == PlayState::Edit)
+                m_scriptRuntime->ClearDataAssets();
+        });
 
         // A scene change during a session ends it - unless the session made it itself (the host's
         // Network.LoadScene, and the client following it): then it carries on in the new scene.

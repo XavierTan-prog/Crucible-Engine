@@ -53,7 +53,7 @@ namespace Crucible.Scripts
             {
                 case 0:
                     Check(mech.shieldDomePrefab != null, "the player has the Shield Dome Prefab");
-                    MechPartDef head = mech.EquippedPart(MechSocket.Head);
+                    PartData head = mech.EquippedPart(MechSocket.Head);
                     Check(head != null && head.Id == "shield_head", "the menu set's Shield head is on (" + (head != null ? head.Id : "-") + ")");
                     requestAbility.Invoke(mech, new object[] { MechSocket.Head, Time.ElapsedTime });
                     Check(mech.DomeRaised && MechProjectileShields.Count == 1, "Tab raises the dome");

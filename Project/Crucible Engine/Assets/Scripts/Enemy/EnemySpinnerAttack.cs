@@ -132,12 +132,10 @@ namespace Crucible.Scripts
             if (Vector3.Dot(delta, delta) + dy * dy > reach * reach || !ClearPathFrom(closest, victim, true)) return false;
             attemptedContact = true;
             if (!attackTarget.ApplyDamage(chargeDamage)) return false;
-            MechPlayer player = attackTarget as MechPlayer;
-            if (player != null)
-            {
-                player.ApplyKnockback(chargeDirection, knockbackSpeed, knockbackDuration);
-                player.ConfirmHurtBy(Entity);
-            }
+            IKnockbackReceiver shoved = attackTarget as IKnockbackReceiver;   // the mech (CombatContracts.cs)
+            if (shoved != null) shoved.ApplyKnockback(chargeDirection, knockbackSpeed, knockbackDuration);
+            IHurtFeedback hurt = attackTarget as IHurtFeedback;
+            if (hurt != null) hurt.ConfirmHurtBy(Entity);
             return true;
         }
 

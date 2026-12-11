@@ -192,6 +192,13 @@ namespace Crucible {
 		// Writes a starter graph (Graph/GraphAssets.h) into the folder being viewed, then
 		// starts a rename, as Create Scene does.
 		void CreateGraphAsset(bool stateGraph);
+		// Create Data Asset: "New <Class>.asset" of a C# ScriptableObject class, opened in the
+		// Data Asset window. The class list is read from the compiled scripts, again after a reload.
+		void DrawCreateDataAssetMenu(bool enabled);
+		void CreateDataAsset(std::string const& nameSpace, std::string const& className);
+		std::vector<std::pair<std::string, std::string>> m_dataAssetClasses;   // (namespace, class)
+		std::string   m_dataAssetClassError;
+		std::uint64_t m_dataAssetClassReload = ~0ull;
 
 		// ---- Create C# Script (only enabled inside Scripts/, the folder the build compiles) ----
 		// Asks for the class name in a modal, then writes <name>.cs from the EntityScript

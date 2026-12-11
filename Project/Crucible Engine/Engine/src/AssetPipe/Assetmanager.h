@@ -84,6 +84,8 @@ namespace Crucible {
                             // turns it into a compiled shader; the game never reads the file itself.
         EditorTheme,        // .crutones: an editor colour theme (Editor/src/ImGui/EditorTheme.h). Editor-only:
                             // kept in Assets/Editor/Themes, which Cook never copies into Resources.
+        DataAsset,          // .asset: a data asset (Unity's ScriptableObject) - a C# class deriving from
+                            // Crucible.ScriptableObject plus its saved public fields (Scripting/ScriptTypes.h)
 
         Count
     };

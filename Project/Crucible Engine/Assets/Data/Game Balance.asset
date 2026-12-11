@@ -1,0 +1,20 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "GameBalance",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.GameBalance",
+            "name": "PlayerHealthMultiplier",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 6.7,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        }
+    ]
+}

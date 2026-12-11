@@ -15,10 +15,11 @@
 *    30%) makes it one of this rule's enemies. Every recheckSeconds:
 *      targets  = the entities tagged targetTag that are alive and
 *                 switched on (FindAllWithTag);
-*      its enemies (alive, not dead) get a target override
-*                 (StateGraphAgent.SetTargetOverride): the nearest target
-*                 (nearest on) or one picked at random and kept; with no
-*                 target they go back to the nearest player;
+*      its enemies (alive, not dead) are SUGGESTED a target
+*                 (Enemy.SuggestTarget - the enemy decides, EnemyStats.cs):
+*                 the nearest target (nearest on) or one picked at random
+*                 and kept; with no target the suggestion is withdrawn and
+*                 they go back to the nearest player;
 *      goals    = with addNavGoal, every target is also a goal of the
 *                 enemies' flow field (Navigation.AddGoal), so they find
 *                 their way round walls to it.
@@ -169,10 +170,14 @@ namespace Crucible.@Scripts
         }
 
         // Only tells the engine when it changes.
-        private static void Point(Member m, Entity target)
+        // A suggestion to the enemy, which chooses its own target; something that is not an Enemy
+        // (a test dummy with only a state graph) is pointed directly.
+        private void Point(Member m, Entity target)
         {
             if (SameEntity(m.Target, target)) return;
-            if (m.Brain.SetTargetOverride(target)) m.Target = target;
+            Enemy enemy = m.Enemy.GetComponent<Enemy>();
+            if (enemy != null) { enemy.SuggestTarget(target, this); m.Target = target; }
+            else if (m.Brain.SetTargetOverride(target)) m.Target = target;
         }
 
         private static bool Alive(Entity e)

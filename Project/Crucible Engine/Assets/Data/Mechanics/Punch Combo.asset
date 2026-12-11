@@ -1,0 +1,62 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "PunchComboMechanic",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.WeaponMechanic",
+            "name": "DisplayName",
+            "type": "String",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "Punch combo",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.PunchComboMechanic",
+            "name": "FollowUpPunches",
+            "type": "Int",
+            "boolean": false,
+            "integer": 2,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.PunchComboMechanic",
+            "name": "MaxSpacing",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.2,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.PunchComboMechanic",
+            "name": "SpacingOfInterval",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.49,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        }
+    ]
+}

@@ -25,6 +25,9 @@
 #include "ImGui/Panels/ImGuiPanel_BehaviorGraph.h"
 #include "Graph/GraphAssets.h"   // Create State Graph / Behavior Graph
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"
+#include "ImGui/Panels/ImGuiPanel_DataAsset.h"
+#include "Scripting/ScriptRuntime.h"   // Create Data Asset: the ScriptableObject classes
+#include "Reflection/Serialization.h"  // Create Data Asset: writes a DataAssetFile
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
 #include "Json/JsonWrapper.h"
 #include "Scene/SceneManager.h"
@@ -116,6 +119,7 @@ namespace {
 		case AssetType::AnimatorController: return IM_COL32(170, 120, 220, 255);
 		case AssetType::ShaderGraph: return IM_COL32(170, 100, 200, 255);   // a shader, like the Shader type
 		case AssetType::EditorTheme: return IM_COL32(237, 130, 51, 255);    // the editor's ember accent
+		case AssetType::DataAsset:   return IM_COL32(220, 95, 150, 255);    // data assets (ScriptableObject)
 		default:                  return IM_COL32(90, 90, 95, 255);
 		}
 	}
@@ -975,6 +979,7 @@ void Crucible::AssetBrowser::DrawGrid() {
 		ImGui::SetItemTooltip("An enemy's state machine (Idle, Patrol, Chase...). Pick it on a StateGraphAgent.");
 		if (ImGui::MenuItem("Create Behavior Graph", nullptr, false, !searching && IsRefreshAllowed())) CreateGraphAsset(false);
 		ImGui::SetItemTooltip("A behaviour tree. Double-click it to edit in the Behavior Graph window.");
+		DrawCreateDataAssetMenu(!searching && IsRefreshAllowed());
 		// Always listed so it can be found, but only enabled where the build will compile it.
 		bool const inScripts = IsInScriptsFolder(m_currentFolder);
 		if (ImGui::MenuItem("Create C# Script", nullptr, false, inScripts && !searching && IsRefreshAllowed())) BeginCreateScript();
@@ -1381,6 +1386,9 @@ void Crucible::AssetBrowser::OpenItem(Item const& item) {
 			if (const auto* entry = m_assets.Find(item.virtualPath)) states->RequestOpen(entry->guid.m_Value);
 		}
 		return;
+	case AssetType::DataAsset:
+		if (auto data = EditorManager::GetInstance().GetPanel<DataAssetPanel>(ImguiPanels::DATAASSET)) data->Open(item.virtualPath);
+		return;
 	case AssetType::ShaderGraph:
 		if (auto shaders = EditorManager::GetInstance().GetPanel<ShaderGraphPanel>(ImguiPanels::SHADERGRAPH)) {
 			if (const auto* entry = m_assets.Find(item.virtualPath)) shaders->RequestOpen(entry->guid.m_Value);
@@ -1481,6 +1489,72 @@ void Crucible::AssetBrowser::CreateGraphAsset(bool stateGraph) {
 
 	Refresh();
 	CRU_USER_INFO("Created {}", virtualPath);
+	BeginRename(virtualPath);   // Unity: type its name straight away
+}
+
+// ------------------------------------------------------------------ create data asset
+
+void Crucible::AssetBrowser::DrawCreateDataAssetMenu(bool enabled) {
+	if (!ImGui::BeginMenu("Create Data Asset", enabled)) {
+		ImGui::SetItemTooltip("Data (weapon stats, enemy stats...) saved as a .asset file of a C# class\n"
+		                      "deriving from ScriptableObject, in Assets/Data. Double-click it to edit.");
+		return;
+	}
+	// The classes, re-read after the scripts recompile (a new ScriptableObject class shows up).
+	Core* core = EditorManager::GetInstance().GetCore();
+	ScriptRuntime* runtime = core && core->GetScriptRuntime().IsRunning() ? &core->GetScriptRuntime() : nullptr;
+	if (runtime && runtime->ReloadCount() != m_dataAssetClassReload) {
+		m_dataAssetClassReload = runtime->ReloadCount();
+		m_dataAssetClasses.clear();
+		m_dataAssetClassError.clear();
+		ScriptAssemblyHandle assembly;
+		std::vector<ScriptClassInfo> classes;
+		if (!runtime->LoadAssembly("Managed/Crucible.Scripts.dll", assembly) || !runtime->DiscoverDataAssetClasses(assembly, classes))
+			m_dataAssetClassError = runtime->LastError();
+		for (ScriptClassInfo const& info : classes) m_dataAssetClasses.emplace_back(info.nameSpace, info.name);
+		std::sort(m_dataAssetClasses.begin(), m_dataAssetClasses.end(),
+		          [](auto const& a, auto const& b) { return a.second < b.second; });
+	}
+	if (!runtime) ImGui::TextDisabled("Needs a Mono-enabled Editor");
+	else if (!m_dataAssetClassError.empty()) ImGui::TextDisabled("Scripts unavailable: %s", m_dataAssetClassError.c_str());
+	else if (m_dataAssetClasses.empty()) ImGui::TextDisabled("No ScriptableObject classes in Assets/Scripts yet");
+	for (auto const& [nameSpace, className] : m_dataAssetClasses) {
+		if (ImGui::MenuItem(className.c_str())) CreateDataAsset(nameSpace, className);
+		if (!nameSpace.empty()) ImGui::SetItemTooltip("%s.%s", nameSpace.c_str(), className.c_str());
+	}
+	ImGui::EndMenu();
+}
+
+void Crucible::AssetBrowser::CreateDataAsset(std::string const& nameSpace, std::string const& className) {
+	if (!IsRefreshAllowed()) return;
+	// Data assets live in Assets/Data (the .asset folder, like Scenes for scenes): made in the open
+	// folder when it is inside Data (Data/Parts...), else in Data itself, which is then opened.
+	std::string const lower = ToLowerCopy(m_currentFolder);
+	bool const inData = lower == "data" || lower.rfind("data/", 0) == 0;
+	std::string const folder = inData ? m_currentFolder : std::string("Data");
+	std::error_code made;
+	fs::create_directories(AbsolutePathOf(folder), made);
+	std::string const base = folder + "/New " + className;
+	std::string stem = base;
+	std::error_code ec;
+	for (int i = 1; fs::exists(AbsolutePathOf(stem + ".asset"), ec) && i < 1000; ++i)
+		stem = base + " " + std::to_string(i);
+	std::string const virtualPath = stem + ".asset";
+
+	// No saved fields: every field starts at its C# initializer value.
+	DataAssetFile file;
+	file.nameSpace = nameSpace;
+	file.className = className;
+	ResourceManager* resources = EditorManager::GetInstance().GetResources();
+	std::string error;
+	if (!resources || !resources->SaveTextAsset(virtualPath, Reflection::ToJson(file), true, &error)) {
+		CRU_USER_WARN("Could not create '{}': {}", virtualPath, error);
+		return;
+	}
+	Refresh();
+	if (!inData) NavigateTo(folder);   // show it where it went
+	CRU_USER_INFO("Created {}", virtualPath);
+	if (auto data = EditorManager::GetInstance().GetPanel<DataAssetPanel>(ImguiPanels::DATAASSET)) data->Open(virtualPath);
 	BeginRename(virtualPath);   // Unity: type its name straight away
 }
 

@@ -130,7 +130,7 @@ namespace Crucible.Scripts
                 maxBefore[info.Enemy] = info.Enemy.MaximumHealth;
                 if (info.WeaponId.Length == 0) continue;
                 armed++;
-                MechPartDef def = MechPartCatalogue.Find(info.WeaponId);
+                PartData def = PartData.Find(info.WeaponId);
                 if (def != null && Near(info.AttackDamage, def.Damage * info.Enemy.weaponDamageMultiplier) && Near(info.CurrentHealth, info.Enemy.CurrentHealth)
                     && Near(info.DropChancePercent, info.Enemy.dropChancePercent)) right++;
             }

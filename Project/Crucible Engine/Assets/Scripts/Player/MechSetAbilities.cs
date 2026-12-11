@@ -4,7 +4,7 @@
 *                  Shield head (Tab)      Dome: a dome that stops enemy projectiles.
 *                  Big Ball legs (Space)  SpeedBoost: x1.7 walking / running speed.
 *                Both start their cooldown when the effect ends
-*                (MechPartDef.CooldownAfterEffect); the HUD greys them out until then.
+*                (PartData.CooldownAfterEffect); the HUD greys them out until then.
 *                The Spinner torso's own ability is not here (a teammate's work).
 *
 * \details

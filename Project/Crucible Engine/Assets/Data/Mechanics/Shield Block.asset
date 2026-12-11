@@ -1,0 +1,34 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "ShieldMechanic",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.WeaponMechanic",
+            "name": "DisplayName",
+            "type": "String",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "Shield block",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.ShieldMechanic",
+            "name": "BlockSeconds",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.5,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        }
+    ]
+}

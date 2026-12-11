@@ -70,7 +70,7 @@ namespace Crucible.Scripts
             MechPart part = mountedParts[(int)weapon.Socket];
             if (part == null) return false;
             float now = Time.ElapsedTime;
-            float reach = Math.Max(2f, Math.Min(weapon.Def.Range, axeMaxReachGolems * MechPartDef.MetresPerGolem));
+            float reach = Math.Max(2f, Math.Min(weapon.Def.Range, axeMaxReachGolems * PartData.MetresPerGolem));
 
             // Free aim, as a shot would: what is under the screen centre, else straight ahead at full reach.
             Vector3 origin = Transform.WorldPosition;

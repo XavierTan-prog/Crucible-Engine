@@ -32,6 +32,15 @@ namespace Crucible.Scripts
             CurrentHealth = maximumHealth;
         }
 
+        /// <summary>Gives back up to amount, never past the maximum; the dead stay dead. Returns what it gave.</summary>
+        protected float RestoreHealth(float amount)
+        {
+            if (IsDead || !(amount > 0f) || float.IsInfinity(amount)) return 0f;
+            float given = Math.Min(amount, maximumHealth - CurrentHealth);
+            CurrentHealth += Math.Max(0f, given);
+            return Math.Max(0f, given);
+        }
+
         // Changes capacity. Without refill, lost health is not restored and a lower maximum
         // cuts current health to fit; refill is for the start, at full health.
         public void SetMaximum(float maximum, bool refill)

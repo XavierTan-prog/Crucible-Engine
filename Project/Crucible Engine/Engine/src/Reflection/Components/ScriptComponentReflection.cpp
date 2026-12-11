@@ -11,7 +11,8 @@ RTTR_REGISTRATION {
         rttr::value("AudioClip", ScriptFieldType::AudioClip),
         rttr::value("Texture", ScriptFieldType::Texture), rttr::value("Font", ScriptFieldType::Font),
         rttr::value("Material", ScriptFieldType::Material), rttr::value("Model", ScriptFieldType::Model),
-        rttr::value("Component", ScriptFieldType::Component));
+        rttr::value("Component", ScriptFieldType::Component),
+        rttr::value("DataAsset", ScriptFieldType::DataAsset), rttr::value("Enum", ScriptFieldType::Enum));
     rttr::registration::class_<ScriptFieldValue>("ScriptFieldValue")
         .constructor<>()
         .property("declaringType", &ScriptFieldValue::declaringType)
@@ -22,6 +23,13 @@ RTTR_REGISTRATION {
         .property("entityId", &ScriptFieldValue::entityId)  // missing in older scenes - stays 0
         .property("assetId", &ScriptFieldValue::assetId)
         .property("componentType", &ScriptFieldValue::componentType);  // missing in older scenes - stays ""
+
+    // A data asset file (.asset): { "namespace", "class", "fields" } - ScriptTypes.h DataAssetFile.
+    rttr::registration::class_<DataAssetFile>("DataAssetFile")
+        .constructor<>()
+        .property("namespace", &DataAssetFile::nameSpace)
+        .property("class", &DataAssetFile::className)
+        .property("fields", &DataAssetFile::fields);
 
     // One script. The same keys the single-script ScriptComponent used to have.
     rttr::registration::class_<ScriptEntry>("ScriptEntry")

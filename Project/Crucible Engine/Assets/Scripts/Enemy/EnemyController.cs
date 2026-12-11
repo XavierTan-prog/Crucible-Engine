@@ -26,10 +26,10 @@ namespace Crucible.Scripts
     public sealed partial class Enemy
     {
         // Awareness (Unity's EnemyAgent).
-        public float detectRadius = 40f;      // notices the player this close
-        public float loseRadius = 60f;        // ... and gives up beyond this (keep it above detectRadius)
-        public float arriveRadius = 12f;      // further than this: chase on the flow field; closer: Arrive
-        public float attackRange = 2.2f;      // the distance it attacks from
+        [NonSerialized] public float detectRadius = 40f;      // notices the player this close
+        [NonSerialized] public float loseRadius = 60f;        // ... and gives up beyond this (keep it above detectRadius)
+        [NonSerialized] public float arriveRadius = 12f;      // further than this: chase on the flow field; closer: Arrive
+        [NonSerialized] public float attackRange = 2.2f;      // the distance it attacks from
         public float wanderSpeedFraction = 0.4f;
 
         // Ranged firing positions (EnemyGraphController). Above 0 on a ranged enemy, it keeps
@@ -37,8 +37,8 @@ namespace Crucible.Scripts
         // These are where it prefers to STAND. Whether it may SHOOT is separate: anywhere within
         // attackRange (its admission distance) with a clear, facing shot and no closer than the
         // weapon's minimumAttackDistance (EnemyWeapon.cs) - so it also fires while retreating.
-        public float minimumRange = 0f;
-        public float preferredRange = 0f;              // ranged: preferred firing distance; 0 = 55% between the near and far rings
+        [NonSerialized] public float minimumRange = 0f;
+        [NonSerialized] public float preferredRange = 0f;              // ranged: preferred firing distance; 0 = 55% between the near and far rings
         public float rangedPlanningInterval = 0.35f;   // seconds between re-planning its spot
         public float rangedSpacing = 3f;               // metres it keeps from other shooters
         public bool useHordeCoordination = true;

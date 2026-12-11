@@ -75,32 +75,6 @@
                             "class": "Enemy",
                             "fields": [
                                 {
-                                    "declaringType": "Crucible.Scripts.CombatHealth",
-                                    "name": "maximumHealth",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 120.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "dropPrefab",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0
-                                },
-                                {
                                     "declaringType": "Crucible.Scripts.Enemy",
                                     "name": "startAsleep",
                                     "type": "Bool",
@@ -154,68 +128,17 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "attackRange",
-                                    "type": "Float",
+                                    "name": "data",
+                                    "type": "DataAsset",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 4.4,
+                                    "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 0
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "weaponReach",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 7.7,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "meleeWidth",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 10.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "meleeHeight",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 7.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "verticalReach",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 5.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0
+                                    "assetId": 16108048140089428669,
+                                    "componentType": "Crucible.Scripts.EnemyData"
                                 }
                             ]
                         },
