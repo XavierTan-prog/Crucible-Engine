@@ -76,25 +76,50 @@ float GraphClouds(float2 p) {
     return sum / 0.9375;
 }
 
-// Voronoi node: x = the distance to the nearest cell centre (one centre per unit square, placed at
-// random inside it), y = that cell's own random number.
-float2 GraphVoronoi(float2 p) {
+// Where a Voronoi cell's centre is inside its unit square: a random place. `turns` carries it
+// round the middle of the square (each cell at its own speed, half to one and a half times the
+// turns asked for), so the cells shift and re-form; it is kept inside the square. With no turns
+// the place is exactly the random one.
+float2 GraphVoronoiCentre(float2 cell, float turns) {
+    float2 place = GraphHash2(cell);
+    float angle = turns * 6.2831853 * (0.5 + GraphHash(cell + float2(7.31, 3.17)));
+    float sine = sin(angle);
+    float cosine = cos(angle);
+    float2 fromMiddle = place - 0.5;
+    float2 turned = float2(fromMiddle.x * cosine - fromMiddle.y * sine, fromMiddle.x * sine + fromMiddle.y * cosine);
+    return saturate(place + (turned - fromMiddle));
+}
+
+// Voronoi node: x = the distance to the nearest cell centre (one centre per unit square),
+// y = that cell's own random number, z = how far it is to the cell's border, 0 on the border
+// (the distance to the second nearest centre less the distance to the nearest).
+float3 GraphVoronoi(float2 p, float turns) {
     float2 cell = floor(p);
     float2 f = frac(p);
-    float nearest = 8.0;
+    float nearest = 8.0;   // both are distances squared
+    float second = 8.0;
     float id = 0.0;
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
             float2 neighbour = float2(float(x), float(y));
-            float2 toCentre = neighbour + GraphHash2(cell + neighbour) - f;
+            float2 toCentre = neighbour + GraphVoronoiCentre(cell + neighbour, turns) - f;
             float distanceSq = dot(toCentre, toCentre);
             if (distanceSq < nearest) {
+                second = nearest;
                 nearest = distanceSq;
                 id = GraphHash(cell + neighbour);
+            } else if (distanceSq < second) {
+                second = distanceSq;
             }
         }
     }
-    return float2(sqrt(nearest), id);
+    return float3(sqrt(nearest), id, sqrt(second) - sqrt(nearest));
+}
+
+// The Voronoi node as it was before it had an Angle input. Kept so that a shader an older Editor
+// generates (which calls it with one argument) still compiles against this file.
+float2 GraphVoronoi(float2 p) {
+    return GraphVoronoi(p, 0.0).xy;
 }
 
 // Checker node: 0 and 1 on alternate unit squares.
@@ -151,6 +176,125 @@ float3 GraphHueShift(float3 colour, float turns) {
 // NormalBlend node: a detail normal laid over a base normal (both tangent space).
 float3 GraphBlendNormals(float3 base, float3 detail) {
     return normalize(float3(base.xy + detail.xy, base.z * detail.z));
+}
+
+// ---- Nodes for effects (VFX plan, step 2) ----------------------------------------------------------
+// None of these reads a texture or needs the neighbouring pixels, so all of them also work in a
+// graph's Vertex Offset.
+
+// Gradient node: four colours in a row. a where t is 0, b at bAt, c at cAt, d where t is 1, and
+// a straight blend between neighbours. bAt and cAt are kept in order and apart.
+float3 GraphGradient(float t, float3 a, float3 b, float3 c, float3 d, float bAt, float cAt) {
+    t = saturate(t);
+    bAt = clamp(bAt, 0.0001, 0.9998);
+    cAt = clamp(cAt, bAt + 0.0001, 0.9999);
+    float3 colour = lerp(a, b, saturate(t / bAt));
+    colour = lerp(colour, c, saturate((t - bAt) / (cAt - bAt)));
+    return lerp(colour, d, saturate((t - cAt) / (1.0 - cAt)));
+}
+
+// Flipbook node: the texture coordinates of one frame of a sheet of columns x rows frames, read
+// left to right, top to bottom (as a particle's flipbook is). uv is 0..1 across the frame. The
+// frame number is rounded down; past the last frame it starts again, and so do numbers below 0.
+float2 GraphFlipbook(float2 uv, float columns, float rows, float frame) {
+    float2 count = max(floor(float2(columns, rows)), float2(1.0, 1.0));
+    float total = count.x * count.y;
+    float index = floor(frame);
+    index -= total * floor(index / total);
+    float row = floor(index / count.x);
+    float column = index - row * count.x;
+    return (float2(column, row) + uv) / count;
+}
+
+// Twirl node: uv turned round centre, further the further out: strength is in turns per unit
+// of distance from the centre.
+float2 GraphTwirl(float2 uv, float2 centre, float strength) {
+    float2 p = uv - centre;
+    float angle = strength * 6.2831853 * length(p);
+    float sine = sin(angle);
+    float cosine = cos(angle);
+    return float2(p.x * cosine - p.y * sine, p.x * sine + p.y * cosine) + centre;
+}
+
+// RadialShear node: uv slid sideways round centre, by the square of the distance from it.
+float2 GraphRadialShear(float2 uv, float2 centre, float2 strength) {
+    float2 p = uv - centre;
+    return uv + float2(p.y, -p.x) * dot(p, p) * strength;
+}
+
+// Spherize node: uv pushed away from centre (toward it for a strength below 0), by the fourth
+// power of the distance: almost nothing near the centre, a strong pull at the rim.
+float2 GraphSpherize(float2 uv, float2 centre, float strength) {
+    float2 p = uv - centre;
+    float distanceSq = dot(p, p);
+    return uv + p * distanceSq * distanceSq * strength;
+}
+
+// One number in 0..1 for a place in space; always the same for the same p.
+float GraphHash3(float3 p) {
+    float3 q = frac(p * 0.1031);
+    q += dot(q, q.zyx + 31.32);
+    return frac((q.x + q.y) * q.z);
+}
+
+// Noise3D node: soft blotches in 0..1, one per unit of p, placed in space rather than by uv
+// (value noise, smoothed between the eight corners of each unit cube).
+float GraphNoise3D(float3 p) {
+    float3 cell = floor(p);
+    float3 f = frac(p);
+    float3 u = f * f * (3.0 - 2.0 * f);
+    float front = lerp(lerp(GraphHash3(cell),                         GraphHash3(cell + float3(1.0, 0.0, 0.0)), u.x),
+                       lerp(GraphHash3(cell + float3(0.0, 1.0, 0.0)), GraphHash3(cell + float3(1.0, 1.0, 0.0)), u.x), u.y);
+    float back  = lerp(lerp(GraphHash3(cell + float3(0.0, 0.0, 1.0)), GraphHash3(cell + float3(1.0, 0.0, 1.0)), u.x),
+                       lerp(GraphHash3(cell + float3(0.0, 1.0, 1.0)), GraphHash3(cell + float3(1.0, 1.0, 1.0)), u.x), u.y);
+    return lerp(front, back, u.z);
+}
+
+// Clouds3D node: four layers of GraphNoise3D, each twice as fine and half as strong. 0..1.
+float GraphClouds3D(float3 p) {
+    float sum = 0.0;
+    float strength = 0.5;
+    for (int layer = 0; layer < 4; ++layer) {
+        sum += strength * GraphNoise3D(p);
+        p = p * 2.03 + float3(17.0, 31.0, 23.0);
+        strength *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+// Erode node: a pattern eaten away. mask (0..1: a noise, a texture) is cut lowest first as
+// amount goes from 0 to 1. x = what is left (1 = there, 0 = eaten; the cut is `softness` wide),
+// y = a band along the cut, the next `edgeWidth` of the mask above it - the glowing rim of a
+// burn. The cut starts below the lowest mask value and ends above the highest, so at amount 0
+// everything is there with no band, and at 1 everything is gone.
+float2 GraphErode(float mask, float amount, float softness, float edgeWidth) {
+    softness = max(softness, 0.0001);
+    edgeWidth = max(edgeWidth, 0.0001);
+    float cut = lerp(-(softness + edgeWidth), 1.0, saturate(amount));
+    float left = smoothstep(cut, cut + softness, mask);
+    float band = 1.0 - smoothstep(cut + softness, cut + softness + edgeWidth, mask);
+    return float2(left, left * band);
+}
+
+// Circle node: 1 inside a circle, 0 outside; the edge is blurred over `softness`, inward from
+// the radius.
+float GraphCircle(float2 uv, float2 centre, float radius, float softness) {
+    return 1.0 - smoothstep(radius - max(softness, 0.0001), radius, length(uv - centre));
+}
+
+// Ring node: 1 on a ring `width` wide whose middle is `radius` from the centre, 0 elsewhere. It
+// fades out over `softness` beyond both edges - outward, unlike the circle and the rectangle, so
+// that a thin ring can have a wide glow and still reach 1.
+float GraphRing(float2 uv, float2 centre, float radius, float width, float softness) {
+    float fromMiddle = abs(length(uv - centre) - radius);
+    return 1.0 - smoothstep(width * 0.5, width * 0.5 + max(softness, 0.0001), fromMiddle);
+}
+
+// Rectangle node: 1 inside a rectangle of `size` (width, height) round centre, 0 outside; the
+// edge is blurred over `softness`, inward.
+float GraphRectangle(float2 uv, float2 centre, float2 size, float softness) {
+    float2 outside = abs(uv - centre) - size * 0.5;
+    return 1.0 - smoothstep(-max(softness, 0.0001), 0.0, max(outside.x, outside.y));
 }
 
 #endif // CRUCIBLE_GRAPH_NODES_SLANG

@@ -77,6 +77,7 @@ namespace Crucible {
 			if (category == "Texture")  { return IM_COL32(170, 105, 50, 255); }
 			if (category == "UV")       { return IM_COL32(30, 130, 140, 255); }
 			if (category == "Effect")   { return IM_COL32(160, 80, 130, 255); }
+			if (category == "Shape")    { return IM_COL32(120, 135, 60, 255); }
 			if (category == "Sub-graph") { return IM_COL32(45, 115, 175, 255); }
 			return IM_COL32(95, 100, 112, 255);
 		}

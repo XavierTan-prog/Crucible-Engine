@@ -88,7 +88,7 @@ namespace {
 		CHECK(FindNodeType("NoSuchNode") == nullptr);
 		CHECK(FindNodeType("Split")->FindOutput("xyz") == 5);
 		CHECK(FindNodeType("Split")->FindInput("xyz") == -1);
-		CHECK(NodeTypes().size() == 78);
+		CHECK(NodeTypes().size() == 91);
 		CHECK(IsMaterialFactorNode("MaterialTint") && IsMaterialFactorNode("MaterialEmissive") && !IsMaterialFactorNode("Parameter") && !IsMaterialFactorNode("Material"));
 		for (const NodeType& type : NodeTypes()) { CHECK(IsMaterialFactorNode(type.name) == (std::string_view(type.name).substr(0, 8) == "Material")); }
 	}
@@ -843,7 +843,7 @@ namespace {
 		if (!result.ok) { PrintProblems(graph, result); }
 		CHECK(result.ok);
 		CHECK(Contains(result.source, "float3 n2_rgb = pc.albedoTint.rgb;") && Contains(result.source, "float n2_a = pc.albedoTint.a;"));
-		CHECK(Contains(result.source, "float n4_cell = GraphVoronoi(s.uv * 6.0).y;") && !Contains(result.source, "n4_distance"));
+		CHECK(Contains(result.source, "float n4_cell = GraphVoronoi(s.uv * 6.0, 0.0).y;") && !Contains(result.source, "n4_distance"));
 		CHECK(Contains(result.source, "float3 n5_out = float3(n3_out, n4_cell);"));
 		CHECK(Contains(result.source, "o.roughness = n7_out;") && Contains(result.source, "float n7_out = pc.roughnessFactor;"));
 
@@ -854,6 +854,101 @@ namespace {
 		CHECK(Contains(Generate(trial.graph).source, "float4 n2_rgba = GraphTriplanar(gTex_rock, s.worldPos, s.normalWS, 1.0, 4.0);"));
 		trial = MakeTrial("Reflect", "out", "emissive", nullptr, nullptr, nullptr);
 		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = reflect(float3(0.0, -1.0, 0.0), s.normalWS);"));
+	}
+
+	// ---- Rows added for effects (the VFX plan's step 2): a few whose text is worth pinning down --------
+
+	void TestEffectNodes() {
+		std::printf("effect nodes\n");
+		for (const char* name : { "Compare", "Gradient", "Flipbook", "Twirl", "RadialShear", "Spherize", "Distort",
+		                          "Noise3D", "Clouds3D", "Erode", "Circle", "Ring", "Rectangle" }) {
+			CHECK(FindNodeType(name) != nullptr);
+		}
+		CHECK(std::string_view(FindNodeType("Circle")->category) == "Shape" && std::string_view(FindNodeType("Gradient")->category) == "Colour");
+
+		// The Voronoi node kept its pins, in their places, and gained two. A node with no constant
+		// for the new input - one from a graph saved before it existed - gets 0: the cells as they were.
+		const NodeType* voronoi = FindNodeType("Voronoi");
+		CHECK(voronoi->FindInput("uv") == 0 && voronoi->FindInput("scale") == 1 && voronoi->FindInput("angle") == 2);
+		CHECK(voronoi->FindOutput("distance") == 0 && voronoi->FindOutput("cell") == 1 && voronoi->FindOutput("edge") == 2);
+		Trial trial = MakeTrial("Voronoi", "distance", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_distance = GraphVoronoi(s.uv * 6.0, 0.0).x;"));
+		trial = MakeTrial("Voronoi", "edge", "roughness", "Time", "out", "angle");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_edge = GraphVoronoi(s.uv * 6.0, n3_out).z;") && !Contains(result.source, "n2_distance"));
+
+		// Gradient: four colours and two places as constants; T from another node.
+		trial = MakeTrial("Gradient", "out", "emissive", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = GraphGradient(0.5, float3(0.0, 0.0, 0.0), float3(1.0, 0.2, 0.0), float3(1.0, 0.8, 0.2), float3(1.0, 1.0, 1.0), 0.33, 0.66);"));
+		trial = MakeTrial("Gradient", "out", "emissive", "Time", "out", "t");
+		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = GraphGradient(n3_out, float3(0.0, 0.0, 0.0), "));
+		trial = MakeTrial("Gradient", "out", "emissive", "UV", "out", "t");   // T is one number
+		CHECK(!Generate(trial.graph).ok);
+
+		// Compare works in the type of what it switches between; what it compares is two numbers.
+		trial = MakeTrial("Compare", "out", "albedo", "WorldNormal", "out", "ifGreater");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = (0.0 > 0.5 ? n3_out : float3(0.0));"));
+		trial = MakeTrial("Compare", "out", "albedo", "WorldNormal", "out", "a");
+		result = Generate(trial.graph);
+		CHECK(!result.ok && FindProblem(result, trial.node, "a", "Split node"));
+
+		// Distort: a single number (a noise) into its float2 "by" is repeated, as for any pin.
+		Graph graph;
+		const uint32_t output = graph.AddNode("Output");
+		const uint32_t noise = graph.AddNode("Noise");
+		const uint32_t distort = graph.AddNode("Distort");
+		const uint32_t time = graph.AddNode("Time");
+		Connect(graph, time, "out", distort, "by");
+		Connect(graph, distort, "out", noise, "uv");
+		Connect(graph, noise, "out", output, "roughness");
+		result = Generate(graph);
+		CHECK(result.ok && Contains(result.source, "float2 n3_out = s.uv + (float2(n4_out) - 0.5) * 0.1;"));
+		CHECK(Contains(result.source, "float n2_out = GraphNoise(n3_out * 8.0);"));
+
+		// The other texture-coordinate nodes give a float2 too, from the mesh's own unless one is linked.
+		trial = MakeTrial("Noise", "out", "roughness", "Flipbook", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphFlipbook(s.uv, 4.0, 4.0, 0.0);"));
+		trial = MakeTrial("Noise", "out", "roughness", "Twirl", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphTwirl(s.uv, float2(0.5, 0.5), 1.0);"));
+		trial = MakeTrial("Noise", "out", "roughness", "RadialShear", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphRadialShear(s.uv, float2(0.5, 0.5), float2(5.0, 5.0));"));
+		trial = MakeTrial("Noise", "out", "roughness", "Spherize", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphSpherize(s.uv, float2(0.5, 0.5), 5.0);"));
+
+		// Noise in space: by the pixel's place in the world unless a float3 is linked; a float2 is not one.
+		trial = MakeTrial("Noise3D", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphNoise3D(s.worldPos * 2.0);"));
+		trial = MakeTrial("Clouds3D", "out", "roughness", "WorldNormal", "out", "position");
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphClouds3D(n3_out * 1.0);"));
+		trial = MakeTrial("Noise3D", "out", "roughness", "UV", "out", "position");
+		result = Generate(trial.graph);
+		CHECK(!result.ok && FindProblem(result, trial.node, "position", "Vector node"));
+
+		// Erode: two outputs, each written only when read.
+		trial = MakeTrial("Erode", "alpha", "alpha", "Noise", "out", "mask");
+		Connect(trial.graph, trial.node, "edge", trial.output, "roughness");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_alpha = GraphErode(n3_out, 0.5, 0.02, 0.08).x;")
+		      && Contains(result.source, "float n2_edge = GraphErode(n3_out, 0.5, 0.02, 0.08).y;"));
+		trial = MakeTrial("Erode", "alpha", "alpha", nullptr, nullptr, nullptr);
+		CHECK(!Contains(Generate(trial.graph).source, "n2_edge"));
+
+		// The shapes.
+		trial = MakeTrial("Circle", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphCircle(s.uv, float2(0.5, 0.5), 0.4, 0.02);"));
+		trial = MakeTrial("Ring", "out", "roughness", "Time", "out", "radius");
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphRing(s.uv, float2(0.5, 0.5), n3_out, 0.08, 0.02);"));
+		trial = MakeTrial("Rectangle", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphRectangle(s.uv, float2(0.5, 0.5), float2(0.6, 0.4), 0.02);"));
+
+		// None of them reads a texture or the material's controls, so each may feed the vertex offset.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t ring = trial.graph.AddNode("Ring");
+		Connect(trial.graph, ring, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		CHECK(result.ok && result.movesVertices && Contains(result.source, "float3 EvaluateVertexOffset(SurfaceInput s) {"));
 	}
 
 	// ---- Constants as hidden parameters, for a live preview	// ---- The Output's vertex offset: a second function -------------------------------------------------
@@ -1479,6 +1574,7 @@ int main(int argc, char** argv) {
 	TestDocument();
 	TestLiveConstants();
 	TestNewNodes();
+	TestEffectNodes();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);

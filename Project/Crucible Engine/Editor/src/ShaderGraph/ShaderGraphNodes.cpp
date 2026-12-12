@@ -163,6 +163,9 @@ namespace Crucible::ShaderGraph {
 				{ "InverseLerp", "Math", "Where the value sits between A and B: 0 at A, 1 at B. The opposite of Lerp.",
 				  { { "a", Any, { 0.0f } }, { "b", Any, { 1.0f } }, { "in", Any, { 0.0f } } },
 				  { { "out", Any, "({in} - {a}) / ({b} - {a})" } } },
+				{ "Compare", "Math", "A switch: gives If Greater where A is above B, and If Not everywhere else. (For a 0 or 1 answer, Step is the same and simpler.)",
+				  { { "a", Float, { 0.0f } }, { "b", Float, { 0.5f } }, { "ifGreater", Any, { 1.0f } }, { "ifNot", Any, { 0.0f } } },
+				  { { "out", Any, "({a} > {b} ? {ifGreater} : {ifNot})" } } },
 
 				// ---- Colour --------------------------------------------------------------------
 				{ "Luminance", "Colour", "How bright a colour looks, as one number.",
@@ -177,6 +180,15 @@ namespace Crucible::ShaderGraph {
 				  { { "in", Any, { 0.5f } }, { "contrast", Any, { 1.0f } } }, { { "out", Any, "({in} - 0.5) * {contrast} + 0.5" } } },
 				{ "Posterize", "Colour", "Rounds the value down to a number of even steps: bands instead of a smooth ramp.",
 				  { { "in", Any, { 0.0f } }, { "steps", Any, { 4.0f } } }, { { "out", Any, "floor({in} * {steps}) / {steps}" } } },
+				{ "Gradient", "Colour", "Four colours in a row: A where T is 0, B at B At, C at C At, D where T is 1, blended between. For fewer colours, give two of them the same. "
+				  "Feed T from a noise, a distance or a mask to colour it: fire, energy, a heat ramp.",
+				  { { "t", Float, { 0.5f } },
+				    { "a", Float3, { 0.0f, 0.0f, 0.0f }, nullptr, true },
+				    { "b", Float3, { 1.0f, 0.2f, 0.0f }, nullptr, true },
+				    { "c", Float3, { 1.0f, 0.8f, 0.2f }, nullptr, true },
+				    { "d", Float3, { 1.0f, 1.0f, 1.0f }, nullptr, true },
+				    { "bAt", Float, { 0.33f } }, { "cAt", Float, { 0.66f } } },
+				  { { "out", Float3, "GraphGradient({t}, {a}, {b}, {c}, {d}, {bAt}, {cAt})" } } },
 
 				// ---- Vector --------------------------------------------------------------------
 				{ "Split", "Vector", "Takes a vector apart: single numbers, or its first two or three.",
@@ -243,6 +255,22 @@ namespace Crucible::ShaderGraph {
 				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } } },
 				  { { "angle",    Float, "GraphPolar({uv}, {centre}).x" },
 				    { "distance", Float, "GraphPolar({uv}, {centre}).y" } } },
+				{ "Flipbook", "UV", "Texture coordinates of one frame of a sheet of Columns x Rows frames, read left to right, top to bottom. "
+				  "Feed Frame from Time x frames per second: it is rounded down, and starts again after the last frame.",
+				  { { "uv", Float2, {}, "s.uv" }, { "columns", Float, { 4.0f } }, { "rows", Float, { 4.0f } }, { "frame", Float, { 0.0f } } },
+				  { { "out", Float2, "GraphFlipbook({uv}, {columns}, {rows}, {frame})" } } },
+				{ "Twirl", "UV", "Turns texture coordinates round a centre, further the further out: a whirlpool. Strength is in turns per unit of distance.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "strength", Float, { 1.0f } } },
+				  { { "out", Float2, "GraphTwirl({uv}, {centre}, {strength})" } } },
+				{ "RadialShear", "UV", "Slides texture coordinates sideways round a centre, more the further out: spiral arms that bend.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "strength", Float2, { 5.0f, 5.0f } } },
+				  { { "out", Float2, "GraphRadialShear({uv}, {centre}, {strength})" } } },
+				{ "Spherize", "UV", "Pushes texture coordinates away from a centre (toward it, below 0), far more at the rim than near the middle: a bulge, a lens.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "strength", Float, { 5.0f } } },
+				  { { "out", Float2, "GraphSpherize({uv}, {centre}, {strength})" } } },
+				{ "Distort", "UV", "Shifts texture coordinates by a noise or a texture, for wavy, molten and heat-haze looks. By at 0.5 shifts nothing; below and above shift one way and the other.",
+				  { { "uv", Float2, {}, "s.uv" }, { "by", Float2, { 0.5f, 0.5f } }, { "strength", Float, { 0.1f } } },
+				  { { "out", Float2, "{uv} + ({by} - 0.5) * {strength}" } } },
 
 				// ---- Effect --------------------------------------------------------------------
 				{ "Fresnel", "Effect", "0 where the surface faces the camera, 1 at its edges: rim glow. A higher Power keeps it nearer the edge.",
@@ -257,16 +285,41 @@ namespace Crucible::ShaderGraph {
 				{ "Clouds", "Effect", "Four layers of noise, each finer and fainter than the last: clouds, smoke, marble. Between 0 and 1.",
 				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 4.0f } } },
 				  { { "out", Float, "GraphClouds({uv} * {scale})" } } },
-				{ "Voronoi", "Effect", "Cells: the distance to the nearest cell's centre, and a random number (0..1) for each cell.",
-				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 6.0f } } },
-				  { { "distance", Float, "GraphVoronoi({uv} * {scale}).x" },
-				    { "cell",     Float, "GraphVoronoi({uv} * {scale}).y" } } },
+				{ "Voronoi", "Effect", "Cells: the distance to the nearest cell's centre, a random number (0..1) for each cell, and the distance to the cell's border "
+				  "(Edge: 0 on the border - cracks, cell walls, lightning). Angle carries the centres round inside their cells, in turns: feed it Time x a speed and the cells shift.",
+				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 6.0f } }, { "angle", Float, { 0.0f } } },
+				  { { "distance", Float, "GraphVoronoi({uv} * {scale}, {angle}).x" },
+				    { "cell",     Float, "GraphVoronoi({uv} * {scale}, {angle}).y" },
+				    { "edge",     Float, "GraphVoronoi({uv} * {scale}, {angle}).z" } } },
 				{ "Checker", "Effect", "A checkerboard of 0 and 1.",
 				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 8.0f } } },
 				  { { "out", Float, "GraphChecker({uv} * {scale})" } } },
 				{ "Pulse", "Effect", "Swings smoothly between 0 and 1 over time, Speed times a second.",
 				  { { "speed", Float, { 1.0f } }, { "time", Float, {}, "s.time" } },
 				  { { "out", Float, "0.5 + 0.5 * sin({time} * {speed} * 6.2831853)" } } },
+				{ "Noise3D", "Effect", "Soft random blotches between 0 and 1, placed by a position in space - the pixel's place in the world unless something is linked. "
+				  "Needs no UVs and has no seams: for shields, dissolves and energy on any mesh. A higher Scale makes them smaller.",
+				  { { "position", Float3, {}, "s.worldPos" }, { "scale", Float, { 2.0f } } },
+				  { { "out", Float, "GraphNoise3D({position} * {scale})" } } },
+				{ "Clouds3D", "Effect", "Four layers of Noise 3D, each finer and fainter than the last: smoke and energy with no UVs and no seams. Between 0 and 1.",
+				  { { "position", Float3, {}, "s.worldPos" }, { "scale", Float, { 1.0f } } },
+				  { { "out", Float, "GraphClouds3D({position} * {scale})" } } },
+				{ "Erode", "Effect", "Eats a pattern away: Mask (a noise or a texture, 0..1) is cut lowest first as Amount goes from 0 (all there) to 1 (all gone). "
+				  "Alpha is what is left; Edge is a band along the cut, to colour and add to the emissive - the glowing rim of a burn or a dissolve.",
+				  { { "mask", Float, { 0.5f } }, { "amount", Float, { 0.5f } }, { "softness", Float, { 0.02f } }, { "edgeWidth", Float, { 0.08f } } },
+				  { { "alpha", Float, "GraphErode({mask}, {amount}, {softness}, {edgeWidth}).x" },
+				    { "edge",  Float, "GraphErode({mask}, {amount}, {softness}, {edgeWidth}).y" } } },
+
+				// ---- Shape: masks, 1 inside and 0 outside --------------------------------------
+				{ "Circle", "Shape", "1 inside a circle, 0 outside. Softness blurs the edge, inward from the Radius.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "radius", Float, { 0.4f } }, { "softness", Float, { 0.02f } } },
+				  { { "out", Float, "GraphCircle({uv}, {centre}, {radius}, {softness})" } } },
+				{ "Ring", "Shape", "1 on a ring of the given Radius and Width, 0 elsewhere: a shockwave, a target. Softness fades it out beyond both edges, for a glow. Feed Radius from time to make it grow.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "radius", Float, { 0.3f } }, { "width", Float, { 0.08f } }, { "softness", Float, { 0.02f } } },
+				  { { "out", Float, "GraphRing({uv}, {centre}, {radius}, {width}, {softness})" } } },
+				{ "Rectangle", "Shape", "1 inside a rectangle of the given Size (width, height), 0 outside. Softness blurs the edge, inward.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "size", Float2, { 0.6f, 0.4f } }, { "softness", Float, { 0.02f } } },
+				  { { "out", Float, "GraphRectangle({uv}, {centre}, {size}, {softness})" } } },
 
 				// ---- Utility ----
 				// A point a link passes through, to route it tidily: what goes in comes out. Drawn as a
