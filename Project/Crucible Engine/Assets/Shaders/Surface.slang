@@ -68,6 +68,9 @@ struct SurfaceInput {
                            // Every object has its own, with no component or script (RenderExtractSystem).
     float  effectSeed;     // a number between 0 and 1 drawn when the object appeared: the same for its whole
                            // life, different for the next object
+    float  vertexAlpha;    // the alpha painted on the mesh's vertices with vertexColour (glTF COLOR_0's
+                           // fourth number): 1 on a mesh that has none. The template does nothing with
+                           // it: a surface multiplies its alpha by it to fade where the mesh says.
 };
 
 // What a surface function answers. The template clamps metallic and roughness to what the

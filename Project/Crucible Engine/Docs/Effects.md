@@ -6,6 +6,8 @@ nobody has to write a script for it:
 
 - every mesh is told **how long it has been there**, so a shader graph can
   dissolve, grow or fade it over its life;
+- a mesh can carry **its own fade**, painted into its vertices, so a slash arc
+  thins out at its ends without a texture;
 - one ready-made script, **`EffectLife`**, starts the effect when it is spawned
   and removes it when it has finished.
 
@@ -43,6 +45,30 @@ Things to build with them:
 | Grow or burst | `WorldNormal` times `EffectProgress` times a distance, into the Output's `vertexOffset` |
 | Flash, then fade | `OneMinus` of `EffectProgress` into the emissive |
 | No two alike | add `EffectSeed` times 20 to the noise's `uv` or `position` |
+| Slash | the ready-made `ShaderGraphs/SlashSweep` graph on `VFX_SlashArc`, with an Additive material (see "A slash that sweeps" below) |
+
+### A fade painted into the mesh (vertex alpha)
+
+The `VertexColour` node has two outputs: `out`, the colour painted on the
+mesh's vertices, and **`alpha`**, the alpha painted with it. Alpha is how a mesh
+says where it is solid and where it fades out: the tail of a slash, the edge of
+a shockwave disc, the end of a beam.
+
+- The engine does nothing with it by itself: link it (times whatever else
+  fades the effect) into the Output's `alpha`. On an ordinary material the
+  alpha does nothing; tick Additive or Transparent on the material (see below).
+- A mesh with no painted colour has alpha 1 everywhere, and so have the
+  built-in shapes (Cube, Plane ...), so a graph that uses it is unchanged on them.
+- **`Models/VFX/VFX_SlashArc`** is a ready-made crescent to start from: `u` runs
+  along the slash (0 at the tail, 1 at the head), `v` across it (1 at the outer
+  edge, the path of the blade's tip), and its alpha builds up from the tail, is
+  cut short at the head and falls away towards the inner edge. It is flat, 1.5 m
+  to its outer edge, and double-sided. `Tools/VfxMeshGen/make_slash_arc.py`
+  makes it; change the numbers at its top for a wider or longer slash.
+- **From Blender:** the alpha is the fourth number of the mesh's colour
+  attribute, which the glTF exporter writes as `COLOR_0` when it is told to
+  export vertex colours. A model needs nothing else: the compiled model
+  already keeps all four numbers.
 
 ### Make it a prefab
 
@@ -60,6 +86,56 @@ Things to build with them:
 | `seconds` | how long the effect lives. 0 = until its particles have gone |
 | `playParticles` | start every emitter on the effect when it appears (on by default) |
 | `longestSeconds` | only when `seconds` is 0: remove it after this long anyway, so an emitter left on Loop cannot keep it forever (15 by default; 0 = no limit) |
+
+### A slash that sweeps
+
+A crescent that fades all at once reads as a glowing shape, not as a cut. What
+reads as a cut is **movement along the arc**: a bright head that travels from
+one end to the other, with the light dying away behind it.
+`ShaderGraphs/SlashSweep` does that on any mesh whose `u` runs along the slash
+(such as `VFX_SlashArc`):
+
+| Parameter | Meaning |
+|---|---|
+| `colour` | the slash's colour |
+| `seconds` | how long the head takes to cross the arc and the tail to follow it out (0.3). Give `EffectLife` the same number |
+| `length` | how much of the arc is lit behind the head (0.6 = a little over half) |
+| `streaks` | how strongly streaks along the cut break up the light (0 = smooth) |
+| `glow` | extra brightness along the outer edge, for bloom |
+| `preview` | **only for looking at it in the Editor.** Nothing ages there, so the slash has not started and is invisible: drag this to see the slash at that point of its life. Put it back to 0 for the game |
+
+Make a material from the graph, tick **Additive (glow)**, and put it on the arc
+in an `EffectLife` prefab. Spawn the prefab turned the way the weapon swings.
+
+This is a slash drawn where you put it. A trail that follows the blade through
+whatever swing the animation makes is a different tool (a ribbon built from the
+blade's own movement): step 5 of the VFX plan.
+
+### What a see-through material draws
+
+A graph alone does not make a mesh see-through. The **material** does, with one
+of two tick boxes, and each uses the Output's pins in its own way:
+
+| Material | What is drawn | So |
+|---|---|---|
+| neither ticked | a solid, lit surface | the Output's `alpha` does nothing |
+| **Additive (glow)** | `albedo` x `alpha`, plus the `emissive`, added to what is behind. Not lit, no shadow. | where `alpha` is 0 the albedo adds nothing; the emissive is added everywhere, whatever the alpha |
+| **Transparent (alpha blend)** | the lit surface, laid over what is behind by its `alpha`. No shadow. | where `alpha` is 0 nothing is drawn |
+
+Three things that catch people out on an Additive material:
+
+- **The Output's `albedo` is light grey until you change it**, and its `alpha` is
+  1 until you link it. So a graph that only links the emissive adds a solid grey
+  shape on top of its glow. Link the fade into `alpha` and pick the colour in
+  `albedo`; or set `albedo` to black and put everything into the emissive.
+- **The emissive ignores the alpha.** Multiply the emissive by the same fade
+  yourself if it should fade too.
+- **To fade out, use `OneMinus`** (1 - x), not a multiply by -1: a negative
+  emissive takes light away and leaves a dark shape.
+
+The Shader Graph window's preview is a solid material on a shape with alpha 1,
+so it shows neither the see-through nor a painted fade: look at the mesh in the
+scene.
 
 ## For whoever spawns it
 
@@ -93,4 +169,5 @@ game's rules may depend on what an effect looks like.
 | Stamping an entity when it first appears | `RenderExtractSystem::BeginEffect` (`Engine/src/Graphics/RenderExtractSystem.cpp`) |
 | What the shaders get | `InstanceData::effectAge`, `effectSeed` (`RenderTypes.h`, `Assets/Shaders/ModelVertex.slang`); `SurfaceInput` (`Surface.slang`) |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
+| Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |

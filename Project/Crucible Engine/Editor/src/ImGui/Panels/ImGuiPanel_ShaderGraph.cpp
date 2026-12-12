@@ -191,7 +191,9 @@ namespace Crucible {
 				}
 				const float width = ImGui::GetContentRegionAvail().x;
 				const float left  = 240.0f;
-				const float right = 300.0f;
+				// The details column keeps room for its scroll bar at all times (see below), so it is
+				// that much wider: the preview stays the size it was.
+				const float right = 300.0f + ImGui::GetStyle().ScrollbarSize;
 				const float gap   = ImGui::GetStyle().ItemSpacing.x;
 
 				ImGui::BeginChild("Parameters", { left, 0.0f }, ImGuiChildFlags_Borders);
@@ -211,7 +213,11 @@ namespace Crucible {
 				ImGui::EndChild();
 
 				ImGui::SameLine();
-				ImGui::BeginChild("Details", { 0.0f, 0.0f }, ImGuiChildFlags_Borders);
+				// The scroll bar is always there. If it came and went with the content's height, the
+				// column's inner width would change with it, and the preview (a square as wide as the
+				// column) and the wrapped text would change height in turn: at some window heights the
+				// bar then appears and disappears on alternate frames, resizing the preview every frame.
+				ImGui::BeginChild("Details", { 0.0f, 0.0f }, ImGuiChildFlags_Borders, ImGuiWindowFlags_AlwaysVerticalScrollbar);
 				if (DrawDetails(readOnly)) { m_pendingCommit = true; }
 				ImGui::EndChild();
 

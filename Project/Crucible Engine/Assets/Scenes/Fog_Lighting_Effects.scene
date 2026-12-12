@@ -1153,7 +1153,7 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 4012118936076189707,
+                                    "assetId": 8152228815507996691,
                                     "componentType": ""
                                 }
                             ]
@@ -1673,7 +1673,7 @@
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 5.0,
+                                    "single": 0.30000001192092896,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -1686,10 +1686,10 @@
                     ]
                 },
                 "PrefabInstance": {
-                    "prefabAsset": 4012118936076189707,
-                    "fileId": 14388412477537812487,
+                    "prefabAsset": 8152228815507996691,
+                    "fileId": 2964082044777185293,
                     "isRoot": true,
-                    "prefabHash": 13868726793292602580,
+                    "prefabHash": 10919304761427980502,
                     "overrides": []
                 },
                 "EntityTag": {
@@ -2496,69 +2496,6 @@
                 },
                 "EntityTag": {
                     "tag": "DynamicObstacle"
-                }
-            }
-        },
-        {
-            "id": "974EE0E1A2B00007",
-            "parent": "57ADE8EA4D90000D",
-            "siblingIndex": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "MeshRenderer": {
-                    "visible": true,
-                    "modelAsset": 0,
-                    "modelRoot": 4294967295,
-                    "materialOverrides": [],
-                    "colour": {
-                        "x": 0.5,
-                        "y": 0.5,
-                        "z": 0.5,
-                        "w": 0.5
-                    },
-                    "meshAsset": 2856787514755437467,
-                    "materialAsset": 9587425704811823105
-                },
-                "EntityName": {
-                    "name": "Cylinder"
-                },
-                "ScriptComponent": {
-                    "scripts": [
-                        {
-                            "enabled": true,
-                            "assembly": "Managed/Crucible.Scripts.dll",
-                            "namespace": "Crucible.Scripts",
-                            "class": "ScreenEffectsTest",
-                            "fields": []
-                        }
-                    ]
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 4012118936076189707,
-                    "fileId": 13811951725234389001,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
                 }
             }
         },
@@ -3384,6 +3321,58 @@
                             "fields": []
                         }
                     ]
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "B12288EA53DD4007",
+            "parent": "57ADE8EA4D90000D",
+            "siblingIndex": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.9123263359069824,
+                        "y": 1.4984920024871826,
+                        "z": -5.678258895874023
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 10949641483226759169,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.0
+                    },
+                    "meshAsset": 0,
+                    "materialAsset": 5846385806289420291
+                },
+                "EntityName": {
+                    "name": "VFX_SlashArc"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 8152228815507996691,
+                    "fileId": 9881611072418267151,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
                 },
                 "EntityTag": {
                     "tag": "Untagged"

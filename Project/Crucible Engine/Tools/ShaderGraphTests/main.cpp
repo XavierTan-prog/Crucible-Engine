@@ -1031,6 +1031,45 @@ namespace {
 		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "s.effectAge")); }
 	}
 
+	// ---- The alpha painted on a mesh's vertices (the VFX plan's step 3c) --------------------------------
+
+	void TestVertexAlpha() {
+		std::printf("vertex alpha\n");
+		// The node keeps its colour output where it was and gains the alpha beside it.
+		const NodeType* type = FindNodeType("VertexColour");
+		CHECK(type != nullptr && type->outputs.size() == 2);
+		if (type != nullptr && type->outputs.size() == 2) {
+			CHECK(std::string_view(type->outputs[0].name) == "out" && type->outputs[0].type == ValueType::Float3);
+			CHECK(std::string_view(type->outputs[1].name) == "alpha" && type->outputs[1].type == ValueType::Float);
+		}
+
+		// A graph saved before the alpha existed links the colour by the same name and gets the same code.
+		Trial trial = MakeTrial("VertexColour", "out", "albedo", nullptr, nullptr, nullptr);
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = s.vertexColour;"));
+
+		trial = MakeTrial("VertexColour", "alpha", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_alpha = s.vertexAlpha;"));
+
+		// What it is for: the mesh's own fade times a dissolve. Output(1), Multiply(2) of the
+		// vertex alpha (3) and an Erode's alpha.
+		trial = MakeTrial("Multiply", "out", "alpha", "VertexColour", "alpha", "a");
+		const uint32_t erode = trial.graph.AddNode("Erode");
+		Connect(trial.graph, erode, "alpha", trial.node, "b");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n3_alpha = s.vertexAlpha;") && Contains(result.source, "GraphErode("));
+
+		// Known where a vertex offset runs too.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t colour = trial.graph.AddNode("VertexColour");
+		Connect(trial.graph, colour, "alpha", trial.node, "b");
+		result = Generate(trial.graph);
+		const size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "s.vertexAlpha")); }
+	}
+
 	// ---- Constants as hidden parameters, for a live preview	// ---- The Output's vertex offset: a second function -------------------------------------------------
 
 	void TestVertexOffset() {
@@ -1657,6 +1696,7 @@ int main(int argc, char** argv) {
 	TestEffectNodes();
 	TestObjectInputs();
 	TestEffectClock();
+	TestVertexAlpha();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);

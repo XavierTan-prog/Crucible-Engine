@@ -1678,7 +1678,7 @@ namespace Crucible {
                     geometry.indices = source.indices;
                     geometry.vertices.reserve(source.vertices.size());
                     for (const auto& vertex : source.vertices) {
-                        Vertex converted{vertex.position, vertex.normal, vertex.uv, glm::vec3(vertex.color), vertex.tangent};
+                        Vertex converted{vertex.position, vertex.normal, vertex.uv, vertex.color, vertex.tangent};   // color: rgb and the vertex alpha
                         converted.joints = vertex.joints; converted.weights = vertex.weights;
                         geometry.vertices.push_back(converted);
                     }

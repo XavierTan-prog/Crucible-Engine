@@ -75,8 +75,9 @@ namespace Crucible::ShaderGraph {
 				  {}, { { "out", Float3, "s.normalWS" } } },
 				{ "ViewDirection", "Input", "From the pixel towards the camera (length 1).",
 				  {}, { { "out", Float3, "s.viewDir" } } },
-				{ "VertexColour", "Input", "The colour painted on the mesh's vertices (white if it has none).",
-				  {}, { { "out", Float3, "s.vertexColour" } } },
+				{ "VertexColour", "Input", "The colour painted on the mesh's vertices (white if it has none), and the alpha painted with it (1 if it has none). "
+				  "Alpha is how a mesh carries its own fade - a slash arc that thins out at its ends: multiply the Output's alpha (or the emissive) by it.",
+				  {}, { { "out", Float3, "s.vertexColour" }, { "alpha", Float, "s.vertexAlpha" } } },
 				{ "Time", "Input", "Seconds since the renderer started.",
 				  {}, { { "out", Float, "s.time" } } },
 				{ "ObjectCustom", "Input", "The object's own three numbers (its MaterialParams component); all zero by default.",

@@ -49,7 +49,7 @@ namespace {
             vertex.pos     = position;
             vertex.normal  = normal;
             vertex.uv      = uv;
-            vertex.color   = colour;
+            vertex.color   = glm::vec4(colour, 1.0f);   // Vertex::color carries the vertex alpha too (1 here)
             vertex.tangent = kTangent;
             mesh.indices.push_back(static_cast<std::uint32_t>(mesh.vertices.size()));
             mesh.vertices.push_back(vertex);

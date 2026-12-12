@@ -25,7 +25,7 @@ struct VSInput {
     float3 inPosition;
     float3 inNormal;
     float2 inUV;
-    float3 inColor;
+    float4 inColor;     // rgb = vertex colour, a = vertex alpha (Vertex::color)
     float4 inTangent;   // xyz = tangent direction, w = bitangent handedness sign (+-1)
     uint4 inJoints;
     float4 inWeights;
@@ -71,7 +71,7 @@ static const uint kFlagOwnShade     = 8;
 
 struct VSOutput {
     float4 pos : SV_Position;
-    float3 color;
+    float4 color;                            // the vertex colour and, in a, the vertex alpha
     float3 normalWS;
     float3 tangentWS;
     float  tangentSign;
@@ -120,7 +120,8 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
     vertexIn.tangentWS    = ModelTangent(modelUpper, vertexIn.normalWS, input.inTangent.xyz);
     vertexIn.bitangentWS  = cross(vertexIn.normalWS, vertexIn.tangentWS)
                           * (input.inTangent.w * (determinant(ModelDirectionTransform(modelUpper)) < 0.0 ? -1.0 : 1.0));
-    vertexIn.vertexColour = input.inColor;
+    vertexIn.vertexColour = input.inColor.rgb;
+    vertexIn.vertexAlpha  = input.inColor.a;
     vertexIn.viewDir      = ModelUnit(toCamera, float3(0.0, 0.0, 1.0));
     vertexIn.time         = frame.time.x;
     vertexIn.custom       = instances[instanceID].params.yzw;
@@ -429,7 +430,8 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     surfaceIn.normalWS     = N;
     surfaceIn.tangentWS    = T;
     surfaceIn.bitangentWS  = B;
-    surfaceIn.vertexColour = inVert.color;
+    surfaceIn.vertexColour = inVert.color.rgb;
+    surfaceIn.vertexAlpha  = inVert.color.a;
     surfaceIn.viewDir      = V;
     surfaceIn.time         = frame.time.x;
     surfaceIn.custom       = inVert.instanceParams.yzw;
