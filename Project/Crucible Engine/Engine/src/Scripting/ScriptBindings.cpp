@@ -34,6 +34,7 @@ namespace Crucible::ScriptBindings
 		RegisterMeshRendererBindings();
 		RegisterPlayerControllerBindings();
 		RegisterInputSettingsBindings();
+		RegisterInputActionBindings();
 		RegisterScreenBindings();
 		RegisterNavigationBindings();
 		RegisterStateGraphBindings();

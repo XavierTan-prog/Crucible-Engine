@@ -84,6 +84,8 @@ namespace Crucible {
                             // turns it into a compiled shader; the game never reads the file itself.
         EditorTheme,        // .crutones: an editor colour theme (Editor/src/ImGui/EditorTheme.h). Editor-only:
                             // kept in Assets/Editor/Themes, which Cook never copies into Resources.
+        InputActions,       // .inputactions: the game's controls (Input/InputActionTypes.h). The game reads
+                            // Config/Game.inputactions at start, so Cook ships it (Tools/Cook/Cook.cpp).
 
         Count
     };

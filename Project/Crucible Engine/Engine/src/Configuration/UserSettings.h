@@ -3,10 +3,10 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          27 October 2026
-* \version       1.1
+* \version       1.5
 * \brief
 *                UserSettings: what the PLAYER can change from an options
-*                menu (volumes, look sensitivity, invert Y, keybinds), and
+*                menu (volumes, look sensitivity, invert Y, rebinds), and
 *                UserSettingsLoader, which reads and writes them.
 *
 * \details
@@ -27,8 +27,7 @@
 *                    {
 *                        "audio": { "masterVolume": 1.0, "musicVolume": 1.0, "sfxVolume": 1.0 },
 *                        "input": { "mouseSensitivity": 1.0, "stickSensitivity": 1.0, "invertY": false,
-*                                   "keys": { "forward": "W", "back": "S", "left": "A", "right": "D",
-*                                             "jump": "Space", "jumpButton": "GamepadA" } },
+*                                   "bindings": { "c12890fdf5314a0b/Up": "Up", "b2050434ad022852": "Ctrl+J" } },
 *                        "quality": { "level": "High", "antiAliasing": "MSAA4x", "shadowQuality": "High",
 *                                     "ambientOcclusion": true, "bloom": true, "volumetricFog": true,
 *                                     "vsync": true, "frameRateLimit": -1,
@@ -57,13 +56,20 @@
 *                frameRateLimit); outside the presets (Tan Chun Kwang Xavier)
 *    -v1.4       brightness, FOV offset, vignette / film grain / chromatic
 *                aberration switches; outside the presets (Tan Chun Kwang Xavier)
+*    -v1.5       the six keybinds became the player's overrides of Input
+*                Actions bindings (InputSettings::bindingOverrides, saved
+*                under "input/bindings"); kLegacyKeyBinds says which binding
+*                each old key became, for the one-time migration
 *
 **************************************************************************/
 #pragma once
 
 // STL
+#include <array>
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <string>
 
 // Crucible engine
 #include "EngineExport.h"
@@ -90,17 +96,36 @@ namespace Crucible {
         float stickSensitivity = 1.0f;
         bool  invertY          = false;     // up on the mouse / right stick looks DOWN
 
-        // The mech's keybinds (ECSPlayerControllerSystem). Any KeyCode works, mouse
-        // and gamepad buttons included; Unknown = unbound. The gamepad's left stick
-        // always walks as well. Saved by name ("W"), so reordering KeyCode.h never
-        // changes what a saved file means.
-        KeyCode forwardKey = KeyCode::W;
-        KeyCode backKey    = KeyCode::S;
-        KeyCode leftKey    = KeyCode::A;
-        KeyCode rightKey   = KeyCode::D;
-        KeyCode jumpKey    = KeyCode::Space;
-        KeyCode jumpButton = KeyCode::GamepadA;     // a second jump binding, for the gamepad
+        // The player's rebinds, on top of the team's keys in Game.inputactions (Unity:
+        // binding overrides). Key: the binding's id, plus "/Part" for a composite's part
+        // ("c12890fdf5314a0b/Up" = Move's Up); value: the key or chord as text ("Ctrl+Z",
+        // "None" = unbound). Only bindings the player changed are here, so a player who
+        // never rebinds follows the team when a default changes.
+        // Change it through InputActions::SetBindingOverride / RemoveBindingOverride: they
+        // check the key and apply it at once. A direct edit here only shows up next launch.
+        std::map<std::string, std::string> bindingOverrides;
     };  // INPUTSETTINGS STRUCT
+
+    // The six keybinds InputSettings held before Input Actions (UserSettings v1.1 - v1.4),
+    // and the binding in Game.inputactions each one became. UserSettingsLoader::Load uses it
+    // once, to turn an old file's "input/keys" into overrides; the C# InputSettings.ForwardKey
+    // .. JumpButton shims use it until they are deleted. The ids MUST match Game.inputactions.
+    struct LegacyKeyBind {
+        const char*   name;         // the old key's name under "input/keys"
+        std::uint64_t bindingId;    // the binding it became
+        const char*   part;         // the composite part it became, "" for a plain binding
+        KeyCode       defaultKey;   // the old default: only a key the player CHANGED is moved
+    };  // LEGACYKEYBIND STRUCT
+
+    // In the old fields' order, which is also the C# shims' order.
+    inline constexpr std::array<LegacyKeyBind, 6> kLegacyKeyBinds = { {
+        { "forward",    0xc12890fdf5314a0bull, "Up",    KeyCode::W },          // Player/Move
+        { "back",       0xc12890fdf5314a0bull, "Down",  KeyCode::S },
+        { "left",       0xc12890fdf5314a0bull, "Left",  KeyCode::A },
+        { "right",      0xc12890fdf5314a0bull, "Right", KeyCode::D },
+        { "jump",       0xb2050434ad022852ull, "",      KeyCode::Space },      // Player/Jump, Keyboard&Mouse
+        { "jumpButton", 0x17e4c2644d6ed71aull, "",      KeyCode::GamepadA },   // Player/Jump, Gamepad
+    } };
 
     // The options menu's Graphics page (C# QualitySettings). Saved by name ("High",
     // "MSAA4x"), so reordering these enums never changes what a saved file means.

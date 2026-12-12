@@ -131,6 +131,7 @@ namespace Crucible::Cook {
 			case AssetType::AnimatorController:
 			case AssetType::StateGraph:      // enemy AI: each golem prefab names its state graph
 			case AssetType::BehaviorGraph:   // used inside state graphs (attack sequences)
+			case AssetType::InputActions:    // the controls: Core loads Config/Game.inputactions at start
 				return true;
 			case AssetType::Text:
 				// Only the engine's config is read by the game (font sample texts are editor-only).

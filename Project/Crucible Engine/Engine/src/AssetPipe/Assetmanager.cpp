@@ -122,6 +122,7 @@ namespace Crucible {
         case AssetType::BehaviorGraph: return "BehaviorGraph";
         case AssetType::ShaderGraph:   return "ShaderGraph";
         case AssetType::EditorTheme:   return "EditorTheme";
+        case AssetType::InputActions:  return "InputActions";
         case AssetType::Unknown:  return "Unknown";
         case AssetType::Count:    break;
         }
@@ -210,6 +211,9 @@ namespace Crucible {
 
         if (e == ".crutones")
             return AssetType::EditorTheme;
+
+        if (e == ".inputactions")
+            return AssetType::InputActions;
 
         if (e == ".ttf" || e == ".otf" || e == ".cfont")   // .cfont = compiled by the editor (Text/FontData.h)
             return AssetType::Font;

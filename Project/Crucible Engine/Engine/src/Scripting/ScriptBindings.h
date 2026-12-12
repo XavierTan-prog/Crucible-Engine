@@ -181,6 +181,7 @@ namespace Crucible
 		void RegisterMeshRendererBindings(); // Bindings/MeshRendererBindings.cpp (C# MeshRenderer, MaterialParams, Material, Model)
 		void RegisterPlayerControllerBindings(); // Bindings/PlayerControllerBindings.cpp (C# PlayerController)
 		void RegisterInputSettingsBindings();  // Bindings/InputSettingsBindings.cpp (C# InputSettings: keybinds, look sensitivity)
+		void RegisterInputActionBindings();    // Bindings/InputActionBindings.cpp    (C# InputAction, InputActionMap, InputActions, InputBinding, InputRebind) - Hugo
 		void RegisterScreenBindings();         // Bindings/ScreenBindings.cpp         (C# Screen: window mode)
 		void RegisterNavigationBindings();     // Bindings/NavigationBindings.cpp     (C# FlowFieldAgent, FlowFieldSurface)
 		void RegisterStateGraphBindings();     // Bindings/StateGraphBindings.cpp     (C# StateGraphAgent: variables, current state)

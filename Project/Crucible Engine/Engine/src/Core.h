@@ -14,6 +14,7 @@
 #include "Systems/WindowManager.h"
 #include "Graphics/RenderSystem.h"
 #include "Input/InputSystem.h"
+#include "Input/InputActionSystem.h"
 
 #include <Configuration/EngineConfig.h>
 #include <ECS/World.h>
@@ -213,6 +214,7 @@ namespace Crucible
         WindowManager* m_window;
         Renderer* m_renderer;
         Input m_input;      // owns the GLFW input callbacks; queried statically, e.g. Input::IsDown
+        InputActions m_inputActions;   // "Player/Jump" and the rest, from Config/Game.inputactions; queried statically
         std::vector<std::unique_ptr<Layer>> m_layers;
 
         // Declared BEFORE the World: members are destroyed in reverse order, so the buses

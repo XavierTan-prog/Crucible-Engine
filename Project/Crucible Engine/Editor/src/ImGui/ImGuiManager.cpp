@@ -23,6 +23,7 @@
 #include <Core.h>
 #include "ECS/ECSAudioSystem.h"
 #include "Input/InputSystem.h"   // the game's cursor lock, see the end of ImGuiManager::Update
+#include "Input/InputRebind.h"     // BeginFrame: a rebind listening owns the keyboard
 #include "UI/UISystem.h"         // UI::IsMenuOpen: the game's in-game menu owns the cursor while open
 #include "UI/UIEvents.h"         // QuitRequested / CustomAction from UI buttons
 
@@ -46,6 +47,7 @@
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
 #include "ImGui/Panels/ImGuiPanel_Profiler.h"
+#include "ImGui/Panels/ImGuiPanel_InputActions.h"
 #include "Graphics/DebugDrawSystem.h"   // the Scene view's selection outline
 #include "SceneVisibility.h"            // entities hidden in the Scene view, kept across Play / Stop
 #include "Assets/BuildProblems.h"       // failed asset/script compiles block Play
@@ -323,7 +325,9 @@ void Crucible::ImGuiManager::Update(float dt) {
 			// Only if the cursor was already locked before this frame's systems ran: should the key
 			// be set to one the game also answers (Escape for its menu), a press that re-locked the
 			// cursor this same frame is the game's - the editor must not undo it.
-			if (Input::IsMouseLocked() && s_cursorLockedLastFrame && IsChordPressed(EditorManager::GetInstance().GetReleaseCursorKey()))
+			// Not while a rebind takes keys (the options menu): the chord is being bound, not used.
+			if (Input::IsMouseLocked() && s_cursorLockedLastFrame && !InputRebind::IsCapturingKeys()
+			    && IsChordPressed(EditorManager::GetInstance().GetReleaseCursorKey()))
 				Input::SetMouseReleased(Input::MouseRelease::Editor, true);
 			// ...but not when the click is on the game's UI (that click is for a button), nor while the
 			// game wants a free cursor (its menu is open, or a title-screen canvas is shown).
@@ -354,6 +358,18 @@ void Crucible::ImGuiManager::BeginFrame() {
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
 	ImGui::NewFrame();
+
+	// A rebind is listening (Input Actions window, or the game's options menu during Play), or
+	// took its key this frame: that key is the new binding, not a command. Lock the keyboard
+	// and gamepad away from every panel for this frame, so binding Ctrl+S doesn't also save the
+	// scene and the Escape that cancels doesn't also close a popup. The mouse stays free, so
+	// Cancel can still be clicked. Here, after NewFrame and before any panel asks for a key.
+	if (InputRebind::IsCapturingKeys()) {
+		for (int key = ImGuiKey_Keyboard_BEGIN; key < ImGuiKey_Gamepad_END; ++key)
+			ImGui::SetKeyOwner(static_cast<ImGuiKey>(key), ImGuiKeyOwner_Any, ImGuiInputFlags_LockThisFrame);
+		for (ImGuiKey mod : { ImGuiMod_Ctrl, ImGuiMod_Shift, ImGuiMod_Alt, ImGuiMod_Super })
+			ImGui::SetKeyOwner(mod, ImGuiKeyOwner_Any, ImGuiInputFlags_LockThisFrame);
+	}
 
 	// Once per frame, after NewFrame and before any panel draws a gizmo (the Scene view).
 	ImGuizmo::BeginFrame();
@@ -429,6 +445,7 @@ void Crucible::EditorManager::Init(Core& core)
 	m_panels[ImguiPanels::SHADERGRAPH] = std::make_shared<ShaderGraphPanel>(core);       // floating: edit .shadergraph files (mesh shaders made of nodes)
 	m_panels[ImguiPanels::PACKAGEGAME] = std::make_shared<PackageGamePanel>(core);       // floating: File > Package Game... (zip for players)
 	m_panels[ImguiPanels::PROFILER] = std::make_shared<ProfilerPanel>();                  // floating: View > Profiler, live frame times (Diagnostics/Profiler.h)
+	m_panels[ImguiPanels::INPUTACTIONS] = std::make_shared<InputActionsPanel>(core);           // floating: View > Input Actions, the game's controls (Input/InputActionTypes.h)
 
 	for (auto& panel : m_panels)
 		panel.second->Init();

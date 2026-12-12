@@ -5,10 +5,13 @@
 *                and AreYouSure).
 *
 * \details
-*    Esc            shows the pause canvas (UICanvas.Enabled on this entity)
-*                   and, pressed again, hides it - closing the options menu and
-*                   the "Are you sure?" box with it. The mouse is freed while
-*                   paused and given back on resume if it was captured before.
+*    Esc            (the UI/Pause Input Action) shows the pause canvas
+*                   (UICanvas.Enabled on this entity) and, pressed again, hides
+*                   it - closing the options menu and the "Are you sure?" box
+*                   with it. The mouse is freed while paused and given back on
+*                   resume if it was captured before. The Player action map is
+*                   off while paused (Hugo Low Ren Hao, 9 December 2026), so
+*                   walking, firing and abilities stop behind the menu.
 *
 *    Button Action Ids (a UIButton whose On Click is "Custom"):
 *        OpenOptions       Options button: shows OptionsCanvas, as MainMenuFlow does.
@@ -33,10 +36,19 @@ namespace Crucible.Scripts
         private bool paused;
         private bool restoreMouseLock;      // the mouse was captured when the menu opened
 
+        // Input Actions (Assets/Config/Game.inputactions). UI/Pause is Escape by default and not
+        // rebindable. The Player map is switched off while paused, so nothing in the game reacts
+        // to keys behind the menu (Unity: InputActionMap.Disable()).
+        private InputAction pauseAction;
+        private InputActionMap playerMap;
+        private bool playerMapWasOn;        // it was on when the menu opened: switch it back on
+
         public override void OnCreate()
         {
             canvas = Entity.GetComponent<UICanvas>();
             if (canvas == null) Log.Warning("PauseMenu: '" + Entity.Name + "' has no UICanvas.");
+            pauseAction = InputActions.FindAction("UI/Pause");
+            playerMap = InputActions.FindActionMap("Player");
 
             if (optionsCanvas == null) optionsCanvas = Entity.Find("OptionsCanvas");
             if (optionsCanvas == null) Log.Warning("PauseMenu: optionsCanvas is not set (no \"OptionsCanvas\" found).");
@@ -52,7 +64,14 @@ namespace Crucible.Scripts
         public override void OnUpdate(float deltaTime)
         {
             if (LoadingScreen.IsLoading) return;
-            if (Input.IsPressed(KeyCode.Escape)) SetPaused(!paused);
+            if (pauseAction.WasPressedThisFrame()) SetPaused(!paused);
+        }
+
+        // Leaving the scene paused (Abandon -> Yes, or Stop in the editor): the map states outlive
+        // the scene, so the Player map must not stay off for the next one.
+        public override void OnDestroy()
+        {
+            if (paused && playerMapWasOn) playerMap.Enable();
         }
 
         // Every UIButton click reaches every script: pick out ours by Action Id.
@@ -80,6 +99,8 @@ namespace Crucible.Scripts
                 // Free the mouse so the buttons can be clicked; gameplay input only runs while it is captured.
                 restoreMouseLock = Input.IsMouseLocked;
                 Input.SetMouseLocked(false);
+                playerMapWasOn = playerMap.Enabled;
+                playerMap.Disable();
                 return;
             }
 
@@ -88,6 +109,10 @@ namespace Crucible.Scripts
             CloseOptionsAndSave();
             if (restoreMouseLock) Input.SetMouseLocked(true);
             restoreMouseLock = false;
+            // A key still held from the menu (the click on Resume) must be let go before it
+            // counts again: InputActions does that for Buttons when a map comes back on.
+            if (playerMapWasOn) playerMap.Enable();
+            playerMapWasOn = false;
         }
 
         /*********************************************************************

@@ -4,6 +4,7 @@
 #include "Configuration/EngineConfigLoader.h"
 #include "Diagnostics/Logger.h"
 #include "Diagnostics/Profiler.h"
+#include "Input/InputActionIO.h"         // kGameInputActionsPath
 #include "ECS/ECSAudioSystem.h"
 #include "ECS/ECSPhysicsSystem.h"
 #include "ECS/ECSPlayerControllerSystem.h"
@@ -239,6 +240,15 @@ namespace Crucible {
         // Without an asset index nothing resolves (scenes, meshes, materials): stop rather than run
         // a half-working engine. The mains' RequireAssetRoot() check normally catches this first.
         if (!m_assets->Init()) { CRU_ERROR("[Core] AssetManager found no asset root - cannot start"); return false; }
+        // Named input actions (Input/InputActionSystem.h), from the one project-wide asset. Needs
+        // the asset root to find it; editor-only maps (the Debug keys) only switch on in the editor.
+        // The player's rebinds come from m_userSettings, loaded in the constructor. Init drops the
+        // ones that fit no binding; saving then cleans them out of the file, so the warning
+        // shows once instead of every launch.
+        const std::size_t rebinds = m_userSettings.input.bindingOverrides.size();
+        m_inputActions.Init(m_assets->Resolve(kGameInputActionsPath), m_config.app == AppKind::Editor, &m_userSettings.input);
+        if (m_userSettings.input.bindingOverrides.size() != rebinds) SaveUserSettings();
+
         m_resources = std::make_unique<ResourceManager>(*m_assets, *m_renderer);
         m_resources->Init();
         m_scenes->SetResources(m_resources.get());   // scenes by GUID load through the ResourceManager
@@ -390,6 +400,9 @@ namespace Crucible {
             m_input.BeginFrame();
             m_window->PollEvents();
             m_events.engine.DeliverPending();   // window/input events queued by callbacks
+            // Actions from this frame's snapshot, before any system or script runs, so all of
+            // them see the same "Player/Jump" this frame.
+            m_inputActions.Update(dt);
             CRU_PROFILE_LAP(laps, "Input + window events");
 
             // The safe point: nothing is iterating the world yet this frame. Scene swaps
@@ -566,6 +579,7 @@ namespace Crucible {
         // Remember how the window was left (fullscreen / maximized) for the next launch.
         SaveWindowState();
 
+        m_inputActions.Shutdown();   // reads Input, so it goes first
         m_input.Shutdown();
         m_window->ShutDown();
     }

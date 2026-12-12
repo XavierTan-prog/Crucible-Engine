@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (M3: sync with Unity main)
 * \par:          Email: low.h@digipen.edu
 * \date          8 November 2026
-* \version       1.3
+* \version       1.4 (Hugo Low Ren Hao: keys read through Input Actions, MechPlayerInput.cs)
 * \brief         The player mech. Port of the Unity player behaviour:
 *                MechPlayerInput (devices -> actions), MechMovementController
 *                (camera-relative walking, automatic running, Quick Boost
@@ -35,8 +35,10 @@
 *    takes its start* field (Unity's specialist by default: Golem Torso, Golem
 *    Head, Fast Legs, Sword in the left arm; shoulders and right arm empty).
 *
-*    Controls (Unity's Combat/ControlScheme.md):
-*        WASD / left stick   camera-relative move (the player's keybinds)
+*    Controls (Unity's Combat/ControlScheme.md). These are the default keys:
+*    the mech reads Input Actions (MechPlayerInput.cs), so the real keys are
+*    whatever Assets/Config/Game.inputactions and the player's rebinds say.
+*        WASD / left stick   camera-relative move
 *        Shift               Quick Boost dodge (cooldown, no energy)
 *        Space               legs ability (Fast Legs: jump; other legs: nothing)
 *        LMB / RMB (hold)    left arm / right arm attack
@@ -342,6 +344,7 @@ namespace Crucible.Scripts
             // the entity, switched off: it is how enemies and checkpoints know this is the player.
             if (HasComponent<PlayerController>())
                 Entity.SetEnabled<PlayerController>(false);
+            FindInputActions();   // MechPlayerInput.cs
             Weapons = new MechWeapon[MechLoadout.WeaponSockets.Length];
             Abilities = new MechAbility[MechLoadout.AbilitySockets.Length];
             Health = new MechHealth(250f);
@@ -416,20 +419,19 @@ namespace Crucible.Scripts
             // A hit stop refuses them (Unity's MechPlayerInput: reload, abilities, jump; not buffered).
             if (gameplay && !blocked)
             {
-                if (Input.IsPressed(KeyCode.R)) foreach (var weapon in Weapons) if (weapon != null) weapon.TryReload(now);
-                if (Input.IsPressed(KeyCode.Tab)) RequestAbility(MechSocket.Head, now);
-                if (Input.IsPressed(KeyCode.LeftControl)) RequestAbility(MechSocket.Torso, now);
-                // Unity main: Space never jumps by itself, it asks the legs for their ability (Fast Legs
-                // jump; other legs do nothing). Still the rebindable jump key and pad button.
-                if (Input.IsPressed(InputSettings.JumpKey) || Input.IsPressed(InputSettings.JumpButton))
-                    RequestAbility(MechSocket.Legs, now);
+                if (reloadAction.WasPressedThisFrame()) foreach (var weapon in Weapons) if (weapon != null) weapon.TryReload(now);
+                if (headAbilityAction.WasPressedThisFrame()) RequestAbility(MechSocket.Head, now);
+                if (torsoAbilityAction.WasPressedThisFrame()) RequestAbility(MechSocket.Torso, now);
+                // Unity main: Jump never jumps by itself, it asks the legs for their ability (Fast Legs
+                // jump; other legs do nothing).
+                if (jumpAction.WasPressedThisFrame()) RequestAbility(MechSocket.Legs, now);
             }
             UpdateAbilities(deltaTime, now);
             UpdateAimModeInput(gameplay);   // Z / right stick press: Free Aim -> Soft Lock -> Hard Lock (MechAimModes.cs)
             UpdateAttacks(gameplay, now);
 
             Vector2 move = gameplay ? ReadMove() : Vector2.Zero;
-            bool quickBoost = gameplay && (Input.IsPressed(KeyCode.LeftShift) || Input.IsPressed(KeyCode.GamepadB));
+            bool quickBoost = gameplay && quickBoostAction.WasPressedThisFrame();
             if (!gameplay) hitStopDash = false;   // a menu opened: forget the kept dash (Unity: ClearHitStopInputBuffer)
             // Asked here, not earlier: a hit this frame's attack just landed already holds the movement.
             if (MechHitStop.IsFrozen(Entity))
@@ -703,17 +705,17 @@ namespace Crucible.Scripts
                 // Modal: the mouse is free for the cards (so gameplay is off and V does nothing). A click on
                 // a card swaps (PartSwapWindow -> CompletePartSwap); F backs out.
                 UpdateWorldCard(swapPart);
-                if (Input.IsPressed(KeyCode.F)) { CloseSwap(); swapKeyUsed = true; }
+                if (interactAction.WasPressedThisFrame()) { CloseSwap(); swapKeyUsed = true; }
                 return;
             }
 
-            if (gameplay && Input.IsPressed(KeyCode.V)) selectedPart = (selectedPart + 1) % nearbyParts.Count;
+            if (gameplay && cyclePartAction.WasPressedThisFrame()) selectedPart = (selectedPart + 1) % nearbyParts.Count;
             MechPart selected = nearbyParts[selectedPart];
             UpdateWorldCard(selected);   // the highlighted part's card, over it (no WorldText prompt any more)
 
             // F starts the swap (Unity's 1 / 2 are gone): it needs a highlighted part. Without the swap
             // cards in the scene it does nothing here. Z is the camera lock (MechAimModes.cs).
-            if (gameplay && selected.Def != null && Input.IsPressed(KeyCode.F) && OpenSwap(selected)) swapKeyUsed = true;
+            if (gameplay && selected.Def != null && interactAction.WasPressedThisFrame() && OpenSwap(selected)) swapKeyUsed = true;
         }
 
         static bool SocketsFor(MechPartKind kind, out MechSocket first, out MechSocket second)
@@ -1185,17 +1187,6 @@ namespace Crucible.Scripts
             if (!legsAudio.IsPlaying) legsAudio.Play();
         }
 
-        static Vector2 ReadMove()
-        {
-            float x = 0f, y = 0f;
-            if (Input.IsDown(InputSettings.RightKey)) x += 1f;
-            if (Input.IsDown(InputSettings.LeftKey)) x -= 1f;
-            if (Input.IsDown(InputSettings.ForwardKey)) y += 1f;
-            if (Input.IsDown(InputSettings.BackKey)) y -= 1f;
-            Vector2 stick = Input.GamepadLeftStick;
-            return MechMath.ClampLength(new Vector2(x + stick.X, y + stick.Y), 1f);
-        }
-
         // ---------------------------------------------------------------------------- //
         // Combat: MechPlayerInput attacks, MechCombat hits
         // ---------------------------------------------------------------------------- //
@@ -1211,8 +1202,8 @@ namespace Crucible.Scripts
 
         void UpdateAttacks(bool gameplay, float now)
         {
-            bool left = Input.IsDown(KeyCode.MouseLeft), right = Input.IsDown(KeyCode.MouseRight);
-            bool q = Input.IsDown(KeyCode.Q), e = Input.IsDown(KeyCode.E);
+            bool left = fireLeftAction.IsPressed(), right = fireRightAction.IsPressed();
+            bool q = shoulderLeftAction.IsPressed(), e = shoulderRightAction.IsPressed();
             if (!gameplay || Input.IsPointerOverUI) { attacksArmed = false; return; }
             // The click that captures the mouse must not also attack: arm once everything is released.
             if (!attacksArmed) { attacksArmed = !left && !right && !q && !e; return; }
@@ -1220,8 +1211,9 @@ namespace Crucible.Scripts
             foreach (var weapon in Weapons)
             {
                 if (weapon == null) continue;
-                KeyCode key = KeyFor(weapon.Socket);
-                bool requested = weapon.RepeatWhileHeld ? Input.IsDown(key) : Input.IsPressed(key);
+                InputAction attack = AttackAction(weapon.Socket);   // MechPlayerInput.cs
+                if (attack == null) continue;
+                bool requested = weapon.RepeatWhileHeld ? attack.IsPressed() : attack.WasPressedThisFrame();
                 if (requested) TryUseWeapon(weapon, now);
             }
         }
@@ -1257,18 +1249,6 @@ namespace Crucible.Scripts
             WeaponFired?.Invoke(weapon);
             AnimateBodyAttack(weapon, mounted, now);   // MechBodyAnimation.cs
             return true;
-        }
-
-        static KeyCode KeyFor(MechSocket socket)
-        {
-            switch (socket)
-            {
-                case MechSocket.ShoulderL: return KeyCode.Q;
-                case MechSocket.ShoulderR: return KeyCode.E;
-                case MechSocket.ArmL:      return KeyCode.MouseLeft;
-                case MechSocket.ArmR:      return KeyCode.MouseRight;
-                default:                   return KeyCode.Unknown;
-            }
         }
 
         void ResolveHit(MechWeapon weapon, int shotCount)
@@ -1796,8 +1776,9 @@ namespace Crucible.Scripts
 
         void UpdateDebugKeys()
         {
-            if (Input.IsPressed(KeyCode.K)) Health.ApplyDamage(debugDamage);
-            if (Input.IsPressed(KeyCode.H)) Health.Refill();
+            // The Debug map is on only inside the editor, so these do nothing in the built game.
+            if (debugDamageAction.WasPressedThisFrame()) Health.ApplyDamage(debugDamage);
+            if (debugHealAction.WasPressedThisFrame()) Health.Refill();
         }
     }
 }

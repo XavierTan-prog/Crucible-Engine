@@ -71,6 +71,15 @@ namespace Crucible {
 		void DrawAnimatorQuitPopup();
 		void QuitNow();
 
+		// ---- Quitting with unsaved Input Actions changes (Hugo, 11 December 2026) ----
+		// Third prompt on Exit, after the Animator's, the same way: Save / Don't Save / Cancel for
+		// the Input Actions window's unsaved edits. FinishQuit asks it if needed, else QuitNow.
+		void DrawInputActionsQuitPopup();
+		void FinishQuit();
+
+		bool        m_openInputActionsQuitPopup = false;
+		std::string m_inputActionsQuitError;                                // why the last Save failed, shown in the prompt
+
 		bool        m_openAnimatorQuitPopup = false;
 		std::string m_animatorQuitError;                                    // why the last Save failed, shown in the prompt
 		char        m_animatorSavePath[512] = "Animation/New Controller.animcontroller";   // for a controller that has no file yet

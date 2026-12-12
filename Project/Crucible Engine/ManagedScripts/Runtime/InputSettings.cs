@@ -3,7 +3,7 @@
 * \author:       Tan Chun Kwang Xavier
 * \par:          Email: chunkwangxavier.tan@digipen.edu
 * \date          2 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         The player's controls settings: the mech's keybinds,
 *                look sensitivity and invert Y. Part of
 *                Crucible.ScriptCore.dll.
@@ -26,6 +26,12 @@
 *    Keys: any KeyCode (mouse and gamepad buttons too); KeyCode.Unknown =
 *    unbound. The gamepad's left stick always walks.
 *
+*    v1.1 (Hugo Low Ren Hao): the six key properties are [Obsolete] shims.
+*    The keys are Input Actions bindings now (Player/Move, Player/Jump);
+*    these read and write the player's rebind of the matching binding
+*    (InputSettingsBindings.cpp), and go once KeyBindOptions uses
+*    InputAction / InputBinding instead.
+*
 *    C++ side: Engine/src/Scripting/Bindings/InputSettingsBindings.cpp.
 *
 **************************************************************************/
@@ -39,6 +45,7 @@ namespace Crucible
         // --- keybinds ------------------------------------------------------------ //
 
         /// <summary>Walk forward (away from the camera). Default W.</summary>
+        [System.Obsolete("Keybinds are Input Actions now: read InputActions.FindAction(\"Player/Move\") / (\"Player/Jump\"), rebind with InputBinding.ApplyOverride. This shim goes after the options menu moves over.")]
         public static KeyCode ForwardKey
         {
             get { int v; return GetForwardKeyInternal(out v) != 0 ? (KeyCode)v : KeyCode.Unknown; }
@@ -46,6 +53,7 @@ namespace Crucible
         }
 
         /// <summary>Walk back. Default S.</summary>
+        [System.Obsolete("Keybinds are Input Actions now: read InputActions.FindAction(\"Player/Move\") / (\"Player/Jump\"), rebind with InputBinding.ApplyOverride. This shim goes after the options menu moves over.")]
         public static KeyCode BackKey
         {
             get { int v; return GetBackKeyInternal(out v) != 0 ? (KeyCode)v : KeyCode.Unknown; }
@@ -53,6 +61,7 @@ namespace Crucible
         }
 
         /// <summary>Walk left. Default A.</summary>
+        [System.Obsolete("Keybinds are Input Actions now: read InputActions.FindAction(\"Player/Move\") / (\"Player/Jump\"), rebind with InputBinding.ApplyOverride. This shim goes after the options menu moves over.")]
         public static KeyCode LeftKey
         {
             get { int v; return GetLeftKeyInternal(out v) != 0 ? (KeyCode)v : KeyCode.Unknown; }
@@ -60,6 +69,7 @@ namespace Crucible
         }
 
         /// <summary>Walk right. Default D.</summary>
+        [System.Obsolete("Keybinds are Input Actions now: read InputActions.FindAction(\"Player/Move\") / (\"Player/Jump\"), rebind with InputBinding.ApplyOverride. This shim goes after the options menu moves over.")]
         public static KeyCode RightKey
         {
             get { int v; return GetRightKeyInternal(out v) != 0 ? (KeyCode)v : KeyCode.Unknown; }
@@ -67,6 +77,7 @@ namespace Crucible
         }
 
         /// <summary>Jump. Default Space.</summary>
+        [System.Obsolete("Keybinds are Input Actions now: read InputActions.FindAction(\"Player/Move\") / (\"Player/Jump\"), rebind with InputBinding.ApplyOverride. This shim goes after the options menu moves over.")]
         public static KeyCode JumpKey
         {
             get { int v; return GetJumpKeyInternal(out v) != 0 ? (KeyCode)v : KeyCode.Unknown; }
@@ -74,6 +85,7 @@ namespace Crucible
         }
 
         /// <summary>A second jump binding, for the gamepad. Default GamepadA.</summary>
+        [System.Obsolete("Keybinds are Input Actions now: read InputActions.FindAction(\"Player/Move\") / (\"Player/Jump\"), rebind with InputBinding.ApplyOverride. This shim goes after the options menu moves over.")]
         public static KeyCode JumpButton
         {
             get { int v; return GetJumpButtonInternal(out v) != 0 ? (KeyCode)v : KeyCode.Unknown; }
@@ -81,6 +93,7 @@ namespace Crucible
         }
 
         /// <summary>All keybinds back to W A S D / Space / GamepadA. Sensitivity is left alone.</summary>
+        [System.Obsolete("Use InputActions.RemoveAllBindingOverrides, or InputBinding.RemoveOverride for one key.")]
         public static void ResetKeys() { ResetKeysInternal(); }
 
         // --- look ---------------------------------------------------------------- //

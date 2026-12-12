@@ -3,7 +3,7 @@
 * \author:       Abhishek Akilandeswari Patchamuthu
 * \par:          Email: a.patchamuthu@digipen.edu
 * \date          5 November 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                The sampling half of the player controller: keyboard,
 *                mouse and gamepad of THIS machine in, PlayerInput of the
@@ -25,7 +25,7 @@
 *                  2. while Playing, every locally controlled CameraOrbit
 *                     pivot turns with the mouse and the right stick, exactly
 *                     as before; its yaw is what the mech will face
-*                  3. the keybinds and the left stick give a walk direction
+*                  3. Player/Move (keys and left stick) gives a walk direction
 *                     relative to the main camera, flat on the ground
 *                  4. every locally controlled player's PlayerInput gets that
 *                     direction, the yaw, and a latched jump - or NEUTRAL
@@ -52,6 +52,9 @@
 *    -v1.0       sampling split from ECSPlayerControllerSystem
 *    -v1.1       no cursor lock on Play start: scripts lock it with
 *                Input.SetMouseLocked
+*    -v1.2       reads the Player actions (Move, Look, LookStick, Jump) from
+*                InputActions instead of the keybinds and raw sticks
+*                (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #pragma once
@@ -64,6 +67,7 @@
 #include "ECS/Systems/IECSSystems.h"
 #include "ECS/Systems/Query.h"
 #include "EngineExport.h"
+#include "Input/InputActionSystem.h"
 #include "Player/PlayerComponents.h"
 
 namespace Crucible
@@ -83,7 +87,7 @@ namespace Crucible
 		/// in-game menu, UI::IsMenuOpen). Empty: nothing does.
 		using InputOwnedElsewhere = std::function<bool()>;
 
-		/// settings: the player's sensitivity, invert Y and keybinds (Core's UserSettings).
+		/// settings: the player's sensitivity and invert Y (Core's UserSettings; rebinds are in the actions).
 		/// session: null, or Core's (who is locally controlled). All outlive this system.
 		LocalPlayerInputSystem(const InputSettings& settings, const NetworkSession* session, const PlayMode& play,
 			InputOwnedElsewhere ownedElsewhere = {})
@@ -110,6 +114,13 @@ namespace Crucible
 		const NetworkSession* m_session;
 		const PlayMode&       m_play;
 		InputOwnedElsewhere   m_ownedElsewhere;
+
+		// The Player actions (Assets/Config/Game.inputactions), found once. Core starts InputActions
+		// before it registers this system, so they exist by now.
+		InputActionHandle m_move      = InputActions::Find("Player/Move");
+		InputActionHandle m_look      = InputActions::Find("Player/Look");
+		InputActionHandle m_lookStick = InputActions::Find("Player/LookStick");
+		InputActionHandle m_jump      = InputActions::Find("Player/Jump");
 
 		std::optional<Query<const PlayerController>> m_missingInput;   // players without a PlayerInput yet
 		std::vector<std::pair<Entity, float>>         m_yaws;           // this frame: mech -> its pivot's yaw

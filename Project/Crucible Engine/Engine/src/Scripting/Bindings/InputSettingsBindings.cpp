@@ -3,7 +3,7 @@
 * \author:       Tan Chun Kwang Xavier
 * \par:          Email: chunkwangxavier.tan@digipen.edu
 * \date          2 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         Internal calls behind the static C# InputSettings class
 *                (ManagedScripts/Runtime/InputSettings.cs): the player's
 *                keybinds, look sensitivity and invert Y.
@@ -19,9 +19,16 @@
 *    = unbound). Sensitivities are clamped to the range UserSettingsLoader
 *    accepts, so a script can't save a value the loader would change.
 *
+*    v1.1 (Hugo Low Ren Hao): the six keybinds are now Input Actions
+*    bindings. The key getters and setters are shims over
+*    InputActions::GetBindingKey / SetBindingOverride, one per entry of
+*    kLegacyKeyBinds (UserSettings.h), kept until the C# InputSettings key
+*    properties are deleted.
+*
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
 #include "Configuration/UserSettings.h"
+#include "Input/InputActionSystem.h"
 #include "Input/KeyCode.h"
 #if CRUCIBLE_WITH_MONO
 #include <algorithm>
@@ -43,18 +50,20 @@ namespace Crucible::ScriptBindings
 		}
 
 		// ======================================================================
-		// Keybinds
+		// Keybinds (shims: kLegacyKeyBinds[Index] says which binding each is)
 		// ======================================================================
 
-		template <KeyCode InputSettings::*Member>
+		// The key the binding uses now (the player's rebind, else the team's).
+		// Only its key: a chord's modifiers cannot cross as one KeyCode.
+		template <std::size_t Index>
 		int32_t GetKey(int32_t* out) noexcept
 		{
 			try
 			{
-				const InputSettings* input = out ? Settings() : nullptr;
-				if (!input)
+				if (!out)
 					return 0;
-				*out = static_cast<int32_t>(input->*Member);
+				const LegacyKeyBind& legacy = kLegacyKeyBinds[Index];
+				*out = static_cast<int32_t>(InputActions::GetBindingKey(legacy.bindingId, legacy.part).key);
 				return 1;
 			}
 			catch (...)
@@ -63,18 +72,16 @@ namespace Crucible::ScriptBindings
 			}
 		}
 
-		template <KeyCode InputSettings::*Member>
+		// A rebind (an override in UserSettings), applied at once.
+		template <std::size_t Index>
 		int32_t SetKey(int32_t value) noexcept
 		{
 			try
 			{
 				if (value < 0 || value >= static_cast<int32_t>(KeyCode::Count))
 					return 0;
-				InputSettings* input = Settings();
-				if (!input)
-					return 0;
-				input->*Member = static_cast<KeyCode>(value);
-				return 1;
+				const LegacyKeyBind& legacy = kLegacyKeyBinds[Index];
+				return InputActions::SetBindingOverride(legacy.bindingId, legacy.part, KeyChord{ static_cast<KeyCode>(value) }) ? 1 : 0;
 			}
 			catch (...)
 			{
@@ -83,23 +90,16 @@ namespace Crucible::ScriptBindings
 		}
 
 		/*********************************************************************
-		 \brief  C# InputSettings.ResetKeys: back to W A S D / Space /
-		         GamepadA (the InputSettings defaults). Sensitivity untouched.
+		 \brief  C# InputSettings.ResetKeys: these six bindings back to the
+		         team's keys in Game.inputactions. Other rebinds and the
+		         sensitivity are untouched.
 		 *********************************************************************/
 		int32_t ManagedResetKeys() noexcept
 		{
 			try
 			{
-				InputSettings* input = Settings();
-				if (!input)
-					return 0;
-				const InputSettings defaults{};
-				input->forwardKey = defaults.forwardKey;
-				input->backKey = defaults.backKey;
-				input->leftKey = defaults.leftKey;
-				input->rightKey = defaults.rightKey;
-				input->jumpKey = defaults.jumpKey;
-				input->jumpButton = defaults.jumpButton;
+				for (const LegacyKeyBind& legacy : kLegacyKeyBinds)
+					InputActions::RemoveBindingOverride(legacy.bindingId, legacy.part);
 				return 1;
 			}
 			catch (...)
@@ -206,18 +206,18 @@ namespace Crucible::ScriptBindings
 
 	void RegisterInputSettingsBindings()
 	{
-		Add("Crucible.InputSettings::GetForwardKeyInternal", &GetKey<&InputSettings::forwardKey>);
-		Add("Crucible.InputSettings::SetForwardKeyInternal", &SetKey<&InputSettings::forwardKey>);
-		Add("Crucible.InputSettings::GetBackKeyInternal", &GetKey<&InputSettings::backKey>);
-		Add("Crucible.InputSettings::SetBackKeyInternal", &SetKey<&InputSettings::backKey>);
-		Add("Crucible.InputSettings::GetLeftKeyInternal", &GetKey<&InputSettings::leftKey>);
-		Add("Crucible.InputSettings::SetLeftKeyInternal", &SetKey<&InputSettings::leftKey>);
-		Add("Crucible.InputSettings::GetRightKeyInternal", &GetKey<&InputSettings::rightKey>);
-		Add("Crucible.InputSettings::SetRightKeyInternal", &SetKey<&InputSettings::rightKey>);
-		Add("Crucible.InputSettings::GetJumpKeyInternal", &GetKey<&InputSettings::jumpKey>);
-		Add("Crucible.InputSettings::SetJumpKeyInternal", &SetKey<&InputSettings::jumpKey>);
-		Add("Crucible.InputSettings::GetJumpButtonInternal", &GetKey<&InputSettings::jumpButton>);
-		Add("Crucible.InputSettings::SetJumpButtonInternal", &SetKey<&InputSettings::jumpButton>);
+		Add("Crucible.InputSettings::GetForwardKeyInternal", &GetKey<0>);
+		Add("Crucible.InputSettings::SetForwardKeyInternal", &SetKey<0>);
+		Add("Crucible.InputSettings::GetBackKeyInternal", &GetKey<1>);
+		Add("Crucible.InputSettings::SetBackKeyInternal", &SetKey<1>);
+		Add("Crucible.InputSettings::GetLeftKeyInternal", &GetKey<2>);
+		Add("Crucible.InputSettings::SetLeftKeyInternal", &SetKey<2>);
+		Add("Crucible.InputSettings::GetRightKeyInternal", &GetKey<3>);
+		Add("Crucible.InputSettings::SetRightKeyInternal", &SetKey<3>);
+		Add("Crucible.InputSettings::GetJumpKeyInternal", &GetKey<4>);
+		Add("Crucible.InputSettings::SetJumpKeyInternal", &SetKey<4>);
+		Add("Crucible.InputSettings::GetJumpButtonInternal", &GetKey<5>);
+		Add("Crucible.InputSettings::SetJumpButtonInternal", &SetKey<5>);
 		Add("Crucible.InputSettings::ResetKeysInternal", &ManagedResetKeys);
 
 		Add("Crucible.InputSettings::GetMouseSensitivityInternal", &GetSensitivity<&InputSettings::mouseSensitivity>);

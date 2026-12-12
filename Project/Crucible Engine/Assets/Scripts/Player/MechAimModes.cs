@@ -7,9 +7,10 @@
 *                locked (Unity's CameraControlThirdPerson lock orbit).
 *
 * \details
-*    Z (or the right stick press) cycles Free Aim -> Soft Lock -> Hard Lock,
-*    Unity's single lock button. A script that claims Z (MechInputClaims)
-*    takes the key over while it holds it; the Zoo floor pads claim G.
+*    Player/CycleAimMode (Z or the right stick press by default) cycles Free
+*    Aim -> Soft Lock -> Hard Lock, Unity's single lock button. A script that
+*    claims one of its keys (MechInputClaims) takes it over while it holds
+*    it; the Zoo floor pads claim G.
 *
 *    Hard lock: the camera turns toward the target with hardLockOrbitResponse
 *    damping. The mouse / right stick no longer orbit freely; they add a
@@ -69,8 +70,9 @@ namespace Crucible.Scripts
         void UpdateAimModeInput(bool gameplay)
         {
             if (!gameplay) return;
-            bool key = Input.IsPressed(KeyCode.Z) && !MechInputClaims.IsClaimed(KeyCode.Z);
-            if (key || Input.IsPressed(KeyCode.GamepadRightStick)) Targeting.CycleMode(gameplayCamera);
+            // Player/CycleAimMode (Z, right stick press), unless a floor pad holds one of its keys.
+            if (cycleAimModeAction.WasPressedThisFrame() && !MechInputClaims.IsClaimed(cycleAimModeAction))
+                Targeting.CycleMode(gameplayCamera);
         }
 
         void ResetHardLook()
@@ -122,8 +124,8 @@ namespace Crucible.Scripts
                 }
 
                 // Look offset (the engine's orbit signs: mouse right / stick right = -yaw, mouse down = +pitch).
-                Vector2 mouse = GameplayInputActive ? Input.MouseDelta : Vector2.Zero;
-                Vector2 stick = GameplayInputActive ? Input.GamepadRightStick : Vector2.Zero;
+                Vector2 mouse = GameplayInputActive ? lookAction.ReadVector2() : Vector2.Zero;        // Player/Look: pixels
+                Vector2 stick = GameplayInputActive ? lookStickAction.ReadVector2() : Vector2.Zero;   // Player/LookStick: -1 .. 1
                 float yawInput = -mouse.X * orbitSensitivity - stick.X * orbitStick * deltaTime;
                 float pitchInput = mouse.Y * orbitSensitivity - stick.Y * orbitStick * deltaTime;
                 if (Math.Abs(yawInput) + Math.Abs(pitchInput) > 0.01f)

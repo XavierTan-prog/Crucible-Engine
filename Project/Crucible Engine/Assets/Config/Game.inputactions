@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "controlSchemes": [
+    {
+      "name": "Keyboard&Mouse",
+      "devices": [
+        "Keyboard",
+        "Mouse"
+      ]
+    },
+    {
+      "name": "Gamepad",
+      "devices": [
+        "Gamepad"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "name": "Player",
+      "actions": [
+        {
+          "name": "Move",
+          "type": "Vector2",
+          "bindings": [
+            {
+              "id": "c12890fdf5314a0b",
+              "scheme": "Keyboard&Mouse",
+              "composite": "Vector2",
+              "parts": {
+                "Up": "W",
+                "Down": "S",
+                "Left": "A",
+                "Right": "D"
+              }
+            },
+            {
+              "id": "6e8aeb9d95b30b09",
+              "scheme": "Gamepad",
+              "analog": "LeftStick"
+            }
+          ]
+        },
+        {
+          "name": "Look",
+          "type": "Vector2",
+          "bindings": [
+            {
+              "id": "4b43db45b019dadd",
+              "scheme": "Keyboard&Mouse",
+              "analog": "MouseDelta"
+            }
+          ]
+        },
+        {
+          "name": "LookStick",
+          "type": "Vector2",
+          "bindings": [
+            {
+              "id": "7a65a098062dd2eb",
+              "scheme": "Gamepad",
+              "analog": "RightStick"
+            }
+          ]
+        },
+        {
+          "name": "Jump",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "b2050434ad022852",
+              "scheme": "Keyboard&Mouse",
+              "key": "Space"
+            },
+            {
+              "id": "17e4c2644d6ed71a",
+              "scheme": "Gamepad",
+              "key": "GamepadA"
+            }
+          ]
+        },
+        {
+          "name": "QuickBoost",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "a85bafd84eb1ddf9",
+              "scheme": "Keyboard&Mouse",
+              "key": "LeftShift"
+            },
+            {
+              "id": "470a78df886a8a40",
+              "scheme": "Gamepad",
+              "key": "GamepadB"
+            }
+          ]
+        },
+        {
+          "name": "FireLeft",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "e16e9d945e500abe",
+              "scheme": "Keyboard&Mouse",
+              "key": "MouseLeft"
+            }
+          ]
+        },
+        {
+          "name": "FireRight",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "a4b60704825578e2",
+              "scheme": "Keyboard&Mouse",
+              "key": "MouseRight"
+            }
+          ]
+        },
+        {
+          "name": "ShoulderLeft",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "7395b9c2313633bd",
+              "scheme": "Keyboard&Mouse",
+              "key": "Q"
+            }
+          ]
+        },
+        {
+          "name": "ShoulderRight",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "600de93f3db78103",
+              "scheme": "Keyboard&Mouse",
+              "key": "E"
+            }
+          ]
+        },
+        {
+          "name": "Reload",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "97d37ec7813ec93a",
+              "scheme": "Keyboard&Mouse",
+              "key": "R"
+            }
+          ]
+        },
+        {
+          "name": "HeadAbility",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "d1b09023d644f2f6",
+              "scheme": "Keyboard&Mouse",
+              "key": "Tab"
+            }
+          ]
+        },
+        {
+          "name": "TorsoAbility",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "85b0b99cf1527ad7",
+              "scheme": "Keyboard&Mouse",
+              "key": "LeftControl"
+            }
+          ]
+        },
+        {
+          "name": "Interact",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "e57ae78623fe1a35",
+              "scheme": "Keyboard&Mouse",
+              "key": "F"
+            }
+          ]
+        },
+        {
+          "name": "CyclePart",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "5ea6f60c8c4252cd",
+              "scheme": "Keyboard&Mouse",
+              "key": "V"
+            }
+          ]
+        },
+        {
+          "name": "CycleAimMode",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "2558088ec94fbadb",
+              "scheme": "Keyboard&Mouse",
+              "key": "Z"
+            },
+            {
+              "id": "668b1b427ad49c9d",
+              "scheme": "Gamepad",
+              "key": "GamepadRightStick"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "UI",
+      "actions": [
+        {
+          "name": "Pause",
+          "type": "Button",
+          "rebindable": false,
+          "bindings": [
+            {
+              "id": "4a51e9ec6bd73ed9",
+              "scheme": "Keyboard&Mouse",
+              "key": "Escape"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Debug",
+      "editorOnly": true,
+      "actions": [
+        {
+          "name": "Damage",
+          "type": "Button",
+          "rebindable": false,
+          "bindings": [
+            {
+              "id": "b39de2323d46f54c",
+              "scheme": "Keyboard&Mouse",
+              "key": "K"
+            }
+          ]
+        },
+        {
+          "name": "Heal",
+          "type": "Button",
+          "rebindable": false,
+          "bindings": [
+            {
+              "id": "4415d8ede0240dd4",
+              "scheme": "Keyboard&Mouse",
+              "key": "H"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
