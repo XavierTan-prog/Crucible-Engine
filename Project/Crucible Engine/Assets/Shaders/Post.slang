@@ -19,8 +19,12 @@ struct PostPush {
                 // ao:      a.xy = size of one texel, a.z = radius in metres, a.w = strength;
                 //          b = the projection matrix's [0][0], [1][1], [2][2], [3][2]
                 // ao blur: a.xy = size of one texel; b as for ao
-    float4 c;   // tonemap only: x = contrast, y = saturation, z = film grain strength
+    float4 c;   // tonemap only: x = contrast, y = saturation, z = film grain strength, w = edge glow softness (see e)
     float4 d;   // tonemap only: rgb = white balance (temperature and tint), w = colour fringing, in uv units at the corners
+    // tonemap only, and only in what the player sees (Game views, the game's window): the player's
+    // own screen effects (ScreenEffects.h). All zero = none, which is what every other view gets.
+    float4 e;   // rgb = edge glow colour (linear), a = its strength (0..1); how far in it reaches is c.w
+    float4 f;   // rgb = wash colour (linear), a = how much of the picture it replaces (0..1)
 };
 
 [[vk::binding(0, 0)]] Sampler2D sourceTex;   // bloom passes: the image to filter; tonemap: the HDR scene
@@ -239,6 +243,9 @@ float4 TonemapAntiAliased(PostVSOut input) {
 // The final pass's entry point: the tonemapped, anti-aliased pixel (above), then the "look":
 // contrast and saturation, the vignette and film grain. Every setting has a neutral value at
 // which its step does nothing (Skybox component; EnvironmentSettings in RenderTypes.h).
+// Mixed in with those are the player's own screen effects (ScreenEffects.h): the wash and the edge
+// glow here; drained colour and extra fringing arrive already folded into the saturation and the
+// fringing above. The scene's look is the same for every player; these are one player's.
 [shader("fragment")]
 float4 tonemapFrag(PostVSOut input) : SV_Target {
     float3 c = TonemapAntiAliased(input).rgb;
@@ -250,9 +257,29 @@ float4 tonemapFrag(PostVSOut input) : SV_Target {
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
     c = max(lerp(float3(grey, grey, grey), c, pc.c.y), float3(0.0, 0.0, 0.0));
 
+    // Screen effect, the wash: the whole picture blended toward one colour (a hit flash, a fade
+    // to black). Strength 0 leaves the picture as it is.
+    c = lerp(c, pc.f.rgb, pc.f.a);
+
     // Vignette: darken toward the corners. `softness` sets how far in from the corners it starts.
     float fromCentre = length(input.uv - 0.5) * 1.41421356;   // 0 at the centre, 1 in the corners
     c *= 1.0 - pc.b.z * smoothstep(1.0 - pc.b.w, 1.0, fromCentre);
+
+    // Screen effect, the edge glow: the picture's edges blended toward a colour (out of bounds,
+    // low health). The lens vignette above is round; this one follows the frame, so it shows
+    // along all four edges: `toFrame` is 0 at the centre and 1 on every edge (1.19 in the
+    // corners) - the fourth root of x^4 + y^4, a square with rounded corners.
+    // The softness (pc.c.w, never below 0.05) is how far in from the edge the glow starts. From
+    // there it rises as the fourth power: the blend is in linear light, where a little of a bright
+    // colour already shows strongly, so a gentler rise reads as a thick band instead of a glow.
+    if (pc.e.a > 0.0) {
+        float2 q       = abs(input.uv - 0.5) * 2.0;
+        float2 q2      = q * q;
+        float  toFrame = sqrt(sqrt(dot(q2, q2)));
+        float  rise    = saturate((toFrame - (1.0 - pc.c.w)) / pc.c.w);
+        rise *= rise;
+        c = lerp(c, pc.e.rgb, pc.e.a * rise * rise);
+    }
 
     // Film grain: a little random brightness per pixel, different every frame.
     if (pc.c.z > 0.0) {

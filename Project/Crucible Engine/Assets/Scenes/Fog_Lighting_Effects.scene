@@ -1289,7 +1289,8 @@
                     "slopeLimit": 45.0,
                     "stepOffset": 0.30000001192092896,
                     "pushStrength": 100.0,
-                    "layer": "Player"
+                    "layer": "Player",
+                    "gravityScale": 1.0
                 },
                 "Skybox": {
                     "visible": true,
@@ -1608,7 +1609,8 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 0
+                                    "assetId": 0,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -2403,6 +2405,17 @@
                 },
                 "EntityName": {
                     "name": "Cylinder"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "ScreenEffectsTest",
+                            "fields": []
+                        }
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"

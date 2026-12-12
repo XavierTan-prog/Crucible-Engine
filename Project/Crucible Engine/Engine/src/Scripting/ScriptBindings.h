@@ -191,5 +191,6 @@ namespace Crucible
 		void RegisterRagdollBindings();        // Bindings/RagdollBindings.cpp        (C# Ragdoll.Spawn) - Hugo
 		void RegisterGraphicsBindings();       // Bindings/GraphicsBindings.cpp       (C# Graphics: shader builds still running)
 		void RegisterQualitySettingsBindings(); // Bindings/QualitySettingsBindings.cpp (C# QualitySettings: preset, AA, shadows, AO, bloom, fog)
+		void RegisterScreenEffectsBindings();  // Bindings/ScreenEffectsBindings.cpp  (C# ScreenEffects: the player's own edge glow, wash, flashes)
 	}
 }

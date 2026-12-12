@@ -44,6 +44,7 @@ namespace Crucible::ScriptBindings
 		RegisterRagdollBindings();
 		RegisterGraphicsBindings();
 		RegisterQualitySettingsBindings();
+		RegisterScreenEffectsBindings();
 	}
 
 	void ClearAll()

@@ -183,6 +183,9 @@ namespace Crucible {
         m_deltaTime = std::max(dt, 0.0f);
         m_time     += m_deltaTime;
 
+        // The player's own screen effects: fades and flashes move on with the frame.
+        m_screenEffects.Advance(m_deltaTime);
+
         UpdateStressTest();
 
         // Finish a few queued async mesh uploads (see CreateMeshAsync) before drawing this frame.
@@ -209,6 +212,13 @@ namespace Crucible {
         if (!m_postSettings.vignette)            { m_environment.vignetteIntensity = 0.0f; }
         if (!m_postSettings.filmGrain)           { m_environment.filmGrain = 0.0f; }
         if (!m_postSettings.chromaticAberration) { m_environment.chromaticAberration = 0.0f; }
+
+        // The player's own screen effects (ScreenEffects.h), combined for this frame. DrawFrame
+        // gives them only to what the player sees: Game views and the standalone window. The
+        // option that turns colour fringing off turns theirs off too; the edge glow and the wash
+        // tell the player something, so no option removes them.
+        m_screenState = m_screenEffects.Resolve();
+        if (!m_postSettings.chromaticAberration) { m_screenState.chromaticAberration = 0.0f; }
 
         if (m_drawSuspended) { m_lastFrameStart = 0.0; }
         else                 { DrawFrame(); }
@@ -498,7 +508,9 @@ namespace Crucible {
 
             fc.frame.commandBuffer.beginRendering(renderingInfo);
             if (drawScene) {
-                m_tonemapPass.Record(*fc.frame.commandBuffer, vp.post, vp.extent, m_postSettings, m_environment, m_time);
+                // Screen effects are the player's: a Game view has them, a Scene view never does.
+                m_tonemapPass.Record(*fc.frame.commandBuffer, vp.post, vp.extent, m_postSettings, m_environment,
+                                     vp.role == ViewportRole::Game ? m_screenState : ScreenEffectState{}, m_time);
                 if (vp.debugDraw) { m_debugLinePass.Record(*fc.frame.commandBuffer, vp.extent, frameSet, m_frameManager.GetFrameIndex()); }
             }
             // UI last, over everything: the game's UI in Game views, then this viewport's own.
@@ -597,7 +609,7 @@ namespace Crucible {
         // viewport for it. In the Editor, the Scene/Game panels already drew the scene above and
         // display it themselves via ImGui::Image(); this pass then holds only the ImGui overlay.
         if (windowScene) {
-            m_tonemapPass.Record(*fc.frame.commandBuffer, m_windowPost, m_swapchain.GetExtent(), m_postSettings, m_environment, m_time);
+            m_tonemapPass.Record(*fc.frame.commandBuffer, m_windowPost, m_swapchain.GetExtent(), m_postSettings, m_environment, m_screenState, m_time);
             if (m_debugInWindow) { m_debugLinePass.Record(*fc.frame.commandBuffer, m_swapchain.GetExtent(), *m_descriptorSets[frameIndex], m_frameManager.GetFrameIndex()); }
         }
         // The standalone game's UI, camera or not. (In the editor the window holds only ImGui;

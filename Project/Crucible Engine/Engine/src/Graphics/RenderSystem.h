@@ -55,6 +55,7 @@
 #include "Camera.h"
 #include "RenderTypes.h"
 #include "ViewTargets.h"
+#include "ScreenEffects.h"
 #include "Passes/BloomPass.h"
 #include "Passes/TonemapPass.h"
 #include "Passes/AmbientOcclusionPass.h"
@@ -733,6 +734,21 @@ namespace Crucible {
         const PostSettings&       GetPostSettings() const { return m_postSettings; }
 
         /*********************************************************************
+         \brief
+            The player's own screen effects (see ScreenEffects.h): a coloured
+            edge glow, a colour wash, drained colour, extra fringing. Set
+            layers and flashes on it while the game runs.
+         \details
+            Drawn only in Game views and the standalone game's window, under
+            the game's UI; never in a Scene view. Not saved and not sent over
+            the network: it is this machine's player's. Advanced once a frame
+            by Update(). Core empties it when Play stops and when the scene
+            changes. C#: ScreenEffects.
+         *********************************************************************/
+        ScreenEffectStack&        GetScreenEffects() { return m_screenEffects; }
+        const ScreenEffectStack&  GetScreenEffects() const { return m_screenEffects; }
+
+        /*********************************************************************
          rief  VSync on (no tearing, frame rate follows the monitor) or
                  off. A change rebuilds the swapchain after this frame, the
                  same way a window resize does.
@@ -1163,6 +1179,10 @@ namespace Crucible {
         // Post-processing (HDR scene image -> bloom -> tonemap). Pool BEFORE m_windowPost and
         // m_viewportSet, whose PostTargets hold sets allocated from it.
         PostSettings                                m_postSettings;
+        // The player's own screen effects (GetScreenEffects), and this frame's combined result:
+        // what the tonemap pass is given for Game views and the window.
+        ScreenEffectStack                           m_screenEffects;
+        ScreenEffectState                           m_screenState;
         // Timings: what the overlay shows, and the GPU half's measuring.
         RenderFrameStats                            m_frameStats;
         GpuProfiler                                 m_profiler;

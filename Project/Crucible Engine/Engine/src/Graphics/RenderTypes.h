@@ -458,15 +458,18 @@ namespace Crucible {
         bool  chromaticAberration = true;
     };
 
-    /// Push constant shared by every post pass (Post.slang's PostPush). c and d are read only by
-    /// the tonemap pass (the scene's look: contrast, saturation, grain, white balance, fringing).
+    /// Push constant shared by every post pass (Post.slang's PostPush). c to f are read only by
+    /// the tonemap pass: c and d are the scene's look (contrast, saturation, grain, white balance,
+    /// fringing); c.w, e and f are the player's own screen effects (ScreenEffects.h; zero = none).
     struct PostPush {
         glm::vec4 a{ 0.0f };
         glm::vec4 b{ 0.0f };
         glm::vec4 c{ 1.0f, 1.0f, 0.0f, 0.0f };
         glm::vec4 d{ 1.0f, 1.0f, 1.0f, 0.0f };
+        glm::vec4 e{ 0.0f };
+        glm::vec4 f{ 0.0f };
     };
-    static_assert(sizeof(PostPush) == 64, "PostPush must match Post.slang.");
+    static_assert(sizeof(PostPush) == 96, "PostPush must match Post.slang.");
 
     // ------------------------------------------------------------------------------------------ //
     //  Render proxies, culling, picking

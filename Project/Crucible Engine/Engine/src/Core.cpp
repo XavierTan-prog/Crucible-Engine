@@ -116,6 +116,9 @@ namespace Crucible {
         // View panel owns the renderer's settings, and a script's changes are undone at Stop.
         if (m_config.app == AppKind::Game) { ApplyGraphicsSettings(); }
         m_playMode->OnBeforeStop([this] { RestoreEditorRenderSettings(); });
+        // The player's own screen effects (Renderer::GetScreenEffects) belong to the play session:
+        // an edge glow a script left on must not stay over the editor's Game view after Stop.
+        m_playMode->OnBeforeStop([this] { m_renderer->GetScreenEffects().ClearAll(); });
 
         // Layers draw inside the renderer's open render pass via OnRender().
         m_renderer->SetOverlayCallback([this] {
@@ -247,6 +250,10 @@ namespace Crucible {
             SceneManager::Snapshot snapshot;
             if (m_scenes->CaptureSnapshot(snapshot)) { m_resources->UnloadUnused(snapshot.scene.document); }
         });
+        // A new scene starts with a clean picture: screen effects set by the old scene's scripts
+        // (and never cleared) do not carry over. A fade that should span a load sets its layer
+        // again in the new scene.
+        m_scenes->OnSceneChanged([this] { m_renderer->GetScreenEffects().ClearAll(); });
 
         // Startup scene, from EngineConfig.json ("project": { "startupScene" }) so the Editor
         // and the Game open the same one. Empty = start with no scene.
