@@ -50,8 +50,9 @@ namespace Crucible {
         RefreshProxyBounds(handle.id);
     }
 
-    void RenderScene::BeginViews() {
+    void RenderScene::BeginViews(double effectNow) {
         m_instanceCount = 0;
+        m_effectNow = effectNow;
         for (uint32_t id : m_animatedProxies) {
             auto& proxy = m_proxies[id];
             if (!proxy.alive || !proxy.visible || proxy.palette.empty()) { proxy.skin = glm::uvec4(0u); continue; }
@@ -63,10 +64,11 @@ namespace Crucible {
         }
     }
 
-    void RenderScene::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden) {
+    void RenderScene::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect) {
 
         RenderItem item{ mesh, material, model, params };
         item.sceneHidden = sceneHidden;
+        item.effect = effect;
         m_renderQueue.push_back(item);
 
     }   // RenderScene::Submit()
@@ -106,6 +108,15 @@ namespace Crucible {
         if (boundsChange) { RefreshProxyBounds(handle.id); }   // a material-only change never touches the index
 
     }   // RenderScene::SetProxy()
+
+    void RenderScene::SetProxyEffect(RenderProxyHandle handle, double start, float seed) {
+
+        if (!handle.IsValid() || handle.id >= m_proxies.size() || !m_proxies[handle.id].alive) { return; }
+        // Read straight from the proxy when a view's instances are copied; nothing else depends on it.
+        m_proxies[handle.id].effectStart = start;
+        m_proxies[handle.id].effectSeed  = seed;
+
+    }   // RenderScene::SetProxyEffect()
 
     void RenderScene::DestroyProxy(RenderProxyHandle handle) {
 
@@ -373,12 +384,14 @@ namespace Crucible {
             for (; index < end; ++index) {
                 while (pass + 1 < passes && index >= m_pass[pass + 1].firstInstance) { ++pass; }
                 const SortItem& item = m_pass[pass].grouped[index - m_pass[pass].firstInstance];
+                // The effect clock: an immediate item brings its own age; a proxy's is counted from
+                // the time it was given (SetProxyEffect) up to this frame's.
                 if (item.ref & kImmediateRef) {
                     const RenderItem& r = m_renderQueue[item.ref & ~kImmediateRef];
-                    m_instanceScratch[index] = InstanceData{ r.model, r.params, r.skin };
+                    m_instanceScratch[index] = InstanceData{ r.model, r.params, glm::uvec2(r.skin), r.effect.x, r.effect.y };
                 } else {
                     const RenderProxy& p = m_proxies[item.ref];
-                    m_instanceScratch[index] = InstanceData{ p.model, p.params, p.skin };
+                    m_instanceScratch[index] = InstanceData{ p.model, p.params, glm::uvec2(p.skin), static_cast<float>(std::max(m_effectNow - p.effectStart, 0.0)), p.effectSeed };
                 }
             }
         });
@@ -537,6 +550,9 @@ namespace Crucible {
                 m_casterItems.push_back(RenderItem{ m_proxies[id].mesh,
                                                     m_resources.NeedsMaterialInDepthPasses(material) ? material : MaterialHandle{},
                                                     m_proxies[id].model, m_proxies[id].params, m_proxies[id].skin });
+                // The same effect age as in the scene, so a shader that moves vertices by it has
+                // its outline where the mesh is.
+                m_casterItems.back().effect = glm::vec2(static_cast<float>(std::max(m_effectNow - m_proxies[id].effectStart, 0.0)), m_proxies[id].effectSeed);
             }
         }
         if (!m_casterItems.empty()) {
@@ -562,7 +578,7 @@ namespace Crucible {
             const bool mirrored = IsMirroredTransform(item.model);
 
             const uint32_t index = AllocateInstances(1);
-            m_instanceScratch[index] = InstanceData{ item.model, item.params, item.skin };
+            m_instanceScratch[index] = InstanceData{ item.model, item.params, glm::uvec2(item.skin), item.effect.x, item.effect.y };
             ++added;
 
             if (!batches.empty()) {

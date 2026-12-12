@@ -54,9 +54,12 @@ namespace Crucible {
         void Init(uint32_t framesInFlight);
 
         // ---- What to draw (see the Renderer functions these forward from) ----
-        void Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden);
+        void Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect);
         RenderProxyHandle CreateProxy(std::uint64_t userData);
         void SetProxy(RenderProxyHandle handle, MeshHandle mesh, MaterialHandle material, const glm::mat4& model, bool visible, const glm::vec4& params);
+        /// A proxy's effect age and seed: the time (on the clock BeginViews' effectNow is read
+        /// from) its age is counted from, and its seed (0..1). See InstanceData::effectAge.
+        void SetProxyEffect(RenderProxyHandle handle, double start, float seed);
         void DestroyProxy(RenderProxyHandle handle);
         /// Hides a proxy in Scene-role views only (the editor's scene visibility). See BuildViewBatches' sceneView.
         void SetProxySceneHidden(RenderProxyHandle handle, bool hidden);
@@ -81,7 +84,9 @@ namespace Crucible {
 
         // ---- Per view ----
         /// Empties the frame's instance list. Call before the frame's first view.
-        void BeginViews();
+        /// effectNow: the Renderer's effect clock this frame (Renderer::GetEffectTime); every
+        /// proxy's effect age is counted up to it.
+        void BeginViews(double effectNow);
         void SetProxyAnimation(RenderProxyHandle handle, std::span<const glm::mat4> palette,
                                const glm::vec3& boundsMin, const glm::vec3& boundsMax);
         /*********************************************************************
@@ -181,6 +186,8 @@ namespace Crucible {
             bool                 visible = false;
             bool                 alive = false;
             bool                 awaitingBounds = false;              // mesh still uploading (CreateMeshAsync)
+            double               effectStart = 0.0;                   // SetProxyEffect: the time its effect age is counted from
+            float                effectSeed = 0.0f;                   // ... and its seed (InstanceData::effectSeed)
         };
         std::vector<RenderProxy>    m_proxies;
         // What culling needs of each proxy, kept apart from m_proxies and small (8 bytes) so the
@@ -247,6 +254,7 @@ namespace Crucible {
         // needed. Shared by the window's and every viewport's set 0 for that frame index.
         std::vector<InstanceData>                   m_instanceScratch;      // only grows: the first m_instanceCount are this frame's
         uint32_t                                    m_instanceCount = 0;
+        double                                      m_effectNow = 0.0;      // BeginViews: the effect clock this frame, for the proxies' effect ages
         uint32_t                                    m_maxInstanceCount = 0;
         std::vector<VulkanBuffer>                   m_instanceBuffers;
         std::vector<void*>                          m_instanceBuffersMapped;

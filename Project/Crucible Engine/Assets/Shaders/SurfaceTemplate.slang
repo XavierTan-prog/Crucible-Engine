@@ -79,7 +79,31 @@ struct VSOutput {
     float3 worldPos;
     nointerpolation float4 instanceParams;   // InstanceData::params, the same for the whole object
     float3 linePos;                          // where the outline breakup pattern is read (see vertMain)
+    nointerpolation float3 objectPos;        // SurfaceInput::objectPos and objectScale (ObjectPlacement),
+    nointerpolation float3 objectScale;      // the same for the whole object
+    nointerpolation float2 effect;           // SurfaceInput::effectAge (x) and effectSeed (y), the same for the whole object
 };
+
+// The object's own place and size, for SurfaceInput: where its origin is in the world and how long
+// its three axes are. Read from the object's own matrix, not a skinned vertex's, so every vertex
+// and pixel of the object is told the same. model[r][c]: column c is where the object's axis c
+// points, column 3 where its origin is.
+void ObjectPlacement(uint instanceID, out float3 position, out float3 scale) {
+    float4x4 model = instances[instanceID].model;
+    position = float3(model[0][3], model[1][3], model[2][3]);
+    scale    = float3(length(float3(model[0][0], model[1][0], model[2][0])),
+                      length(float3(model[0][1], model[1][1], model[2][1])),
+                      length(float3(model[0][2], model[1][2], model[2][2])));
+}
+
+// Where a point of the world is on this view's screen, as SurfaceInput::screenUV counts it: (0, 0)
+// top left, (1, 1) bottom right - what a pixel's own position divided by the picture's size gives
+// (the fog and the particles use the same pair). For a vertex, which has no pixel yet.
+float2 ScreenUVOfWorld(float3 worldPos) {
+    float4 clip = mul(frame.proj, mul(frame.view, float4(worldPos, 1.0)));
+    float2 ndc  = clip.xy / max(clip.w, 1e-4);
+    return float2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+}
 
 #ifdef SURFACE_MOVES_VERTICES
 // Where a vertex ends up in the world: where the mesh and its object put it (`worldPos`), plus
@@ -100,6 +124,11 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
     vertexIn.viewDir      = ModelUnit(toCamera, float3(0.0, 0.0, 1.0));
     vertexIn.time         = frame.time.x;
     vertexIn.custom       = instances[instanceID].params.yzw;
+    vertexIn.cameraPos    = frame.cameraPosWS.xyz;
+    vertexIn.screenUV     = ScreenUVOfWorld(worldPos);
+    ObjectPlacement(instanceID, vertexIn.objectPos, vertexIn.objectScale);
+    vertexIn.effectAge    = instances[instanceID].effectAge;
+    vertexIn.effectSeed   = instances[instanceID].effectSeed;
     return worldPos + EvaluateVertexOffset(vertexIn);
 }
 #endif
@@ -119,6 +148,8 @@ VSOutput vertMain(VSInput input, uint instanceID : SV_VulkanInstanceID) {
     output.color = input.inColor;
     output.uv = input.inUV;
     output.instanceParams = instances[instanceID].params;
+    ObjectPlacement(instanceID, output.objectPos, output.objectScale);
+    output.effect = float2(instances[instanceID].effectAge, instances[instanceID].effectSeed);
 
     // Inverse-transpose normals and re-orthogonalized tangents support scaled animated nodes.
     float3x3 modelUpper = (float3x3)model;
@@ -402,6 +433,12 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     surfaceIn.viewDir      = V;
     surfaceIn.time         = frame.time.x;
     surfaceIn.custom       = inVert.instanceParams.yzw;
+    surfaceIn.cameraPos    = frame.cameraPosWS.xyz;
+    surfaceIn.screenUV     = inVert.pos.xy / frame.clusterZ.zw;   // clusterZ.zw = the picture's width and height
+    surfaceIn.objectPos    = inVert.objectPos;
+    surfaceIn.objectScale  = inVert.objectScale;
+    surfaceIn.effectAge    = inVert.effect.x;
+    surfaceIn.effectSeed   = inVert.effect.y;
     SurfaceData surface = EvaluateSurface(surfaceIn);
 
     if (kCutout && surface.alpha < pc.alphaCutoff) { discard; }

@@ -4,7 +4,9 @@
 struct InstanceData {
     float4x4 model;
     float4 params;
-    uint4 skin; // first palette entry, joint count, reserved, reserved (96-byte stride)
+    uint2 skin;       // first palette entry, joint count
+    float effectAge;  // seconds the object has been there, counting Playing time: SurfaceInput::effectAge
+    float effectSeed; // 0..1, drawn when it first appeared: SurfaceInput::effectSeed (96-byte stride)
 };
 [[vk::binding(2, 0)]] StructuredBuffer<InstanceData> instances;
 

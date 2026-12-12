@@ -88,7 +88,7 @@ namespace {
 		CHECK(FindNodeType("NoSuchNode") == nullptr);
 		CHECK(FindNodeType("Split")->FindOutput("xyz") == 5);
 		CHECK(FindNodeType("Split")->FindInput("xyz") == -1);
-		CHECK(NodeTypes().size() == 91);
+		CHECK(NodeTypes().size() == 99);
 		CHECK(IsMaterialFactorNode("MaterialTint") && IsMaterialFactorNode("MaterialEmissive") && !IsMaterialFactorNode("Parameter") && !IsMaterialFactorNode("Material"));
 		for (const NodeType& type : NodeTypes()) { CHECK(IsMaterialFactorNode(type.name) == (std::string_view(type.name).substr(0, 8) == "Material")); }
 	}
@@ -951,6 +951,86 @@ namespace {
 		CHECK(result.ok && result.movesVertices && Contains(result.source, "float3 EvaluateVertexOffset(SurfaceInput s) {"));
 	}
 
+	// ---- What a graph is told about the camera, its object and the screen (the VFX plan's step 3a) -----
+
+	void TestObjectInputs() {
+		std::printf("camera, object and screen inputs\n");
+		for (const char* name : { "CameraPosition", "CameraDistance", "ObjectPosition", "ObjectScale", "ScreenUV" }) {
+			const NodeType* type = FindNodeType(name);
+			CHECK(type != nullptr && std::string_view(type->category) == "Input" && type->inputs.empty() && type->outputs.size() == 1);
+		}
+
+		// Output(1). Subtract(2) = WorldPosition(3) - ObjectPosition(4): the pixel's place relative to its object.
+		Trial trial = MakeTrial("Subtract", "out", "emissive", "WorldPosition", "out", "a");
+		const uint32_t object = trial.graph.AddNode("ObjectPosition");
+		Connect(trial.graph, object, "out", trial.node, "b");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n4_out = s.objectPos;") && Contains(result.source, "float3 n2_out = n3_out - n4_out;"));
+
+		trial = MakeTrial("CameraPosition", "out", "emissive", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = s.cameraPos;"));
+		trial = MakeTrial("CameraDistance", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = distance(s.cameraPos, s.worldPos);"));
+		trial = MakeTrial("ObjectScale", "out", "emissive", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = s.objectScale;"));
+
+		// The place on the screen is a float2, like the mesh's own texture coordinates: it goes where
+		// they go, and not into a float3.
+		trial = MakeTrial("Noise", "out", "roughness", "ScreenUV", "out", "uv");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float2 n3_out = s.screenUV;") && Contains(result.source, "float n2_out = GraphNoise(n3_out * 8.0);"));
+		trial = MakeTrial("ScreenUV", "out", "emissive", nullptr, nullptr, nullptr);
+		CHECK(!Generate(trial.graph).ok);
+
+		// All of them are known where a vertex offset runs too.
+		trial = MakeTrial("Subtract", "out", kVertexOffsetPin, "WorldPosition", "out", "a");
+		const uint32_t origin = trial.graph.AddNode("ObjectPosition");
+		Connect(trial.graph, origin, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		const size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "float3 n4_out = s.objectPos;")); }
+	}
+
+	// ---- An object's own effect clock: its age and its seed (the VFX plan's step 3b) -------------------
+
+	void TestEffectClock() {
+		std::printf("effect age and seed\n");
+		for (const char* name : { "EffectAge", "EffectProgress", "EffectSeed" }) {
+			const NodeType* type = FindNodeType(name);
+			CHECK(type != nullptr && std::string_view(type->category) == "Input" && type->outputs.size() == 1 && type->outputs[0].type == ValueType::Float);
+		}
+
+		Trial trial = MakeTrial("EffectAge", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = s.effectAge;"));
+		trial = MakeTrial("EffectSeed", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = s.effectSeed;"));
+
+		// Progress through a life: one second unless the node says otherwise; a life of no length
+		// cannot divide by zero.
+		trial = MakeTrial("EffectProgress", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = saturate(s.effectAge / max(1.0, 0.0001));"));
+		trial.graph.FindNode(trial.node)->inputs["seconds"] = { 2.5f };
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = saturate(s.effectAge / max(2.5, 0.0001));"));
+		trial = MakeTrial("EffectProgress", "out", "roughness", "Time", "out", "seconds");
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = saturate(s.effectAge / max(n3_out, 0.0001));"));
+
+		// What it is for: an effect that eats itself away over its own life. Output(1), Erode(2)
+		// whose amount is EffectProgress(3).
+		trial = MakeTrial("Erode", "alpha", "alpha", "EffectProgress", "out", "amount");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_alpha = GraphErode(0.5, n3_out, 0.02, 0.08).x;"));
+
+		// Known where a vertex offset runs too: a mesh that grows over its life.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t progress = trial.graph.AddNode("EffectProgress");
+		Connect(trial.graph, progress, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		const size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "s.effectAge")); }
+	}
+
 	// ---- Constants as hidden parameters, for a live preview	// ---- The Output's vertex offset: a second function -------------------------------------------------
 
 	void TestVertexOffset() {
@@ -1575,6 +1655,8 @@ int main(int argc, char** argv) {
 	TestLiveConstants();
 	TestNewNodes();
 	TestEffectNodes();
+	TestObjectInputs();
+	TestEffectClock();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);

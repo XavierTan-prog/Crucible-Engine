@@ -1097,6 +1097,75 @@
             }
         },
         {
+            "id": "47ADE8EA4E3A400F",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 1.0067764520645142,
+                        "y": 0.9382824897766113,
+                        "z": -5.158798694610596
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Spawner"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "SpawnTest",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.SpawnTest",
+                                    "name": "lifetime",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.SpawnTest",
+                                    "name": "prefab",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 4012118936076189707,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "492F38D5C4034003",
             "components": {
                 "Transform": {
@@ -1567,13 +1636,75 @@
             }
         },
         {
-            "id": "5D0707CDAC2A7811",
+            "id": "57ADE8EA4D90000D",
             "components": {
                 "Transform": {
                     "positions": {
                         "x": 0.0,
                         "y": 0.0,
                         "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "DissolveEffect"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "EffectLife",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.EffectLife",
+                                    "name": "seconds",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 5.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 4012118936076189707,
+                    "fileId": 14388412477537812487,
+                    "isRoot": true,
+                    "prefabHash": 13868726793292602580,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "5D0707CDAC2A7811",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 7.199029922485352,
+                        "y": 0.0,
+                        "z": 4.0848588943481445
                     },
                     "rotation": {
                         "x": 0.0,
@@ -2370,12 +2501,14 @@
         },
         {
             "id": "974EE0E1A2B00007",
+            "parent": "57ADE8EA4D90000D",
+            "siblingIndex": 0,
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 3.6151678562164307,
-                        "y": 0.9911396503448486,
-                        "z": 4.721102237701416
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
                         "x": 0.0,
@@ -2416,6 +2549,13 @@
                             "fields": []
                         }
                     ]
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 4012118936076189707,
+                    "fileId": 13811951725234389001,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -3190,6 +3330,60 @@
                     "radius": 0.6000000238418579,
                     "avoidanceDistance": 3.0,
                     "avoidanceWeight": 2.200000047683716
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "AFADE8EA4C77C005",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 2.0700840950012207,
+                        "y": 0.9911395907402039,
+                        "z": 6.650949954986572
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 2856787514755437467,
+                    "materialAsset": 9587425704811823105
+                },
+                "EntityName": {
+                    "name": "Cylinder"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "ScreenEffectsTest",
+                            "fields": []
+                        }
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"

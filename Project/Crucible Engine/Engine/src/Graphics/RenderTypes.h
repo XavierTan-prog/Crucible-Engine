@@ -116,6 +116,7 @@ namespace Crucible {
         glm::vec4      params{ 1.0f, 0.0f, 0.0f, 0.0f };   // per-object material parameters, see InstanceData
         glm::uvec4     skin{0u}; // palette offset/count in this frame's instance buffer
         bool           sceneHidden = false;                // editor: left out of Scene-role views (Renderer::Submit)
+        glm::vec2      effect{ 0.0f, 0.0f };               // x = the object's age in seconds, y = its seed (0..1): InstanceData::effectAge / effectSeed
     };
 
     inline bool IsMirroredTransform(const glm::mat4& model) {
@@ -228,10 +229,18 @@ namespace Crucible {
         // material's emissive (glow), yzw = free for effects to come. Objects that share a
         // material can differ here and still be drawn in one instanced draw.
         glm::vec4 params{ 1.0f, 0.0f, 0.0f, 0.0f };
-        glm::uvec4 skin{0u}; // x = first palette entry, y = number of joints; zero = rigid
+        glm::uvec2 skin{ 0u };   // x = first palette entry, y = number of joints; zero = rigid
+        // The object's own effect clock, for shader graphs (the Effect Age and Effect Seed nodes):
+        // how long the object has been there, in seconds of Playing time, and a number between 0
+        // and 1 drawn when it first appeared. RenderExtractSystem keeps both for every entity with
+        // a MeshRenderer, with no component or script; an immediate Submit() passes its own
+        // (RenderItem::effect). They take the two numbers `skin` used to leave unused.
+        float effectAge  = 0.0f;
+        float effectSeed = 0.0f;
     };
     static_assert(sizeof(InstanceData) == 96, "InstanceData must match the shaders' std430 stride.");
-    static_assert(offsetof(InstanceData, params) == 64 && offsetof(InstanceData, skin) == 80,
+    static_assert(offsetof(InstanceData, params) == 64 && offsetof(InstanceData, skin) == 80 &&
+                  offsetof(InstanceData, effectAge) == 88 && offsetof(InstanceData, effectSeed) == 92,
                   "InstanceData offsets must match ModelVertex.slang.");
 
     /*************************************************************************

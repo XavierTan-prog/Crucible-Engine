@@ -85,6 +85,25 @@ namespace Crucible::ShaderGraph {
 				  {}, { { "out", Float3, "s.tangentWS" } } },
 				{ "WorldBitangent", "Input", "The direction along the surface in which the texture's V grows, in the world (length 1).",
 				  {}, { { "out", Float3, "s.bitangentWS" } } },
+				{ "CameraPosition", "Input", "Where the camera is, in the world.",
+				  {}, { { "out", Float3, "s.cameraPos" } } },
+				{ "CameraDistance", "Input", "How far the pixel is from the camera, in metres: for fading or changing an effect with distance.",
+				  {}, { { "out", Float, "distance(s.cameraPos, s.worldPos)" } } },
+				{ "ObjectPosition", "Input", "The object's own origin, in the world. World Position minus this is the pixel's place relative to its object: a pattern placed by it moves with the object.",
+				  {}, { { "out", Float3, "s.objectPos" } } },
+				{ "ObjectScale", "Input", "The object's scale along its three own axes: (1, 1, 1) is as modelled. Multiply texture coordinates by it to keep a pattern's size when the object is stretched.",
+				  {}, { { "out", Float3, "s.objectScale" } } },
+				{ "ScreenUV", "Input", "Where the pixel is on the screen: (0, 0) top left, (1, 1) bottom right. A pattern placed by it stays still on the screen while the object moves.",
+				  {}, { { "out", Float2, "s.screenUV" } } },
+				{ "EffectAge", "Input", "Seconds since this object appeared (was spawned, or the level started), counting Playing time only. Every object has its own, with no script: "
+				  "drive a dissolve, a growth or a fade with it. In this window's preview it runs from 0 to 5 seconds, again and again.",
+				  {}, { { "out", Float, "s.effectAge" } } },
+				{ "EffectProgress", "Input", "How far the object is through a life of Seconds: 0 when it appears, 1 once Seconds have passed, and 1 from then on. "
+				  "(Effect Age divided by Seconds, kept between 0 and 1.) Plug it into Erode's Amount, a Gradient's T or a Ring's Radius.",
+				  { { "seconds", Float, { 1.0f } } }, { { "out", Float, "saturate(s.effectAge / max({seconds}, 0.0001))" } } },
+				{ "EffectSeed", "Input", "A number between 0 and 1 picked when this object appeared: the same for its whole life, different for the next object. "
+				  "Add it to a noise's coordinates so that two copies of an effect do not look alike.",
+				  {}, { { "out", Float, "s.effectSeed" } } },
 				// The material's built-in controls (IsMaterialFactorNode). The Inspector greys those
 				// out on a graph material - unless the graph has one of these nodes to read them.
 				{ "MaterialTint", "Input", "The material's Albedo Tint, set in the Inspector: its colour and its alpha.",

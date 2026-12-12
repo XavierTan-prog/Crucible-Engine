@@ -57,6 +57,17 @@ struct SurfaceInput {
     float3 viewDir;        // unit, from the surface towards the camera
     float  time;           // seconds since the Renderer started (frame.time.x)
     float3 custom;         // MaterialParams::custom (InstanceData::params.yzw): per object, all zero by default
+    float3 cameraPos;      // where the camera of this view is, in the world
+    float2 screenUV;       // where the pixel is on the screen: (0, 0) top left, (1, 1) bottom right.
+                           // For a vertex offset: where the vertex would be drawn before it is moved.
+    float3 objectPos;      // the object's own origin, in the world (worldPos - objectPos = the pixel's
+                           // place relative to its object, which moves with the object)
+    float3 objectScale;    // how long the object's three own axes are: its scale, (1, 1, 1) = as modelled
+    float  effectAge;      // seconds since the object appeared on this machine (was spawned, or the level
+                           // started), counting Playing time only: 0 in the Editor until Play, held in Pause.
+                           // Every object has its own, with no component or script (RenderExtractSystem).
+    float  effectSeed;     // a number between 0 and 1 drawn when the object appeared: the same for its whole
+                           // life, different for the next object
 };
 
 // What a surface function answers. The template clamps metallic and roughness to what the

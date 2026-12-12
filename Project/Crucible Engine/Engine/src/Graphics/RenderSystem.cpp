@@ -182,6 +182,8 @@ namespace Crucible {
         // animation for many hours of play; wrap it if sessions ever get longer than that.
         m_deltaTime = std::max(dt, 0.0f);
         m_time     += m_deltaTime;
+        // The effect clock (GetEffectTime): the same seconds, but only while it runs.
+        if (m_effectClockRunning) { m_effectTime += m_deltaTime; }
 
         // The player's own screen effects: fades and flashes move on with the frame.
         m_screenEffects.Advance(m_deltaTime);
@@ -301,7 +303,7 @@ namespace Crucible {
         // PREPARE: cull and batch every view (main pass, shadow cascades, selection mask) before
         // recording anything, so the instance buffer's final size is known up front and it never
         // has to grow while commands already reference it.
-        m_scene.BeginViews();
+        m_scene.BeginViews(m_effectTime);
         m_particlePass.ClearPrepared();
         m_lights.BeginViews();
         m_windowDraws.Clear();
@@ -366,7 +368,7 @@ namespace Crucible {
                                            const glm::vec3& boundsMin, const glm::vec3& boundsMax) {
         m_scene.SetProxyAnimation(handle, palette, boundsMin, boundsMax);
     }
-    void Renderer::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden) { m_scene.Submit(mesh, material, model, params, sceneHidden); }
+    void Renderer::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect) { m_scene.Submit(mesh, material, model, params, sceneHidden, effect); }
 
     void Renderer::CreatePrimitiveMeshes() {
 
@@ -1175,6 +1177,7 @@ namespace Crucible {
         m_scene.SetProxy(handle, mesh, material, model, visible, params);
     }
     void Renderer::SetRenderProxySceneHidden(RenderProxyHandle handle, bool hidden) { m_scene.SetProxySceneHidden(handle, hidden); }
+    void Renderer::SetRenderProxyEffect(RenderProxyHandle handle, double start, float seed) { m_scene.SetProxyEffect(handle, start, seed); }
     void Renderer::SetSceneHiddenShown(bool shown) { m_scene.SetSceneHiddenShown(shown); }
     bool Renderer::GetSceneHiddenShown() const     { return m_scene.GetSceneHiddenShown(); }
     void Renderer::DestroyRenderProxy(RenderProxyHandle handle) { m_scene.DestroyProxy(handle); }

@@ -3,7 +3,7 @@
 * \author:       Chewn Thing Kwan
 * \par:          Email: kwan.c@digipen.edu
 * \date          30 September 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                See RenderExtractSystem.h for what this system does and
 *                why it exists.
@@ -11,6 +11,8 @@
 * \history
 *    -v1.0       initial implementation
 *    -v1.1       a switched-off AnimatedModel draws the rest pose
+*    -v1.2       the effect clock: an age and a seed for every MeshRenderer
+*                entity (BeginEffect, SendEffect)
 *
 **************************************************************************/
 
@@ -25,6 +27,7 @@
 // forward declaration is not enough - see IECSSystems.h's note on RunAfter/RunBefore), hence
 // this include living in the .cpp rather than the header.
 #include "ECS/HierarchyTransformSystem.h"
+#include "ECS/Systems/ECSSystemManager.h"   // IsSimulationActive, for the effect clock
 #include "Animation/AnimatedModelSystem.h"
 #include "Resources/ResourceManager.h"
 #include "Diagnostics/Logger.h"
@@ -41,6 +44,30 @@ namespace Crucible {
         record.proxy = {}; record.parts.clear(); record.model.reset();
         record.restPose = {}; record.modelAsset = 0;
         record.restPoseValid = false;
+        record.effectSent = false;   // whatever proxies come next have to be given the effect age and seed again
+    }
+
+    void RenderExtractSystem::BeginEffect(ProxyRecord& record, Entity entity, double now) {
+        record.effectStart = now;
+        // The seed: a number between 0 and 1 that differs from one object to the next, and from
+        // one entity to the next one that reuses its slot - a hash of the entity's index, its
+        // generation and the frame.
+        std::uint32_t hash = entity.index * 0x9E3779B9u
+                           ^ (entity.generation + 0x7F4A7C15u) * 0x85EBCA6Bu
+                           ^ static_cast<std::uint32_t>(m_frame) * 0xC2B2AE35u;
+        hash ^= hash >> 16; hash *= 0x7FEB352Du;
+        hash ^= hash >> 15; hash *= 0x846CA68Bu;
+        hash ^= hash >> 16;
+        record.effectSeed = static_cast<float>(hash >> 8) * (1.0f / 16777216.0f);
+        record.effectSent = false;
+    }
+
+    void RenderExtractSystem::SendEffect(ProxyRecord& record) {
+        if (record.effectSent) { return; }
+        if (!record.proxy.IsValid() && record.parts.empty()) { return; }   // nothing to give it to yet (a model still loading)
+        if (record.proxy.IsValid()) { m_renderer.SetRenderProxyEffect(record.proxy, record.effectStart, record.effectSeed); }
+        for (const auto& part : record.parts) { m_renderer.SetRenderProxyEffect(part.proxy, record.effectStart, record.effectSeed); }
+        record.effectSent = true;
     }
 
     void RenderExtractSystem::Shutdown() noexcept {
@@ -202,17 +229,28 @@ namespace Crucible {
             m_waterItems.push_back(item);
         });
 
-        m_query->ForEach([this, &world](Entity entity, const WorldTransform& worldTransform, const MeshRenderer& meshRenderer) {
+        // The effect clock (see RenderExtractSystem.h) counts Playing time only: it is held still
+        // while the simulation is not running (Edit, Pause), and every object's age with it.
+        const bool running = !m_systems || m_systems->IsSimulationActive();
+        m_renderer.SetEffectClockRunning(running);
+        // `now` is the clock's time when this frame is drawn: while it runs, the Renderer adds
+        // this frame's delta when it updates, after every system has run. An entity first seen
+        // this frame is drawn at age 0.
+        const double now = m_renderer.GetEffectTime() + (running ? std::max(world.DeltaTime(), 0.0f) : 0.0f);
+
+        m_query->ForEach([this, &world, now](Entity entity, const WorldTransform& worldTransform, const MeshRenderer& meshRenderer) {
             if (entity.index >= m_records.size()) { m_records.resize(static_cast<size_t>(entity.index) + 1); }
             ProxyRecord& record = m_records[entity.index];
             if (record.seenFrame == 0) {
                 record.generation = entity.generation;
                 m_activeRecords.push_back(entity.index);
+                BeginEffect(record, entity, now);   // its effect age starts here
             } else if (record.generation != entity.generation) {
                 // The slot was reused by a new entity before the sweep noticed the old one died:
                 // replace the proxy (the index is already in m_activeRecords).
                 ReleaseDraws(record);
                 record.generation = entity.generation;
+                BeginEffect(record, entity, now);   // a new entity: a new age and seed
             }
             record.seenFrame = m_frame;
 
@@ -229,10 +267,12 @@ namespace Crucible {
                 // A switched-off AnimatedModel isn't evaluated: draw the rest pose, as if it weren't there.
                 const AnimatedModel* animation = world.IsComponentActive<AnimatedModel>(entity) ? world.Read<AnimatedModel>(entity) : nullptr;
                 ExtractModel(entity, worldTransform, meshRenderer, animation, record);
+                SendEffect(record);   // to the model's parts, new ones included
                 return;
             }
             if (record.modelAsset != 0) ReleaseDraws(record);
             if (!record.proxy.IsValid()) record.proxy = m_renderer.CreateRenderProxy(EntityToUserData(entity));
+            SendEffect(record);
             m_renderer.SetRenderProxySceneHidden(record.proxy, record.hiddenFrame == m_frame);   // editor scene visibility
 
             // Hidden, or not yet computed this frame (e.g. spawned during PreRender - see

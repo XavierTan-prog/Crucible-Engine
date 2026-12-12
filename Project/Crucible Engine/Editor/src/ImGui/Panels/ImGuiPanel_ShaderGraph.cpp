@@ -74,6 +74,11 @@ namespace Crucible {
 		// Where the preview mesh is parked: straight up, far past any camera's far plane, so no
 		// other view ever shows it and nothing of the scene is near it.
 		constexpr glm::vec3 kPreviewPlace{ 0.0f, 5000.0f, 0.0f };
+		// The preview's mesh is submitted afresh every frame, so it has no life of its own for the
+		// Effect Age node. The preview gives it one: its age runs from 0 to kPreviewLife seconds,
+		// again and again (the Effect Age node's tooltip says 5), with one fixed seed.
+		constexpr double kPreviewLife = 5.0;
+		constexpr float  kPreviewSeed = 0.37f;
 		constexpr double kLiveDelay = 0.3;   // seconds after the last change before the graph is compiled again
 		constexpr std::array<const char*, 3> kPreviewMeshes{ "Sphere", "Cube", "Plane" };   // the renderer's primitive meshes
 
@@ -615,7 +620,9 @@ namespace Crucible {
 			renderer.GetMeshBounds(mesh, low, high);
 			const glm::vec3 centre = (low + high) * 0.5f;
 			const float radius = (std::max)(glm::length(high - low) * 0.5f, 0.01f);
-			renderer.Submit(mesh, m_previewMaterial, glm::translate(glm::mat4(1.0f), kPreviewPlace - centre));
+			const float age = static_cast<float>(std::fmod(ImGui::GetTime(), kPreviewLife));
+			renderer.Submit(mesh, m_previewMaterial, glm::translate(glm::mat4(1.0f), kPreviewPlace - centre),
+			                glm::vec4(1.0f, 0.0f, 0.0f, 0.0f), false, glm::vec2(age, kPreviewSeed));
 
 			Camera& camera = m_preview.GetCamera();
 			camera.fovY  = 35.0f;
@@ -661,7 +668,8 @@ namespace Crucible {
 		}
 		ImGui::SetNextItemWidth(110.0f);
 		ImGui::Combo("##mesh", &m_previewMesh, kPreviewMeshes.data(), static_cast<int>(kPreviewMeshes.size()));
-		ImGui::SetItemTooltip("What the preview shows the graph on. Drag the picture to turn it, the wheel zooms.");
+		ImGui::SetItemTooltip("What the preview shows the graph on. Drag the picture to turn it, the wheel zooms.\n"
+		                      "An Effect Age node runs from 0 to 5 seconds here, again and again.");
 
 		// What the preview is showing, when it is not simply the graph as it is.
 		const ShaderHotReload* hotReload = ShaderHotReload::Active();
