@@ -3,15 +3,18 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The game's Input Actions asset (Assets/Config/
 *                Game.inputactions): find its maps and actions, and save
 *                the player's rebinds. Part of Crucible.ScriptCore.dll.
 *
 * \details
-*    Unity's InputActionAsset, for the one project-wide asset:
+*    Unity's InputActionAsset, for the one project-wide asset. Scripts
+*    normally get actions from InputActionReference fields instead, which
+*    survive renames; these are for code without an Inspector:
 *
-*        InputAction jump = InputActions.FindAction("Player/Jump");
+*        InputAction jump = InputActions.FindAction("Player/Jump");   // breaks on a rename
+*        InputAction jump = InputActions.FindActionById(0xc83e5a1d7f02b964);
 *        InputActionMap player = InputActions.FindActionMap("Player");
 *        string scheme = InputActions.CurrentControlScheme;   // "Gamepad" -> show pad prompts
 *
@@ -20,6 +23,8 @@
 *    Raw keys (Input.IsPressed(KeyCode.K)) still work for test scripts.
 *
 *    C++ side: Engine/src/Scripting/Bindings/InputActionBindings.cpp.
+*
+*    v1.1 (12 December 2026): FindActionById.
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -37,10 +42,20 @@ namespace Crucible
         {
             path = path ?? "";
             uint slot;
-            if (FindInternal(path, out slot) == 0) slot = 0xFFFFFFFF;
-            int slash = path.IndexOf('/');
-            return slash < 0 ? new InputAction("", path, slot)
-                             : new InputAction(path.Substring(0, slash), path.Substring(slash + 1), slot);
+            if (FindInternal(path, out slot) == 0) slot = InputAction.InvalidSlot;
+            return new InputAction(path, slot);
+        }
+
+        /// <summary>
+        /// The action with this id (Game.inputactions' "id", shown in the Input Actions window). What
+        /// an InputActionReference field uses; unlike a name, a rename doesn't change it. A deleted
+        /// action logs one error and gives an action that never reads as pressed (IsValid false).
+        /// </summary>
+        public static InputAction FindActionById(ulong id)
+        {
+            uint slot;
+            if (FindByIdInternal(id, out slot) == 0) slot = InputAction.InvalidSlot;
+            return new InputAction("(missing action " + id.ToString("x16") + ")", slot);
         }
 
         /// <summary>A map by name ("Player"). IsValid is false if there is none.</summary>
@@ -74,6 +89,7 @@ namespace Crucible
         // --- internal calls (InputActionBindings.cpp) ------------------------------------ //
 
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int FindInternal(string path, out uint slot);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int FindByIdInternal(ulong id, out uint slot);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern string GetMapNamesInternal();
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern string GetCurrentControlSchemeInternal();
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int RemoveAllBindingOverridesInternal();

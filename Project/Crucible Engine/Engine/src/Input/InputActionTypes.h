@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The data inside an Input Actions asset (.inputactions):
 *                control schemes, action maps, actions, bindings,
@@ -29,6 +29,8 @@
 * \history
 *    -v1.0       first version: maps, actions, bindings, composites,
 *                control schemes, interactions, processors
+*    -v1.1       12 December 2026: maps and actions have ids too, so a
+*                script's InputActionReference survives a rename
 *
 **************************************************************************/
 #pragma once
@@ -188,6 +190,10 @@ namespace Crucible {
     };  // INPUTBINDING STRUCT
 
     struct InputAction {
+        // Stable and random like a binding's id, from the same id space (InputActionIO checks the
+        // three kinds together). A script's InputActionReference field saves THIS, not the name,
+        // so renaming the action or its map never breaks the script (Unity's action GUID).
+        std::uint64_t    id = 0;
         std::string      name;                          // "Jump": unique in its map, no '/'
         InputActionType  type       = InputActionType::Button;
         bool             rebindable = true;             // false: the options menu never lists it (debug keys)
@@ -199,6 +205,9 @@ namespace Crucible {
 
     // A group of actions switched on and off together: a menu turns "Player" off while it is open.
     struct InputActionMap {
+        // Stable and random, like an action's. Keeps the map's on / off state through a rename
+        // during Play (InputActions keys that state by id, not by name).
+        std::uint64_t id = 0;
         std::string name;                   // "Player": unique in the asset, no '/'
         bool        enabledOnStart = true;
         // On only inside the editor (Edit and Play), never in the standalone game - for test keys

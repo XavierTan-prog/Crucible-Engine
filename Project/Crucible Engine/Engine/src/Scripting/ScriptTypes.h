@@ -28,7 +28,8 @@ namespace Crucible
 	 \brief  C# field types that can be shown in the Inspector and saved
 	         in scenes (bool, int, float, double, string, Crucible.Entity,
 	         Crucible.Prefab, Crucible.AudioClip, Crucible.Texture,
-	         Crucible.Font, Crucible.Material, Crucible.Model, and the
+	         Crucible.Font, Crucible.Material, Crucible.Model,
+	         Crucible.InputActionReference, and the
 	         component wrappers in kScriptComponentTypes).
 	 *********************************************************************/
 	enum class ScriptFieldType
@@ -45,8 +46,10 @@ namespace Crucible
 		Font,      // a font (.ttf / .otf / .cfont), saved as its asset guid
 		Material,  // a material (.mat), saved as its asset guid
 		Model,     // a model (.gltf / .glb / .fbx ...), saved as its asset guid
-		Component  // a component of another entity (public Transform t;): saved as the
+		Component, // a component of another entity (public Transform t;): saved as the
 		           // entity's scene id (entityId) + which component (componentType)
+		InputAction // a Crucible.InputActionReference: one action of Game.inputactions, saved
+		            // as the ACTION's id (InputAction::id) in assetId, so renames keep it
 	};
 
 	/*********************************************************************
@@ -91,7 +94,8 @@ namespace Crucible
 		bool stringIsNull = false; // distinguishes a null string from ""
 		uint64_t entityId = 0;     // Entity / Component: the target's scene id (Scene::EnsureId); 0 = none
 		std::string componentType; // Component: which one, e.g. "Transform" (see kScriptComponentTypes)
-		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model: the asset guid (from its .meta); 0 = none
+		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model: the asset guid (from its .meta);
+		                           // InputAction: the action's id in Game.inputactions; 0 = none
 		bool operator==(const ScriptFieldValue&) const = default;
 	};
 

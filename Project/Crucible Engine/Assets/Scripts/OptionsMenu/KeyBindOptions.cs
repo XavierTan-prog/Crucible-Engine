@@ -39,6 +39,15 @@
 *    answer it as well as the mouse. The buttons' text turns dark brown
 *    while hovered or pressed, so it reads on their light grey.
 *
+*    v1.4 (Hugo Low Ren Hao, 12 December 2026): the rows' actions are the
+*    Inspector fields moveInput and jumpInput (InputActionReference) instead
+*    of names in code, so renaming Player/Move or Player/Jump in the Input
+*    Actions window keeps this page working.
+*
+*    v1.5 (Hugo Low Ren Hao, 14 December 2026): the dark-text-on-hover code
+*    moved into ButtonContrast.cs, so the Video page's Apply and Revert use
+*    it too.
+*
 **************************************************************************/
 namespace @Crucible.@Scripts
 {
@@ -57,25 +66,36 @@ namespace @Crucible.@Scripts
         public Entity resetButton;              // optional: every key back to the team's defaults
         public Entity hintText;                 // optional: a UIText line for "Press a key" and the Swap question
 
+        // The actions the rows rebind, picked in the Inspector (Player/Move, Player/Jump on
+        // OptionsCanvas.cprefab). Saved by id, so a rename in the Input Actions window keeps them.
+        public InputActionReference moveInput;
+        public InputActionReference jumpInput;
+
         // One rebind button: which action, which column (control scheme) and which part.
         private struct RowDef
         {
-            public readonly string Action, Scheme, Part;
-            public RowDef(string action, string scheme, string part) { Action = action; Scheme = scheme; Part = part; }
+            public readonly int Action;              // kMove or kJump: which Inspector field
+            public readonly string Scheme, Part;
+            public RowDef(int action, string scheme, string part) { Action = action; Scheme = scheme; Part = part; }
         }
+
+        // A row's action, as an index into actions (moveInput, jumpInput). An index rather than the
+        // reference itself because kRows is static and the fields belong to this instance.
+        private const int kMove = 0, kJump = 1;
 
         // In the order of the button fields above.
         private static readonly RowDef[] kRows =
         {
-            new RowDef("Player/Move", "Keyboard&Mouse", "Up"),
-            new RowDef("Player/Move", "Keyboard&Mouse", "Down"),
-            new RowDef("Player/Move", "Keyboard&Mouse", "Left"),
-            new RowDef("Player/Move", "Keyboard&Mouse", "Right"),
-            new RowDef("Player/Jump", "Keyboard&Mouse", ""),
-            new RowDef("Player/Jump", "Gamepad", ""),
+            new RowDef(kMove, "Keyboard&Mouse", "Up"),
+            new RowDef(kMove, "Keyboard&Mouse", "Down"),
+            new RowDef(kMove, "Keyboard&Mouse", "Left"),
+            new RowDef(kMove, "Keyboard&Mouse", "Right"),
+            new RowDef(kJump, "Keyboard&Mouse", ""),
+            new RowDef(kJump, "Gamepad", ""),
         };
 
         private UICanvas canvas;
+        private InputActionReference[] actions; // moveInput, jumpInput: kRows' Action indexes this
         private Entity[] rowEntities;           // per row: its button entity (its parent holds the row's name)
         private UIButton[] buttons;
         private UIText[] labels;
@@ -84,16 +104,9 @@ namespace @Crucible.@Scripts
         private UIButton invertButton, reset;
         private UIText invertLabel, hint;
 
-        // A button's text, and its own colour, which goes dark while the button is hovered or
-        // pressed (see Contrast).
-        private struct Tinted
-        {
-            public UIButton Button;
-            public UIText Label;
-            public Color Normal;
-        }
-        private Tinted[] tinted;
-        private static readonly Color kDarkText = new Color(0.23f, 0.10f, 0.03f);   // the menu's dark brown
+        // The buttons' text goes dark brown while hovered or pressed, so it reads on their light
+        // grey (ButtonContrast.cs, shared with GraphicsOptions).
+        private readonly ButtonContrast contrast = new ButtonContrast();
         private int waiting = -1;               // the row listening for a key, or -1
         private bool wasVisible;
 
@@ -115,6 +128,9 @@ namespace @Crucible.@Scripts
             buttons = new UIButton[kRows.Length];
             labels = new UIText[kRows.Length];
             bindings = new InputBinding[kRows.Length];
+            actions = new InputActionReference[] { moveInput, jumpInput };
+            if (moveInput == null || jumpInput == null)
+                Log.Warning("KeybindOptions: assign Move Input and Jump Input (their rows stay '-').");
             for (int i = 0; i < kRows.Length; ++i)
             {
                 buttons[i] = Component<UIButton>(rowEntities[i]);
@@ -129,11 +145,10 @@ namespace @Crucible.@Scripts
             invertLabel = Component<UIText>(invertYButton);
             reset = Component<UIButton>(resetButton);
             hint = Component<UIText>(hintText);
-            tinted = new Tinted[kRows.Length + 2];
             for (int i = 0; i < kRows.Length; ++i)
-                tinted[i] = MakeTinted(buttons[i], labels[i]);
-            tinted[kRows.Length] = MakeTinted(invertButton, invertLabel);
-            tinted[kRows.Length + 1] = MakeTinted(reset, Component<UIText>(resetButton));
+                contrast.Add(buttons[i], labels[i]);
+            contrast.Add(invertButton, invertLabel);
+            contrast.Add(reset, Component<UIText>(resetButton));
             Configure(mouseSlider);
             Configure(stickSlider);
             if (canvas == null)
@@ -143,43 +158,20 @@ namespace @Crucible.@Scripts
 
         // The row's binding: the action's first binding in the row's scheme that has the row's
         // key (its part, for a composite). Found once; the player's rebinds don't change it.
-        private static InputBinding FindBinding(RowDef row)
+        private InputBinding FindBinding(RowDef row)
         {
-            InputAction action = InputActions.FindAction(row.Action);
+            InputActionReference reference = actions[row.Action];
+            if (reference == null) return null;   // warned once in OnCreate
+            InputAction action = reference.Action;
             foreach (InputBinding binding in action.Bindings)
             {
                 if (binding.ControlScheme != row.Scheme || binding.IsAnalog) continue;
                 if (row.Part.Length == 0 ? !binding.IsComposite : System.Array.IndexOf(binding.Parts, row.Part) >= 0)
                     return binding;
             }
-            Log.Warning("KeybindOptions: " + row.Action + " has no " + row.Scheme + " key"
+            Log.Warning("KeybindOptions: " + action.Path + " has no " + row.Scheme + " key"
                         + (row.Part.Length > 0 ? " for " + row.Part : "") + " to rebind.");
             return null;
-        }
-
-        // The label's colour from the scene is its normal colour (white on these buttons).
-        private static Tinted MakeTinted(UIButton button, UIText label)
-        {
-            Tinted t = new Tinted();
-            t.Button = button;
-            t.Label = label;
-            t.Normal = label != null ? label.Color : Color.White;
-            return t;
-        }
-
-        // The buttons turn light grey while hovered or pressed (their UIButton colours), and white
-        // text on light grey is hard to read. It matters most on "Swap?", which appears under the
-        // mouse that just clicked. So the text goes dark brown in those two states. (Unity would
-        // change the Button's Highlighted colour instead: here that is the prefab plus its copies
-        // in all 5 scenes, so the script does it.)
-        private void Contrast()
-        {
-            foreach (Tinted t in tinted)
-            {
-                if (t.Button == null || t.Label == null) continue;
-                UIState state = t.Button.State;
-                t.Label.Color = state == UIState.Hovered || state == UIState.Pressed ? kDarkText : t.Normal;
-            }
         }
 
         private void Configure(UISlider slider)
@@ -203,7 +195,9 @@ namespace @Crucible.@Scripts
                 return;
             }
             if (!wasVisible) { Refresh(); SetHint(""); wasVisible = true; }
-            Contrast();   // first, so the early returns below can't skip it
+            // First, so the early returns below can't skip it. It matters most on "Swap?", which
+            // appears under the mouse that just clicked.
+            contrast.Update();
 
             // Asking "Swap?": Enter (A on a pad) or a click on that button swaps; Backspace (B)
             // keeps the old key. So does a click anywhere else, which carries on below, so a
@@ -275,7 +269,7 @@ namespace @Crucible.@Scripts
                 }
                 if (!bindings[row].ApplyOverride(key, kRows[row].Part))
                 {
-                    Log.Warning("KeybindOptions: could not rebind " + kRows[row].Action + " to " + key);
+                    Log.Warning("KeybindOptions: could not rebind " + ActionPath(row) + " to " + key);
                     SetHint("");
                     return;
                 }
@@ -315,7 +309,7 @@ namespace @Crucible.@Scripts
             swapRow = -1;
             if (!bindings[row].ApplyOverride(swapKey, kRows[row].Part) || !InputRebind.SwapWithConflict(swapOldKey))
             {
-                Log.Warning("KeybindOptions: could not swap " + swapKey + " and " + swapOldKey + " between " + kRows[row].Action + " and " + other);
+                Log.Warning("KeybindOptions: could not swap " + swapKey + " and " + swapOldKey + " between " + ActionPath(row) + " and " + other);
                 SetHint("");
             }
             else
@@ -363,7 +357,15 @@ namespace @Crucible.@Scripts
             Entity parent = rowEntities[row] != null ? rowEntities[row].Transform.Parent : null;
             UIText label = Component<UIText>(parent);
             string name = label != null ? (label.Text ?? "").Trim() : "";
-            return name.Length > 0 ? name : kRows[row].Action.Substring(kRows[row].Action.IndexOf('/') + 1);
+            string path = ActionPath(row);
+            return name.Length > 0 ? name : path.Substring(path.IndexOf('/') + 1);
+        }
+
+        // The row's action as "Map/Action", its name now (it follows renames).
+        private string ActionPath(int row)
+        {
+            InputActionReference reference = actions[kRows[row].Action];
+            return reference != null ? reference.ToString() : (kRows[row].Action == kMove ? "moveInput" : "jumpInput");
         }
 
         // Who already has the key: a row's name when it is one of the rows ("Backward"), else the

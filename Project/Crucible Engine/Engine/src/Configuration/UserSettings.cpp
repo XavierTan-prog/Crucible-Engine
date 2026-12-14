@@ -27,6 +27,8 @@
 *                chromaticAberration (Tan Chun Kwang Xavier)
 *    -v1.5       "input/bindings" (the player's binding overrides) replaces
 *                "input/keys"; an old file's changed keys are moved over once
+*    -v1.6       the move from "input/keys" removed; Save still drops the
+*                old key (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #include "UserSettings.h"
@@ -42,8 +44,6 @@
 #include "AssetPipe/AssetPaths.h"
 #include "Configuration/EngineConfigLoader.h"
 #include "Diagnostics/Logger.h"
-#include "Input/InputActionIO.h"    // OverrideKey, BindingKeyToString
-#include "Input/KeyChord.h"         // KeyCodeFromString
 #include "Json/JsonWrapper.h"
 
 namespace Crucible {
@@ -61,19 +61,6 @@ namespace Crucible {
         // to double writes). std::format gives a float's shortest exact text.
         double Tidy(float value) {
             return std::stod(std::format("{}", value));
-        }
-
-        // A keybind saved by name ("W", "Space", "Unknown" = unbound). A missing key
-        // or a name that is no key (a typo in a hand-edited file) keeps the default.
-        KeyCode ReadKey(const JsonWrapper& doc, const std::string& path, KeyCode fallback) {
-            const std::string name = doc.Get<std::string>(path, std::string{});
-            if (name.empty()) return fallback;
-            const KeyCode key = KeyCodeFromString(name);
-            if (key == KeyCode::Unknown && name != KeyCodeToString(KeyCode::Unknown)) {
-                CRU_WARN("[UserSettings] '{}' is '{}', which is not a key - keeping {}", path, name, KeyCodeToString(fallback));
-                return fallback;
-            }
-            return key;
         }
 
         // The player's binding overrides, "input/bindings". Read through rapidjson itself:
@@ -95,22 +82,8 @@ namespace Crucible {
             }
         }
 
-        // A file from before Input Actions kept six keys under "input/keys". Each one the
-        // player CHANGED becomes an override of the binding it turned into; an unchanged one
-        // needs nothing, the asset already has that key.
-        void MigrateLegacyKeys(const JsonWrapper& doc, std::map<std::string, std::string>& out) {
-            int moved = 0;
-            for (const LegacyKeyBind& legacy : kLegacyKeyBinds) {
-                const KeyCode key = ReadKey(doc, std::string("input/keys/") + legacy.name, legacy.defaultKey);
-                if (key == legacy.defaultKey) continue;
-                out[OverrideKey(legacy.bindingId, legacy.part)] = BindingKeyToString(KeyChord{ key });
-                ++moved;
-            }
-            CRU_INFO("[UserSettings] moved {} changed keybind(s) from 'input/keys' to 'input/bindings'", moved);
-        }
-
-        // Writes the overrides as "input/bindings", replacing what was there. Written even
-        // when empty: an empty "bindings" is what tells Load the migration is done.
+        // Writes the overrides as "input/bindings", replacing what was there (written even when
+        // empty, so a file always shows where rebinds go).
         void WriteBindingOverrides(JsonWrapper& doc, const std::map<std::string, std::string>& overrides) {
             doc.EnsureObject("input/bindings");
             rapidjson::Document& root = doc.GetDocument();
@@ -240,10 +213,9 @@ namespace Crucible {
         input.mouseSensitivity = std::clamp(doc.Get("input/mouseSensitivity", input.mouseSensitivity), kMinSensitivity, kMaxSensitivity);
         input.stickSensitivity = std::clamp(doc.Get("input/stickSensitivity", input.stickSensitivity), kMinSensitivity, kMaxSensitivity);
         input.invertY          = doc.Get("input/invertY", input.invertY);
-        // "input/bindings" wins when both are there: "input/keys" is the old format, which
-        // only an older build still writes.
-        if (doc.Has("input/bindings"))  ReadBindingOverrides(doc, input.bindingOverrides);
-        else if (doc.Has("input/keys")) MigrateLegacyKeys(doc, input.bindingOverrides);
+        // "input/keys", the six keybinds of a file from before Input Actions (v1.1 - v1.4), is not
+        // read any more: a player who changed one gets the team's key back. Save drops it.
+        if (doc.Has("input/bindings")) ReadBindingOverrides(doc, input.bindingOverrides);
 
         GraphicsSettings& graphics = settings.graphics;
         graphics.antiAliasing     = ReadEnum(doc, "quality/antiAliasing",  kAntiAliasNames, graphics.antiAliasing);
@@ -293,7 +265,7 @@ namespace Crucible {
         doc.Set("input/stickSensitivity", Tidy(settings.input.stickSensitivity));
         doc.Set("input/invertY",          settings.input.invertY);
         WriteBindingOverrides(doc, settings.input.bindingOverrides);
-        doc.Remove("input/keys");   // the old format: Load has already moved it into the overrides
+        doc.Remove("input/keys");   // the old format (before Input Actions), no longer read
 
         doc.Set("quality/level",            EnumName(kQualityNames,   settings.graphics.quality));
         doc.Set("quality/antiAliasing",     EnumName(kAntiAliasNames, settings.graphics.antiAliasing));

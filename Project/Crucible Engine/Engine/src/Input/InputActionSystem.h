@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Crucible::InputActions: named actions ("Player/Jump") on
 *                top of Crucible::Input's keys, read once per frame from the
@@ -17,6 +17,12 @@
 *                    if (InputActions::WasPressedThisFrame(jump)) Jump();
 *                    Math::vec2 move = InputActions::ReadVector2(InputActions::Find("Player/Move"));
 *                    InputActions::SetMapEnabled("Player", false);   // a menu takes over
+*
+*                A name breaks when the team renames the action; an id does
+*                not. C# scripts hold an InputActionReference field (the id,
+*                picked in the Inspector); C++ keeps the id as a constant:
+*
+*                    InputActionHandle jump = InputActions::FindById(0xc83e5a1d7f02b964);  // Player/Jump
 *
 *                Core owns the one instance and calls Update right after
 *                PollEvents, so every system and script in a frame sees the
@@ -36,11 +42,15 @@
 *    -v1.0       first version: find, read, maps, control schemes,
 *                interactions, processors, the player's binding
 *                overrides (rebinds)
+*    -v1.1       12 December 2026: FindById / GetPathById (action
+*                references survive renames); rebinds that fit nothing are
+*                parked instead of erased
 *
 **************************************************************************/
 #pragma once
 
 // STL
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -58,10 +68,10 @@ namespace Crucible {
 
     /*!
         \brief
-        A found action: a slot in a table of "Map/Action" names that only ever grows. When the
-        asset changes (the editor saves it during Play), each slot is pointed at its action again
-        by name, so a handle kept from OnCreate never dangles - it reads zero while no action has
-        its name, and works again once one does.
+        A found action: a slot in a table that only ever grows. When the asset changes (the
+        editor saves it during Play), each slot is pointed at its action again - by name if it
+        came from Find, by id if it came from FindById - so a handle kept from OnCreate never
+        dangles: it reads zero while there is no such action, and works again once there is.
     */
     struct InputActionHandle {
         static constexpr std::uint32_t kInvalid = 0xFFFFFFFFu;
@@ -97,8 +107,8 @@ namespace Crucible {
             \param settings
             The player's settings (Core's UserSettings::input), whose bindingOverrides are
             applied on top of the asset, and which the rebind functions below write. Null = no
-            rebinds (a test). An override that fits no binding is dropped with a warning, so
-            the next save cleans it out of UserSettings.json.
+            rebinds (a test). An override that fits no binding is kept, unused, with one info
+            line (GetParkedBindingOverrideCount), so undoing the team's change brings it back.
         */
         bool Init(const std::filesystem::path& assetFile, bool inEditor, InputSettings* settings);
 
@@ -126,6 +136,20 @@ namespace Crucible {
             Every query then just reads zero.
         */
         static InputActionHandle Find(std::string_view path);
+
+        /*!
+            \brief
+            The action whose id (InputAction::id) is `actionId`: what a script's
+            InputActionReference field holds, and what C++ gameplay should keep as a constant.
+            Unlike a name, the id stays the same when the action or its map is renamed, and the
+            handle follows the action through such a rename made during Play.
+            \return
+            An invalid handle, with one error line per id, if no action has it (deleted).
+        */
+        static InputActionHandle FindById(std::uint64_t actionId);
+
+        /*!  \brief "Map/Action" of the action with this id, as named now; "" if there is none. Logs nothing. */
+        static std::string GetPathById(std::uint64_t actionId);
 
         // --- reading (Unity's names) ----------------------------------------------------- //
         //
@@ -181,7 +205,12 @@ namespace Crucible {
         */
         static std::string GetBindingDisplayString(const InputActionHandle& action, std::string_view scheme = {});
 
-        /*!  \brief The action's "Map/Action" name, or "" for an invalid handle. For logs. */
+        /*!
+            \brief
+            The action's "Map/Action" name as the asset names it now (it follows a rename for a
+            handle from FindById); the name it was found by while there is no such action; ""
+            for an invalid handle.
+        */
         static std::string GetPath(const InputActionHandle& action);
 
         // --- maps ------------------------------------------------------------------------ //
@@ -220,7 +249,8 @@ namespace Crucible {
             \brief
             Replaces the asset at once - the editor calls it when it saves, so changes show up
             during Play without a restart. Handles stay valid (they find their action again by
-            name), map on/off states are kept, and keys already held must be released first.
+            name, or by id for FindById's), map on/off states are kept (by map id), and keys
+            already held must be released first.
         */
         static void SetAsset(const InputActionAsset& asset);
 
@@ -252,6 +282,14 @@ namespace Crucible {
 
         /*!  \brief Has the player rebound this one? */
         static bool HasBindingOverride(std::uint64_t bindingId, std::string_view part = {});
+
+        /*!
+            \brief
+            How many of the player's rebinds fit no binding right now: the team deleted the
+            binding, or made its action not rebindable. They stay in UserSettings.json, unused
+            ("parked"), so undoing the change brings them back; Reset or Clear Rebinds drops them.
+        */
+        static std::size_t GetParkedBindingOverrideCount();
 
     private:
 

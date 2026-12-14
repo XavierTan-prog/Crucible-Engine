@@ -55,10 +55,13 @@
 *    -v1.2       reads the Player actions (Move, Look, LookStick, Jump) from
 *                InputActions instead of the keybinds and raw sticks
 *                (Hugo Low Ren Hao)
+*    -v1.3       the actions found by id (kMoveId ...), so a rename in the
+*                Input Actions window keeps them (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <utility>
@@ -116,11 +119,18 @@ namespace Crucible
 		InputOwnedElsewhere   m_ownedElsewhere;
 
 		// The Player actions (Assets/Config/Game.inputactions), found once. Core starts InputActions
-		// before it registers this system, so they exist by now.
-		InputActionHandle m_move      = InputActions::Find("Player/Move");
-		InputActionHandle m_look      = InputActions::Find("Player/Look");
-		InputActionHandle m_lookStick = InputActions::Find("Player/LookStick");
-		InputActionHandle m_jump      = InputActions::Find("Player/Jump");
+		// before it registers this system, so they exist by now. Found by id, not by name, so
+		// renaming Move or the Player map in the Input Actions window keeps the mech walking; C++'s
+		// version of a script's InputActionReference field. Each id is in the window ("Id", with
+		// "Copy for C++"), and the comment says which action it was when written.
+		static constexpr std::uint64_t kMoveId      = 0x901ced9da446afedull;   // Player/Move
+		static constexpr std::uint64_t kLookId      = 0x542d972a783a79d8ull;   // Player/Look
+		static constexpr std::uint64_t kLookStickId = 0xa9222abe4e2bc4c8ull;   // Player/LookStick
+		static constexpr std::uint64_t kJumpId      = 0x2872ef31b2029acbull;   // Player/Jump
+		InputActionHandle m_move      = InputActions::FindById(kMoveId);
+		InputActionHandle m_look      = InputActions::FindById(kLookId);
+		InputActionHandle m_lookStick = InputActions::FindById(kLookStickId);
+		InputActionHandle m_jump      = InputActions::FindById(kJumpId);
 
 		std::optional<Query<const PlayerController>> m_missingInput;   // players without a PlayerInput yet
 		std::vector<std::pair<Entity, float>>         m_yaws;           // this frame: mech -> its pivot's yaw

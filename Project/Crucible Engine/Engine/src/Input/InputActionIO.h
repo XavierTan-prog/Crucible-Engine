@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Saving and loading Input Actions assets (.inputactions)
 *                as versioned JSON, plus the text forms of keys, binding
@@ -15,8 +15,10 @@
 *
 *                  { "version": 1,
 *                    "controlSchemes": [ { "name": "Gamepad", "devices": ["Gamepad"] } ],
-*                    "maps": [ { "name": "Player", "enabledOnStart": true, "editorOnly": false,
-*                      "actions": [ { "name": "Jump", "type": "Button", "rebindable": true,
+*                    "maps": [ { "name": "Player", "id": "4a1f09c3b2e7d685",
+*                      "enabledOnStart": true, "editorOnly": false,
+*                      "actions": [ { "name": "Jump", "id": "c83e5a1d7f02b964",
+*                        "type": "Button", "rebindable": true,
 *                        "interaction": { "type": "Hold", "duration": 0.4 },
 *                        "bindings": [
 *                          { "id": "52ce8f1a0b3d7e96", "scheme": "Keyboard&Mouse", "key": "Space" },
@@ -37,8 +39,14 @@
 *                are repaired and reported as warnings, so one typo does not
 *                take every control away.
 *
+*                Maps, actions and bindings each have an "id": random,
+*                made once, never shown to players. Rebinds are saved
+*                against a binding's id and script references against an
+*                action's, so renames and reorders break neither.
+*
 * \history
 *    -v1.0       first version
+*    -v1.1       12 December 2026: ids on maps and actions
 *
 **************************************************************************/
 #pragma once

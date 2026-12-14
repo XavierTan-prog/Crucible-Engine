@@ -11,7 +11,8 @@ RTTR_REGISTRATION {
         rttr::value("AudioClip", ScriptFieldType::AudioClip),
         rttr::value("Texture", ScriptFieldType::Texture), rttr::value("Font", ScriptFieldType::Font),
         rttr::value("Material", ScriptFieldType::Material), rttr::value("Model", ScriptFieldType::Model),
-        rttr::value("Component", ScriptFieldType::Component));
+        rttr::value("Component", ScriptFieldType::Component),
+        rttr::value("InputAction", ScriptFieldType::InputAction));  // its id is in assetId
     rttr::registration::class_<ScriptFieldValue>("ScriptFieldValue")
         .constructor<>()
         .property("declaringType", &ScriptFieldValue::declaringType)

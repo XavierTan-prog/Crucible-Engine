@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.1
+* \version       1.3
 * \brief
 *                The Input Actions window: draws the asset in three
 *                columns, edits it, keeps undo, saves it and hands it to
@@ -13,6 +13,9 @@
 *    -v1.0       first version
 *    -v1.1       11 December 2026: the close prompt (DrawClosePrompt); the
 *                Listen message says when two directions of one composite clash
+*    -v1.2       12 December 2026: ids, delete prompt, mismatch fix button
+*    -v1.3       14 December 2026: the Ctrl-chord warning (ChordClash); the X
+*                and the Input menu close through RequestClose
 *
 **************************************************************************/
 #include "ImGuiPanel_InputActions.h"
@@ -182,6 +185,75 @@ namespace Crucible {
             return "";
         }   // ProcessorHelp()
 
+        // --- the Ctrl-chord warning -------------------------------------------------------- //
+        // A bare modifier key (TorsoAbility = LeftControl) and a chord with that modifier
+        // (Ctrl+S) can't both work cleanly: Ctrl goes down first, so the bare-Ctrl action fires
+        // before the S arrives, because nothing can know an S is coming. Unity has the same
+        // limit. The window can't fix it, so it says so on both keys.
+
+        enum class Modifier { None, Ctrl, Shift, Alt };
+
+        // Which chord modifier a key is when bound on its own (either side), or None.
+        Modifier ModifierOf(KeyCode key) {
+            switch (key) {
+            case KeyCode::LeftControl: case KeyCode::RightControl: return Modifier::Ctrl;
+            case KeyCode::LeftShift:   case KeyCode::RightShift:   return Modifier::Shift;
+            case KeyCode::LeftAlt:     case KeyCode::RightAlt:     return Modifier::Alt;
+            default:                                               return Modifier::None;
+            }
+        }   // ModifierOf()
+
+        bool Holds(const KeyChord& chord, Modifier modifier) {
+            switch (modifier) {
+            case Modifier::Ctrl:  return chord.ctrl;
+            case Modifier::Shift: return chord.shift;
+            case Modifier::Alt:   return chord.alt;
+            default:              return false;
+            }
+        }   // Holds()
+
+        /*! \brief
+            The warning for `chord` (the key `id` / `part` being edited), or "" when nothing
+            clashes. Checks every key of every binding in `asset`, every map: a map that is off
+            now can be switched on later.
+        */
+        std::string ChordClash(const InputActionAsset& asset, const KeyChord& chord, std::uint64_t id, const std::string& part) {
+            if (!chord.IsValid()) return {};
+            const Modifier bare = ModifierOf(chord.key);
+            constexpr Modifier kAll[] = { Modifier::Ctrl, Modifier::Shift, Modifier::Alt };
+
+            std::vector<std::string> clashes;   // "Player/TorsoAbility (LeftControl)"
+            const auto check = [&](const std::string& path, const KeyChord& other, std::uint64_t otherId, const std::string& otherPart) {
+                if ((otherId == id && otherPart == part) || !other.IsValid()) return;    // itself, or unbound
+                const Modifier otherBare = ModifierOf(other.key);
+                for (const Modifier m : kAll) {
+                    // This is a chord holding m and the other is m alone, or the other way round.
+                    if ((Holds(chord, m) && otherBare == m) || (bare == m && Holds(other, m))) {
+                        std::string entry = std::format("{} ({})", path, BindingKeyToString(other));
+                        if (std::find(clashes.begin(), clashes.end(), entry) == clashes.end()) clashes.push_back(std::move(entry));
+                    }
+                }
+            };
+            for (const InputActionMap& map : asset.maps)
+                for (const InputAction& action : map.actions) {
+                    const std::string path = map.name + "/" + action.name;
+                    for (const InputBinding& binding : action.bindings) {
+                        if (binding.composite == CompositeKind::None) check(path, binding.chord, binding.id, {});
+                        else for (const InputBindingPart& p : binding.parts) check(path, p.chord, binding.id, p.name);
+                    }
+                }
+            if (clashes.empty()) return {};
+
+            std::string list;
+            for (const std::string& each : clashes) list += (list.empty() ? "" : ", ") + each;
+            if (bare != Modifier::None)
+                return std::format("{} is also held for {}. Pressing that chord fires this action too, first, "
+                                   "since the chord's last key isn't down yet.", KeyCodeToString(chord.key), list);
+            return std::format("This chord's modifier is bound on its own to {}. That action fires first when the "
+                               "modifier goes down, since nothing can know {} is coming. Use a key no action has alone.",
+                               list, KeyCodeToString(chord.key));
+        }   // ChordClash()
+
     }   // ANONYMOUS NAMESPACE
 
     // =========================================================================================== //
@@ -192,7 +264,7 @@ namespace Crucible {
 
         m_panelName     = "Input Actions";
         m_windowPadding = { 8.0f, 8.0f };
-        m_docked        = false;    // floating, opened from View > Input Actions
+        m_docked        = false;    // floating, opened from Input > Input Actions Window (ImGuiPanel_Menu.cpp)
         m_file          = m_core.GetAssets().Resolve(kGameInputActionsPath);
 
     }   // InputActionsPanel::Init()
@@ -229,7 +301,7 @@ namespace Crucible {
                 if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z)) Undo();
                 if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) Redo();
                 if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_D)) DuplicateSelection();
-                if (ImGui::Shortcut(ImGuiKey_Delete)) DeleteSelection();
+                if (ImGui::Shortcut(ImGuiKey_Delete)) RequestDelete();
             }
 
             DrawToolbar();
@@ -260,11 +332,9 @@ namespace Crucible {
         // The X: with unsaved edits, ask first (the window stays until the prompt is answered);
         // with none, just hide. Hiding keeps nothing that isn't in the file, so a closed window
         // can't take edits down with the editor at exit.
-        if (!open) {
-            if (IsDirty()) { m_askClose = true; m_closeError.clear(); }
-            else           m_visible = false;
-        }
+        if (!open) RequestClose();
         DrawClosePrompt();
+        DrawDeletePrompt();
 
         // One undo step per edit. A drag or typing in a name changes the asset over many frames
         // while its widget is active: only the first frame pushes, so one Ctrl+Z undoes it all.
@@ -457,6 +527,13 @@ namespace Crucible {
         const std::size_t rebinds = m_core.GetUserSettings().input.bindingOverrides.size();
         if (rebinds > 0) {
             ImGui::TextColored(kWarnColor, "This PC's player has %d rebind(s) in UserSettings.json; in the game they replace these keys.", static_cast<int>(rebinds));
+            // Parked: rebinds whose binding is gone, kept in case it comes back (InputActions).
+            if (const std::size_t parked = InputActions::GetParkedBindingOverrideCount(); parked > 0) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("(%d unused: their binding is gone)", static_cast<int>(parked));
+                ImGui::SetItemTooltip("Kept in the file rather than erased, so an undo or a branch switch that brings\n"
+                                      "the binding back brings the player's key back too. Clear rebinds drops them.");
+            }
             ImGui::SameLine();
             if (ImGui::SmallButton("Clear rebinds")) {
                 InputActions::RemoveAllBindingOverrides();
@@ -490,7 +567,7 @@ namespace Crucible {
             bool changed = false;   // the list changed under us: stop drawing it this frame
             if (ImGui::BeginPopupContextItem("MapMenu")) {
                 if (ImGui::MenuItem("Duplicate", "Ctrl+D")) { Select(m, -1, -1, {}); DuplicateSelection(); changed = true; }
-                if (ImGui::MenuItem("Delete", "Del"))       { Select(m, -1, -1, {}); DeleteSelection();    changed = true; }
+                if (ImGui::MenuItem("Delete", "Del"))       { Select(m, -1, -1, {}); RequestDelete();      changed = true; }
                 ImGui::EndPopup();
             }
             if (!changed && map.editorOnly) {
@@ -534,7 +611,7 @@ namespace Crucible {
                 DrawAddBindingItems(a);
                 ImGui::Separator();
                 if (ImGui::MenuItem("Duplicate", "Ctrl+D")) { Select(m_map, a, -1, {}); DuplicateSelection(); changed = true; }
-                if (ImGui::MenuItem("Delete", "Del"))       { Select(m_map, a, -1, {}); DeleteSelection();    changed = true; }
+                if (ImGui::MenuItem("Delete", "Del"))       { Select(m_map, a, -1, {}); RequestDelete();      changed = true; }
                 ImGui::EndPopup();
             }
 
@@ -563,7 +640,7 @@ namespace Crucible {
 
                     if (ImGui::BeginPopupContextItem("BindingMenu")) {
                         if (ImGui::MenuItem("Duplicate", "Ctrl+D")) { Select(m_map, a, b, {}); DuplicateSelection(); changed = true; }
-                        if (ImGui::MenuItem("Delete", "Del"))       { Select(m_map, a, b, {}); DeleteSelection();    changed = true; }
+                        if (ImGui::MenuItem("Delete", "Del"))       { Select(m_map, a, b, {}); RequestDelete();      changed = true; }
                         ImGui::EndPopup();
                     }
                     if (!changed && !binding.scheme.empty()) {
@@ -655,18 +732,39 @@ namespace Crucible {
         Label("Name");
         ImGui::InputText("##Name", &action.name);
 
-        // What a script types, with a button to copy it, so names never get mistyped.
+        // How code reaches it. A script's InputActionReference field (picked in the Inspector)
+        // and C++'s FindById both keep the id, which a rename never changes; the name is for a
+        // quick test only, since renaming breaks it.
+        const std::string id = BindingIdToString(action.id);
+        ImGui::TextDisabled("Id %s", id.c_str());
+        ImGui::SetItemTooltip("Scripts: a public InputActionReference field, set to this action in the Inspector, saves this id.\n"
+                              "Renaming the action or its map keeps every such field working.");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Copy for C++")) {
+            const std::string code = std::format("InputActions::FindById(0x{}ull)   // {}/{}", id, map.name, action.name);
+            ImGui::SetClipboardText(code.c_str());
+        }
+        ImGui::SetItemTooltip("Copies InputActions::FindById(0x%sull) for C++ gameplay, which has no Inspector", id.c_str());
         const std::string path = map.name + "/" + action.name;
-        ImGui::TextDisabled("InputActions.FindAction(\"%s\")", path.c_str());
+        ImGui::TextDisabled("Name \"%s\"", path.c_str());
         ImGui::SameLine();
         if (ImGui::SmallButton("Copy")) ImGui::SetClipboardText(path.c_str());
-        ImGui::SetItemTooltip("Copies \"%s\" for a script", path.c_str());
+        ImGui::SetItemTooltip("Copies \"%s\" for InputActions.FindAction - fine for a quick test, but a rename breaks it", path.c_str());
 
         Label("Type");
         EnumCombo("##Type", action.type, kActionTypes);
         ImGui::SetItemTooltip("Button: pressed or not (Jump). Axis: one number, -1 .. 1. Vector2: two numbers (Move, Look).");
         ImGui::Checkbox("Rebindable", &action.rebindable);
         ImGui::SetItemTooltip("Off: the options menu never lists it and the player can't change its keys (Pause, debug keys).");
+        // Unticked while this PC has rebinds on it: say they stop applying (they are parked, not lost).
+        if (!action.rebindable) {
+            int rebound = 0;
+            for (const auto& [key, text] : m_core.GetUserSettings().input.bindingOverrides)
+                for (const InputBinding& binding : action.bindings)
+                    if (key.substr(0, key.find('/')) == BindingIdToString(binding.id)) ++rebound;
+            if (rebound > 0)
+                ImGui::TextColored(kWarnColor, "This PC has %d rebind(s) on it: they stop applying while it is not rebindable (kept, not erased).", rebound);
+        }
 
         ImGui::SeparatorText("Interaction");
         if (action.type != InputActionType::Button) {
@@ -750,8 +848,36 @@ namespace Crucible {
             }
             ImGui::EndCombo();
         }
-        if ((shape == Shape::Vector2 && action.type != InputActionType::Vector2) || (shape == Shape::Axis1D && action.type == InputActionType::Button))
-            ImGui::TextColored(kWarnColor, "A %s action reads only part of this.", ToString(action.type));
+        // A binding shaped for more than its action can hold (InputActions::Impl::UpdateAction
+        // combines them so): say what the action really gets, and offer the type that fits.
+        // Unity avoids it by only offering matching composites; our Type list allows any shape.
+        const char* lost = nullptr;
+        InputActionType fits = action.type;
+        if (shape == Shape::Vector2 && action.type == InputActionType::Button) {
+            lost = "This action is a Button, so it only knows that one of these keys is held, not which direction.";
+            fits = InputActionType::Vector2;
+        }
+        else if (shape == Shape::Vector2 && action.type == InputActionType::Axis) {
+            lost = "This action is an Axis (one number), so it only gets Left and Right; Up and Down do nothing.";
+            fits = InputActionType::Vector2;
+        }
+        else if (shape == Shape::Axis1D && action.type == InputActionType::Button) {
+            lost = "This action is a Button, so it only knows that one of the two keys is held, not which one.";
+            fits = InputActionType::Axis;
+        }
+        if (lost) {
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextColored(kWarnColor, "%s", lost);
+            ImGui::PopTextWrapPos();
+            const std::string fix = std::format("Make the action {}", ToString(fits));
+            if (ImGui::SmallButton(fix.c_str())) {
+                // The action is const here (it is read for the checks above); change it through
+                // the asset. One edit, so one Ctrl+Z undoes it.
+                m_asset.maps[static_cast<std::size_t>(m_map)].actions[static_cast<std::size_t>(m_action)].type = fits;
+            }
+            ImGui::SetItemTooltip("Changes the action's Type to %s, so it reads all of this binding. Scripts that read it with\n"
+                                  "IsPressed still work; ReadVector2 / ReadValue then give the direction too.", ToString(fits));
+        }
 
         switch (shape) {
         case Shape::Key:
@@ -836,6 +962,13 @@ namespace Crucible {
             ImGui::Checkbox("Shift", &chord.shift);
             ImGui::SameLine();
             ImGui::Checkbox("Alt", &chord.alt);
+        }
+
+        // A bare modifier on one action and a chord with it on another (see ChordClash).
+        if (const std::string clash = ChordClash(m_asset, chord, id, part); !clash.empty()) {
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextColored(kWarnColor, "%s", clash.c_str());
+            ImGui::PopTextWrapPos();
         }
         ImGui::PopID();
 
@@ -927,20 +1060,19 @@ namespace Crucible {
 
         ImGui::SeparatorText("Live");
 
-        // Only once the game knows it: Find would log an error for a name that isn't saved yet.
-        const InputActionAsset* live = InputActions::GetAsset();
-        const bool exists = live && std::any_of(live->maps.begin(), live->maps.end(), [&](const InputActionMap& liveMap) {
-            return liveMap.name == map.name && std::any_of(liveMap.actions.begin(), liveMap.actions.end(),
-                                                           [&](const InputAction& liveAction) { return liveAction.name == action.name; });
-        });
-        if (!exists) { ImGui::TextDisabled("Not in the game yet: Save Asset first."); return; }
+        // Only once the game knows it: FindById would log an error for an id that isn't saved
+        // yet. By id, like a script's reference, so an unsaved rename still shows it live.
+        const std::string livePath = InputActions::GetPathById(action.id);
+        if (livePath.empty()) { ImGui::TextDisabled("Not in the game yet: Save Asset first."); return; }
 
-        const std::string path = map.name + "/" + action.name;
+        const std::string path = BindingIdToString(action.id);
         if (path != m_livePath) { m_livePath = path; m_livePerformed = 0; }
-        const InputActionHandle handle = InputActions::Find(path);
+        const InputActionHandle handle = InputActions::FindById(action.id);
         if (InputActions::WasPerformedThisFrame(handle)) ++m_livePerformed;
 
-        if (!InputActions::IsMapEnabled(map.name)) ImGui::TextColored(kWarnColor, "Its map is off: it reads nothing.");
+        // The map's on / off is asked by the name the GAME has (it may not have this rename yet).
+        const std::string liveMap = livePath.substr(0, livePath.find('/'));
+        if (!InputActions::IsMapEnabled(liveMap)) ImGui::TextColored(kWarnColor, "Its map is off: it reads nothing.");
         const Math::vec2 value = InputActions::ReadVector2(handle);
         ImGui::Text("Pressed: %s   Value: (%.2f, %.2f)", InputActions::IsPressed(handle) ? "yes" : "no",
                     static_cast<double>(value.x), static_cast<double>(value.y));
@@ -960,6 +1092,7 @@ namespace Crucible {
     void InputActionsPanel::AddMap() {
 
         InputActionMap map;
+        map.id   = NewUniqueId();      // made once, kept through every rename
         map.name = UniqueName(m_asset.maps, "New Map");
         m_asset.maps.push_back(std::move(map));
         Select(static_cast<int>(m_asset.maps.size()) - 1, -1, -1, {});
@@ -971,6 +1104,7 @@ namespace Crucible {
         if (m_map < 0 || m_map >= static_cast<int>(m_asset.maps.size())) return;
         InputActionMap& map = m_asset.maps[static_cast<std::size_t>(m_map)];
         InputAction action;
+        action.id   = NewUniqueId();   // what a script's InputActionReference will save
         action.name = UniqueName(map.actions, "New Action");
         map.actions.push_back(std::move(action));
         Select(m_map, static_cast<int>(map.actions.size()) - 1, -1, {});
@@ -1004,14 +1138,93 @@ namespace Crucible {
 
     }   // InputActionsPanel::DeleteSelection()
 
+    void InputActionsPanel::RequestDelete() {
+
+        if (m_map < 0 || m_map >= static_cast<int>(m_asset.maps.size())) return;
+        const InputActionMap& map = m_asset.maps[static_cast<std::size_t>(m_map)];
+        const bool isAction  = m_action >= 0 && m_action < static_cast<int>(map.actions.size());
+        const bool isBinding = isAction && m_binding >= 0 && m_binding < static_cast<int>(map.actions[static_cast<std::size_t>(m_action)].bindings.size());
+
+        // One part of a composite is only unbound, not deleted: nothing to ask.
+        if (isBinding && !m_part.empty()) { DeleteSelection(); return; }
+
+        // The search reads the project's files: done here, once per Delete, never per frame.
+        const std::filesystem::path projectRoot = std::filesystem::path(m_core.GetAssets().GetAssetRoot()).parent_path();
+        m_deleteUsage = FindActionUsage(projectRoot, map, isAction ? m_action : -1, isBinding ? m_binding : -1,
+                                        m_core.GetUserSettings().input.bindingOverrides);
+        if (m_deleteUsage.Empty()) { DeleteSelection(); return; }     // nothing uses it
+
+        const InputAction* action = isAction ? &map.actions[static_cast<std::size_t>(m_action)] : nullptr;
+        m_deleteWhat = isBinding ? std::format("the {} binding of {}/{}", BindingLabel(action->bindings[static_cast<std::size_t>(m_binding)]), map.name, action->name)
+                     : isAction  ? std::format("the action {}/{}", map.name, action->name)
+                                 : std::format("the map {} and its {} action(s)", map.name, map.actions.size());
+        m_deleteMap     = m_map;
+        m_deleteAction  = isAction ? m_action : -1;
+        m_deleteBinding = isBinding ? m_binding : -1;
+        m_askDelete     = true;
+
+    }   // InputActionsPanel::RequestDelete()
+
+    void InputActionsPanel::DrawDeletePrompt() {
+
+        // Opened outside the window's Begin / End, like the close prompt.
+        if (m_askDelete) { ImGui::OpenPopup("Delete Input Action?"); m_askDelete = false; }
+
+        ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, { 0.5f, 0.5f });
+        ImGui::SetNextWindowSizeConstraints({ 420.0f, 0.0f }, { 900.0f, 640.0f });
+        if (!ImGui::BeginPopupModal("Delete Input Action?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+
+        ImGui::Text("Delete %s?", m_deleteWhat.c_str());
+        ImGui::Separator();
+
+        const ActionUsage& usage = m_deleteUsage;
+        if (!usage.code.empty() || !usage.assets.empty()) {
+            ImGui::TextColored(kWarnColor, "These use it and will stop working (they read it as never pressed):");
+            // A scroll box, so a long list can't push the buttons off the screen.
+            const float rows = static_cast<float>(std::min<std::size_t>(usage.code.size() + usage.assets.size(), 12));
+            ImGui::BeginChild("Uses", { 820.0f, rows * ImGui::GetTextLineHeightWithSpacing() + 8.0f }, ImGuiChildFlags_Borders);
+            for (const ActionUse& use : usage.assets) {
+                ImGui::TextUnformatted(use.where.c_str());
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", use.text.c_str());
+            }
+            for (const ActionUse& use : usage.code) {
+                ImGui::TextUnformatted(use.where.c_str());
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", use.text.c_str());
+            }
+            ImGui::EndChild();
+            if (!usage.assets.empty())
+                ImGui::TextDisabled("Scenes and prefabs are read from disk: save the open scene first to include its changes.");
+        }
+        if (usage.rebinds > 0)
+            ImGui::TextColored(kWarnColor, "This PC's player has %d rebind(s) on it. They stop applying, but stay in UserSettings.json,\n"
+                                           "unused, so they work again if the binding comes back (an undo, a branch switch).", static_cast<int>(usage.rebinds));
+        ImGui::TextDisabled("Undo (Ctrl+Z) brings it back, with its id, until you close the window.");
+        ImGui::Separator();
+
+        if (ImGui::Button("Delete anyway", { 140.0f, 0.0f })) {
+            // The selection may have moved since Delete was pressed: delete what was asked about.
+            Select(m_deleteMap, m_deleteAction, m_deleteBinding, {});
+            FixSelection();
+            DeleteSelection();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", { 140.0f, 0.0f }) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+
+    }   // InputActionsPanel::DrawDeletePrompt()
+
     void InputActionsPanel::DuplicateSelection() {
 
         if (m_map < 0 || m_map >= static_cast<int>(m_asset.maps.size())) return;
 
-        // A copy is inserted first and its bindings get new ids after: NewUniqueId checks the
-        // whole asset, copy included, so no two bindings can end up sharing an id (a rebind
-        // saved against one would then move both).
+        // A copy is inserted first and gets new ids after: NewUniqueId checks the whole asset,
+        // copy included, so no two items can end up sharing an id (a rebind saved against one
+        // binding would then move both; a script's reference would pick either action).
         const auto newIds = [this](InputAction& action) {
+            action.id = NewUniqueId();
             for (InputBinding& binding : action.bindings) binding.id = NewUniqueId();
         };
 
@@ -1036,6 +1249,7 @@ namespace Crucible {
         InputActionMap copy = map;
         copy.name = UniqueName(m_asset.maps, map.name);
         m_asset.maps.insert(m_asset.maps.begin() + m_map + 1, std::move(copy));
+        m_asset.maps[static_cast<std::size_t>(m_map + 1)].id = NewUniqueId();
         for (InputAction& action : m_asset.maps[static_cast<std::size_t>(m_map + 1)].actions) newIds(action);
         Select(m_map + 1, -1, -1, {});
 
@@ -1078,13 +1292,18 @@ namespace Crucible {
 
     std::uint64_t InputActionsPanel::NewUniqueId() const {
 
+        // Maps, actions and bindings share one id space (InputActionIO checks them together).
         for (;;) {
             const std::uint64_t id = NewBindingId();
             bool used = false;
-            for (const InputActionMap& map : m_asset.maps)
-                for (const InputAction& action : map.actions)
+            for (const InputActionMap& map : m_asset.maps) {
+                used = used || map.id == id;
+                for (const InputAction& action : map.actions) {
+                    used = used || action.id == id;
                     for (const InputBinding& binding : action.bindings)
                         used = used || binding.id == id;
+                }
+            }
             if (!used) return id;
         }
 

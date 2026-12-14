@@ -20,6 +20,8 @@
 #include "Diagnostics/Logger.h"
 #include "Scene/SceneManager.h"
 #include "AssetPipe/Assetmanager.h"   // AssetRefField
+#include "Input/InputActionSystem.h"   // InputActionRefField: the game's actions, by id
+#include "Input/InputActionTypes.h"
 #include <filesystem>
 #include <ECS/World.h>
 #include "Resources/ResourceManager.h"
@@ -692,6 +694,57 @@ namespace {
 		if (ImGui::Button("X", ImVec2(clearWidth, 0.0f)) && id != 0) { id = 0; changed = true; }
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear");
 
+		ImGui::SameLine(0.0f, spacing);
+		ImGui::TextUnformatted(label);
+		ImGui::PopID();
+		return changed;
+	}
+
+	// Picker for a script's `public InputActionReference` field (Unity's InputActionReference): a
+	// dropdown of every "Map/Action" in Game.inputactions. The action's id is stored, not its name,
+	// so renaming the action or its map in the Input Actions window keeps the link. An id no action
+	// has any more (deleted) shows as "(missing)" in red, keeping the id until someone picks again.
+	// Lists the asset the game is using (the last Save Asset), not the window's unsaved edits.
+	bool InputActionRefField(char const* label, std::uint64_t& id) {
+		Crucible::InputActionAsset const* asset = Crucible::InputActions::GetAsset();
+		std::string const path = id != 0 ? Crucible::InputActions::GetPathById(id) : std::string{};
+		bool const missing = id != 0 && path.empty();
+		std::string const shown = id == 0 ? std::string("None") : missing ? std::string("(missing)") : path;
+
+		bool changed = false;
+		ImGui::PushID(label);
+		float const spacing    = ImGui::GetStyle().ItemInnerSpacing.x;
+		float const clearWidth = ImGui::GetFrameHeight();
+		ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - clearWidth - spacing);
+		if (missing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.35f, 1.0f));
+		bool const open = ImGui::BeginCombo("##Action", shown.c_str(), ImGuiComboFlags_HeightLarge);
+		if (missing) ImGui::PopStyleColor();
+		if (ImGui::IsItemHovered() && !open) {
+			if (missing)
+				ImGui::SetTooltip("No action in Game.inputactions has the id %016llx any more (it was deleted).\n"
+				                  "The script reads it as never pressed. Pick another action.", static_cast<unsigned long long>(id));
+			else if (id != 0)
+				ImGui::SetTooltip("Saved as the action's id %016llx, so renaming it keeps this link.\nInput > Input Actions Window edits it.",
+				                  static_cast<unsigned long long>(id));
+			else
+				ImGui::SetTooltip("Pick the action this script reads (Input > Input Actions Window lists them)");
+		}
+		if (open) {
+			if (ImGui::Selectable("None", id == 0) && id != 0) { id = 0; changed = true; }
+			if (!asset || asset->maps.empty()) ImGui::TextDisabled("Game.inputactions has no actions");
+			else for (Crucible::InputActionMap const& map : asset->maps) {
+				ImGui::SeparatorText(map.name.c_str());   // grouped by map, like the window's left column
+				for (Crucible::InputAction const& action : map.actions) {
+					std::string const item = map.name + "/" + action.name + "##" + std::to_string(action.id);
+					if (ImGui::Selectable(item.c_str(), action.id == id) && action.id != id) { id = action.id; changed = true; }
+					if (action.id == id) ImGui::SetItemDefaultFocus();
+				}
+			}
+			ImGui::EndCombo();
+		}
+		ImGui::SameLine(0.0f, spacing);
+		if (ImGui::Button("X", ImVec2(clearWidth, 0.0f)) && id != 0) { id = 0; changed = true; }
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear");
 		ImGui::SameLine(0.0f, spacing);
 		ImGui::TextUnformatted(label);
 		ImGui::PopID();
@@ -2393,6 +2446,11 @@ bool Crucible::Inspector::DrawScriptFields(ScriptEntry& script, std::size_t slot
         case ScriptFieldType::Model: {
             const std::string shown = label.substr(0, label.find("###"));
             edited = AssetRefField(shown.c_str(), field.assetId, field.type);
+            break;
+        }
+        case ScriptFieldType::InputAction: {
+            const std::string shown = label.substr(0, label.find("###"));
+            edited = InputActionRefField(shown.c_str(), field.assetId);
             break;
         }
         }

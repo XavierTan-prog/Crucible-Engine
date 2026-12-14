@@ -3,15 +3,16 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         MechPlayer, part: the controls it reads, as Input Actions
 *                (Unity's MechPlayerInput: devices -> actions).
 *
 * \details
 *    Every control the mech reads is an action in Assets/Config/
-*    Game.inputactions, found once here. The player's rebinds (options
-*    menu) and the team's key changes (the editor's View > Input Actions)
-*    reach the mech without touching any script:
+*    Game.inputactions, picked in the Inspector (the "... Input" fields on
+*    Mech Player.cprefab). The player's rebinds (options menu) and the
+*    team's key changes (the editor's Input > Input Actions Window) reach
+*    the mech without touching any script:
 *
 *        Player/Move                     walk: W/A/S/D, left stick
 *        Player/Jump                     the legs' ability: Space, pad A
@@ -27,16 +28,48 @@
 *        Debug/Damage, Debug/Heal        K, H: in the editor only (the map
 *                                        is off in the built game)
 *
+*    The fields are InputActionReferences (Unity's type and shape), which
+*    the scene saves by the action's id: renaming Jump to Hop, or Player to
+*    Pilot, in the Input Actions window keeps the mech working. A name in
+*    code (InputActions.FindAction("Player/Jump")) would stop matching.
+*
 *    Unity's names: an action's IsPressed() is "held" and
 *    WasPressedThisFrame() is "went down this frame" - the old
 *    Input.IsDown and Input.IsPressed. While the pause menu has the Player
 *    map off, every Player action reads as not pressed.
+*
+*    History
+*    -v1.0       actions found by name in OnCreate
+*    -v1.1       actions picked in the Inspector (InputActionReference),
+*                so a rename in the asset keeps working
 *
 **************************************************************************/
 namespace Crucible.Scripts
 {
     public sealed partial class MechPlayer
     {
+        // Picked in the Inspector; set on Mech Player.cprefab. "Input" on the end keeps them apart
+        // from the cached actions below and from locals such as `move` in OnUpdate.
+        public InputActionReference moveInput;
+        public InputActionReference jumpInput;
+        public InputActionReference quickBoostInput;
+        public InputActionReference fireLeftInput;
+        public InputActionReference fireRightInput;
+        public InputActionReference shoulderLeftInput;
+        public InputActionReference shoulderRightInput;
+        public InputActionReference reloadInput;
+        public InputActionReference headAbilityInput;
+        public InputActionReference torsoAbilityInput;
+        public InputActionReference interactInput;
+        public InputActionReference cyclePartInput;
+        public InputActionReference cycleAimModeInput;
+        public InputActionReference lookInput;
+        public InputActionReference lookStickInput;
+        public InputActionReference debugDamageInput;
+        public InputActionReference debugHealInput;
+
+        // The actions themselves, read every frame. Kept from OnCreate so the reads never touch a
+        // null field: an empty Inspector field becomes an action that is never pressed.
         InputAction moveAction, jumpAction, quickBoostAction;
         InputAction fireLeftAction, fireRightAction, shoulderLeftAction, shoulderRightAction;
         InputAction reloadAction, headAbilityAction, torsoAbilityAction;
@@ -44,27 +77,37 @@ namespace Crucible.Scripts
         InputAction lookAction, lookStickAction;
         InputAction debugDamageAction, debugHealAction;
 
-        // Once, from OnCreate: FindAction compares names, the reads afterwards do not. A name the
-        // asset doesn't have logs one error and gives an action that is never pressed.
+        // Once, from OnCreate. Safe to keep: an action handle follows renames, and an action
+        // deleted from the asset reads as never pressed (the Inspector shows it as "(missing)").
         void FindInputActions()
         {
-            moveAction          = InputActions.FindAction("Player/Move");
-            jumpAction          = InputActions.FindAction("Player/Jump");
-            quickBoostAction    = InputActions.FindAction("Player/QuickBoost");
-            fireLeftAction      = InputActions.FindAction("Player/FireLeft");
-            fireRightAction     = InputActions.FindAction("Player/FireRight");
-            shoulderLeftAction  = InputActions.FindAction("Player/ShoulderLeft");
-            shoulderRightAction = InputActions.FindAction("Player/ShoulderRight");
-            reloadAction        = InputActions.FindAction("Player/Reload");
-            headAbilityAction   = InputActions.FindAction("Player/HeadAbility");
-            torsoAbilityAction  = InputActions.FindAction("Player/TorsoAbility");
-            interactAction      = InputActions.FindAction("Player/Interact");
-            cyclePartAction     = InputActions.FindAction("Player/CyclePart");
-            cycleAimModeAction  = InputActions.FindAction("Player/CycleAimMode");
-            lookAction          = InputActions.FindAction("Player/Look");
-            lookStickAction     = InputActions.FindAction("Player/LookStick");
-            debugDamageAction   = InputActions.FindAction("Debug/Damage");
-            debugHealAction     = InputActions.FindAction("Debug/Heal");
+            moveAction          = ActionOf(moveInput,          "moveInput");
+            jumpAction          = ActionOf(jumpInput,          "jumpInput");
+            quickBoostAction    = ActionOf(quickBoostInput,    "quickBoostInput");
+            fireLeftAction      = ActionOf(fireLeftInput,      "fireLeftInput");
+            fireRightAction     = ActionOf(fireRightInput,     "fireRightInput");
+            shoulderLeftAction  = ActionOf(shoulderLeftInput,  "shoulderLeftInput");
+            shoulderRightAction = ActionOf(shoulderRightInput, "shoulderRightInput");
+            reloadAction        = ActionOf(reloadInput,        "reloadInput");
+            headAbilityAction   = ActionOf(headAbilityInput,   "headAbilityInput");
+            torsoAbilityAction  = ActionOf(torsoAbilityInput,  "torsoAbilityInput");
+            interactAction      = ActionOf(interactInput,      "interactInput");
+            cyclePartAction     = ActionOf(cyclePartInput,     "cyclePartInput");
+            cycleAimModeAction  = ActionOf(cycleAimModeInput,  "cycleAimModeInput");
+            lookAction          = ActionOf(lookInput,          "lookInput");
+            lookStickAction     = ActionOf(lookStickInput,     "lookStickInput");
+            debugDamageAction   = ActionOf(debugDamageInput,   "debugDamageInput");
+            debugHealAction     = ActionOf(debugHealInput,     "debugHealInput");
+        }
+
+        // An empty field would throw on every read; this warns once and gives an action that is
+        // never pressed instead (id 0 finds nothing, quietly), so one missed field costs only
+        // that control. A deleted action needs no check: .Action already logs it and reads false.
+        InputAction ActionOf(InputActionReference reference, string field)
+        {
+            if (reference != null) return reference.Action;
+            Log.Warning($"MechPlayer: '{field}' has no action set in the Inspector, so it never fires.");
+            return InputActions.FindActionById(0);
         }
 
         /// <summary>Walk input: x right, y forward, length at most 1 (keys and stick together).</summary>

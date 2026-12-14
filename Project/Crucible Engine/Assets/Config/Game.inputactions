@@ -18,9 +18,11 @@
   "maps": [
     {
       "name": "Player",
+      "id": "5178c0501f789850",
       "actions": [
         {
           "name": "Move",
+          "id": "901ced9da446afed",
           "type": "Vector2",
           "bindings": [
             {
@@ -43,6 +45,7 @@
         },
         {
           "name": "Look",
+          "id": "542d972a783a79d8",
           "type": "Vector2",
           "bindings": [
             {
@@ -54,6 +57,7 @@
         },
         {
           "name": "LookStick",
+          "id": "a9222abe4e2bc4c8",
           "type": "Vector2",
           "bindings": [
             {
@@ -65,6 +69,7 @@
         },
         {
           "name": "Jump",
+          "id": "2872ef31b2029acb",
           "type": "Button",
           "bindings": [
             {
@@ -81,6 +86,7 @@
         },
         {
           "name": "QuickBoost",
+          "id": "b7d5713034ad2c76",
           "type": "Button",
           "bindings": [
             {
@@ -97,6 +103,7 @@
         },
         {
           "name": "FireLeft",
+          "id": "94b4a2ddee263e42",
           "type": "Button",
           "bindings": [
             {
@@ -108,6 +115,7 @@
         },
         {
           "name": "FireRight",
+          "id": "6985e3dbbe087533",
           "type": "Button",
           "bindings": [
             {
@@ -119,6 +127,7 @@
         },
         {
           "name": "ShoulderLeft",
+          "id": "8f6fefdd7a2b7646",
           "type": "Button",
           "bindings": [
             {
@@ -130,6 +139,7 @@
         },
         {
           "name": "ShoulderRight",
+          "id": "def7f7010f5889dc",
           "type": "Button",
           "bindings": [
             {
@@ -141,6 +151,7 @@
         },
         {
           "name": "Reload",
+          "id": "79ec1184023f24b8",
           "type": "Button",
           "bindings": [
             {
@@ -152,6 +163,7 @@
         },
         {
           "name": "HeadAbility",
+          "id": "ce84f90aa5cfe9ba",
           "type": "Button",
           "bindings": [
             {
@@ -163,6 +175,7 @@
         },
         {
           "name": "TorsoAbility",
+          "id": "4a75ca3665d23043",
           "type": "Button",
           "bindings": [
             {
@@ -174,6 +187,7 @@
         },
         {
           "name": "Interact",
+          "id": "756d1abe6e1eefc4",
           "type": "Button",
           "bindings": [
             {
@@ -185,6 +199,7 @@
         },
         {
           "name": "CyclePart",
+          "id": "9b74b2dd6d3fa77c",
           "type": "Button",
           "bindings": [
             {
@@ -196,6 +211,7 @@
         },
         {
           "name": "CycleAimMode",
+          "id": "464b03d7710df935",
           "type": "Button",
           "bindings": [
             {
@@ -214,9 +230,11 @@
     },
     {
       "name": "UI",
+      "id": "b7c9d18eebb546b0",
       "actions": [
         {
           "name": "Pause",
+          "id": "180b048a192b8ed7",
           "type": "Button",
           "rebindable": false,
           "bindings": [
@@ -231,10 +249,12 @@
     },
     {
       "name": "Debug",
+      "id": "5e97456ebf5a6b5d",
       "editorOnly": true,
       "actions": [
         {
           "name": "Damage",
+          "id": "a6cf7fbdd9f1fc79",
           "type": "Button",
           "rebindable": false,
           "bindings": [
@@ -247,6 +267,7 @@
         },
         {
           "name": "Heal",
+          "id": "d8c6f836d6991ac7",
           "type": "Button",
           "rebindable": false,
           "bindings": [

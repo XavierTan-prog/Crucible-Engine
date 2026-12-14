@@ -1558,7 +1558,7 @@
                     "prefabAsset": 681091234067284337,
                     "fileId": 681091234067284249,
                     "isRoot": true,
-                    "prefabHash": 12220579422348221891,
+                    "prefabHash": 7478122583758481768,
                     "overrides": []
                 },
                 "EntityTag": {
@@ -8281,6 +8281,34 @@
                                     "stringIsNull": false,
                                     "entityId": 3756284569487245315,
                                     "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "moveInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10384436102131265517,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "jumpInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 2914654905581083339,
                                     "componentType": ""
                                 }
                             ]

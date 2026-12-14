@@ -3,24 +3,27 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         One named action of the game's Input Actions asset
 *                ("Player/Jump"). Part of Crucible.ScriptCore.dll.
 *
 * \details
-*    Unity's InputAction. Find it once and keep it in a field:
+*    Unity's InputAction. A script gets it from an InputActionReference
+*    field, picked in the Inspector, which keeps working when the team
+*    renames the action (InputActionReference.cs):
 *
-*        private InputAction jump, move;
-*        public override void OnCreate()
-*        {
-*            jump = InputActions.FindAction("Player/Jump");
-*            move = InputActions.FindAction("Player/Move");
-*        }
+*        public InputActionReference jump, move;      // set in the Inspector
 *        public override void OnUpdate(float deltaTime)
 *        {
-*            if (jump.WasPressedThisFrame()) Jump();
-*            Vector2 walk = move.ReadVector2();      // x right, y forward, length <= 1
+*            if (jump.Action.WasPressedThisFrame()) Jump();
+*            Vector2 walk = move.Action.ReadVector2();   // x right, y forward, length <= 1
 *        }
+*
+*    InputActions.FindAction("Player/Jump") still works for a quick test,
+*    but a rename breaks it.
+*
+*    v1.1 (12 December 2026): Path, Name and MapName are the names now (a
+*    reference follows a rename); ActionMap.
 *
 *    Which keys an action uses lives in Assets/Config/Game.inputactions
 *    (edited in the editor's Input Actions window), plus the player's own
@@ -49,26 +52,42 @@ namespace Crucible
     /// <summary>A named action ("Player/Jump"). Get one from InputActions.FindAction.</summary>
     public sealed class InputAction
     {
-        private const uint InvalidSlot = 0xFFFFFFFF;
+        internal const uint InvalidSlot = 0xFFFFFFFF;
         private readonly uint slot;
 
-        internal InputAction(string mapName, string name, uint slot)
+        // What it was asked for by ("Player/Jump", or "id 0x..." for a missing reference): the
+        // Path while there is no such action, so a log line still says which one.
+        private readonly string foundAs;
+
+        internal InputAction(string foundAs, uint slot)
         {
-            MapName = mapName;
-            Name = name;
+            this.foundAs = foundAs ?? "";
             this.slot = slot;
         }
 
+        /// <summary>
+        /// "Map/Action" as the asset names it NOW. An action from an InputActionReference follows a
+        /// rename, so this is the new name after one; FindAction's is the name it was found by.
+        /// </summary>
+        public string Path
+        {
+            get
+            {
+                string live = IsValid ? GetPathInternal(slot) : null;
+                return string.IsNullOrEmpty(live) ? foundAs : live;
+            }
+        }
+
         /// <summary>The action's name ("Jump").</summary>
-        public string Name { get; }
+        public string Name { get { string path = Path; int slash = path.IndexOf('/'); return slash < 0 ? path : path.Substring(slash + 1); } }
 
         /// <summary>The map it is in ("Player").</summary>
-        public string MapName { get; }
+        public string MapName { get { string path = Path; int slash = path.IndexOf('/'); return slash < 0 ? "" : path.Substring(0, slash); } }
 
-        /// <summary>"Map/Action", as FindAction takes it.</summary>
-        public string Path => MapName + "/" + Name;
+        /// <summary>Its map, to switch the whole map on or off (a menu turns "Player" off). Unity: actionMap.</summary>
+        public InputActionMap ActionMap => InputActions.FindActionMap(MapName);
 
-        /// <summary>False when no action has this name: it then never reads as pressed.</summary>
+        /// <summary>False when there is no such action (a wrong name, a deleted action): it then never reads as pressed.</summary>
         public bool IsValid => slot != InvalidSlot;
 
         // --- reading (Unity's names) ------------------------------------------------------- //
@@ -137,6 +156,7 @@ namespace Crucible
 
         // --- internal calls (InputActionBindings.cpp) ------------------------------------ //
 
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern string GetPathInternal(uint slot);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int IsPressedInternal(uint slot, out int value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int WasPressedThisFrameInternal(uint slot, out int value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int WasReleasedThisFrameInternal(uint slot, out int value);

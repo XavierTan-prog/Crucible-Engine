@@ -445,7 +445,7 @@ void Crucible::EditorManager::Init(Core& core)
 	m_panels[ImguiPanels::SHADERGRAPH] = std::make_shared<ShaderGraphPanel>(core);       // floating: edit .shadergraph files (mesh shaders made of nodes)
 	m_panels[ImguiPanels::PACKAGEGAME] = std::make_shared<PackageGamePanel>(core);       // floating: File > Package Game... (zip for players)
 	m_panels[ImguiPanels::PROFILER] = std::make_shared<ProfilerPanel>();                  // floating: View > Profiler, live frame times (Diagnostics/Profiler.h)
-	m_panels[ImguiPanels::INPUTACTIONS] = std::make_shared<InputActionsPanel>(core);           // floating: View > Input Actions, the game's controls (Input/InputActionTypes.h)
+	m_panels[ImguiPanels::INPUTACTIONS] = std::make_shared<InputActionsPanel>(core);           // floating: Input > Input Actions Window, the game's controls (Input/InputActionTypes.h)
 
 	for (auto& panel : m_panels)
 		panel.second->Init();

@@ -11,6 +11,7 @@ namespace @Crucible.@Scripts
     ///    (OptionsMenuController / InGameOptionsMenu call InputSettings.Save, which writes every
     ///    player setting). In the editor they work in Play and are undone at Stop.
     /// Every entity field is optional: a row whose entities are not assigned is skipped.
+    /// Apply and Revert's text turns dark while hovered or pressed (ButtonContrast.cs).
     /// </summary>
     public sealed class @GraphicsOptions : global::Crucible.EntityScript
     {
@@ -100,6 +101,7 @@ namespace @Crucible.@Scripts
 
         private global::Crucible.Resolution[] resolutions;
         private bool wasVisible;
+        private readonly ButtonContrast contrast = new ButtonContrast();   // Apply / Revert text on hover
 
         private readonly global::Crucible.WindowMode[] modes =
         {
@@ -189,6 +191,10 @@ namespace @Crucible.@Scripts
             }
             apply = Component<global::Crucible.UIButton>(applyButton);
             revert = Component<global::Crucible.UIButton>(revertButton);
+            // Their white text is hard to read on the light grey they turn when hovered or
+            // pressed: ButtonContrast darkens it then (the same as the Controls page's buttons).
+            contrast.Add(apply, Component<global::Crucible.UIText>(applyButton));
+            contrast.Add(revert, Component<global::Crucible.UIText>(revertButton));
 
             modeText = Component<global::Crucible.UIText>(modeTextEntity);
             resolutionText = Component<global::Crucible.UIText>(resolutionTextEntity);
@@ -223,6 +229,7 @@ namespace @Crucible.@Scripts
                 Refresh();
                 wasVisible = true;
             }
+            contrast.Update();
 
             // --- display ------------------------------------------------------------ //
             if (Clicked(previousMode))

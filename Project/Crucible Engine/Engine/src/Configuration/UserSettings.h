@@ -60,12 +60,13 @@
 *                Actions bindings (InputSettings::bindingOverrides, saved
 *                under "input/bindings"); kLegacyKeyBinds says which binding
 *                each old key became, for the one-time migration
+*    -v1.6       the old keybinds' migration (kLegacyKeyBinds) removed:
+*                an old file's "input/keys" is dropped on the next save (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #pragma once
 
 // STL
-#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -73,7 +74,6 @@
 
 // Crucible engine
 #include "EngineExport.h"
-#include "Input/KeyCode.h"
 
 namespace Crucible {
 
@@ -105,27 +105,6 @@ namespace Crucible {
         // check the key and apply it at once. A direct edit here only shows up next launch.
         std::map<std::string, std::string> bindingOverrides;
     };  // INPUTSETTINGS STRUCT
-
-    // The six keybinds InputSettings held before Input Actions (UserSettings v1.1 - v1.4),
-    // and the binding in Game.inputactions each one became. UserSettingsLoader::Load uses it
-    // once, to turn an old file's "input/keys" into overrides; the C# InputSettings.ForwardKey
-    // .. JumpButton shims use it until they are deleted. The ids MUST match Game.inputactions.
-    struct LegacyKeyBind {
-        const char*   name;         // the old key's name under "input/keys"
-        std::uint64_t bindingId;    // the binding it became
-        const char*   part;         // the composite part it became, "" for a plain binding
-        KeyCode       defaultKey;   // the old default: only a key the player CHANGED is moved
-    };  // LEGACYKEYBIND STRUCT
-
-    // In the old fields' order, which is also the C# shims' order.
-    inline constexpr std::array<LegacyKeyBind, 6> kLegacyKeyBinds = { {
-        { "forward",    0xc12890fdf5314a0bull, "Up",    KeyCode::W },          // Player/Move
-        { "back",       0xc12890fdf5314a0bull, "Down",  KeyCode::S },
-        { "left",       0xc12890fdf5314a0bull, "Left",  KeyCode::A },
-        { "right",      0xc12890fdf5314a0bull, "Right", KeyCode::D },
-        { "jump",       0xb2050434ad022852ull, "",      KeyCode::Space },      // Player/Jump, Keyboard&Mouse
-        { "jumpButton", 0x17e4c2644d6ed71aull, "",      KeyCode::GamepadA },   // Player/Jump, Gamepad
-    } };
 
     // The options menu's Graphics page (C# QualitySettings). Saved by name ("High",
     // "MSAA4x"), so reordering these enums never changes what a saved file means.

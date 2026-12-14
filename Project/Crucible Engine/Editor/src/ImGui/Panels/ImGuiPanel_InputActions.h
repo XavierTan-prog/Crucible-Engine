@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.1
+* \version       1.3
 * \brief
 *                The Input Actions window: edit the game's controls
 *                (Assets/Config/Game.inputactions) - action maps on the
@@ -29,14 +29,25 @@
 *                PC's player has rebinds in UserSettings.json on top of it,
 *                since the game then is not using exactly these keys.
 *
-*                A floating window (View > Input Actions). Closing it with
-*                unsaved edits asks Save / Discard / Cancel first (Unity
+*                A floating window (Input > Input Actions Window). Closing it
+*                with unsaved edits asks Save / Discard / Cancel first (Unity
 *                asks too); so does quitting the editor (Menu).
+*
+*                Deleting a map, action or binding that something uses (a
+*                script line, a scene's InputActionReference field, this
+*                PC's rebinds) lists those uses and asks first.
 *
 * \history
 *    -v1.0       first version
 *    -v1.1       11 December 2026: unsaved edits are asked about on close
 *                and on editor exit, instead of kept silently
+*    -v1.2       12 December 2026: maps and actions get ids (shown, with
+*                Copy for C++); the delete prompt; the Live block follows
+*                the action by id; the Button / Axis mismatch says what
+*                is lost and offers the one-click fix; Input menu
+*    -v1.3       14 December 2026: RequestClose (the Input menu asks about
+*                unsaved edits like the X); a key that clashes with a
+*                Ctrl / Shift / Alt chord elsewhere says so
 *
 **************************************************************************/
 #pragma once
@@ -52,6 +63,7 @@
 
 // Crucible editor
 #include "ImGui/ImGuiManager.h"
+#include "Input/ActionUsage.h"
 
 namespace Crucible {
 
@@ -69,6 +81,14 @@ namespace Crucible {
         void Show()             { m_visible = true; m_makeFocus = true; }
         bool IsOpen() const     { return m_visible; }
         void SetOpen(bool open) { m_visible = open; }
+
+        // Close the way the window's X does: with unsaved edits, Save / Discard / Cancel first
+        // (the window stays until that is answered); with none, just hide. The Input menu's
+        // toggle uses this, since SetOpen(false) would hide the edits without a word.
+        void RequestClose() {
+            if (IsDirty()) { m_askClose = true; m_closeError.clear(); }
+            else           m_visible = false;
+        }
 
         // Unsaved edits (the * in the title). The editor's Exit asks about them (Menu), like it
         // does for the scene and the Animator.
@@ -110,8 +130,14 @@ namespace Crucible {
 
         void AddMap();
         void AddAction();
-        void DeleteSelection();
         void DuplicateSelection();
+
+        // Delete (the key, or a right-click menu): looks for what uses the selection first
+        // (ActionUsage.h). Nothing uses it: deleted at once. Otherwise DrawDeletePrompt lists the
+        // uses and asks Delete anyway / Cancel.
+        void RequestDelete();
+        void DrawDeletePrompt();
+        void DeleteSelection();     // the delete itself, no questions
 
         // The listener finished: put its key into the asset.
         void PollRebind();
@@ -122,7 +148,7 @@ namespace Crucible {
         // --- helpers -------------------------------------------------------------------- //
 
         bool          ShowBinding(const InputBinding& binding) const;   // passes the scheme filter
-        std::uint64_t NewUniqueId() const;                               // a binding id no binding has
+        std::uint64_t NewUniqueId() const;                               // an id no map, action or binding has
         KeyChord*     FindKey(std::uint64_t id, const std::string& part);
         void          Select(int map, int action, int binding, std::string part);
         void          FixSelection();                                    // after undo / delete: still in range
@@ -166,6 +192,15 @@ namespace Crucible {
         // The close prompt: open it next frame, and why its Save failed (shown in it).
         bool        m_askClose = false;
         std::string m_closeError;
+
+        // The delete prompt: what is being deleted ("the action Player/Jump"), what uses it, and
+        // which selection it was, so "Delete anyway" deletes that even if the selection moved.
+        bool        m_askDelete = false;
+        std::string m_deleteWhat;
+        ActionUsage m_deleteUsage;
+        int         m_deleteMap     = -1;
+        int         m_deleteAction  = -1;
+        int         m_deleteBinding = -1;
 
     };  // INPUTACTIONSPANEL CLASS
 

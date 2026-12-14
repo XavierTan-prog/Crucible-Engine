@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                struct InputActions::Impl: everything InputActions holds -
 *                the asset, which maps are on, and each action's state from
@@ -21,6 +21,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       12 December 2026: slots found by action id; map states by
+*                map id; parked rebinds
 *
 **************************************************************************/
 #pragma once
@@ -101,18 +103,31 @@ namespace Crucible {
 
         // --- handles ------------------------------------------------------------------------ //
 
-        // Slot n of a handle is slotPaths[n]; slotAction[n] is its index in `actions`, or -1 while
-        // the asset has no action of that name. Slots are never removed, so handles never dangle.
-        std::vector<std::string>                     slotPaths;
-        std::vector<int>                             slotAction;
+        // A slot is found either by name (Find("Player/Jump"): slotIds[n] == 0, slotPaths[n] is
+        // the name) or by action id (FindById, from a script's InputActionReference: slotIds[n]
+        // is the id, slotPaths[n] the name it had when found, for messages). slotAction[n] is its
+        // index in `actions`, or -1 while the asset has no such action. Rebuild re-points a name
+        // slot by name and an id slot by id, so a rename keeps every id slot working. Slots are
+        // never removed, so handles never dangle.
+        std::vector<std::string>                       slotPaths;
+        std::vector<std::uint64_t>                     slotIds;
+        std::vector<int>                               slotAction;
         std::unordered_map<std::string, std::uint32_t> slotByPath;
-        std::unordered_set<std::string>              reportedMissing;   // one error per wrong name
+        std::unordered_map<std::uint64_t, std::uint32_t> slotById;
+        std::unordered_set<std::string>                reportedMissing;     // one error per wrong name
+        std::unordered_set<std::uint64_t>              reportedMissingIds;  // one error per missing id
+
+        // Rebinds in UserSettings that fit no binding right now (its binding was deleted, or its
+        // action made not rebindable). Kept in the file, unused, rather than erased: an undo, a
+        // branch switch or a restored asset brings them back. Refilled by every Rebuild.
+        std::size_t parkedOverrides = 0;
 
         // --- maps and schemes ------------------------------------------------------------------ //
 
-        // By name, not by index, so a map keeps its on/off state when the editor reorders or
-        // edits the asset during Play. A map not in here yet starts as its enabledOnStart says.
-        std::unordered_map<std::string, bool> mapEnabled;
+        // By map id, not by index or name, so a map keeps its on/off state when the editor
+        // reorders, renames or edits the asset during Play. A map not in here yet starts as its
+        // enabledOnStart says.
+        std::unordered_map<std::uint64_t, bool> mapEnabled;
         bool                                  warnedEditorOnly = false;
         std::string                           currentScheme;
 
@@ -125,6 +140,10 @@ namespace Crucible {
         // Rebuilds everything above from `asset` and the overrides, keeping slots and map
         // states. `unused`, if given, gets the overrides that fit no binding.
         void Rebuild(std::vector<std::string>* unused = nullptr);
+        // The index in `actions` of the action with this id, or -1.
+        int IndexOfId(std::uint64_t actionId) const;
+        // "Map/Action" of entry `index` in `actions`, as the asset names it now.
+        std::string PathOf(std::size_t index) const;
         // `effective` = `asset` + the overrides (the first half of Rebuild).
         void ApplyOverrides(std::vector<std::string>* unused);
         // Is map `index` on right now (editorOnly maps are off outside the editor)?

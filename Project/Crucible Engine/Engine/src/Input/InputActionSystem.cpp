@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Crucible::InputActions: loads the asset, then once per
 *                frame turns Input's snapshot into every action's state.
@@ -33,6 +33,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       12 December 2026: FindById (slots re-pointed by id), map
+*                on / off kept by map id, unmatched rebinds parked not erased
 *
 **************************************************************************/
 #include "Input/InputActionSystem.h"
@@ -181,7 +183,8 @@ namespace Crucible {
 
     void InputActions::Impl::ApplyOverrides(std::vector<std::string>* unused) {
 
-        effective = asset;
+        effective       = asset;
+        parkedOverrides = 0;
         if (!settings || settings->bindingOverrides.empty()) return;
 
         // Walk every key the asset has and look its override up, rather than parsing each
@@ -205,9 +208,12 @@ namespace Crucible {
                     else for (InputBindingPart& part : binding.parts) apply(action.rebindable, binding.id, part.name, part.chord);
                 }
 
-        if (unused)
-            for (const auto& [key, text] : settings->bindingOverrides)
-                if (!used.contains(key)) unused->push_back(key);
+        // Whatever was never used is parked: counted, kept in the file (see parkedOverrides).
+        for (const auto& [key, text] : settings->bindingOverrides) {
+            if (used.contains(key)) continue;
+            ++parkedOverrides;
+            if (unused) unused->push_back(key);
+        }
 
     }   // InputActions::Impl::ApplyOverrides()
 
@@ -224,7 +230,7 @@ namespace Crucible {
             const InputActionMap& map = effective.maps[m];
             // A map seen for the first time starts as the asset says; one seen before keeps its
             // state, so the editor saving during Play doesn't switch Player back on under a menu.
-            mapEnabled.try_emplace(map.name, map.enabledOnStart);
+            mapEnabled.try_emplace(map.id, map.enabledOnStart);
 
             for (std::size_t a = 0; a < map.actions.size(); ++a) {
                 const InputAction& action = map.actions[a];
@@ -254,8 +260,10 @@ namespace Crucible {
         }
         bindingActive.assign(bindingCount, false);
 
-        // Point every handle at its action again, by name.
+        // Point every handle at its action again: an id slot by id, so it follows a rename; a
+        // name slot by name, so it finds whatever now has that name.
         for (std::size_t slot = 0; slot < slotPaths.size(); ++slot) {
+            if (slotIds[slot] != 0) { slotAction[slot] = IndexOfId(slotIds[slot]); continue; }
             const auto [mapName, actionName] = SplitPath(slotPaths[slot]);
             slotAction[slot] = -1;
             for (std::size_t i = 0; i < actions.size(); ++i) {
@@ -266,11 +274,27 @@ namespace Crucible {
 
     }   // InputActions::Impl::Rebuild()
 
+    int InputActions::Impl::IndexOfId(std::uint64_t actionId) const {
+
+        if (actionId == 0) return -1;      // 0 = "none": an unassigned reference
+        for (std::size_t i = 0; i < actions.size(); ++i)
+            if (effective.maps[actions[i].map].actions[actions[i].action].id == actionId) return static_cast<int>(i);
+        return -1;
+
+    }   // InputActions::Impl::IndexOfId()
+
+    std::string InputActions::Impl::PathOf(std::size_t index) const {
+
+        const InputActionMap& map = effective.maps[actions[index].map];
+        return map.name + "/" + map.actions[actions[index].action].name;
+
+    }   // InputActions::Impl::PathOf()
+
     bool InputActions::Impl::MapOn(std::size_t index) const {
 
         const InputActionMap& map = effective.maps[index];
         if (map.editorOnly && !inEditor) return false;      // the Debug keys never reach players
-        const auto found = mapEnabled.find(map.name);
+        const auto found = mapEnabled.find(map.id);
         return found != mapEnabled.end() ? found->second : map.enabledOnStart;
 
     }   // InputActions::Impl::MapOn()
@@ -510,17 +534,18 @@ namespace Crucible {
         std::vector<std::string> unused;
         m_impl->Rebuild(&unused);
 
-        // An override that fits no binding (the team deleted it, or the file was edited by hand)
-        // is dropped, so the next save cleans it out and it is reported once, not every launch.
+        // An override that fits no binding (the team deleted it or made its action not
+        // rebindable, or the file was edited by hand) is PARKED: kept in UserSettings.json but
+        // unused. Erasing it, as v1.0 did, lost the player's key for good, even when the team
+        // only undid their change or switched branch. One line each, so a typo is still seen.
         for (const std::string& key : unused) {
-            CRU_WARN("[InputActions] dropped the rebind \"{}\" = \"{}\" from UserSettings.json: no rebindable key binding has that id, or the text is not a key",
+            CRU_INFO("[InputActions] kept the rebind \"{}\" = \"{}\" unused: no rebindable key binding has that id now (or the text is not a key). Reset or Clear Rebinds drops it.",
                      key, settings->bindingOverrides[key]);
-            settings->bindingOverrides.erase(key);
         }
 
-        CRU_INFO("[InputActions] loaded {} maps, {} actions from '{}', {} rebind(s){}",
+        CRU_INFO("[InputActions] loaded {} maps, {} actions from '{}', {} rebind(s) ({} parked){}",
                  m_impl->asset.maps.size(), m_impl->actions.size(), assetFile.filename().string(),
-                 settings ? settings->bindingOverrides.size() : 0,
+                 settings ? settings->bindingOverrides.size() : 0, unused.size(),
                  inEditor ? " (editor: editor-only maps on)" : "");
         return true;
 
@@ -572,6 +597,7 @@ namespace Crucible {
             if (map.name != mapName || map.actions[impl->actions[i].action].name != actionName) continue;
             const auto slot = static_cast<std::uint32_t>(impl->slotPaths.size());
             impl->slotPaths.push_back(key);
+            impl->slotIds.push_back(0);            // a name slot
             impl->slotAction.push_back(static_cast<int>(i));
             impl->slotByPath.emplace(key, slot);
             return InputActionHandle{ slot };
@@ -584,6 +610,39 @@ namespace Crucible {
         return {};
 
     }   // InputActions::Find()
+
+    InputActionHandle InputActions::FindById(std::uint64_t actionId) {
+
+        Impl* impl = Current();
+        if (!impl) { CRU_ERROR("[InputActions] FindById({}) before the engine started its input actions", BindingIdToString(actionId)); return {}; }
+        if (actionId == 0) return {};      // an unassigned reference: the caller says which field
+
+        if (const auto found = impl->slotById.find(actionId); found != impl->slotById.end())
+            return impl->slotAction[found->second] >= 0 ? InputActionHandle{ found->second } : InputActionHandle{};
+
+        const int index = impl->IndexOfId(actionId);
+        if (index >= 0) {
+            const auto slot = static_cast<std::uint32_t>(impl->slotPaths.size());
+            impl->slotPaths.push_back(impl->PathOf(static_cast<std::size_t>(index)));
+            impl->slotIds.push_back(actionId);     // an id slot: Rebuild re-points it by id
+            impl->slotAction.push_back(index);
+            impl->slotById.emplace(actionId, slot);
+            return InputActionHandle{ slot };
+        }
+
+        if (impl->reportedMissingIds.insert(actionId).second) {
+            CRU_ERROR("[InputActions] no action has the id {} in {} - it was deleted, or the asset was not saved since it got its ids",
+                      BindingIdToString(actionId), impl->assetFile.filename().string());
+        }
+        return {};
+
+    }   // InputActions::FindById()
+
+    std::string InputActions::GetPathById(std::uint64_t actionId) {
+        const Impl* impl = Current();
+        const int index = impl ? impl->IndexOfId(actionId) : -1;
+        return index >= 0 ? impl->PathOf(static_cast<std::size_t>(index)) : std::string{};
+    }
 
     // =========================================================================================== //
     //  Reading
@@ -664,7 +723,10 @@ namespace Crucible {
 
     std::string InputActions::GetPath(const InputActionHandle& action) {
         const Impl* impl = Current();
-        return impl && action.IsValid() && action.slot < impl->slotPaths.size() ? impl->slotPaths[action.slot] : std::string{};
+        if (!impl || !action.IsValid() || action.slot >= impl->slotPaths.size()) return {};
+        // The name now, so a reference's path follows a rename; the found name while missing.
+        const int index = impl->slotAction[action.slot];
+        return index >= 0 ? impl->PathOf(static_cast<std::size_t>(index)) : impl->slotPaths[action.slot];
     }
 
     // =========================================================================================== //
@@ -685,7 +747,7 @@ namespace Crucible {
                 impl->warnedEditorOnly = true;
                 return false;
             }
-            impl->mapEnabled[data.name] = enabled;
+            impl->mapEnabled[data.id] = enabled;
 
             // Switching off takes effect at once, not next frame: a script that closes the game
             // behind a menu this frame must not have a later script still see "Fire" pressed.
@@ -792,6 +854,11 @@ namespace Crucible {
     bool InputActions::HasBindingOverride(std::uint64_t bindingId, std::string_view part) {
         const Impl* impl = Current();
         return impl && impl->settings && impl->settings->bindingOverrides.contains(OverrideKey(bindingId, part));
+    }
+
+    std::size_t InputActions::GetParkedBindingOverrideCount() {
+        const Impl* impl = Current();
+        return impl ? impl->parkedOverrides : 0;
     }
 
 }   // NAMESPACE CRUCIBLE

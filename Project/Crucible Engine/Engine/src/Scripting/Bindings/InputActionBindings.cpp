@@ -3,10 +3,12 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         Internal calls behind the C# InputAction, InputActionMap,
-*                InputActions, InputBinding and InputRebind classes
-*                (ManagedScripts/Runtime/Input*.cs).
+*                InputActions, InputActionReference, InputBinding and
+*                InputRebind classes (ManagedScripts/Runtime/Input*.cs).
+*                v1.1 (12 December 2026): FindById and the live Path, for
+*                InputActionReference fields.
 *
 * \details
 *    Views of Crucible::InputActions and Crucible::InputRebind
@@ -122,6 +124,43 @@ namespace Crucible::ScriptBindings
 			catch (...)
 			{
 				return 0;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  C# InputActions.FindActionById(id), behind every
+		         InputActionReference field: the slot of the action with that
+		         id, which keeps working when the action is renamed.
+		 \return 1 with the slot, 0 if no action has the id (logged once).
+		 *********************************************************************/
+		int32_t ManagedFindById(uint64_t id, uint32_t* slot) noexcept
+		{
+			try
+			{
+				if (!slot)
+					return 0;
+				const InputActionHandle handle = InputActions::FindById(id);
+				*slot = handle.slot;
+				return handle.IsValid() ? 1 : 0;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		// C# InputAction.Path: "Map/Action" as the asset names it NOW, so a
+		// reference's Path follows a rename. Null for an invalid slot.
+		MonoString* ManagedGetPath(uint32_t slot) noexcept
+		{
+			try
+			{
+				const std::string path = InputActions::GetPath(Handle(slot));
+				return path.empty() ? nullptr : NewString(path);
+			}
+			catch (...)
+			{
+				return nullptr;
 			}
 		}
 
@@ -578,6 +617,8 @@ namespace Crucible::ScriptBindings
 	void RegisterInputActionBindings()
 	{
 		Add("Crucible.InputActions::FindInternal", &ManagedFind);
+		Add("Crucible.InputActions::FindByIdInternal", &ManagedFindById);
+		Add("Crucible.InputAction::GetPathInternal", &ManagedGetPath);
 		Add("Crucible.InputAction::IsPressedInternal", &QueryAction<&InputActions::IsPressed>);
 		Add("Crucible.InputAction::WasPressedThisFrameInternal", &QueryAction<&InputActions::WasPressedThisFrame>);
 		Add("Crucible.InputAction::WasReleasedThisFrameInternal", &QueryAction<&InputActions::WasReleasedThisFrame>);

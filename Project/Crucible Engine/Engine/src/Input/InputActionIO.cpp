@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The .inputactions JSON format (see InputActionIO.h):
 *                writing an asset, and reading one back with every check a
@@ -17,6 +17,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       12 December 2026: maps and actions save an "id" too (a
+*                missing one is made on load, like a binding's)
 *
 **************************************************************************/
 #include "Input/InputActionIO.h"
@@ -504,18 +506,33 @@ namespace Crucible {
         const rapidjson::Value* maps = Member(document, "maps");
         if (!maps || !maps->IsArray()) { result.error = "the file has no \"maps\" list"; return result; }
 
-        // Ids must be unique across the whole asset: a player's rebind finds its binding by id.
+        // Ids must be unique across the whole asset, maps, actions and bindings together: a
+        // player's rebind finds its binding by id, and a script's InputActionReference its action.
         std::unordered_set<std::uint64_t> usedIds;
+
+        // A map's or an action's id. Kept when it parses and is not taken yet; otherwise a new
+        // one, with a warning: the editor saves it, so it only happens once. A file from before
+        // maps and actions had ids (12 December 2026) gets them this way on its first load.
+        const auto readId = [&](const rapidjson::Value& in, const std::string& where) {
+            std::uint64_t id = 0;
+            const std::string text = ReadString(in, "id");
+            if (ParseBindingId(text, id) && usedIds.insert(id).second) return id;
+            do { id = NewBindingId(); } while (!usedIds.insert(id).second);
+            warnings.push_back(std::format("{}: {} - given {} (save the asset to keep it; until then a script's reference to it can't find it)",
+                                           where, text.empty() ? "no \"id\"" : "its \"id\" is broken or used twice", BindingIdToString(id)));
+            return id;
+        };
 
         for (const rapidjson::Value& mapValue : maps->GetArray()) {
             InputActionMap map;
             map.name = ReadString(mapValue, "name");
-            // Names are refused rather than repaired: a renamed map would silently break every
-            // script that finds "Player/Jump", which is worse than a clear error.
+            // Names are refused rather than repaired: two maps with one name would make
+            // "Player/Jump" mean two things, which is worse than a clear error.
             if (!IsValidName(map.name)) { result.error = std::format("a map's name \"{}\" is empty or has a '/'", map.name); return result; }
             for (const InputActionMap& other : asset.maps) {
                 if (other.name == map.name) { result.error = std::format("two maps are called \"{}\"", map.name); return result; }
             }
+            map.id             = readId(mapValue, map.name);
             map.enabledOnStart = ReadBool(mapValue, "enabledOnStart", true);
             map.editorOnly     = ReadBool(mapValue, "editorOnly", false);
 
@@ -528,6 +545,7 @@ namespace Crucible {
                     for (const InputAction& other : map.actions) {
                         if (other.name == action.name) { result.error = std::format("two actions are called \"{}\"", where); return result; }
                     }
+                    action.id         = readId(actionValue, where);
                     action.type       = ReadEnum(actionValue, "type", InputActionType::Button, where, warnings);
                     action.rebindable = ReadBool(actionValue, "rebindable", true);
                     if (const rapidjson::Value* interaction = Member(actionValue, "interaction"))
@@ -581,6 +599,7 @@ namespace Crucible {
         for (const InputActionMap& map : asset.maps) {
             rapidjson::Value mapValue(rapidjson::kObjectType);
             mapValue.AddMember("name", Text(map.name, allocator), allocator);
+            mapValue.AddMember("id", Text(BindingIdToString(map.id), allocator), allocator);
             // Defaults are left out, so a diff shows only what someone actually changed.
             if (!map.enabledOnStart) mapValue.AddMember("enabledOnStart", false, allocator);
             if (map.editorOnly)      mapValue.AddMember("editorOnly", true, allocator);
@@ -589,6 +608,7 @@ namespace Crucible {
             for (const InputAction& action : map.actions) {
                 rapidjson::Value actionValue(rapidjson::kObjectType);
                 actionValue.AddMember("name", Text(action.name, allocator), allocator);
+                actionValue.AddMember("id", Text(BindingIdToString(action.id), allocator), allocator);
                 actionValue.AddMember("type", Text(ToString(action.type), allocator), allocator);
                 if (!action.rebindable) actionValue.AddMember("rebindable", false, allocator);
 

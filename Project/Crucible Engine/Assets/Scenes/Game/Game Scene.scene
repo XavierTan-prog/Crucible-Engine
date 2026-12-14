@@ -6916,7 +6916,36 @@
                             "assembly": "Managed/Crucible.Scripts.dll",
                             "namespace": "Crucible.Scripts",
                             "class": "PauseMenu",
-                            "fields": []
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.PauseMenu",
+                                    "name": "pauseInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 1732483472828370647,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.PauseMenu",
+                                    "name": "playerMapInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10384436102131265517,
+                                    "componentType": ""
+                                }
+                            ]
                         }
                     ]
                 },
@@ -6924,7 +6953,7 @@
                     "prefabAsset": 12228654960732274731,
                     "fileId": 6464047437698039823,
                     "isRoot": true,
-                    "prefabHash": 10736894013128287278,
+                    "prefabHash": 12611390060306849412,
                     "overrides": []
                 },
                 "EntityTag": {
@@ -11927,6 +11956,34 @@
                                     "entityId": 8805452859604621163,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "moveInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10384436102131265517,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "jumpInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 2914654905581083339,
+                                    "componentType": ""
                                 }
                             ]
                         },
@@ -13563,7 +13620,7 @@
                     "prefabAsset": 681091234067284337,
                     "fileId": 681091234067284249,
                     "isRoot": true,
-                    "prefabHash": 12220579422348221891,
+                    "prefabHash": 7478122583758481768,
                     "overrides": [
                         "UICanvas/toggleWithEscape",
                         "UICanvas/showsCursor",

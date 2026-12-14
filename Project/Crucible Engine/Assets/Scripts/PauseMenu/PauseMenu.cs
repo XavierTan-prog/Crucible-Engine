@@ -21,6 +21,11 @@
 *    The Yes button is a plain LoadScene button and needs nothing here.
 *
 *    Everything starts hidden whatever the scene saved.
+*
+*    The two actions are Inspector fields (pauseInput = UI/Pause,
+*    playerMapInput = any Player action, whose whole map goes off), saved
+*    by id, so renaming them in the Input Actions window keeps the menu
+*    working (Hugo Low Ren Hao, 12 December 2026).
 **************************************************************************/
 namespace Crucible.Scripts
 {
@@ -32,23 +37,33 @@ namespace Crucible.Scripts
         /// <summary>The confirm box (found as a child named "AreYouSure" if left empty).</summary>
         public Entity areYouSure;
 
+        /// <summary>The action that opens and closes the menu: UI/Pause (Escape, pad Start).</summary>
+        public InputActionReference pauseInput;
+
+        /// <summary>Any action of the map to switch off while paused (Player/Move): its whole map goes off.</summary>
+        public InputActionReference playerMapInput;
+
         private UICanvas canvas;            // this entity's canvas: the pause menu itself
         private bool paused;
         private bool restoreMouseLock;      // the mouse was captured when the menu opened
 
         // Input Actions (Assets/Config/Game.inputactions). UI/Pause is Escape by default and not
         // rebindable. The Player map is switched off while paused, so nothing in the game reacts
-        // to keys behind the menu (Unity: InputActionMap.Disable()).
+        // to keys behind the menu (Unity: moveAction.action.actionMap.Disable()). The map is asked
+        // for each time rather than kept: it is found by its name, which a rename changes.
         private InputAction pauseAction;
-        private InputActionMap playerMap;
+        private InputActionMap PlayerMap { get { return playerMapInput != null ? playerMapInput.Map : null; } }
         private bool playerMapWasOn;        // it was on when the menu opened: switch it back on
 
         public override void OnCreate()
         {
             canvas = Entity.GetComponent<UICanvas>();
             if (canvas == null) Log.Warning("PauseMenu: '" + Entity.Name + "' has no UICanvas.");
-            pauseAction = InputActions.FindAction("UI/Pause");
-            playerMap = InputActions.FindActionMap("Player");
+            // An empty field would throw every frame: warn once, and read an action that is never
+            // pressed instead (id 0 finds nothing, quietly).
+            pauseAction = pauseInput != null ? pauseInput.Action : InputActions.FindActionById(0);
+            if (pauseInput == null) Log.Warning("PauseMenu: assign Pause Input (UI/Pause), or Escape does nothing.");
+            if (playerMapInput == null) Log.Warning("PauseMenu: assign Player Map Input (any Player action), or the mech still moves while paused.");
 
             if (optionsCanvas == null) optionsCanvas = Entity.Find("OptionsCanvas");
             if (optionsCanvas == null) Log.Warning("PauseMenu: optionsCanvas is not set (no \"OptionsCanvas\" found).");
@@ -71,7 +86,7 @@ namespace Crucible.Scripts
         // the scene, so the Player map must not stay off for the next one.
         public override void OnDestroy()
         {
-            if (paused && playerMapWasOn) playerMap.Enable();
+            if (paused && playerMapWasOn && PlayerMap != null) PlayerMap.Enable();
         }
 
         // Every UIButton click reaches every script: pick out ours by Action Id.
@@ -99,8 +114,9 @@ namespace Crucible.Scripts
                 // Free the mouse so the buttons can be clicked; gameplay input only runs while it is captured.
                 restoreMouseLock = Input.IsMouseLocked;
                 Input.SetMouseLocked(false);
-                playerMapWasOn = playerMap.Enabled;
-                playerMap.Disable();
+                InputActionMap map = PlayerMap;
+                playerMapWasOn = map != null && map.Enabled;
+                if (map != null) map.Disable();
                 return;
             }
 
@@ -111,7 +127,7 @@ namespace Crucible.Scripts
             restoreMouseLock = false;
             // A key still held from the menu (the click on Resume) must be let go before it
             // counts again: InputActions does that for Buttons when a map comes back on.
-            if (playerMapWasOn) playerMap.Enable();
+            if (playerMapWasOn && PlayerMap != null) PlayerMap.Enable();
             playerMapWasOn = false;
         }
 
