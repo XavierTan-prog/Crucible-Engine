@@ -1789,111 +1789,6 @@
             }
         },
         {
-            "id": "110260E53730801D",
-            "parent": "810260E53730801F",
-            "siblingIndex": 1,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.2000000476837158
-                    },
-                    "rotation": {
-                        "x": 0.7071067690849304,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.7071067690849304
-                    },
-                    "scale": {
-                        "x": 1.8181818723678589,
-                        "y": 1.8181818723678589,
-                        "z": 1.8181818723678589
-                    }
-                },
-                "EntityName": {
-                    "name": "Label"
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 16408217611189506125,
-                    "fileId": 13612587412066649321,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "WorldText": {
-                    "text": "",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0,
-                        "w": 1.0
-                    },
-                    "fontAsset": 0,
-                    "fontSize": 0.3199999928474426,
-                    "size": {
-                        "x": 4.0,
-                        "y": 1.2000000476837158
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "billboard": "Upright",
-                    "alwaysOnTop": false,
-                    "doubleSided": true,
-                    "intensity": 1.0,
-                    "fade": false,
-                    "fadeStart": 20.0,
-                    "fadeEnd": 30.0,
-                    "horizontalAlign": "Center",
-                    "verticalAlign": "Middle",
-                    "wrap": true,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": true,
-                    "bold": false,
-                    "underline": false,
-                    "bestFit": false,
-                    "minFontSize": 0.10000000149011612,
-                    "maxFontSize": 1.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 0.019999999552965164,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.8500000238418579,
-                        "z": 0.4000000059604645,
-                        "w": 0.800000011920929
-                    },
-                    "glowWidth": 0.029999999329447746,
-                    "glowSoftness": 0.5,
-                    "shadow": false,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6000000238418579
-                    },
-                    "shadowOffset": {
-                        "x": 0.019999999552965164,
-                        "y": 0.019999999552965164
-                    },
-                    "shadowSoftness": 0.0
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
             "id": "14CE08E5426AC091",
             "parent": "A4CE08E5426AC0CD",
             "siblingIndex": 1,
@@ -4796,74 +4691,6 @@
                     "fileId": 14323479699502383363,
                     "isRoot": true,
                     "prefabHash": 12856356364678302889,
-                    "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
-            "id": "310260E537308019",
-            "parent": "810260E53730801F",
-            "siblingIndex": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "MeshRenderer": {
-                    "visible": true,
-                    "modelAsset": 12241928266432380943,
-                    "modelRoot": 10,
-                    "materialOverrides": [],
-                    "colour": {
-                        "x": 0.5,
-                        "y": 0.5,
-                        "z": 0.5,
-                        "w": 0.5
-                    },
-                    "meshAsset": 0,
-                    "materialAsset": 0
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                },
-                "EntityName": {
-                    "name": "Model"
-                },
-                "AnimatedModel": {
-                    "controllerAsset": 17066226622940138641,
-                    "clip": 0,
-                    "speed": 1.0,
-                    "loop": true,
-                    "previewInEditor": false,
-                    "playOnStart": true
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 16408217611189506125,
-                    "fileId": 13384031397114478061,
-                    "isRoot": false,
-                    "prefabHash": 0,
                     "overrides": []
                 },
                 "EntityTag": {
@@ -8402,6 +8229,74 @@
             }
         },
         {
+            "id": "4FAA08EAFC8800D1",
+            "parent": "77AA08EAFC8800D3",
+            "siblingIndex": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -0.0,
+                        "y": 3.3866274229410465e-9,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 12241928266432380943,
+                    "modelRoot": 10,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 0,
+                    "materialAsset": 0
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Model"
+                },
+                "AnimatedModel": {
+                    "controllerAsset": 17066226622940138641,
+                    "clip": 0,
+                    "speed": 1.0,
+                    "loop": true,
+                    "previewInEditor": false,
+                    "playOnStart": true
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 10928557251119530093,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "4FCB18E567F70107",
             "parent": "57CB18E567F70119",
             "siblingIndex": 5,
@@ -10497,7 +10392,9 @@
                     "fileId": 7215836142948912021,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -15078,78 +14975,7 @@
             }
         },
         {
-            "id": "7FE468E52F2CC007",
-            "parent": "EFE468E52F2CC005",
-            "siblingIndex": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "EntityName": {
-                    "name": "Bar Fill"
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.0,
-                        "y": 0.5
-                    },
-                    "anchorMax": {
-                        "x": 0.0,
-                        "y": 0.5
-                    },
-                    "pivot": {
-                        "x": 0.0,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "size": {
-                        "x": 0.0,
-                        "y": 10.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIImage": {
-                    "colour": {
-                        "x": 1.0,
-                        "y": 0.8500000238418579,
-                        "z": 0.20000000298023224,
-                        "w": 1.0
-                    },
-                    "textureAsset": 0
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 11441175937985266355,
-                    "fileId": 12017636690288689617,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
-            "id": "810260E53730801F",
+            "id": "77AA08EAFC8800D3",
             "parent": "690260E537308011",
             "siblingIndex": 0,
             "components": {
@@ -15300,6 +15126,20 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "settleOnSpawn",
+                                    "type": "Bool",
+                                    "boolean": true,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
                                     "name": "hitSound",
                                     "type": "AudioClip",
                                     "boolean": false,
@@ -15346,7 +15186,140 @@
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
-                    "fileId": 15674668234867780375,
+                    "fileId": 5740410480388718699,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "77AA08EAFC8800D5",
+            "parent": "77AA08EAFC8800D3",
+            "siblingIndex": 2,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.5,
+                        "y": -0.5,
+                        "z": -0.5,
+                        "w": 0.5
+                    },
+                    "scale": {
+                        "x": 1.8181817531585693,
+                        "y": 1.8181817531585693,
+                        "z": 1.8181817531585693
+                    }
+                },
+                "EntityName": {
+                    "name": "RibbonTrail"
+                },
+                "Trail": {
+                    "emitting": true,
+                    "base": {
+                        "x": 0.3109999895095825,
+                        "y": -0.6110000014305115,
+                        "z": 0.0
+                    },
+                    "tip": {
+                        "x": 0.8690000176429749,
+                        "y": -1.8580000400543213,
+                        "z": 0.0
+                    },
+                    "lifetime": 0.25,
+                    "minStep": 0.019999999552965164,
+                    "smoothing": 3,
+                    "tailWidth": 0.10400000214576721,
+                    "uvLength": 0.0,
+                    "colour": {
+                        "x": 0.25777775049209595,
+                        "y": 1.0,
+                        "z": 0.7921777963638306
+                    },
+                    "materialAsset": 0
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 12081478755726377073,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "7FE468E52F2CC007",
+            "parent": "EFE468E52F2CC005",
+            "siblingIndex": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Bar Fill"
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 0.0,
+                        "y": 10.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.8500000238418579,
+                        "z": 0.20000000298023224,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 11441175937985266355,
+                    "fileId": 12017636690288689617,
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []
@@ -15749,7 +15722,9 @@
                     "fileId": 9660340252015486017,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -18502,7 +18477,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 913965911066766083,
+                    "prefabHash": 15261733576184294264,
                     "overrides": [
                         "EntityTag/tag"
                     ]
@@ -18967,7 +18942,9 @@
                     "fileId": 18343180885004888015,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -19367,7 +19344,9 @@
                     "fileId": 10438207303344561313,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -26911,6 +26890,82 @@
             }
         },
         {
+            "id": "EFAA08EAFC8800CB",
+            "parent": "77AA08EAFC8800D3",
+            "siblingIndex": 3,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -1.5799648761749268,
+                        "z": -3.378051280975342
+                    },
+                    "rotation": {
+                        "x": 0.5,
+                        "y": -0.5,
+                        "z": -0.5,
+                        "w": 0.5
+                    },
+                    "scale": {
+                        "x": 1.8181817531585693,
+                        "y": 1.8181817531585693,
+                        "z": 1.8181817531585693
+                    }
+                },
+                "EntityName": {
+                    "name": "BladeTip"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 11505018003422953587,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "EFAA08EAFC8800CD",
+            "parent": "77AA08EAFC8800D3",
+            "siblingIndex": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.5653858184814453,
+                        "z": -1.2012107372283936
+                    },
+                    "rotation": {
+                        "x": 0.5,
+                        "y": -0.5,
+                        "z": -0.5,
+                        "w": 0.5
+                    },
+                    "scale": {
+                        "x": 1.8181817531585693,
+                        "y": 1.8181817531585693,
+                        "z": 1.8181817531585693
+                    }
+                },
+                "EntityName": {
+                    "name": "BladeBase"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 2858106718871601269,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "EFE468E52F2CC005",
             "parent": "3FE468E52F2CC003",
             "siblingIndex": 2,
@@ -27635,6 +27690,111 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "F7AA08EAFC8800CF",
+            "parent": "77AA08EAFC8800D3",
+            "siblingIndex": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.2000000476837158
+                    },
+                    "rotation": {
+                        "x": 0.7071067690849304,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.7071067690849304
+                    },
+                    "scale": {
+                        "x": 1.8181818723678589,
+                        "y": 1.8181818723678589,
+                        "z": 1.8181818723678589
+                    }
+                },
+                "EntityName": {
+                    "name": "Label"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 6893331984995565679,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "WorldText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 0.3199999928474426,
+                    "size": {
+                        "x": 4.0,
+                        "y": 1.2000000476837158
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "billboard": "Upright",
+                    "alwaysOnTop": false,
+                    "doubleSided": true,
+                    "intensity": 1.0,
+                    "fade": false,
+                    "fadeStart": 20.0,
+                    "fadeEnd": 30.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": true,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": true,
+                    "bold": false,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 0.10000000149011612,
+                    "maxFontSize": 1.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 0.019999999552965164,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.8500000238418579,
+                        "z": 0.4000000059604645,
+                        "w": 0.800000011920929
+                    },
+                    "glowWidth": 0.029999999329447746,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6000000238418579
+                    },
+                    "shadowOffset": {
+                        "x": 0.019999999552965164,
+                        "y": 0.019999999552965164
+                    },
+                    "shadowSoftness": 0.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"

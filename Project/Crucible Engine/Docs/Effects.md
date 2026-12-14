@@ -54,9 +54,10 @@ mesh's vertices, and **`alpha`**, the alpha painted with it. Alpha is how a mesh
 says where it is solid and where it fades out: the tail of a slash, the edge of
 a shockwave disc, the end of a beam.
 
-- The engine does nothing with it by itself: link it (times whatever else
-  fades the effect) into the Output's `alpha`. On an ordinary material the
-  alpha does nothing; tick Additive or Transparent on the material (see below).
+- In a graph, link it (times whatever else fades the effect) into the Output's
+  `alpha`. The built-in shader (a material with no graph) multiplies its alpha
+  by it already. Either way the alpha only shows on a material with Additive or
+  Transparent ticked (see below).
 - A mesh with no painted colour has alpha 1 everywhere, and so have the
   built-in shapes (Cube, Plane ...), so a graph that uses it is unchanged on them.
 - **`Models/VFX/VFX_SlashArc`** is a ready-made crescent to start from: `u` runs
@@ -108,8 +109,40 @@ Make a material from the graph, tick **Additive (glow)**, and put it on the arc
 in an `EffectLife` prefab. Spawn the prefab turned the way the weapon swings.
 
 This is a slash drawn where you put it. A trail that follows the blade through
-whatever swing the animation makes is a different tool (a ribbon built from the
-blade's own movement): step 5 of the VFX plan.
+whatever swing the animation makes is the **Trail** component, next.
+
+### A trail that follows the blade
+
+Add a **Trail** component to an entity that moves with the weapon (a child of
+the weapon is easiest: its own Transform can then be used to line it up). The
+trail's two edges follow two points in that entity's own space, **Base** and
+**Tip**: put them at the blade's base and its tip. Whenever the entity moves,
+a ribbon is laid between where the blade was and where it is, and each part
+fades and goes after **Lifetime** seconds. A blade that is still leaves nothing.
+
+| Field | Meaning |
+|---|---|
+| Emitting | lay new ribbon. Off: what is laid finishes fading where it is |
+| Base, Tip | the ribbon's two edges, as points in the entity's own space |
+| Lifetime | seconds a part of the ribbon lasts (0.25): longer = a longer trail |
+| Min Step | metres an edge must move before another point is laid (0.02) |
+| Smoothing | extra rows between two points, on a curve through them (3): a fast swing stays an arc, not a row of corners |
+| Tail Width | the ribbon's width at its oldest end, as a share of its width at the blade: 1 = the same, 0 = it closes up onto the tip's path |
+| Uv Length | 0 = `u` runs from 0 at the oldest end to 1 at the blade (a pattern is stretched over the ribbon). Above 0 = one repeat every that many metres (a pattern stays where it was laid) |
+| Colour | the ribbon's vertex colour |
+| Material Asset | empty = a built-in glow (additive, both sides, fading with age). Or any material: `ShaderGraphs/TrailGlow` is a starting point (streaks, and a bright edge along the tip's path) |
+
+- **It works in the Editor too.** Drag the entity in the Scene view, or preview
+  its animation, and the ribbon is laid. In Pause it is held.
+- **What a graph is given:** `v` is 0 on the base edge and 1 on the tip edge;
+  `u` as above; `VertexColour`'s `out` is the Colour and its `alpha` is 1 at the
+  blade falling to 0 at the oldest end; `EffectSeed` differs from trail to trail.
+- **When the entity goes** (a projectile on impact, a weapon put away), the
+  ribbon already laid finishes fading instead of being cut off.
+- **Multiplayer:** nothing to do. Every machine builds its own ribbon from the
+  transforms it already has.
+- Not yet: switching Emitting from a script (the next part of step 5). Until
+  then it is a tick box, so a trail is on whenever its entity moves.
 
 ### What a see-through material draws
 
@@ -171,3 +204,4 @@ game's rules may depend on what an effect looks like.
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |
+| Trails | the `Trail` component (`Engine/src/ECS/Components/Components.h`), `TrailSystem` and `Trails/TrailRibbon` (`Engine/src/Graphics`); tests in `Tools/TrailTests` |

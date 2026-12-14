@@ -549,6 +549,44 @@
             }
         },
         {
+            "id": "07AA08EAFC838077",
+            "parent": "47AA08EAFC83807F",
+            "siblingIndex": 3,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -1.5799648761749268,
+                        "z": -3.378051280975342
+                    },
+                    "rotation": {
+                        "x": 0.5,
+                        "y": -0.5,
+                        "z": -0.5,
+                        "w": 0.5
+                    },
+                    "scale": {
+                        "x": 1.8181817531585693,
+                        "y": 1.8181817531585693,
+                        "z": 1.8181817531585693
+                    }
+                },
+                "EntityName": {
+                    "name": "BladeTip"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 11505018003422953587,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "0BE4A8E586E0402F",
             "parent": "EBE4A8E586E0404B",
             "siblingIndex": 3,
@@ -1782,111 +1820,6 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
-            "id": "110260E53730801D",
-            "parent": "810260E53730801F",
-            "siblingIndex": 1,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 1.2000000476837158
-                    },
-                    "rotation": {
-                        "x": 0.7071067690849304,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.7071067690849304
-                    },
-                    "scale": {
-                        "x": 1.8181818723678589,
-                        "y": 1.8181818723678589,
-                        "z": 1.8181818723678589
-                    }
-                },
-                "EntityName": {
-                    "name": "Label"
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 16408217611189506125,
-                    "fileId": 13612587412066649321,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "WorldText": {
-                    "text": "",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0,
-                        "w": 1.0
-                    },
-                    "fontAsset": 0,
-                    "fontSize": 0.3199999928474426,
-                    "size": {
-                        "x": 4.0,
-                        "y": 1.2000000476837158
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "billboard": "Upright",
-                    "alwaysOnTop": false,
-                    "doubleSided": true,
-                    "intensity": 1.0,
-                    "fade": false,
-                    "fadeStart": 20.0,
-                    "fadeEnd": 30.0,
-                    "horizontalAlign": "Center",
-                    "verticalAlign": "Middle",
-                    "wrap": true,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": true,
-                    "bold": false,
-                    "underline": false,
-                    "bestFit": false,
-                    "minFontSize": 0.10000000149011612,
-                    "maxFontSize": 1.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 0.019999999552965164,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.8500000238418579,
-                        "z": 0.4000000059604645,
-                        "w": 0.800000011920929
-                    },
-                    "glowWidth": 0.029999999329447746,
-                    "glowSoftness": 0.5,
-                    "shadow": false,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6000000238418579
-                    },
-                    "shadowOffset": {
-                        "x": 0.019999999552965164,
-                        "y": 0.019999999552965164
-                    },
-                    "shadowSoftness": 0.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -4804,74 +4737,6 @@
             }
         },
         {
-            "id": "310260E537308019",
-            "parent": "810260E53730801F",
-            "siblingIndex": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "MeshRenderer": {
-                    "visible": true,
-                    "modelAsset": 12241928266432380943,
-                    "modelRoot": 10,
-                    "materialOverrides": [],
-                    "colour": {
-                        "x": 0.5,
-                        "y": 0.5,
-                        "z": 0.5,
-                        "w": 0.5
-                    },
-                    "meshAsset": 0,
-                    "materialAsset": 0
-                },
-                "EntityName": {
-                    "name": "Model"
-                },
-                "AnimatedModel": {
-                    "controllerAsset": 17066226622940138641,
-                    "clip": 0,
-                    "speed": 1.0,
-                    "loop": true,
-                    "previewInEditor": false,
-                    "playOnStart": true
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 16408217611189506125,
-                    "fileId": 13384031397114478061,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
-                }
-            }
-        },
-        {
             "id": "34CE08E5426AC095",
             "parent": "D4CE08E5426AC105",
             "siblingIndex": 3,
@@ -7742,6 +7607,228 @@
             }
         },
         {
+            "id": "47AA08EAFC83807F",
+            "parent": "690260E537308011",
+            "siblingIndex": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "AudioSource": {
+                    "clip": 5612796659169525771,
+                    "loadType": "DecompressOnLoad",
+                    "output": "SFX",
+                    "playOnAwake": false,
+                    "loop": false,
+                    "volume": 1.0,
+                    "pitch": 1.0,
+                    "spatialBlend": 0.3499999940395355,
+                    "minDistance": 4.0,
+                    "maxDistance": 40.0,
+                    "rolloffMode": "Linear"
+                },
+                "Collider": {
+                    "type": "Sphere",
+                    "size": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "radius": 4.0,
+                    "height": 2.0,
+                    "center": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "friction": 0.20000000298023224,
+                    "bounciness": 0.0,
+                    "layer": "NonMoving",
+                    "isTrigger": true
+                },
+                "EntityName": {
+                    "name": "Part Sword"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "MechPart",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "partId",
+                                    "type": "String",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "sword",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "groundScale",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.550000011920929,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "mountedScale",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 1.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "groundLift",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.7599999904632568,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "mountFrame",
+                                    "type": "Bool",
+                                    "boolean": true,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "attackSound",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5612796659169525771,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "settleOnSpawn",
+                                    "type": "Bool",
+                                    "boolean": true,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "hitSound",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 11443049505359200829,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "equipSound",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6254902734716076759,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "trailVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 18130199270424111163,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 5740410480388718699,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "48C24F64B035A0C9",
             "components": {
                 "Transform": {
@@ -10567,7 +10654,9 @@
                     "fileId": 7215836142948912021,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -15219,214 +15308,6 @@
             }
         },
         {
-            "id": "810260E53730801F",
-            "parent": "690260E537308011",
-            "siblingIndex": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "AudioSource": {
-                    "clip": 5612796659169525771,
-                    "loadType": "DecompressOnLoad",
-                    "output": "SFX",
-                    "playOnAwake": false,
-                    "loop": false,
-                    "volume": 1.0,
-                    "pitch": 1.0,
-                    "spatialBlend": 0.3499999940395355,
-                    "minDistance": 4.0,
-                    "maxDistance": 40.0,
-                    "rolloffMode": "Linear"
-                },
-                "Collider": {
-                    "type": "Sphere",
-                    "size": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    },
-                    "radius": 4.0,
-                    "height": 2.0,
-                    "center": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "friction": 0.20000000298023224,
-                    "bounciness": 0.0,
-                    "layer": "NonMoving",
-                    "isTrigger": true
-                },
-                "EntityName": {
-                    "name": "Part Sword"
-                },
-                "ScriptComponent": {
-                    "scripts": [
-                        {
-                            "enabled": true,
-                            "assembly": "Managed/Crucible.Scripts.dll",
-                            "namespace": "Crucible.Scripts",
-                            "class": "MechPart",
-                            "fields": [
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "partId",
-                                    "type": "String",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "sword",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "groundScale",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.550000011920929,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "mountedScale",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 1.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "groundLift",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.7599999904632568,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "mountFrame",
-                                    "type": "Bool",
-                                    "boolean": true,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "attackSound",
-                                    "type": "AudioClip",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 5612796659169525771,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "hitSound",
-                                    "type": "AudioClip",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 11443049505359200829,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "equipSound",
-                                    "type": "AudioClip",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 6254902734716076759,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPart",
-                                    "name": "trailVfx",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 18130199270424111163,
-                                    "componentType": ""
-                                }
-                            ]
-                        }
-                    ]
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 16408217611189506125,
-                    "fileId": 15674668234867780375,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
             "id": "847BF8E5404FC003",
             "parent": "CC7BF8E5404FC001",
             "siblingIndex": 0,
@@ -15819,7 +15700,9 @@
                     "fileId": 9660340252015486017,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -16587,6 +16470,74 @@
                 "PrefabInstance": {
                     "prefabAsset": 11441175937985266355,
                     "fileId": 13170558194895536805,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "87AA08EAFC83807D",
+            "parent": "47AA08EAFC83807F",
+            "siblingIndex": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -0.0,
+                        "y": 3.3866274229410465e-9,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 12241928266432380943,
+                    "modelRoot": 10,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 0,
+                    "materialAsset": 0
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Model"
+                },
+                "AnimatedModel": {
+                    "controllerAsset": 17066226622940138641,
+                    "clip": 0,
+                    "speed": 1.0,
+                    "loop": true,
+                    "previewInEditor": false,
+                    "playOnStart": true
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 10928557251119530093,
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []
@@ -18126,7 +18077,7 @@
                     "stepOffset": 0.4000000059604645,
                     "pushStrength": 100.0,
                     "layer": "Player",
-                    "gravityScale": 1.8
+                    "gravityScale": 1.7999999523162842
                 },
                 "PlayerController": {
                     "moveSpeed": 6.0,
@@ -18572,7 +18523,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 7484301000467757919,
+                    "prefabHash": 15261733576184294264,
                     "overrides": [
                         "EntityTag/tag"
                     ]
@@ -19037,7 +18988,9 @@
                     "fileId": 18343180885004888015,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -19437,7 +19390,9 @@
                     "fileId": 10438207303344561313,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -20060,6 +20015,14 @@
                     "maxDistance": 30.0,
                     "rolloffMode": "Linear"
                 },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
                 "EntityName": {
                     "name": "Legs"
                 },
@@ -20080,14 +20043,6 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
                 }
             }
         },
@@ -23018,6 +22973,111 @@
             }
         },
         {
+            "id": "BFAA08EAFC83807B",
+            "parent": "47AA08EAFC83807F",
+            "siblingIndex": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 1.2000000476837158
+                    },
+                    "rotation": {
+                        "x": 0.7071067690849304,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.7071067690849304
+                    },
+                    "scale": {
+                        "x": 1.8181818723678589,
+                        "y": 1.8181818723678589,
+                        "z": 1.8181818723678589
+                    }
+                },
+                "EntityName": {
+                    "name": "Label"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 6893331984995565679,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "WorldText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 0.3199999928474426,
+                    "size": {
+                        "x": 4.0,
+                        "y": 1.2000000476837158
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "billboard": "Upright",
+                    "alwaysOnTop": false,
+                    "doubleSided": true,
+                    "intensity": 1.0,
+                    "fade": false,
+                    "fadeStart": 20.0,
+                    "fadeEnd": 30.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": true,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": true,
+                    "bold": false,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 0.10000000149011612,
+                    "maxFontSize": 1.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 0.019999999552965164,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.8500000238418579,
+                        "z": 0.4000000059604645,
+                        "w": 0.800000011920929
+                    },
+                    "glowWidth": 0.029999999329447746,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6000000238418579
+                    },
+                    "shadowOffset": {
+                        "x": 0.019999999552965164,
+                        "y": 0.019999999552965164
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "C1A7E5D04B3F9E21",
             "components": {
                 "Transform": {
@@ -24472,6 +24532,14 @@
                     "meshAsset": 0,
                     "materialAsset": 0
                 },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
                 "EntityName": {
                     "name": "Torso"
                 },
@@ -24498,14 +24566,6 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
                 }
             }
         },
@@ -27134,6 +27194,14 @@
                     "meshAsset": 0,
                     "materialAsset": 0
                 },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
                 "EntityName": {
                     "name": "Model"
                 },
@@ -27154,14 +27222,6 @@
                 },
                 "EntityTag": {
                     "tag": "Untagged"
-                },
-                "MaterialParams": {
-                    "emissiveScale": 1.0,
-                    "custom": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    }
                 }
             }
         },
@@ -28150,6 +28210,106 @@
                 "PrefabInstance": {
                     "prefabAsset": 11441175937985266355,
                     "fileId": 10288254433378419289,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "FFAA08EAFC838079",
+            "parent": "47AA08EAFC83807F",
+            "siblingIndex": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.5653858184814453,
+                        "z": -1.2012107372283936
+                    },
+                    "rotation": {
+                        "x": 0.5,
+                        "y": -0.5,
+                        "z": -0.5,
+                        "w": 0.5
+                    },
+                    "scale": {
+                        "x": 1.8181817531585693,
+                        "y": 1.8181817531585693,
+                        "z": 1.8181817531585693
+                    }
+                },
+                "EntityName": {
+                    "name": "BladeBase"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 2858106718871601269,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "FFAA08EAFC838081",
+            "parent": "47AA08EAFC83807F",
+            "siblingIndex": 2,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.5,
+                        "y": -0.5,
+                        "z": -0.5,
+                        "w": 0.5
+                    },
+                    "scale": {
+                        "x": 1.8181817531585693,
+                        "y": 1.8181817531585693,
+                        "z": 1.8181817531585693
+                    }
+                },
+                "EntityName": {
+                    "name": "RibbonTrail"
+                },
+                "Trail": {
+                    "emitting": true,
+                    "base": {
+                        "x": 0.3109999895095825,
+                        "y": -0.6110000014305115,
+                        "z": 0.0
+                    },
+                    "tip": {
+                        "x": 0.8690000176429749,
+                        "y": -1.8580000400543213,
+                        "z": 0.0
+                    },
+                    "lifetime": 0.25,
+                    "minStep": 0.019999999552965164,
+                    "smoothing": 3,
+                    "tailWidth": 0.10400000214576721,
+                    "uvLength": 0.0,
+                    "colour": {
+                        "x": 0.25777775049209595,
+                        "y": 1.0,
+                        "z": 0.7921777963638306
+                    },
+                    "materialAsset": 0
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 16408217611189506125,
+                    "fileId": 12081478755726377073,
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []

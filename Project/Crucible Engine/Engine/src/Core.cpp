@@ -26,6 +26,7 @@
 #include "Text/WorldTextSystem.h"
 #include "Graphics/StressMoverSystem.h"   // TEMPORARY: load testing
 #include "Graphics/VineSystem.h"
+#include "Graphics/TrailSystem.h"
 #include "Resources/ResourceManager.h"
 #include "UI/UISystem.h"
 #include "Scripting/ScriptRuntime.h"
@@ -505,6 +506,7 @@ namespace Crucible {
         m_systems.RegisterSystem<RenderExtractSystem>(*m_renderer, m_resources.get(), &m_systems);   // second in PreRender: Submit()s meshes; m_systems: the effect clock counts Playing time only
         m_systems.RegisterSystem<ParticleSystem>(*m_renderer, m_resources.get(), &m_systems);   // PreRender: simulates ParticleEmitters, submits their particles and lights; m_systems: Play vs Edit
         m_systems.RegisterSystem<VineSystem>(*m_renderer, m_resources.get());            // PreRender: grows/simulates Vines (proof of concept), submits their meshes
+        m_systems.RegisterSystem<TrailSystem>(*m_renderer, m_resources.get(), m_playMode.get());   // PreRender, Edit mode too: lays and fades Trails' ribbons, submits their meshes; m_playMode: held in Pause
         m_systems.RegisterSystem<WorldTextSystem>(*m_renderer, m_resources.get());       // PreRender, Edit mode too: lays out WorldText components and submits their glyphs
         m_systems.RegisterSystem<DebugDrawSystem>(*m_renderer, m_resources.get());       // PreRender: colliders, velocities, light gizmos, grid, selection
         m_systems.RegisterSystem<UIRenderSystem>(*m_renderer, m_resources.get());        // PreRender, Edit mode too: lays out screen-space UICanvases against the game screen and SubmitUI()s them

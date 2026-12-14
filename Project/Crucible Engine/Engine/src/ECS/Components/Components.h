@@ -570,6 +570,61 @@ namespace Crucible
 
 	/*************************************************************************
 	 \brief
+		A ribbon left behind the entity as it moves: a weapon's slash line, a
+		projectile's streak (TrailSystem; Graphics/Trails/TrailRibbon.h).
+	 \details
+		Put it on an entity that moves with the blade (a child of the weapon,
+		or the weapon itself). The ribbon's two edges follow two points given
+		in the entity's own space: `base` and `tip`. While `emitting` is on
+		and the entity moves, ribbon is laid between where the two points
+		were and where they are; each part fades over `lifetime` seconds and
+		then goes. Nothing is drawn while the entity is still.
+
+		Every machine builds its own ribbon from the transforms it already
+		has: a trail is never a network object, and nothing of the ribbon is
+		saved. It is laid in the Editor too (drag the entity, or preview its
+		animation), and held while the game is paused. When the entity is
+		destroyed or switched off, what is already laid finishes fading.
+
+		  - emitting: lay new ribbon. Switch it off between attacks; what is
+		    already laid finishes fading where it is.
+		  - base / tip: the two edges, as points in the entity's own space
+		    (the blade's base and its tip).
+		  - lifetime: seconds a part of the ribbon lasts.
+		  - minStep: metres an edge must move before another point is laid.
+		    Smaller follows a tight curve more closely and costs more.
+		  - smoothing: extra rows between two points, on a curve through
+		    them, so a fast swing is an arc and not a row of corners.
+		  - tailWidth: the ribbon's width at its oldest end, as a share of
+		    its width at the blade (1 = the same; 0 = it closes up onto the
+		    tip's path).
+		  - uvLength: 0 = u runs from 0 at the oldest end to 1 at the blade
+		    (a texture is stretched over the whole ribbon). Above 0 = one
+		    repeat of u for every that many metres laid (a texture stays
+		    where it was laid). v is 0 on the base edge and 1 on the tip.
+		  - colour: the ribbon's vertex colour (sRGB), which the built-in
+		    shader multiplies in and a graph reads with VertexColour. Its
+		    vertex alpha is 1 at the blade and 0 at the oldest end.
+		  - materialAsset: a Material asset (tick Additive on it for a
+		    glow; any shader graph works). 0 = a plain built-in one:
+		    additive, double-sided, white, fading by the vertex alpha.
+	 *************************************************************************/
+	struct Trail
+	{
+		bool          emitting = true;
+		Math::vec3    base{ 0.f, 0.f, 0.f };
+		Math::vec3    tip{ 0.f, 1.f, 0.f };
+		float         lifetime = 0.25f;
+		float         minStep = 0.02f;
+		int           smoothing = 3;
+		float         tailWidth = 1.f;
+		float         uvLength = 0.f;
+		Math::vec3    colour{ 1.f, 1.f, 1.f };
+		std::uint64_t materialAsset = 0;
+	};
+
+	/*************************************************************************
+	 \brief
 		A water surface: a pond, lake or slow river, drawn in the style of
 		the "Umiko" reference (WaterPass / Water.slang).
 
@@ -911,6 +966,7 @@ namespace Crucible
 	CRUCIBLE_COMPONENT(MaterialParams, MaterialParams);
 	CRUCIBLE_COMPONENT(StressMover, StressMover);
 	CRUCIBLE_COMPONENT(Vine, Vine);
+	CRUCIBLE_COMPONENT(Trail, Trail);
 	CRUCIBLE_COMPONENT(EntityName, EntityName);
 	CRUCIBLE_COMPONENT(EntityTag, EntityTag);
 	CRUCIBLE_COMPONENT(Water, Water);
