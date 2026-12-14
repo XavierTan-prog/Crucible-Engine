@@ -133,8 +133,9 @@ namespace Crucible::Cook {
 			case AssetType::BehaviorGraph:   // used inside state graphs (attack sequences)
 				return true;
 			case AssetType::Text:
-				// Only the engine's config is read by the game (font sample texts are editor-only).
-				return virtualPath.rfind("Config/", 0) == 0;
+				// Only the engine's config and the generators' recipes (Generators/Trees/*.json, read
+				// when a level makes its trees) are read by the game (font sample texts are editor-only).
+				return virtualPath.rfind("Config/", 0) == 0 || virtualPath.rfind("Generators/", 0) == 0;
 			default:
 				return false;
 		}

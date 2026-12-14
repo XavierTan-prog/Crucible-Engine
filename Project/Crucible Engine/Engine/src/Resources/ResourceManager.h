@@ -90,6 +90,7 @@ namespace Crucible {
     struct StateGraph;
     class BehaviorGraph;
     class Prefab;
+    namespace ProcGen { struct TreeRecipe; }
 
 #ifdef _MSC_VER
 #pragma warning(push)
@@ -114,7 +115,8 @@ namespace Crucible {
         Model,     // complete CPU model definition; GetModel does not upload GPU resources
         AnimatorController,
         StateGraph,     // an enemy's state machine (.stategraph) - see GetStateGraph()
-        BehaviorGraph   // a behaviour tree (.behaviorgraph), used by state graphs as a subgraph - see GetBehaviorGraph()
+        BehaviorGraph,  // a behaviour tree (.behaviorgraph), used by state graphs as a subgraph - see GetBehaviorGraph()
+        TreeRecipe      // an environment tree recipe (Assets/Generators/Trees/*.json) - see GetTreeRecipe() (Jean David)
     };
 
     /*************************************************************************
@@ -240,6 +242,10 @@ namespace Crucible {
         std::shared_ptr<const StateGraph> GetStateGraph(AssetId id);
         // A .behaviorgraph, the same way: what a state graph's Subgraph states run.
         std::shared_ptr<const BehaviorGraph> GetBehaviorGraph(AssetId id);
+        // A tree recipe (a .json under Generators/Trees), loaded and cached the same way. A file
+        // that changed on disk comes back as a new object after ReloadChanged, which is how
+        // ECSProceduralAssetSystem spots it. Loader warnings (a clamped value...) are logged once. (Jean David)
+        std::shared_ptr<const ProcGen::TreeRecipe> GetTreeRecipe(AssetId id);
         // Saves an engine-owned text asset (.behaviorgraph, .stategraph) the safe way
         // WriteAnimatorControllerFile does: a temporary file swapped in, then the index
         // refreshed. createNew refuses to overwrite (Save As); otherwise the file must
@@ -722,6 +728,7 @@ namespace Crucible {
         std::unordered_map<AssetId, std::shared_ptr<const AnimatorController>> m_controllers;
         std::unordered_map<AssetId, std::shared_ptr<const StateGraph>> m_stateGraphs;   // null = failed load
         std::unordered_map<AssetId, std::shared_ptr<const BehaviorGraph>> m_behaviorGraphs;   // null = failed load
+        std::unordered_map<AssetId, std::shared_ptr<const ProcGen::TreeRecipe>> m_treeRecipes;   // null = failed load
         std::unordered_map<AssetId, std::shared_ptr<const RenderedModel>> m_renderedModels;
         std::unordered_map<AssetId, MaterialHandle> m_materials;   // Invalid value = failed load
         std::unordered_map<AssetId, TextureSlots>   m_textures;

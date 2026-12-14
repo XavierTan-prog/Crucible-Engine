@@ -9,6 +9,7 @@
 #include "ECS/ECSNavigationSystem.h"
 #include "ECS/ECSStateGraphSystem.h"
 #include "ECS/ECSTerrainSystem.h"
+#include "ECS/ECSProceduralAssetSystem.h"
 #include "ECS/Components/Components.h"
 #include "Json/JsonWrapper.h"
 #include "Reflection/Serialization.h"
@@ -494,6 +495,7 @@ namespace Crucible {
             [resources = m_resources.get()](std::uint64_t id) { return resources->GetAnimatorController(id); });
         m_systems.RegisterSystem<SocketAttachmentSystem>(*m_resources);
         m_systems.RegisterSystem<ECSRagdollSystem>(*m_resources, *m_playMode);   // PreRender, after the animation's pose, before sockets read it: ragdolls (Hugo)
+        m_systems.RegisterSystem<ECSProceduralAssetSystem>(*m_renderer, *m_resources);   // PreRender, Edit too, before RenderExtract: each ProceduralModel's tree onto its MeshRenderer (meshes shared per recipe + seed)
         m_systems.RegisterSystem<ECSTerrainSystem>(*m_renderer);                          // PreRender, Edit too, before RenderExtract: each Terrain's mesh onto its MeshRenderer (rebuilt only when its grid changes)
         m_systems.RegisterSystem<RenderExtractSystem>(*m_renderer, m_resources.get());   // second in PreRender: Submit()s meshes
         m_systems.RegisterSystem<ParticleSystem>(*m_renderer, m_resources.get(), &m_systems);   // PreRender: simulates ParticleEmitters, submits their particles and lights; m_systems: Play vs Edit

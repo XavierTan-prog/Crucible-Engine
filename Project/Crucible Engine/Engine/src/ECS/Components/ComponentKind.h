@@ -42,6 +42,7 @@
 *    -v1.11      NetChildEnabled (48): synced children's on/off states
 *
 *    -v1.12      NetData (49): a network object's replicated byte block - runtime only
+*    -v1.13      ProceduralModel (50): a generated tree from a recipe (Jean David)
 *
 **************************************************************************/
 #pragma once
@@ -123,8 +124,9 @@ namespace Crucible
 		NetRenderers = 47,       // Network: a network object's replicated MeshRenderer / MaterialParams values
 		NetChildEnabled = 48,    // Network: a network object's synced children's replicated on/off states
 		NetData = 49,            // Network: a network object's replicated byte block (Network/NetComponents.h)
+		ProceduralModel = 50,    // ProcGen: a generated environment asset (tree) from a recipe and seed (ProcGen/ProcGenComponents.h)
 
-		MAXCOMPONENT = 50
+		MAXCOMPONENT = 51
 	};
 
 
@@ -349,5 +351,6 @@ namespace Crucible
  X(NetRenderers)                                                               \
  X(NetChildEnabled)                                                            \
  X(NetData)                                                                    \
+ X(ProceduralModel)                                                            \
 
 }

@@ -454,6 +454,7 @@ namespace {
 			case Crucible::ResourceKind::AnimatorController: return "animator controller";
 			case Crucible::ResourceKind::StateGraph: return "state graph";
 			case Crucible::ResourceKind::BehaviorGraph: return "behavior graph";
+			case Crucible::ResourceKind::TreeRecipe: return "tree recipe";
 		}
 		return "unknown";
 	}

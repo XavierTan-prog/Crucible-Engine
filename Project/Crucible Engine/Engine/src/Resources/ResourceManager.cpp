@@ -38,6 +38,7 @@
 #include "Resources/AnimatorControllerIO.h"
 #include "AI/BehaviorGraphIO.h"        // kMaxBehaviorGraphBytes (GetStateGraph)
 #include "AI/StateGraphIO.h"           // DecodeStateGraph (GetStateGraph)
+#include "ProcGen/TreeRecipe.h"         // ParseTreeRecipe (GetTreeRecipe)
 #include "AssetPipe/AssetRegistry.h"   // HashFileContents (which version of a prefab file this is)
 #include "Scene/Prefab.h"
 #include "ECS/Components/Components.h"
@@ -299,6 +300,28 @@ namespace Crucible {
         std::shared_ptr<const BehaviorGraph> graph = std::move(decoded.graph);
         m_behaviorGraphs[id] = graph;
         return graph;
+    }
+
+    std::shared_ptr<const ProcGen::TreeRecipe> ResourceManager::GetTreeRecipe(AssetId id) {
+        // GetStateGraph's shape again: cache first, a failure cached as null (warned once).
+        // Recipes are .json (Text) files; only those under Generators/Trees/ count.
+        if (!id) return {};
+        if (auto found = m_treeRecipes.find(id); found != m_treeRecipes.end()) return found->second;
+        m_treeRecipes[id] = nullptr;
+        const auto* entry = m_assets.FindByGuid(ToGuid(id));
+        std::string text;
+        if (!entry || entry->type != AssetType::Text || entry->virtualPath.rfind("Generators/Trees/", 0) != 0 ||
+            !m_assets.ReadText(entry->virtualPath, text)) {
+            WarnOnce(id, "Could not read tree recipe"); return {};
+        }
+        auto recipe = std::make_shared<ProcGen::TreeRecipe>();
+        std::vector<std::string> warnings;
+        const std::string name = std::filesystem::path(entry->virtualPath).stem().string();
+        const bool ok = ProcGen::ParseTreeRecipe(text, name, *recipe, warnings);
+        for (const std::string& warning : warnings) { CRU_USER_WARN("[Resources] Tree recipe {}: {}", entry->virtualPath, warning); }
+        if (!ok) { WarnOnce(id, "Tree recipe load failed"); return {}; }
+        m_treeRecipes[id] = recipe;
+        return recipe;
     }
 
     AssetId ResourceManager::SaveTextAsset(const std::string& path, const std::string& text, bool createNew, std::string* error) {
@@ -705,6 +728,7 @@ namespace Crucible {
             if (m_controllers.erase(id) != 0) { m_warned.erase(id); ++reloaded; }
             if (m_stateGraphs.erase(id) != 0) { m_warned.erase(id); ++reloaded; }   // next GetStateGraph reads the new file
             if (m_behaviorGraphs.erase(id) != 0) { m_warned.erase(id); ++reloaded; }
+            if (m_treeRecipes.erase(id) != 0)    { m_warned.erase(id); ++reloaded; }   // next GetTreeRecipe reads the new file
             if (ReloadAudioClip(id))          { ++reloaded; }
             if (auto it = m_cubemaps.find(id); it != m_cubemaps.end()) {
                 // Skybox components ask by id every frame: the next frame loads the new one.
@@ -803,6 +827,7 @@ namespace Crucible {
         std::erase_if(m_controllers, [](const auto& e) { return !e.second; });
         std::erase_if(m_stateGraphs, [](const auto& e) { return !e.second; });
         std::erase_if(m_behaviorGraphs, [](const auto& e) { return !e.second; });
+        std::erase_if(m_treeRecipes,    [](const auto& e) { return !e.second; });
         std::erase_if(m_audioClips,  [](const auto& e) { return !e.second.IsValid(); });
 
     }   // ResourceManager::ForgetFailures()
@@ -1473,6 +1498,7 @@ namespace Crucible {
                 case ResourceKind::AnimatorController: { auto it = m_controllers.find(id); return it != m_controllers.end() && bool(it->second); }
                 case ResourceKind::StateGraph:         { auto it = m_stateGraphs.find(id); return it != m_stateGraphs.end() && bool(it->second); }
                 case ResourceKind::BehaviorGraph:      { auto it = m_behaviorGraphs.find(id); return it != m_behaviorGraphs.end() && bool(it->second); }
+                case ResourceKind::TreeRecipe:         { auto it = m_treeRecipes.find(id); return it != m_treeRecipes.end() && bool(it->second); }
                 default:                    { auto it = m_textures.find(id);  return it != m_textures.end()  && (it->second.srgb.IsValid() || it->second.linear.IsValid()); }
             }
         };
@@ -1505,6 +1531,14 @@ namespace Crucible {
                 break;
             case ResourceKind::BehaviorGraph:
                 addAssets(AssetType::BehaviorGraph, "", false);
+                break;
+            case ResourceKind::TreeRecipe:
+                // .json files are Text: only the ones in the tree recipe folder.
+                for (const AssetEntry* entry : m_assets.GetByType(AssetType::Text)) {
+                    const AssetId id = entry->guid.m_Value;
+                    if (id == 0 || entry->virtualPath.rfind("Generators/Trees/", 0) != 0) { continue; }
+                    assets.push_back({ id, kind, entry->virtualPath, false, isLoaded(id) });
+                }
                 break;
             case ResourceKind::Model:
                 addAssets(AssetType::Model, "", false);

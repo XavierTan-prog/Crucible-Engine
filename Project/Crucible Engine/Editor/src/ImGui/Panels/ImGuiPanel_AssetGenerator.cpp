@@ -2,7 +2,7 @@
  * \file    ImGuiPanel_AssetGenerator.cpp
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    7 December 2026
- * \version 1.1
+ * \version 1.2
  *
  * \brief   The Asset Generator window (see ImGuiPanel_AssetGenerator.h).
  *
@@ -14,10 +14,13 @@
  *   - v1.0  step 2a: recipe picker, 3 x 3 preview, near/far, labels, seed table
  *   - v1.1  step 2b: recipe editing, approving seeds, approved-only view,
  *           Save / Revert / Save as, unsaved-changes prompt
+ *   - v1.2  phase 3a: a save refreshes the Asset Browser, so trees in the open
+ *           scene (ProceduralModel) pick up the new recipe at once
  */
 #include "ImGui/Panels/ImGuiPanel_AssetGenerator.h"
 
 #include "AssetPipe/AssetPaths.h"
+#include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"
 #include "Core.h"
 #include "Graphics/RenderSystem.h"
 #include "ProcGen/TreeGenerator.h"
@@ -159,6 +162,12 @@ namespace Crucible {
 			return {};
 		}
 
+		// The Asset Browser's refresh re-indexes the saved file and hot-reloads it, so trees in
+		// the open scene (ProceduralModel) show the new recipe at once. Skipped while playing.
+		void RefreshAssets() {
+			if (auto browser = EditorManager::GetInstance().GetPanel<AssetBrowser>(ImguiPanels::ASSETBROWSER)) { browser->Refresh(); }
+		}
+
 	}	// anonymous namespace
 
 	AssetGeneratorPanel::AssetGeneratorPanel(Core& core) : m_core(core), m_preview(core.GetRenderer()) {}
@@ -267,6 +276,7 @@ namespace Crucible {
 			return false;
 		}
 		m_saved = m_recipe;
+		RefreshAssets();
 		m_warnings.clear();   // they were about the file as it was; the saved file has every field, in range
 		m_status        = "Saved " + file + ".";
 		m_statusIsError = false;
@@ -292,6 +302,7 @@ namespace Crucible {
 		copy.variants.approvedSeeds.clear();
 		if (!ProcGen::SaveTreeRecipe(file, copy)) { m_saveAsError = "Couldn't write " + name + ".json."; return false; }
 
+		RefreshAssets();    // gives the new file its .meta (and asset id)
 		RefreshRecipeList();
 		LoadRecipe(file);   // the old recipe keeps its last save; its unsaved edits went into the copy
 		m_status        = "Saved as " + name + ".json.";
