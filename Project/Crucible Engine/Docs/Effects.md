@@ -141,8 +141,12 @@ fades and goes after **Lifetime** seconds. A blade that is still leaves nothing.
   ribbon already laid finishes fading instead of being cut off.
 - **Multiplayer:** nothing to do. Every machine builds its own ribbon from the
   transforms it already has.
-- Not yet: switching Emitting from a script (the next part of step 5). Until
-  then it is a tick box, so a trail is on whenever its entity moves.
+- **For an attack only:** leave Emitting unticked in the prefab and switch it
+  from the weapon's script where the swing starts and ends (see "Switching a
+  trail from a script" below). Left ticked, the trail is on whenever its entity
+  moves.
+- A blade that stops leaves nothing once what it laid has faded, and one that
+  only sways leaves no more than a hair's width.
 
 ### What a see-through material draws
 
@@ -179,6 +183,32 @@ explosion.Instantiate(position, Quaternion.Identity);
 // nothing else: EffectLife on the prefab plays it and removes it
 ```
 
+### Switching a trail from a script
+
+```csharp
+Trail.SetEmittingAll(weapon, true);     // the swing begins
+Trail.SetEmittingAll(weapon, false);    // it ends: what is laid fades out
+```
+
+`weapon` can be the weapon's top entity: the call finds every Trail on it and
+under it, and returns how many it found.
+
+| Call | Does |
+|---|---|
+| `Trail.SetEmittingAll(entity, on)` | switches every Trail on the entity and under it |
+| `Trail.ClearAll(entity)` | forgets their ribbons at once, without fading (a teleport, a weapon put away mid-swing) |
+| `Trail.Of(entity)` | the Trail on that one entity, or null |
+| `trail.Emitting`, `trail.Clear()` | the same, for one trail |
+| `trail.Lifetime`, `trail.TailWidth`, `trail.Color` | its numbers and colour, to change while playing |
+
+A trail is built on each machine and nothing of it is sent, so switch it where
+every machine runs the same code: a script that runs Everywhere, following the
+attack's own synced state or event. Switched in code that runs on one machine
+only, the trail shows on that machine only.
+
+`Assets/Scripts/TestScripts/TrailTest.cs` flies its entity in a circle and tries
+all of this from the keyboard (T, C, X).
+
 ### The one rule for multiplayer
 
 An effect is decoration. **Spawn it on every machine, from the thing that
@@ -204,4 +234,4 @@ game's rules may depend on what an effect looks like.
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |
-| Trails | the `Trail` component (`Engine/src/ECS/Components/Components.h`), `TrailSystem` and `Trails/TrailRibbon` (`Engine/src/Graphics`); tests in `Tools/TrailTests` |
+| Trails | the `Trail` component (`Engine/src/ECS/Components/Components.h`), `TrailSystem` and `Trails/TrailRibbon` (`Engine/src/Graphics`); tests in `Tools/TrailTests`; from C#: `ManagedScripts/Runtime/Trail.cs`, `Engine/src/Scripting/Bindings/TrailBindings.cpp` |

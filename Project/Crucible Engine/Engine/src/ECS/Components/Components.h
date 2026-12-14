@@ -608,6 +608,9 @@ namespace Crucible
 		  - materialAsset: a Material asset (tick Additive on it for a
 		    glow; any shader graph works). 0 = a plain built-in one:
 		    additive, double-sided, white, fading by the vertex alpha.
+
+		From a script: the C# Trail class (Trail.SetEmittingAll(weapon, true)
+		where a swing starts, false where it ends; Trail.Clear).
 	 *************************************************************************/
 	struct Trail
 	{
@@ -621,6 +624,10 @@ namespace Crucible
 		float         uvLength = 0.f;
 		Math::vec3    colour{ 1.f, 1.f, 1.f };
 		std::uint64_t materialAsset = 0;
+
+		// Run time only (not reflected, so never saved or shown): raised by the C# Trail.Clear().
+		// TrailSystem forgets the ribbon at once whenever it sees the number change.
+		std::uint32_t clearCount = 0;
 	};
 
 	/*************************************************************************

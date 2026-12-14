@@ -103,6 +103,7 @@ namespace Crucible {
             glm::vec3           tip{ 0.0f };
             float               age = 0.0f;                 // seconds since the trail was first seen: Effect Age
             float               seed = 0.0f;                // Effect Seed
+            std::uint32_t       clearSeen = 0;              // the Trail's clearCount when last looked at (C# Trail.Clear)
         };
         using TrailQuery = Query<const WorldTransform, const Trail>;
 

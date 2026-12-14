@@ -142,6 +142,7 @@ namespace Crucible {
                 slot = std::make_unique<Record>();
                 slot->generation = entity.generation;
                 slot->seed       = SeedOf(entity, m_frame);
+                slot->clearSeen  = trail.clearCount;
             }
             Record& record = *slot;
             record.seenFrame = m_frame;
@@ -155,6 +156,11 @@ namespace Crucible {
             record.base = glm::vec3(worldTransform.matrix * glm::vec4(trail.base, 1.0f));
             record.tip  = glm::vec3(worldTransform.matrix * glm::vec4(trail.tip, 1.0f));
 
+            // A script asked for the ribbon to be forgotten (C# Trail.Clear): at once, no fading.
+            if (trail.clearCount != record.clearSeen) {
+                record.clearSeen = trail.clearCount;
+                record.ribbon.Clear();
+            }
             record.ribbon.Update(record.base, record.tip, trail.emitting, dt, record.settings);
             Draw(record);
         });

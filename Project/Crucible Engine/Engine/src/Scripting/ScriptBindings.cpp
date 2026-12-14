@@ -45,6 +45,7 @@ namespace Crucible::ScriptBindings
 		RegisterGraphicsBindings();
 		RegisterQualitySettingsBindings();
 		RegisterScreenEffectsBindings();
+		RegisterTrailBindings();
 	}
 
 	void ClearAll()

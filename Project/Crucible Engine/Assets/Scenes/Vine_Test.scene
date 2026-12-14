@@ -277,6 +277,84 @@
             }
         },
         {
+            "id": "241A00EAFF22C00B",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 2.5739760398864746,
+                        "y": 0.0,
+                        "z": -1.0575708150863647
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 0
+                },
+                "EntityName": {
+                    "name": "Cube"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "TrailTest",
+                            "fields": []
+                        }
+                    ]
+                },
+                "Trail": {
+                    "emitting": true,
+                    "base": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "tip": {
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0
+                    },
+                    "lifetime": 3.0,
+                    "minStep": 0.019999999552965164,
+                    "smoothing": 3,
+                    "tailWidth": 1.0,
+                    "uvLength": 0.0,
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "materialAsset": 0
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "492288EA5450802D",
             "components": {
                 "Transform": {
@@ -442,9 +520,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 1.8368172645568848,
+                        "x": 1.5483254194259644,
                         "y": 0.0,
-                        "z": 0.38264548778533936
+                        "z": -0.4470231831073761
                     },
                     "rotation": {
                         "x": 0.0,

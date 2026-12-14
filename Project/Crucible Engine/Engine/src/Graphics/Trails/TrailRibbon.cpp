@@ -63,6 +63,23 @@ namespace Crucible {
         }
         if (m_points.empty()) { m_following = false; }
 
+        //    The ribbon's end. A point past the lifetime that is still joined to a younger one is
+        //    slid along towards it, to where the ribbon is exactly one lifetime old. The end then
+        //    draws back smoothly behind the blade instead of a point at a time - and a blade that
+        //    slows to a creep, or stops, is not left joined to wherever its last point happened
+        //    to be laid (which showed as a thin line along the blade for as long as it rested).
+        if (m_points.size() >= 2 && !m_points[1].starts) {
+            Point&       oldest = m_points.front();
+            const Point& next   = m_points[1];
+            if (oldest.age > lifetime && next.age < lifetime) {
+                const float keep = (lifetime - next.age) / (oldest.age - next.age);   // 1 = where it is, 0 = on the next point
+                oldest.base     = glm::mix(next.base, oldest.base, keep);
+                oldest.tip      = glm::mix(next.tip, oldest.tip, keep);
+                oldest.distance = glm::mix(next.distance, oldest.distance, keep);
+                oldest.age      = lifetime;
+            }
+        }
+
         // 3. The head.
         if (emitting) {
             const auto begin = [&]() {
@@ -79,7 +96,9 @@ namespace Crucible {
                 if (moved > kBreakStep) {
                     // A jump (a teleport, a respawn): the old ribbon stays where it was.
                     begin();
-                } else {
+                } else if (moved > kSameSpot) {
+                    // (A head that has not moved keeps ageing: a blade at rest is then no younger
+                    // than the moment it stopped, and what it laid fades right up to it.)
                     m_travelled += glm::length((base + tip) - (head.base + head.tip)) * 0.5f;
                     head.base = base;
                     head.tip  = tip;

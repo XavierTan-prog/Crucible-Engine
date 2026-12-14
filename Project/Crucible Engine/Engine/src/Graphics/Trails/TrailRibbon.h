@@ -16,8 +16,10 @@
     from the last point laid (Trail::minStep) it is laid down too and a new
     head carries on. Points age, and go when they are older than the
     lifetime - but the oldest is kept until the one after it has gone as
-    well, so the ribbon's last piece always runs out to nothing instead of
-    being cut off.
+    well, and meanwhile slid along to where the ribbon is exactly one
+    lifetime old: the ribbon's end draws back smoothly and always runs out
+    to nothing. A head that is not moving ages too, so a blade at rest
+    leaves nothing once what it laid has faded.
 
     STRIPS. Switching emitting off and on again, or a jump too far to be a
     movement (kBreakStep in one frame: a teleport, a respawn), starts a new

@@ -11,7 +11,8 @@
 *
 *     TrailTests               runs the tests; prints what failed; returns 1 if any did
 *
-* What is tested: nothing is drawn before the blade moves; the head stays on the blade; the
+* What is tested: nothing is drawn before the blade moves; a blade that stops leaves nothing a
+* lifetime later and one that creeps leaves only that lifetime's movement; the head stays on the blade; the
 * ribbon is as long as the blade's path over one lifetime and its oldest end has faded to
 * nothing; it fades out and empties after emitting stops; a swing along a circle stays on the
 * circle when smoothed; stopping and starting, or a jump, starts a new strip that is not joined
@@ -117,6 +118,63 @@ namespace {
 		CHECK(idle.Empty());
 	}
 
+	// ---- A blade that stops, or only creeps: no line left along it ----------------------------------
+
+	float Extent(const Mesh& mesh) {
+		float lowest = 1e30f, highest = -1e30f;
+		for (const TrailVertex& v : mesh.vertices) { lowest = (std::min)(lowest, v.position.x); highest = (std::max)(highest, v.position.x); }
+		return mesh.vertices.empty() ? 0.0f : highest - lowest;
+	}
+
+	void TestStopAndCreep() {
+		std::printf("stop and creep\n");
+		TrailRibbonSettings settings;
+		settings.lifetime = 0.25f;
+		settings.minStep = 0.02f;
+
+		// A swing, then the blade held still with the trail still emitting. The ribbon draws back
+		// to the blade and is gone one lifetime after the stop - not left as a sliver between the
+		// blade and the last point laid.
+		TrailRibbon ribbon;
+		float x = 0.0f;
+		ribbon.Update(glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f), true, kFrame, settings);
+		Fly(ribbon, settings, x, 12.0f, 30);
+		x += 0.013f;   // the last move ends between two laid points
+		ribbon.Update(glm::vec3(x, 0.0f, 0.0f), glm::vec3(x, 1.0f, 0.0f), true, kFrame, settings);
+		CHECK(Extent(BuildOf(ribbon, settings)) > 2.5f);
+		float before = 1e30f;
+		bool shrinking = true;
+		for (int i = 0; i < 14; ++i) {   // 14 frames of the 15 in a lifetime
+			ribbon.Update(glm::vec3(x, 0.0f, 0.0f), glm::vec3(x, 1.0f, 0.0f), true, kFrame, settings);
+			const Mesh mesh = BuildOf(ribbon, settings);
+			const float extent = Extent(mesh);
+			shrinking = shrinking && Sound(mesh) && extent < before && Close(mesh.vertices[mesh.vertices.size() - 1].position.x, x);
+			before = extent;
+		}
+		CHECK(shrinking && before > 0.0f && before < 0.25f);   // nearly home: about a frame's worth of the swing is left
+		for (int i = 0; i < 3; ++i) { ribbon.Update(glm::vec3(x, 0.0f, 0.0f), glm::vec3(x, 1.0f, 0.0f), true, kFrame, settings); }
+		CHECK(BuildOf(ribbon, settings).indices.empty());
+		// ... and it stays that way for as long as the blade rests, ready to lay again.
+		for (int i = 0; i < 600; ++i) { ribbon.Update(glm::vec3(x, 0.0f, 0.0f), glm::vec3(x, 1.0f, 0.0f), true, kFrame, settings); }
+		CHECK(BuildOf(ribbon, settings).indices.empty() && ribbon.PointCount() <= 2);
+		Fly(ribbon, settings, x, 12.0f, 5);
+		const Mesh again = BuildOf(ribbon, settings);
+		CHECK(Sound(again) && Close(Extent(again), 1.0f, 0.01f) && Close(again.vertices[again.vertices.size() - 1].colour.a, 1.0f));
+
+		// A blade that only creeps (1 cm a second: an idle sway) never moves a whole step, so no
+		// point is laid after the first. The ribbon is still only as long as a lifetime of that
+		// movement, 2.5 mm, however long it goes on - not the distance back to that first point.
+		TrailRibbon creeping;
+		float cx = 0.0f;
+		creeping.Update(glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f), true, kFrame, settings);
+		float longest = 0.0f;
+		for (int i = 0; i < 600; ++i) {
+			Fly(creeping, settings, cx, 0.01f, 1);
+			if (i >= 60) { longest = (std::max)(longest, Extent(BuildOf(creeping, settings))); }
+		}
+		CHECK(longest > 0.0015f && longest < 0.0035f);
+	}
+
 	// ---- A straight flight: where the ribbon is and how it fades ------------------------------------
 
 	void TestStraight() {
@@ -144,7 +202,7 @@ namespace {
 		// lifetime (12 m/s x 0.25 s = 3 m), give or take a frame's step at each end.
 		CHECK(Close(mesh.vertices[0].colour.a, 0.0f) && Close(mesh.vertices[0].uv.x, 0.0f));
 		const float length = x - mesh.vertices[0].position.x;
-		CHECK(length > 3.0f - 0.01f && length < 3.0f + 0.45f);
+		CHECK(Close(length, 3.0f, 0.01f));
 
 		// Alpha and u only ever rise from the oldest end to the head.
 		bool rising = true;
@@ -393,6 +451,7 @@ namespace {
 
 int main() {
 	TestAtRest();
+	TestStopAndCreep();
 	TestStraight();
 	TestSwing();
 	TestStrips();
