@@ -36,6 +36,11 @@
 #include "rttr/detail/constructor/constructor_wrapper_base.h"
 #include "rttr/detail/destructor/destructor_wrapper_base.h"
 #include "rttr/detail/enumeration/enumeration_wrapper_base.h"
+// Crucible: the full types, not just their forward declarations in type_register.h. This class
+// holds std::unique_ptr<type_converter_base/type_comparator_base>, and MSVC 14.52+ (VS 2026) refuses
+// to compile their destructors for an incomplete type (C2027 / "can't delete an incomplete type").
+#include "rttr/detail/type/type_converter.h"
+#include "rttr/detail/type/type_comparator.h"
 
 #include <vector>
 #include <memory>

@@ -77,7 +77,7 @@ namespace Crucible.Scripts
             if (kit == null) { Log.Warning("MechPlayer: the corpse kit could not be spawned."); return; }
 
             var used = new List<Entity>();
-            PlaceCorpsePiece(kit, legsRig != null ? "Legs Ball" : "Legs", legs, used);
+            PlaceCorpsePiece(kit, legs != null && legs.Name == "Legs Ball" ? "Legs Ball" : "Legs", legs, used);
             PlaceCorpsePiece(kit, torsoRig != null ? "Torso Spinner" : "Torso", TorsoVisual(), used);
             for (int s = 0; s < SocketCount; s++)
             {

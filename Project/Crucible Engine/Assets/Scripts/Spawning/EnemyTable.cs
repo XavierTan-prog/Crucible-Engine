@@ -46,6 +46,8 @@ namespace Crucible.@Scripts
             new Entry("Spinner Wind-up Test", 2),   // the spinner (Prefabs/Zoo; Unity's spinner cost 2) - rename here if the prefab is renamed
             new Entry("Golem Cannon", 10),
             new Entry("Golem Heavy Crossbow", 10),
+            new Entry("Golem Elite Melee", 12),     // the elites (Prefabs/Enemy; EnemyElite.cs): a little dearer than the big guns
+            new Entry("Golem Elite Ranged", 12),
         };
 
         // The cost of the prefab with this file name; 0 when it isn't in the table.

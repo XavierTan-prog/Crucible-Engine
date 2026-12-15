@@ -589,6 +589,7 @@ namespace Crucible {
         MeshHandle     boundMesh;
         MaterialHandle boundMaterial;
         uint32_t       indexCount = 0;
+        bool           skipBound = false;   // boundMaterial is additive: no shadow, no ambient occlusion
         for (const DrawBatch& batch : batches) {
 
             if (p.dynamicFrontFace && batch.mirrored != mirroredBound) {
@@ -601,6 +602,10 @@ namespace Crucible {
                                              ? &m_materials[batch.material.id] : nullptr;
                 const MaterialData* data   = material ? &material->data : nullptr;
                 const bool          cutout = data && data->alphaCutoff > 0.0f;
+                // An additive ("glow") material is light, not a surface: it is left out of the sun's
+                // shadow and the ambient-occlusion pre-pass. The editor's selection mask still draws it.
+                skipBound = data && (data->additive || data->transparent) && p.pass != DepthPass::OutlineMask;
+                if (skipBound) { boundMaterial = batch.material; continue; }
                 // A shader that moves vertices brings its own pipelines for this pass, so the
                 // depth it writes here is where the scene pass draws it. Null while they are not
                 // built: the scene pass is then drawing the material with the built-in shader.
@@ -621,6 +626,7 @@ namespace Crucible {
                 if (p.dynamicCull && cull != cullBound) { cmd.setCullMode(cull); cullBound = cull; }
                 boundMaterial = batch.material;
             }
+            if (skipBound) { continue; }
 
             if (!(batch.mesh == boundMesh)) {
                 indexCount = BindMesh(cmd, batch.mesh);
@@ -637,7 +643,7 @@ namespace Crucible {
         const MaterialData& d = m_materials[handle.id].data;
         // Cut-out and double-sided change how the depth-only passes draw a mesh; a shader that
         // moves vertices is drawn there with its own pipelines (DrawDepthBatches).
-        return d.alphaCutoff > 0.0f || d.doubleSided || (m_shaders && m_shaders->MovesVertices(d.shader));
+        return d.alphaCutoff > 0.0f || d.doubleSided || d.additive || d.transparent || (m_shaders && m_shaders->MovesVertices(d.shader));
 
     }   // RenderResources::NeedsMaterialInDepthPasses()
 

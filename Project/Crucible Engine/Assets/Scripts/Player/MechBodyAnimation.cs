@@ -67,6 +67,10 @@ namespace Crucible.Scripts
         Entity torsoRig;                // the spawned torso rig (Spinner), or null with the authored torso
         Entity authoredTorso;           // with a rig: the mech's own torso entity (hidden), whose mounts hold the starting parts
         Entity legsRig;                 // a set rig's own legs (the Spinner set's ball legs), or null with the mech's own
+        // Legs picked up in play change the mech's leg MODEL too: a legs rig (the legs with a "Hip Mount"
+        // on their hip socket) is stood in place of the current legs and the torso is moved onto it.
+        public Prefab legsRigBiped;                 // "Prefabs/Player/Legs Rig Biped": every legs part but the ball
+        public Prefab legsRigBall;                  // "Prefabs/Player/Legs Rig Ball": big_ball_legs
         Entity pendingHead; int pendingHeadFrames;
         int lastBodySide = -1, lastBodyKind, lastBodyCombo;
         float lastBodyAttackAt = -100f, lastBodyInterval, torsoBusyUntil;
@@ -156,6 +160,49 @@ namespace Crucible.Scripts
         Entity AuthoredMount(MechSocket socket)
         {
             return (torsoRig != null && authoredTorso != null ? authoredTorso : Entity).FindChild(MountName(socket));
+        }
+
+        // Equip (legs): the mech's legs take the look of the part just picked up, and the pickup left on
+        // the ground takes the look of the legs it has become.
+        void SwapLegsModel(MechPartDef picked, MechPart pickup)
+        {
+            if (picked == null) return;
+            bool wantBall = picked.Id == "big_ball_legs";
+            Prefab rig = wantBall ? legsRigBall : legsRigBiped;
+            Entity own = string.IsNullOrEmpty(legsEntityName) ? null : Entity.FindChild(legsEntityName);
+            Entity current = legsRig != null && legsRig.IsAlive ? legsRig : own;
+            if (rig == null || current == null) return;
+            if ((current.Name == "Legs Ball") == wantBall) return;   // it looks like that already
+
+            Entity visual = own != null ? own.Transform.Parent : current.Transform.Parent;
+            Entity torso = torsoRig != null ? torsoRig : string.IsNullOrEmpty(torsoEntityName) ? null : Entity.FindChild(torsoEntityName);
+            if (visual == null || torso == null) return;
+            Entity fresh = rig.Instantiate(visual);
+            Entity hip = fresh != null ? fresh.FindChild("Hip Mount") : null;
+            if (hip == null)
+            {
+                Log.Warning("MechPlayer: legs rig " + rig.Name + " could not be fitted (it needs a 'Hip Mount' child).");
+                if (fresh != null) Entity.Destroy(fresh);
+                return;
+            }
+            Entity pickupModel = pickup != null ? pickup.Entity.FindChild("Model") : null;
+            if (pickupModel != null && pickupModel.HasComponent<MeshRenderer>() && current.HasComponent<MeshRenderer>())
+                pickupModel.MeshRenderer.Model = current.MeshRenderer.Model;
+
+            // The torso leaves the hip socket it was authored on (once; after that it rides a Hip Mount,
+            // which is a plain parent) and goes onto the new legs' hip.
+            torso.Transform.DetachSocket(false);
+            if (!torso.Transform.SetParent(hip, false))
+            {
+                Log.Warning("MechPlayer: the torso could not be moved onto " + rig.Name + ".");
+                return;
+            }
+            if (own != null) own.SetEnabled<MeshRenderer>(false);
+            if (legsRig != null && legsRig.IsAlive && legsRig != fresh) Entity.Destroy(legsRig);
+            legsRig = fresh;
+            legsEntity = fresh;
+            legsAnimator = fresh.Animator;
+            if (legsAudio == null && own != null) legsAudio = own.GetComponent<AudioSource>();
         }
 
         // BuildLoadout, per socket: a set's head (the Dome head) is mounted in place of the mech's own,

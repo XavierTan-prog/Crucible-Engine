@@ -1,0 +1,49 @@
+# Posts pull requests into main to Discord: one forum thread per PR, holding its updates
+# (opened, CI result, approvals and change requests, merged or closed).
+# The work is done by .github/scripts/discord_notify.py. Set up once:
+#   1. In Discord, make a forum channel and, in its settings, a webhook (Integrations > Webhooks).
+#   2. On GitHub, add the webhook URL as the repository secret DISCORD_WEBHOOK_URL
+#      (Settings > Secrets and variables > Actions).
+name: Discord PR notifications
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, closed]
+  pull_request_review:
+    types: [submitted]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read          # read CI jobs and download the ci-reports artifact
+  pull-requests: write   # the comment that remembers each PR's Discord thread
+  issues: write
+
+# One PR's notifications run one at a time, so two events can't both create its thread.
+concurrency:
+  group: discord-pr-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # CI runs: only those for a pull request that finished (not cancelled by a newer push).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion != 'cancelled' &&
+       github.event.workflow_run.conclusion != 'skipped')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Post to Discord
+        run: python3 .github/scripts/discord_notify.py
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}

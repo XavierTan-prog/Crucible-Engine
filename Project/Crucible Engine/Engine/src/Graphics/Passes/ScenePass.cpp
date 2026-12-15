@@ -157,7 +157,8 @@ namespace Crucible {
     }   // ScenePass::Create()
 
     void ScenePass::BuildMeshPipelines(VulkanContext& context, vk::ShaderModule shader, uint32_t msaaIndex,
-                                       vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout) const {
+                                       vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout, vk::raii::Pipeline& additive,
+                                       vk::raii::Pipeline& transparent) const {
 
         // Programmable stages (Vertex and Fragment shaders) ----------------------------------- //
         vk::PipelineShaderStageCreateInfo vertShaderStageInfo{
@@ -263,6 +264,53 @@ namespace Crucible {
         solid = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
         shaderStages[1].pSpecializationInfo = &cutoutInfo;
         cutout = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
+
+        // The third: additive ("glow") materials. The shader's kAdditive constant on (constant 1:
+        // unlit colour out, zero line data), every output ADDED to what is there (the line data
+        // adds zero, so the toon lines behind stay as they are - both attachments must share one
+        // blend state, as for the particles), and the depth tested but not written, so glows do
+        // not hide each other or what is drawn after them. colorBlending and depthStencil are
+        // referenced by pointer above, as multisampling is.
+        const vk::Bool32               additiveOn = vk::True;
+        const vk::SpecializationMapEntry additiveEntry{ .constantID = 1, .offset = 0, .size = sizeof(vk::Bool32) };
+        const vk::SpecializationInfo   additiveInfo{ .mapEntryCount = 1, .pMapEntries = &additiveEntry, .dataSize = sizeof(vk::Bool32), .pData = &additiveOn };
+        const vk::PipelineColorBlendAttachmentState additiveAttachment{
+            .blendEnable = vk::True,
+            .srcColorBlendFactor = vk::BlendFactor::eOne,
+            .dstColorBlendFactor = vk::BlendFactor::eOne,
+            .colorBlendOp = vk::BlendOp::eAdd,
+            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+            .dstAlphaBlendFactor = vk::BlendFactor::eOne,
+            .alphaBlendOp = vk::BlendOp::eAdd,
+            .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA };
+        const vk::PipelineColorBlendAttachmentState additiveAttachments[2] = { additiveAttachment, additiveAttachment };
+        colorBlending.pAttachments = additiveAttachments;
+        depthStencil.depthWriteEnable = vk::False;
+        shaderStages[1].pSpecializationInfo = &additiveInfo;
+        additive = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
+
+        // The fourth: transparent (alpha-blended) materials. The shader's kTransparent constant on
+        // (constant 2: the lit colour times its alpha out, with that alpha; zero line data with zero
+        // alpha), blended ONE + (1 - source alpha) - "premultiplied", the particles' blend - so the
+        // colour is laid over what is behind it and the line data, again, is left as it is. Depth
+        // tested, not written (still off from the additive pipeline above).
+        const vk::Bool32               transparentOn = vk::True;
+        const vk::SpecializationMapEntry transparentEntry{ .constantID = 2, .offset = 0, .size = sizeof(vk::Bool32) };
+        const vk::SpecializationInfo   transparentInfo{ .mapEntryCount = 1, .pMapEntries = &transparentEntry, .dataSize = sizeof(vk::Bool32), .pData = &transparentOn };
+        const vk::PipelineColorBlendAttachmentState transparentAttachment{
+            .blendEnable = vk::True,
+            .srcColorBlendFactor = vk::BlendFactor::eOne,
+            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .colorBlendOp = vk::BlendOp::eAdd,
+            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .alphaBlendOp = vk::BlendOp::eAdd,
+            .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA };
+        const vk::PipelineColorBlendAttachmentState transparentAttachments[2] = { transparentAttachment, transparentAttachment };
+        colorBlending.pAttachments = transparentAttachments;
+        depthStencil.depthWriteEnable = vk::False;
+        shaderStages[1].pSpecializationInfo = &transparentInfo;
+        transparent = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
 
     }   // ScenePass::BuildMeshPipelines()
 
@@ -522,6 +570,13 @@ namespace Crucible {
         MeshHandle     boundMesh;       // starts Invalid
         MaterialHandle boundMaterial;   // starts Invalid
         uint32_t       indexCount = 0;  // of boundMesh
+        // Three rounds over the same batches: everything solid or cut-out now (round 0); after the
+        // sky (below), the transparent materials (round 1: they come last in the list, one object
+        // per batch, farthest first - RenderScene::BuildViewBatches) and then the additive ("glow")
+        // ones (round 2). Neither writes depth, so the sky would otherwise be drawn over them.
+        bool anyTransparent = false, anyAdditive = false;
+        const auto drawMeshes = [&](int round) {
+        const bool additiveRound = round == 2;
         for (const DrawBatch& batch : batches) {
 
             if (batch.mirrored != mirroredBound) {
@@ -530,13 +585,15 @@ namespace Crucible {
             }
 
             const GpuMaterial& mat  = m_resources.Materials()[batch.material.id];   // default-substituted when batched
+            const int ownRound = mat.data.additive ? 2 : mat.data.transparent ? 1 : 0;
+            if (ownRound != round) { anyAdditive = anyAdditive || ownRound == 2; anyTransparent = anyTransparent || ownRound == 1; continue; }   // another round's
 
             if (!(batch.material == boundMaterial)) {
                 // The pipeline is the material's shader's - the one that can discard, for a cut-out
                 // material. While a shader's pipelines are still being built, its materials get the
                 // built-in shader's (MaterialShaders::Pipeline). Double-sided materials draw
                 // without culling.
-                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f);
+                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f, additiveRound, round == 1);
                 if (pipeline != boundPipeline) {
                     cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
                     boundPipeline = pipeline;
@@ -561,6 +618,8 @@ namespace Crucible {
             // SV_VulkanInstanceID = firstInstance + i, which indexes the instance buffer directly.
             if (indexCount != 0) { cmd.drawIndexed(indexCount, batch.instanceCount, 0, 0, batch.firstInstance); }
         }
+        };   // drawMeshes
+        drawMeshes(0);
 
         // Sky last: it's depth-tested against everything drawn above, so only uncovered pixels
         // pay for it. Viewport/scissor are dynamic state and stay set across the pipeline switch.
@@ -572,6 +631,24 @@ namespace Crucible {
             const std::array<vk::DescriptorSet, 2> sets{ cameraSet, skySet };
             cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_skyLayout, 0, sets, nullptr);
             cmd.draw(36, 1, 0, 0);
+        }
+
+        // Additive ("glow") materials: over everything opaque and the sky, under the particles and
+        // the world-space UI. The sky's pipeline has another layout, so set 0 is bound again and
+        // nothing is assumed still bound.
+        if (anyTransparent || anyAdditive) {
+            boundPipeline = m_shaders.Pipeline(MaterialShaderHandle{}, msaa, false, !anyTransparent, anyTransparent);
+            cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, boundPipeline);
+            cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 0, cameraSet, nullptr);
+            cmd.setCullMode(vk::CullModeFlagBits::eBack);
+            cmd.setFrontFace(vk::FrontFace::eCounterClockwise);
+            mirroredBound = false;
+            cullBack      = true;
+            boundMesh     = MeshHandle{};
+            boundMaterial = MaterialHandle{};
+            indexCount    = 0;
+            if (anyTransparent) { drawMeshes(1); }
+            if (anyAdditive)    { drawMeshes(2); }
         }
 
         // Particles after everything opaque and the sky: they blend over what is behind them.

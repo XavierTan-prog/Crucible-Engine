@@ -98,7 +98,8 @@ namespace Crucible {
                  background thread as well as the frame thread, so it must
                  only read state that no longer changes.
          *********************************************************************/
-        using Builder = std::function<void(vk::ShaderModule shader, uint32_t level, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout)>;
+        using Builder = std::function<void(vk::ShaderModule shader, uint32_t level, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout,
+                                           vk::raii::Pipeline& additive, vk::raii::Pipeline& transparent)>;
 
         /*********************************************************************
          \brief  Builds one depth-only pass's two pipelines from the module of
@@ -196,8 +197,10 @@ namespace Crucible {
          \param[in] shader  MaterialData::shader (Invalid = built-in).
          \param[in] level   MSAA level of the target being drawn into.
          \param[in] cutout  true for cut-out materials (alphaCutoff > 0).
+         \param[in] additive true for additive materials (MaterialData::additive);
+                             cutout is then ignored.
          *********************************************************************/
-        vk::Pipeline Pipeline(MaterialShaderHandle shader, uint32_t level, bool cutout) const;
+        vk::Pipeline Pipeline(MaterialShaderHandle shader, uint32_t level, bool cutout, bool additive = false, bool transparent = false) const;
 
         /*********************************************************************
          \brief  Whether a shader moves vertices: its newest code does, or the
@@ -258,6 +261,8 @@ namespace Crucible {
         struct Level {
             vk::raii::Pipeline solid  = nullptr;
             vk::raii::Pipeline cutout = nullptr;   // the same with kCutout on
+            vk::raii::Pipeline additive = nullptr; // kAdditive on: unlit, added to what is behind it, no depth write
+            vk::raii::Pipeline transparent = nullptr; // kTransparent on: lit, laid over what is behind it by its alpha, no depth write
             Moved    moved;                        // built with them, when the code moves vertices
             bool     hasMoved  = false;
             uint32_t built     = 0;                // version of the code these were built from (0 = none)
@@ -280,6 +285,8 @@ namespace Crucible {
             uint32_t shader = 0, version = 0, level = 0;
             vk::raii::Pipeline solid  = nullptr;
             vk::raii::Pipeline cutout = nullptr;
+            vk::raii::Pipeline additive = nullptr;
+            vk::raii::Pipeline transparent = nullptr;
             Moved              moved;
             bool               hasMoved = false;
             std::string        error;              // empty = built
@@ -288,7 +295,7 @@ namespace Crucible {
         static bool Broken(const Entry& entry) { return !entry.code || entry.failed == entry.version; }
 
         void Build(std::span<const uint32_t> spirv, uint32_t level, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout,
-                   Moved& moved, bool& hasMoved) const;
+                   vk::raii::Pipeline& additive, vk::raii::Pipeline& transparent, Moved& moved, bool& hasMoved) const;
         void WorkerMain();
 
         VulkanContext*     m_context = nullptr;

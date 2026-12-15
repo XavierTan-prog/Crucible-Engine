@@ -1793,6 +1793,8 @@ namespace Crucible {
             }
             ReadFloat(doc, "alphaCutoff", data.alphaCutoff);
             ReadBool(doc,  "doubleSided", data.doubleSided);
+            ReadBool(doc,  "additive", data.additive);
+            ReadBool(doc,  "transparent", data.transparent);
             if (auto toon = doc.FindMember("toon"); toon != doc.MemberEnd() && toon->value.IsObject()) {
                 const rapidjson::Value& t = toon->value;
                 ReadBool(t,   "ownEdge",        data.toon.ownEdge);
@@ -1928,6 +1930,8 @@ namespace Crucible {
         writer.Key("shading");     writer.String(ShadingName(data.shading));
         writer.Key("alphaCutoff"); writer.Double(data.alphaCutoff);
         writer.Key("doubleSided"); writer.Bool(data.doubleSided);
+        writer.Key("additive"); writer.Bool(data.additive);
+        writer.Key("transparent"); writer.Bool(data.transparent);
         writer.Key("toon");        // sRGB colours, as picked in the Inspector
         writer.StartObject();
         writer.Key("ownEdge");        writer.Bool(data.toon.ownEdge);

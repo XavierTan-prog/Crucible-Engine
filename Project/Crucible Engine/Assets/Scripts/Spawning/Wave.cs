@@ -13,7 +13,7 @@
 *    shares the same waves, as Unity's WaveData assets were shared; a
 *    scene can still override a value on its prefab instance.
 *    TEMPORARY LAYOUT: the Inspector has no list fields yet, so the enemy
-*    list is 8 fixed slots (enemyN + weightN; an empty slot is unused).
+*    list is 9 fixed slots (enemyN + weightN; an empty slot is unused).
 *    When lists arrive, only these fields and Settings() change: the
 *    director and the rules read the WaveSettings it returns.
 *      resourceTotal       resource at full; each enemy spends its cost
@@ -63,6 +63,8 @@ namespace Crucible.@Scripts
         public float weight7 = 1f;
         public Prefab enemy8;
         public float weight8 = 1f;
+        public Prefab enemy9;
+        public float weight9 = 1f;
 
         private bool warned;
 
@@ -81,8 +83,8 @@ namespace Crucible.@Scripts
                 LeashDistance = leashDistance,
                 PausesRoaming = pausesRoaming,
             };
-            Prefab[] prefabs = { enemy1, enemy2, enemy3, enemy4, enemy5, enemy6, enemy7, enemy8 };
-            float[] weights = { weight1, weight2, weight3, weight4, weight5, weight6, weight7, weight8 };
+            Prefab[] prefabs = { enemy1, enemy2, enemy3, enemy4, enemy5, enemy6, enemy7, enemy8, enemy9 };
+            float[] weights = { weight1, weight2, weight3, weight4, weight5, weight6, weight7, weight8, weight9 };
             for (int i = 0; i < prefabs.Length; i++)
             {
                 if (prefabs[i] == null) continue;

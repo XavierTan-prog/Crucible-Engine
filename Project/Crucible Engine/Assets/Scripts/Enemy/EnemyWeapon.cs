@@ -51,6 +51,17 @@ namespace Crucible.Scripts
         public float telegraphAlphaStart = 0.12f;    // how solid the fill is when the wind-up starts (0..1)
         public float telegraphAlphaEnd = 0.85f;      // and when the hit lands
         public bool telegraphFillGrows = true;       // the fill also grows along the lane; off = the whole lane from the start
+        // See-through fill: with a TRANSPARENT material on the Telegraph box (and a MaterialParams on it),
+        // the box itself is the fill - nearly invisible at first, close to solid as the hit comes - and
+        // the canvas image above is not used. The splash disc does the same. (For a transparent
+        // material the MaterialParams' EmissiveScale is the object's opacity; with an additive material
+        // the same number is how bright it glows.)
+        public bool telegraphGlow = true;
+        public float telegraphGlowStart = 0.06f;     // the fill's opacity when the wind-up starts (0 = invisible)
+        public float telegraphGlowEnd = 0.85f;       // and when the hit lands (1 = solid)
+        public bool telegraphGlowGrows = false;      // false: the glow covers the whole lane from the start and only brightens (growing AND brightening reads as a solid box sliding out)
+        bool glowFill;
+        float glowNow;
         Entity fillCanvasEntity;
         UICanvas fillCanvas;
         UIImage fillImage;
@@ -102,7 +113,7 @@ namespace Crucible.Scripts
                 if (invalidWeapon) Log.Warning("[Enemy] " + Entity.Name + ": invalid equipped weapon " + equippedWeaponId);
                 else melee = equippedWeapon.Attack == MechAttackType.Melee;
             }
-            weaponMuzzle = Entity.FindChild("Weapon Muzzle");
+            weaponMuzzle = eliteMuzzle ?? Entity.FindChild("Weapon Muzzle");
             telegraphEntity = Entity.FindChild("Telegraph");
             // Optional: "Telegraph Edge 1..4", flat boxes like the Telegraph, drawn as its outline.
             for (int i = 0; i < telegraphEdges.Length; i++)
@@ -122,6 +133,13 @@ namespace Crucible.Scripts
             fillImage = fill != null ? fill.GetComponent<UIImage>() : null;
             if (fillCanvas == null || fillImage == null) { fillCanvas = null; fillImage = null; }
             else fillColour = fillImage.Color;
+            glowFill = telegraphGlow && telegraphEntity != null && telegraphEntity.HasComponent<MaterialParams>();
+            if (glowFill)
+            {
+                if (fillCanvas != null) fillCanvas.Enabled = false;
+                fillCanvas = null; fillImage = null;
+                glowNow = telegraphGlowStart;
+            }
             splashEntity = Entity.FindChild("Telegraph Splash");
             if (splashEntity != null && !splashEntity.HasComponent<MeshRenderer>()) splashEntity = null;
             HideTelegraph();
@@ -423,7 +441,14 @@ namespace Crucible.Scripts
             float length = lane.Length;
             Vector3 direction = length > 0.01f ? lane * (1f / length) : strikeFacing;
             float progress = Math.Max(0.1f, Math.Min(1f, age / Math.Max(0.01f, fireDuration * releaseFrame)));
-            float filled = Math.Max(0.01f, length * (previewSpinnerWindup ? 1f : progress));
+            if (glowFill)
+            {
+                float ramp = Math.Max(0f, Math.Min(1f, (progress - 0.1f) / 0.9f));
+                glowNow = telegraphGlowStart + (telegraphGlowEnd - telegraphGlowStart) * ramp * ramp;   // slow at first, a rush at the end
+                telegraphEntity.MaterialParams.EmissiveScale = Math.Max(0f, Math.Min(1f, glowNow));
+            }
+            bool whole = previewSpinnerWindup || (glowFill && !telegraphGlowGrows);
+            float filled = Math.Max(0.01f, length * (whole ? 1f : progress));
 
             telegraphEntity.Transform.WorldPosition = start + direction * (filled * 0.5f);
             telegraphEntity.Transform.WorldRotation = Quaternion.LookRotation(direction);
@@ -482,7 +507,7 @@ namespace Crucible.Scripts
         void SpawnFireVfx()
         {
             if (fireVfx == null) return;
-            Entity at = Entity.FindChild("Weapon Muzzle") ?? Entity.FindChild("Weapon Model") ?? Entity;
+            Entity at = eliteMuzzle ?? Entity.FindChild("Weapon Muzzle") ?? eliteWeapon ?? Entity.FindChild("Weapon Model") ?? Entity;
             Entity flash = fireVfx.Instantiate(at.Transform.WorldPosition, at.Transform.WorldRotation);
             MechVfx.Play(flash);   // saved stopped (MechAbilityVfx.cs)
             if (flash != null) Entity.Destroy(flash, 3f);
@@ -510,6 +535,7 @@ namespace Crucible.Scripts
             splashEntity.Transform.WorldRotation = Quaternion.Identity;
             splashEntity.Transform.Scale = new Vector3(diameter / Math.Max(.001f, Math.Abs(scale.X)), 1f,
                                                        diameter / Math.Max(.001f, Math.Abs(scale.Z)));
+            if (glowFill && splashEntity.HasComponent<MaterialParams>()) splashEntity.MaterialParams.EmissiveScale = Math.Max(0f, glowNow);
         }
     }
 }
