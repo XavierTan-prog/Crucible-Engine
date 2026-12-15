@@ -413,6 +413,7 @@ namespace Crucible {
         desc.boundsMin    = boundsMin - glm::vec3(maxReach);
         desc.boundsMax    = boundsMax + glm::vec3(maxReach);
         desc.sceneHidden  = sceneHidden;   // hidden in the editor's Scene view only; still simulated and still lit
+        desc.softDistance = std::isfinite(settings.softDistance) ? std::max(settings.softDistance, 0.0f) : 0.0f;
         m_renderer.SubmitParticles(desc, m_gpuScratch.data(), static_cast<std::uint32_t>(m_gpuScratch.size()));
 
         // One light for the whole emitter, at the middle of its hot particles. Its strength follows

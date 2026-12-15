@@ -24,6 +24,11 @@
     depth is copied (the colour too only if there is water), and it is
     drawn in the second, after the water and before the particles, reading
     the copy through set 0. Every other mesh is drawn where it always was.
+
+    Particles with a soft distance (ParticlePush::soft) read the same depth
+    copy, so a view with such a batch in it is drawn in two halves too;
+    the particles themselves are drawn where they always were, last but
+    for the world-space UI.
 *************************************************************************/
 #pragma once
 

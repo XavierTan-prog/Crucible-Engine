@@ -250,6 +250,28 @@ hard line. Three nodes let a see-through material ask what is behind it:
   than other see-through ones: after the water, just before the particles.
 - In a vertex offset there is nothing to read: Depth Fade is 1 there.
 
+### Soft particles
+
+A particle is a flat square that faces the camera, so smoke, dust or a glow
+near a wall or the ground is cut by it in a straight line. **Soft Distance** on
+the Particle Emitter takes that line away: each particle fades out over that
+many metres as it nears the solid scene behind it.
+
+- **0 is off** (the default; every emitter made before has 0). Around 0.3 to
+  1 suits smoke, dust and ground glows; about half the particle's size is a
+  good first try. Too large and particles near the ground look thin all over.
+- It works for both blends, with or without a texture, and for stretched
+  particles.
+- Sparks and other small, fast particles do not need it: leave them at 0.
+- **What it sees** is the solid scene, as Depth Fade does: not see-through
+  meshes, not other particles, not the water's surface (a splash is still cut
+  by the water).
+- **What it costs:** while an emitter with a Soft Distance is in view, the view
+  copies its depth once a frame (the same copy the Depth Fade node uses, so
+  having both costs no more than having one).
+- Very far from the camera (hundreds of metres) the depth is too coarse for a
+  short distance to be exact; at the ranges effects are looked at, it is.
+
 ## For whoever spawns it
 
 ```csharp
@@ -419,4 +441,5 @@ game's rules may depend on what an effect looks like.
 | Beams | the `Beam` component (`Components.h`), `BeamSystem` and `Beams/BeamStrip` (`Engine/src/Graphics`); tests in `Tools/TrailTests`; from C#: `ManagedScripts/Runtime/Beam.cs`, `Engine/src/Scripting/Bindings/BeamBindings.cpp` |
 | Turning a strip to each camera | `Renderer::SubmitFacingCamera` (`RenderSystem.h`), `kInstanceFacesCamera` (`RenderTypes.h`), `ModelFacingCamera` (`Assets/Shaders/ModelVertex.slang`) |
 | The scene's depth for see-through materials | `SceneViewDepth` and `sceneDepthCopy` (`Assets/Shaders/Surface.slang`); `kSceneDepthBinding` (`RenderTypes.h`); the copy and the draw order: `ScenePass` (`Engine/src/Graphics/Passes`); which shaders ask: `MaterialShaders::ReadsSceneDepth` |
+| Soft particles | `ParticleEmitter::softDistance` (`Components.h`), `ParticlePush::soft` (`RenderTypes.h`), `SoftParticleFade` in `Assets/Shaders/Particle.slang`; the copy: `ScenePass` |
 | A shot's streak | `Beam.Shoot` (C#), `BeamSystem::Shoot` and `BeamShotLook` (`Engine/src/Graphics/BeamSystem.h`, `Beams/BeamStrip.h`); the Sniper's: `Assets/Scripts/VFX/ShotBeam.cs`, called from `MechProjectile.Launch` |

@@ -835,6 +835,11 @@ namespace Crucible
 		  - textureAsset: a Texture asset; 0 = a soft round dot.
 		  - flipbookCols/Rows: the texture is an atlas of this many frames,
 		    played once over each particle's life.
+		  - softDistance: soft particles. Metres over which a particle fades
+		    out as it nears the solid scene behind it, so smoke or a glow
+		    that cuts into the ground has no hard line. 0 = off. While such
+		    an emitter is in view the renderer copies the view's depth once
+		    a frame (ScenePass).
 		Lighting the scene
 		  - emitLight: the emitter also adds ONE point light at the middle
 		    of its live particles, fading as they die - not a light per
@@ -879,6 +884,7 @@ namespace Crucible
 		std::uint64_t textureAsset = 0;
 		int           flipbookCols = 1;
 		int           flipbookRows = 1;
+		float         softDistance = 0.f;
 
 		bool          emitLight = false;
 		Math::vec3    lightColour{ 1.f, 0.6f, 0.25f };

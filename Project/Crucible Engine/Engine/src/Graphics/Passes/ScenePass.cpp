@@ -389,7 +389,15 @@ namespace Crucible {
                 if ((mat.data.additive || mat.data.transparent) && m_shaders.ReadsSceneDepth(mat.data.shader)) { depthReaders = true; break; }
             }
         }
-        const bool twoHalves = withWater || depthReaders;
+        // So do particles with a soft distance (ParticlePush::soft): they are drawn in the second
+        // half anyway, and read the same copy.
+        bool softParticles = false;
+        if (*t.depthCopyView) {
+            for (const ParticleBatch& batch : particles) {
+                if (batch.push.soft.x > 0.0f) { softParticles = true; break; }
+            }
+        }
+        const bool twoHalves = withWater || depthReaders || softParticles;
         const vk::AttachmentStoreOp msaaStore = twoHalves ? vk::AttachmentStoreOp::eStore : vk::AttachmentStoreOp::eDontCare;
         if (msaa) {
             TransitionImageLayout(cmd, t.msaaColor.GetImage(), vk::ImageAspectFlagBits::eColor,
@@ -448,6 +456,7 @@ namespace Crucible {
         if (twoHalves) {
             // Copies of the scene so far (the depth; the colour too for the water to read), then the
             // second half: the same attachments, loaded instead of cleared (and resolved again at its end).
+            // The depth copy is what the water, the depth-reading materials and the soft particles read.
             CopyForWater(cmd, t, depthImage, extent, msaa, withWater);
             color.loadOp = vk::AttachmentLoadOp::eLoad;
             lines.loadOp = vk::AttachmentLoadOp::eLoad;

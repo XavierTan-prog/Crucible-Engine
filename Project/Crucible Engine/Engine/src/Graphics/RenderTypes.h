@@ -254,7 +254,8 @@ namespace Crucible {
     // Set 0's binding for the view's scene depth copy (PostTargets::depthCopy): the solid scene's
     // depth, for see-through materials that ask how far behind them the scene is (Sampler2D
     // sceneDepthCopy and SceneViewDepth in Surface.slang, which must match). A shader has it in its
-    // code only if it reads it, which is how MaterialShaders::ReadsSceneDepth knows.
+    // code only if it reads it, which is how MaterialShaders::ReadsSceneDepth knows. Particle.slang
+    // declares it too, for particles with a soft distance (ParticlePush::soft).
     inline constexpr std::uint32_t kSceneDepthBinding = 12;
 
     /*************************************************************************
@@ -334,6 +335,11 @@ namespace Crucible {
                       and for ordering batches by distance.
           - sceneHidden: editor scene visibility (the SceneHidden tag on the
                       emitter): left out of Scene-role views only.
+          - softDistance: metres over which a particle fades out as it
+                      nears the solid scene behind it (soft particles);
+                      0 = off, a hard edge where it cuts into the scene.
+                      A view with such a batch in it copies its depth in
+                      the middle of the scene pass (ScenePass).
      *************************************************************************/
     struct ParticleDrawDesc {
         TextureHandle texture{};
@@ -343,12 +349,15 @@ namespace Crucible {
         glm::vec3     boundsMin{ 0.0f };
         glm::vec3     boundsMax{ 0.0f };
         bool          sceneHidden = false;
+        float         softDistance = 0.0f;
     };
 
     /// Push constant of the particle pipeline (Particle.slang's ParticlePush).
     struct ParticlePush {
         glm::vec4 params{ 1.0f, 1.0f, 1.0f, 0.0f };   // x = cols, y = rows, z = additive, w = textured
+        glm::vec4 soft{ 0.0f };                        // x = soft distance in metres (0 = off); yzw unused
     };
+    static_assert(sizeof(ParticlePush) == 32, "ParticlePush must match Particle.slang's ParticlePush.");
 
     // ------------------------------------------------------------------------------------------ //
     //  Water (WaterPass, Water.slang)

@@ -38,7 +38,9 @@ namespace Crucible {
  \details One per MSAA level. Depth-tested but not depth-writing,
                  blending (ONE, ONE_MINUS_SRC_ALPHA) so one pipeline does both
                  additive and alpha-blended particles. Layout = set 0 + one
-                 texture + a 16-byte push constant (ParticlePush).
+                 texture + a 32-byte push constant (ParticlePush). The
+                 fragment shader also reads set 0's scene depth copy, for
+                 batches with a soft distance.
          \param[in] context           The VulkanContext to create them through.
          \param[in] frameSetLayout    Layout of set 0 (the per-frame data).
          \param[in] textureSetLayout  Layout of set 1 (one sampled texture).

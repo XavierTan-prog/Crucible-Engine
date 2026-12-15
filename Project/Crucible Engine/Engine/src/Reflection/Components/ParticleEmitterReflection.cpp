@@ -74,6 +74,8 @@ RTTR_REGISTRATION
             (rttr::metadata(MetaDataTypes::ASSET_REF, ResourceKind::Texture))
         .property("flipbookCols",   &ParticleEmitter::flipbookCols)
         .property("flipbookRows",   &ParticleEmitter::flipbookRows)
+        .property("softDistance",   &ParticleEmitter::softDistance)
+            (rttr::metadata(MetaDataTypes::SLIDER, Math::vec2{ 0.0f, 5.0f }))
         .property("emitLight",      &ParticleEmitter::emitLight)
         .property("lightColour",    &ParticleEmitter::lightColour)
             (rttr::metadata(MetaDataTypes::COLOUR, true))

@@ -19,11 +19,35 @@ struct GpuParticle {
 // Per draw (one emitter's batch). Must match Crucible::ParticlePush.
 struct ParticlePush {
     float4 params;     // x = flipbook columns, y = rows, z = 1 additive / 0 alpha blend, w = 1 textured / 0 soft disc
+    float4 soft;       // x = soft distance in metres (the emitter's Soft Distance; 0 = off). yzw unused
 };
 
 [[vk::binding(5, 0)]] StructuredBuffer<GpuParticle>  particles;
 [[vk::binding(0, 1)]] Sampler2D                      particleTex;
 [[vk::push_constant]] ConstantBuffer<ParticlePush>   pc;
+
+// ---- Soft particles ---------------------------------------------------------------------------
+// This view's depth as the solid scene left it (set 0, binding 12: the copy see-through materials
+// read too - Surface.slang's sceneDepthCopy, RenderTypes.h's kSceneDepthBinding). 0 = at the near
+// plane, 1 = nothing there. ScenePass makes the copy before the particles are drawn whenever a
+// batch in view has a soft distance; a batch without one never reads it.
+[[vk::binding(12, 0)]] Sampler2D<float> sceneDepthCopy;
+
+// A stored depth as metres in front of the camera, measured along the way it looks. k is what the
+// view's projection gives: (proj[2][2], proj[2][3], proj[3][3]); proj[r][c] is row r, column c, so
+// proj[2][3] is glm's proj[3][2]. The same sum as Water.slang's ViewDepthOf and Surface.slang's
+// SceneViewDepth.
+float StoredDepthToMetres(float d, float3 k) {
+    if (k.z > 0.5) { return -(d - k.y) / k.x; }   // an orthographic view
+    return k.y / (d + k.x);
+}
+
+// How much of a particle shows: 0 where it meets the solid scene behind it, rising evenly to 1
+// once it is `distance` metres in front of it (the graph's Depth Fade node, for particles).
+float SoftParticleFade(float sceneDepth, float ownDepth, float distance) {
+    return saturate((sceneDepth - ownDepth) / max(distance, 0.0001));
+}
+// ---- end of soft particles --------------------------------------------------------------------
 
 struct VSOutput {
     float4 pos : SV_Position;
@@ -31,6 +55,7 @@ struct VSOutput {
     float2 uv;       // into the texture (flipbook cell already applied)
     float2 local;    // -1..1 across the quad, for the procedural soft disc
     float4 fog;      // fog in front of the particle's centre: rgb = light it adds, a = how much of the particle shows (FogForPoint)
+    float  viewDepth;   // metres in front of the camera, along the way it looks (for the soft distance)
 };
 
 static const float2 kCorners[6] = {
@@ -68,7 +93,9 @@ VSOutput particleVert(uint vertexID : SV_VulkanVertexID) {
         world = p.posSize.xyz + (right * r.x + up * r.y) * half;
     }
 
-    output.pos   = mul(frame.proj, mul(frame.view, float4(world, 1.0)));
+    float4 viewPos = mul(frame.view, float4(world, 1.0));
+    output.pos       = mul(frame.proj, viewPos);
+    output.viewDepth = -viewPos.z;
     output.color = p.color;
     // Fog is looked up once, at the particle's centre (its screen position comes from the centre's
     // own projection, not this corner's).
@@ -109,6 +136,14 @@ ParticleOutput particleFrag(VSOutput input) {
     }
 
     float4 color = texel * input.color;
+    // Soft distance: fade out towards the solid scene behind, instead of being cut by it. The
+    // pixel's own place on the screen (input.pos.xy is in pixels; clusterZ.zw = the picture's
+    // width and height) is where the copy is read.
+    if (pc.soft.x > 0.0) {
+        float sceneDepth = StoredDepthToMetres(sceneDepthCopy.SampleLevel(input.pos.xy / frame.clusterZ.zw, 0.0),
+                                               float3(frame.proj[2][2], frame.proj[2][3], frame.proj[3][3]));
+        color.a *= SoftParticleFade(sceneDepth, input.viewDepth, pc.soft.x);
+    }
     // The pipeline blends (ONE, ONE_MINUS_SRC_ALPHA). Writing alpha 0 makes that purely additive;
     // writing the real alpha makes it ordinary (premultiplied) alpha blending.
     // Fog: a glowing (additive) particle just dims; an ordinary one is covered like a surface.
