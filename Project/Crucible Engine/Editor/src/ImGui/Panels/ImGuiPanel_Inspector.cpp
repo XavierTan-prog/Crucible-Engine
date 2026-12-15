@@ -15,6 +15,7 @@
 #include "ImGui/Panels/ImGuiPanel_Animator.h"
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"   // ping: show an asset field's file
 #include "ImGui/EditorWidgets.h"
+#include "ImGui/CurveWidgets.h"   // GRADIENT and CURVE fields
 #include "ImGui/EditorTheme.h"
 #include "Shaders/MaterialShaderUI.h"
 #include "Diagnostics/Logger.h"
@@ -27,6 +28,7 @@
 #include "Resources/ModelResource.h"
 #include "Resources/RenderedModel.h"
 #include "Animation/ModelSockets.h"
+#include "Graphics/Particles/ParticleCurves.h"   // a Particle Emitter's lists over life
 #include "Scripting/ScriptRuntime.h"
 #include "Scripting/EntityScriptSystem.h"
 #include "Scripting/ScriptAuthoring.h"
@@ -1366,6 +1368,17 @@ bool Crucible::Inspector::DrawMaterialSection(MeshRenderer& renderer, bool impor
 	return changed;
 }
 
+// A Particle Emitter's "over life" list that was just switched on (CurveWidgets seeds it with
+// two keys) starts as the emitter's own start and end values - the ones the list is used instead
+// of - so its particles look the same until a key is moved. Anything else is left as seeded.
+static void SeedOverLifeFromEmitter(rttr::instance& obj, std::string const& name, std::vector<float>& keys) {
+	Crucible::ParticleEmitter const* const emitter = obj.try_convert<Crucible::ParticleEmitter>();
+	if (emitter == nullptr) { return; }
+	if (name == "colourOverLife")     { Crucible::ParticleCurves::SeedGradient(keys, emitter->colourStart, emitter->colourEnd); }
+	else if (name == "alphaOverLife") { Crucible::ParticleCurves::SeedCurve(keys, emitter->alphaStart, emitter->alphaEnd); }
+	else if (name == "sizeOverLife")  { Crucible::ParticleCurves::SeedCurve(keys, 1.0f, std::max(emitter->endSizeScale, 0.0f)); }
+}
+
 bool Crucible::Inspector::DrawInstance(rttr::instance obj) {
 	bool changed = false;
 
@@ -1487,6 +1500,30 @@ bool Crucible::Inspector::DrawInstance(rttr::instance obj) {
 			// here are the turns around the gizmo's red, green and blue axes - the rotate rings.
 			Math::vec3 euler = glm::degrees(glm::eulerAngles(value.get_value<Math::quat>()));
 			if (EditorWidgets::AxisDragFloats(name, &euler.x, 3, 0.5f)) { newValue = Math::quat(glm::radians(euler)); edited = true; }
+		}
+		// A value over time, kept as a list of keys (Graphics/Particles/ParticleCurves.h): a colour
+		// bar or a curve box to edit by hand, not a list of numbers (ImGui/CurveWidgets.h).
+		else if (type == rttr::type::get<std::vector<float>>() && prop.get_metadata(MetaDataTypes::GRADIENT).to_bool()) {
+			std::vector<float> keys = value.get_value<std::vector<float>>();
+			rttr::variant const tip = prop.get_metadata(MetaDataTypes::TOOLTIP);
+			std::string const   tipText = tip.is_type<std::string>() ? tip.get_value<std::string>() : std::string();
+			bool const          wasOff = keys.empty();
+			if (CurveWidgets::GradientField(name, keys, tipText.c_str())) {
+				if (wasOff) { SeedOverLifeFromEmitter(obj, label, keys); }
+				newValue = keys; edited = true;
+			}
+		}
+		else if (type == rttr::type::get<std::vector<float>>() && prop.get_metadata(MetaDataTypes::CURVE).is_type<Math::vec4>()) {
+			std::vector<float> keys = value.get_value<std::vector<float>>();
+			// x, y: the lowest and highest value the box shows; z, w: what a curve switched on starts and ends at.
+			Math::vec4 const    range = prop.get_metadata(MetaDataTypes::CURVE).get_value<Math::vec4>();
+			rttr::variant const tip = prop.get_metadata(MetaDataTypes::TOOLTIP);
+			std::string const   tipText = tip.is_type<std::string>() ? tip.get_value<std::string>() : std::string();
+			bool const          wasOff = keys.empty();
+			if (CurveWidgets::CurveField(name, keys, range.x, range.y, range.z, range.w, tipText.c_str())) {
+				if (wasOff) { SeedOverLifeFromEmitter(obj, label, keys); }
+				newValue = keys; edited = true;
+			}
 		}
 		else if (type == rttr::type::get<RigidBodyConstraints>()) {
 			// Two rows like Unity's Rigidbody "Constraints", instead of a tree of six

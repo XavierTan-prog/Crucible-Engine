@@ -15,6 +15,9 @@
 #include "ECS/Components/Components.h"
 #include "Resources/ResourceManager.h"   // ResourceKind, for ASSET_REF metadata
 
+#include <string>
+#include <vector>
+
 RTTR_REGISTRATION
 {
     using namespace Crucible;
@@ -58,6 +61,9 @@ RTTR_REGISTRATION
         .property("sizeMin",        &ParticleEmitter::sizeMin)
         .property("sizeMax",        &ParticleEmitter::sizeMax)
         .property("endSizeScale",   &ParticleEmitter::endSizeScale)
+        .property("sizeOverLife",   &ParticleEmitter::sizeOverLife)
+            (rttr::metadata(MetaDataTypes::CURVE, Math::vec4{ 0.0f, 2.0f, 1.0f, 1.0f }),
+             rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Size over the particle's life, in times its starting size.\nWhile it has keys, endSizeScale is not used.")))
         .property("gravityScale",   &ParticleEmitter::gravityScale)
         .property("drag",           &ParticleEmitter::drag)
         .property("spinDeg",        &ParticleEmitter::spinDeg)
@@ -66,8 +72,14 @@ RTTR_REGISTRATION
             (rttr::metadata(MetaDataTypes::COLOUR, true))
         .property("colourEnd",      &ParticleEmitter::colourEnd)
             (rttr::metadata(MetaDataTypes::COLOUR, true))
+        .property("colourOverLife", &ParticleEmitter::colourOverLife)
+            (rttr::metadata(MetaDataTypes::GRADIENT, true),
+             rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Colour over the particle's life.\nWhile it has keys, colourStart and colourEnd are not used.")))
         .property("alphaStart",     &ParticleEmitter::alphaStart)
         .property("alphaEnd",       &ParticleEmitter::alphaEnd)
+        .property("alphaOverLife",  &ParticleEmitter::alphaOverLife)
+            (rttr::metadata(MetaDataTypes::CURVE, Math::vec4{ 0.0f, 1.0f, 1.0f, 0.0f }),
+             rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Opacity over the particle's life.\nWhile it has keys, alphaStart and alphaEnd are not used.")))
         .property("brightness",     &ParticleEmitter::brightness)
         .property("blend",          &ParticleEmitter::blend)
         .property("textureAsset",   &ParticleEmitter::textureAsset)

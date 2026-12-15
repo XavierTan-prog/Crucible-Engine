@@ -24,6 +24,7 @@
 #include "ECS/HierarchyTransformSystem.h"
 #include "ECS/Systems/ECSSystemManager.h"
 #include "Graphics/RenderSystem.h"
+#include "Graphics/Particles/ParticleCurves.h"
 #include "Resources/ResourceManager.h"
 
 namespace Crucible {
@@ -360,6 +361,11 @@ namespace Crucible {
 
         const glm::vec3 colourStart = ToLinear(settings.colourStart);
         const glm::vec3 colourEnd   = ToLinear(settings.colourEnd);
+        // Over a particle's life: a list with keys is used instead of the start and end values
+        // (ParticleCurves.h). Sorted once here, a few numbers each; read for every particle below.
+        const ParticleCurves::Gradient colourOverLife = ParticleCurves::PrepareGradient(settings.colourOverLife);   // linear light, as ToLinear
+        const ParticleCurves::Curve    alphaOverLife  = ParticleCurves::PrepareCurve(settings.alphaOverLife);
+        const ParticleCurves::Curve    sizeOverLife   = ParticleCurves::PrepareCurve(settings.sizeOverLife);
         const float     brightness  = std::max(settings.brightness, 0.0f);
         const float     stretch     = std::max(settings.stretch, 0.0f);
         const int       cols        = std::max(settings.flipbookCols, 1);
@@ -388,10 +394,15 @@ namespace Crucible {
             }
 
             GpuParticle gpu;
-            const float size = p.size * glm::mix(1.0f, std::max(settings.endSizeScale, 0.0f), t);
+            const float sizeScale = sizeOverLife.count > 0 ? ParticleCurves::Evaluate(sizeOverLife, t)
+                                                           : glm::mix(1.0f, std::max(settings.endSizeScale, 0.0f), t);
+            const float size = p.size * std::max(sizeScale, 0.0f);
+            const glm::vec3 colour = colourOverLife.count > 0 ? ParticleCurves::Evaluate(colourOverLife, t)
+                                                              : glm::mix(colourStart, colourEnd, t);
+            const float alpha = alphaOverLife.count > 0 ? ParticleCurves::Evaluate(alphaOverLife, t)
+                                                        : glm::mix(settings.alphaStart, settings.alphaEnd, t);
             gpu.posSize = glm::vec4(position, size);
-            gpu.color   = glm::vec4(glm::mix(colourStart, colourEnd, t) * brightness,
-                                    std::clamp(glm::mix(settings.alphaStart, settings.alphaEnd, t), 0.0f, 1.0f));
+            gpu.color   = glm::vec4(colour * brightness, std::clamp(alpha, 0.0f, 1.0f));
             gpu.axisRot = glm::vec4(velocity * stretch, p.rotation);
             gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), 0.0f, 0.0f, 0.0f);
             m_gpuScratch.push_back(gpu);

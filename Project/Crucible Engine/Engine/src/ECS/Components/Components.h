@@ -46,6 +46,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "Animation/ModelPose.h"
 #include "Animation/AnimatorController.h"
 
@@ -835,6 +836,12 @@ namespace Crucible
 		  - textureAsset: a Texture asset; 0 = a soft round dot.
 		  - flipbookCols/Rows: the texture is an atlas of this many frames,
 		    played once over each particle's life.
+		  - colourOverLife / alphaOverLife / sizeOverLife: lists of keys that
+		    say how a particle's colour, opacity and size change over its
+		    life, edited in the Inspector as a colour bar and two curves.
+		    Empty (the default) = off: colourStart/End, alphaStart/End and
+		    endSizeScale apply. With keys, the list is used INSTEAD of those.
+		    How a list is laid out: Graphics/Particles/ParticleCurves.h.
 		  - softDistance: soft particles. Metres over which a particle fades
 		    out as it nears the solid scene behind it, so smoke or a glow
 		    that cuts into the ground has no hard line. 0 = off. While such
@@ -885,6 +892,11 @@ namespace Crucible
 		int           flipbookCols = 1;
 		int           flipbookRows = 1;
 		float         softDistance = 0.f;
+
+		// Over a particle's life (empty = off). ParticleCurves.h says how the numbers are laid out.
+		std::vector<float> colourOverLife;   // time, red, green, blue per key: instead of colourStart / colourEnd
+		std::vector<float> alphaOverLife;    // time, opacity per key: instead of alphaStart / alphaEnd
+		std::vector<float> sizeOverLife;     // time, times the starting size per key: instead of endSizeScale
 
 		bool          emitLight = false;
 		Math::vec3    lightColour{ 1.f, 0.6f, 0.25f };

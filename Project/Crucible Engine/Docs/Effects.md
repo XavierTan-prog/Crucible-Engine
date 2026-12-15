@@ -272,6 +272,54 @@ many metres as it nears the solid scene behind it.
 - Very far from the camera (hundreds of metres) the depth is too coarse for a
   short distance to be exact; at the ranges effects are looked at, it is.
 
+### A particle's colour, opacity and size over its life
+
+A Particle Emitter has a start and an end for each of these (`colourStart` and
+`colourEnd`, `alphaStart` and `alphaEnd`, `endSizeScale`): one straight change
+from birth to death. Three fields beside them give the whole shape instead:
+
+| Field | Drawn as | Used instead of |
+|---|---|---|
+| `colourOverLife` | a colour bar with keys under it | `colourStart`, `colourEnd` |
+| `alphaOverLife` | a curve, 0 to 1 | `alphaStart`, `alphaEnd` |
+| `sizeOverLife` | a curve, 0 to 2: times the size the particle was born with | `endSizeScale` |
+
+Left is the moment a particle is born, right the moment it dies. Each field
+says "off" until it has keys; while it is off the start and end values apply,
+so nothing made before changes.
+
+| To | Do |
+|---|---|
+| switch a field on | double-click it (it starts as what the emitter drew before: a straight line, or one colour) |
+| add a key | double-click empty space (8 at most) |
+| select a key | click it: its colour or value, and its time, can then be typed underneath |
+| move a key | drag it |
+| remove a key | right-click it, or **Remove key** |
+| switch it off again | **Remove all (off)**, or remove every key |
+
+Shapes that two values could never make:
+
+- **Smoke:** opacity 0 at birth, up to 1 a tenth of the way in, held, then down
+  to 0 at death; size rising all the way.
+- **A flash:** opacity 1 until a tenth of the way in, then straight down; size
+  large at birth.
+- **Fire:** colour white, then yellow, orange, dark red; opacity falling in the
+  last third.
+- **A pop:** size small at birth, over its size a little later, then settling.
+
+Worth knowing:
+
+- Between keys the value moves in a straight line; two keys at the same time
+  make a jump.
+- Colours are blended the way the emitter always blended its two (in linear
+  light), and `brightness` still multiplies them.
+- For Additive particles opacity is how much light they add, so the opacity
+  curve is their brightness over life.
+- The size curve multiplies the size a particle was born with (`sizeMin` to
+  `sizeMax`). To grow more than twice, make those larger and start the curve
+  lower.
+- Scripts cannot set these yet; they are set on the emitter in the Editor.
+
 ### A hit on a shield
 
 `ShaderGraphs/ShieldHit` draws one hit on a round shield: a flash where it was
@@ -503,6 +551,7 @@ game's rules may depend on what an effect looks like.
 | Beams | the `Beam` component (`Components.h`), `BeamSystem` and `Beams/BeamStrip` (`Engine/src/Graphics`); tests in `Tools/TrailTests`; from C#: `ManagedScripts/Runtime/Beam.cs`, `Engine/src/Scripting/Bindings/BeamBindings.cpp` |
 | Turning a strip to each camera | `Renderer::SubmitFacingCamera` (`RenderSystem.h`), `kInstanceFacesCamera` (`RenderTypes.h`), `ModelFacingCamera` (`Assets/Shaders/ModelVertex.slang`) |
 | The scene's depth for see-through materials | `SceneViewDepth` and `sceneDepthCopy` (`Assets/Shaders/Surface.slang`); `kSceneDepthBinding` (`RenderTypes.h`); the copy and the draw order: `ScenePass` (`Engine/src/Graphics/Passes`); which shaders ask: `MaterialShaders::ReadsSceneDepth` |
+| Particles over their life | `Engine/src/Graphics/Particles/ParticleCurves.h` (the lists of keys; `Tools/ParticleTests`), `ParticleSystem::Submit`, the Inspector's fields: `Editor/src/ImGui/CurveWidgets.{h,cpp}` (properties marked `MetaDataTypes::GRADIENT` / `CURVE`) |
 | Soft particles | `ParticleEmitter::softDistance` (`Components.h`), `ParticlePush::soft` (`RenderTypes.h`), `SoftParticleFade` in `Assets/Shaders/Particle.slang`; the copy: `ScenePass` |
 | A hit on a shield | `Assets/ShaderGraphs/ShieldHit.shadergraph`; `ShieldHit.Play` (`Assets/Scripts/VFX/ShieldHit.cs`); the dome: `MechProjectileShields.CountAbsorbed` > `MechPlayer.ShowDomeHit` (`MechSetAbilities.cs`) |
 | A shot's streak | `Beam.Shoot` (C#), `BeamSystem::Shoot` and `BeamShotLook` (`Engine/src/Graphics/BeamSystem.h`, `Beams/BeamStrip.h`); the Sniper's: `Assets/Scripts/VFX/ShotBeam.cs`, called from `MechProjectile.Launch` |
