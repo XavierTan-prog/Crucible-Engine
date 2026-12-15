@@ -71,6 +71,7 @@
                     "textureAsset": 12874349758363140119,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -819,6 +820,7 @@
                     "textureAsset": 8839124492239175713,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -1545,6 +1547,20 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "shieldHitPrefab",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3032489264381411333,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -1554,7 +1570,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 9607526626436526443,
+                    "prefabHash": 7775381413754938933,
                     "overrides": [
                         "CharacterController/gravityScale"
                     ]
@@ -1887,6 +1903,7 @@
                     "textureAsset": 9992045996846022695,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -2214,6 +2231,7 @@
                     "textureAsset": 11325964711177371719,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -2311,6 +2329,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,
@@ -2408,6 +2427,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,
@@ -2572,6 +2592,7 @@
                     "textureAsset": 9992045996846022695,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -3033,6 +3054,7 @@
                     "textureAsset": 14603732015273410595,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,
@@ -3130,6 +3152,7 @@
                     "textureAsset": 9992045996846022695,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -3479,6 +3502,7 @@
                     "textureAsset": 14027271262969987109,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,
@@ -3576,6 +3600,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -3775,6 +3800,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -3872,6 +3898,7 @@
                     "textureAsset": 14603732015273410595,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -4039,6 +4066,7 @@
                     "textureAsset": 14603732015273410595,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -4133,6 +4161,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,
@@ -4723,6 +4752,7 @@
                     "textureAsset": 17322599640338691763,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -4820,6 +4850,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -5220,6 +5251,7 @@
                     "textureAsset": 14603732015273410595,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -5422,6 +5454,7 @@
                     "textureAsset": 5380359978418634781,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": false,
                     "lightColour": {
                         "x": 1.0,
@@ -5632,6 +5665,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,
@@ -6023,6 +6057,7 @@
                     "textureAsset": 0,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,
@@ -6496,6 +6531,7 @@
                     "textureAsset": 17322599640338691763,
                     "flipbookCols": 1,
                     "flipbookRows": 1,
+                    "softDistance": 0.0,
                     "emitLight": true,
                     "lightColour": {
                         "x": 1.0,

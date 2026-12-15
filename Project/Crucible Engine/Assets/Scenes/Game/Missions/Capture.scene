@@ -18542,6 +18542,20 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "shieldHitPrefab",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3032489264381411333,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -18551,7 +18565,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 9607526626436526443,
+                    "prefabHash": 7775381413754938933,
                     "overrides": [
                         "EntityTag/tag"
                     ]

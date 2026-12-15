@@ -13,6 +13,11 @@
 *    MechProjectile (enemy launches) and Bolt ask Blocks() before each step.
 *    MechPlayer raises / moves / lowers its dome (MechSetAbilities.cs).
 *
+*    A shot that is stopped shows on the dome: CountAbsorbed() tells the
+*    dome's owner where (MechPlayer.ShowDomeHit, which plays the ripple of
+*    VFX/ShieldHit.cs). Blocks() remembers which dome it found and where, so
+*    the two callers need to pass nothing.
+*
 **************************************************************************/
 using System;
 using System.Collections.Generic;
@@ -30,14 +35,30 @@ namespace Crucible.Scripts
 
         static readonly List<Dome> domes = new List<Dome>();
 
+        // The dome the last Blocks() found, and where its surface was met: what CountAbsorbed(),
+        // called straight after by whoever was blocked, shows the hit on.
+        static Entity blockedOwner;
+        static Vector3 blockedPoint;
+
         /// <summary>How many domes stand right now (QA).</summary>
         public static int Count { get { return domes.Count; } }
 
         /// <summary>Enemy shots stopped by a dome since play started (QA).</summary>
         public static int Absorbed { get; private set; }
 
-        /// <summary>A projectile stopped on a dome (MechProjectile, Bolt).</summary>
-        public static void CountAbsorbed() { Absorbed++; }
+        /// <summary>
+        /// A projectile stopped on a dome (MechProjectile, Bolt): counted, and shown on that dome
+        /// where the shot met it (the dome and the point of the Blocks() call just before).
+        /// </summary>
+        public static void CountAbsorbed()
+        {
+            Absorbed++;
+            Entity owner = blockedOwner;
+            blockedOwner = null;   // one hit for one block
+            if (owner == null || !owner.IsAlive) return;
+            MechPlayer player = owner.GetComponent<MechPlayer>();
+            if (player != null) player.ShowDomeHit(blockedPoint);
+        }
 
         /// <summary>Raises (or moves) owner's dome.</summary>
         public static void Raise(Entity owner, Vector3 centre, float radius)
@@ -69,12 +90,14 @@ namespace Crucible.Scripts
         public static bool Blocks(Vector3 from, Vector3 to, out Vector3 point)
         {
             point = to;
+            blockedOwner = null;
             if (domes.Count == 0) return false;
             Vector3 step = to - from;
             float length = step.Length;
             if (!(length > 1e-5f)) return false;
             Vector3 direction = step * (1f / length);
             float nearest = float.MaxValue;
+            Entity owner = null;
             for (int i = domes.Count - 1; i >= 0; i--)
             {
                 Dome dome = domes[i];
@@ -90,9 +113,12 @@ namespace Crucible.Scripts
                 float t = c > 0f ? -b - root : -b + root;
                 if (t < 0f || t > length || t >= nearest) continue;
                 nearest = t;
+                owner = dome.Owner;
             }
             if (nearest == float.MaxValue) return false;
             point = from + direction * nearest;
+            blockedOwner = owner;
+            blockedPoint = point;
             return true;
         }
     }

@@ -583,9 +583,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 1.8547146320343018,
+                        "x": 1.8225351572036743,
                         "y": 0.0,
-                        "z": 0.37097233533859253
+                        "z": 0.3911241292953491
                     },
                     "rotation": {
                         "x": 0.0,
@@ -624,7 +624,7 @@
                     "positions": {
                         "x": 1.400997519493103,
                         "y": 0.9079046249389648,
-                        "z": 1.4221868515014648
+                        "z": 1.4190980195999146
                     },
                     "rotation": {
                         "x": 0.0,
@@ -654,6 +654,32 @@
                 },
                 "EntityName": {
                     "name": "Sphere"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "ShieldHitTest",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.ShieldHitTest",
+                                    "name": "hitPrefab",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3032489264381411333,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"

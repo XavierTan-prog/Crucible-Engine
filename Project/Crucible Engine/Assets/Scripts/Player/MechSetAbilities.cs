@@ -15,6 +15,11 @@
 *    Dome) scaled to the radius; the blocking is MechProjectileShields, so a
 *    missing prefab only loses the look.
 *
+*    An enemy shot stopped on the dome shows where it hit: shieldHitPrefab
+*    (a ripple, VFX/ShieldHit.cs; Docs/Effects.md, "A hit on a shield") is
+*    played on the dome at that point. No prefab = no ripple, nothing else
+*    changes.
+*
 *    Death ends every running effect (the cooldown of these two starts then).
 *
 **************************************************************************/
@@ -30,6 +35,7 @@ namespace Crucible.Scripts
 
         // --- Shield head ------------------------------------------------------------------------- //
         public Prefab shieldDomePrefab;                // the dome's look: a sphere of diameter 1, scaled to the radius
+        public Prefab shieldHitPrefab;                 // the ripple where an enemy shot is stopped on the dome (ShieldHit.cs); none = no ripple
         public bool shieldDomeFollows = true;          // true: moves with the mech; false: stays where it was raised (Gibraltar)
         public AudioClip domeSound;                    // the dome goes up
         public float domeVolume = 1f;
@@ -116,6 +122,17 @@ namespace Crucible.Scripts
             MechProjectileShields.Lower(Entity);
             if (domeVisual != null && domeVisual.IsAlive) Destroy(domeVisual);
             domeVisual = null;
+        }
+
+        /// <summary>
+        /// An enemy shot was stopped on this mech's dome at <paramref name="point"/>
+        /// (MechProjectileShields.CountAbsorbed): the ripple is played there. It is a child of the
+        /// dome's look, so it follows the dome and goes when the dome comes down.
+        /// </summary>
+        public void ShowDomeHit(Vector3 point)
+        {
+            if (!domeUp || domeVisual == null || !domeVisual.IsAlive) return;
+            ShieldHit.Play(shieldHitPrefab, domeVisual, point);
         }
 
         // Death (or a respawn): every running effect stops, the dome with it.

@@ -272,6 +272,48 @@ many metres as it nears the solid scene behind it.
 - Very far from the camera (hundreds of metres) the depth is too coarse for a
   short distance to be exact; at the ranges effects are looked at, it is.
 
+### A hit on a shield
+
+`ShaderGraphs/ShieldHit` draws one hit on a round shield: a flash where it was
+struck and a ring that spreads from there over the shield's surface. It is not
+put on the shield itself. It goes on a second sphere that lies over the shield
+for the length of one ripple, so any number of hits can show at once and the
+shield keeps its own material.
+
+How the graph knows where the hit was:
+
+- **Object Custom** holds the way the hit lies from the shield's centre (the
+  script that plays the ripple writes it; see "A hit on a shield, from a
+  script" below).
+- **World Position** minus **Object Position**, through Normalize, is the way
+  each pixel lies from the centre.
+- The **Distance** between the two is how far that pixel is from the hit: 0 at
+  the hit, about 1.4 a quarter of the way round, 2 on the far side.
+- **Effect Progress** moves a ring outwards along that distance, and fades it.
+
+| Parameter | What it does |
+|---|---|
+| `colour` | the ripple's colour |
+| `seconds` | how long one ripple lasts (0.6) |
+| `spread` | how far the ring travels, by the distance above (1.4: a quarter of the way round) |
+| `width` | how thick the ring is (0.12) |
+| `core` | how large the flash at the hit is (0.45) |
+| `fill` | how much the area the ring has passed lights up (0.25; 0 = the ring alone) |
+| `glow` | brightness; above 1 it blooms (6) |
+
+Make the prefab once:
+
+1. A material from `ShieldHit`. Tick **Additive** and **Double Sided**.
+2. A Sphere at position 0, 0, 0 and scale 1, with that material.
+3. Add Component > **MaterialParams** to it (this carries where the hit was).
+4. Add Component > `EffectLife` (C#), `seconds` the same as the material's.
+5. Make it a prefab and delete it from the scene.
+
+In the Shader Graph window the preview shows the ripple starting from the top
+of the sphere every five seconds (the preview's age runs from 0 to 5 again and
+again, and with no script the hit counts as straight up): a quick way to tune
+the numbers.
+
 ## For whoever spawns it
 
 ```csharp
@@ -411,6 +453,26 @@ projectile, and hits when and what the projectile hits.
 tries all of this from the keyboard (B, G, R, X). Give the beam a material made
 from `BeamGlow` first, or R has nothing to show.
 
+### A hit on a shield, from a script
+
+```csharp
+ShieldHit.Play(hitPrefab, shield, point);
+```
+
+`shield` is the entity whose sphere is the shield, `point` where it was hit (a
+point of the world, on or near its surface), `hitPrefab` the prefab from "A hit
+on a shield" above. The ripple becomes a child of the shield: it has the
+shield's size, moves with it, and goes when the shield is destroyed. Nothing
+has to be removed afterwards.
+
+**The Shield head's dome does this already.** An enemy shot stopped by the
+dome (`MechProjectileShields`) plays the Mech Player's `shieldHitPrefab` on the
+dome where the shot met it. With no prefab set there is no ripple and nothing
+else changes.
+
+`Assets/Scripts/TestScripts/ShieldHitTest.cs` tries it without a fight: on a
+Sphere, H plays one hit at a random point and J a volley of five.
+
 ### The one rule for multiplayer
 
 An effect is decoration. **Spawn it on every machine, from the thing that
@@ -442,4 +504,5 @@ game's rules may depend on what an effect looks like.
 | Turning a strip to each camera | `Renderer::SubmitFacingCamera` (`RenderSystem.h`), `kInstanceFacesCamera` (`RenderTypes.h`), `ModelFacingCamera` (`Assets/Shaders/ModelVertex.slang`) |
 | The scene's depth for see-through materials | `SceneViewDepth` and `sceneDepthCopy` (`Assets/Shaders/Surface.slang`); `kSceneDepthBinding` (`RenderTypes.h`); the copy and the draw order: `ScenePass` (`Engine/src/Graphics/Passes`); which shaders ask: `MaterialShaders::ReadsSceneDepth` |
 | Soft particles | `ParticleEmitter::softDistance` (`Components.h`), `ParticlePush::soft` (`RenderTypes.h`), `SoftParticleFade` in `Assets/Shaders/Particle.slang`; the copy: `ScenePass` |
+| A hit on a shield | `Assets/ShaderGraphs/ShieldHit.shadergraph`; `ShieldHit.Play` (`Assets/Scripts/VFX/ShieldHit.cs`); the dome: `MechProjectileShields.CountAbsorbed` > `MechPlayer.ShowDomeHit` (`MechSetAbilities.cs`) |
 | A shot's streak | `Beam.Shoot` (C#), `BeamSystem::Shoot` and `BeamShotLook` (`Engine/src/Graphics/BeamSystem.h`, `Beams/BeamStrip.h`); the Sniper's: `Assets/Scripts/VFX/ShotBeam.cs`, called from `MechProjectile.Launch` |
