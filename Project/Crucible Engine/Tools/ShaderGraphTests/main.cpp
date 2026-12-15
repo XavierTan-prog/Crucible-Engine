@@ -88,7 +88,7 @@ namespace {
 		CHECK(FindNodeType("NoSuchNode") == nullptr);
 		CHECK(FindNodeType("Split")->FindOutput("xyz") == 5);
 		CHECK(FindNodeType("Split")->FindInput("xyz") == -1);
-		CHECK(NodeTypes().size() == 99);
+		CHECK(NodeTypes().size() == 102);
 		CHECK(IsMaterialFactorNode("MaterialTint") && IsMaterialFactorNode("MaterialEmissive") && !IsMaterialFactorNode("Parameter") && !IsMaterialFactorNode("Material"));
 		for (const NodeType& type : NodeTypes()) { CHECK(IsMaterialFactorNode(type.name) == (std::string_view(type.name).substr(0, 8) == "Material")); }
 	}
@@ -1031,6 +1031,52 @@ namespace {
 		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "s.effectAge")); }
 	}
 
+	// ---- The scene's depth behind a see-through surface (the VFX plan's step 4a) -------------------------
+
+	void TestSceneDepth() {
+		std::printf("scene depth\n");
+		// The fade into the alpha: it reads the scene's depth where the pixel is and compares it with the pixel's own.
+		Trial trial = MakeTrial("DepthFade", "out", "alpha", nullptr, nullptr, nullptr);
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && !result.movesVertices);
+		CHECK(Contains(result.source, "saturate((SceneViewDepth(s, s.screenUV) - s.viewDepth) / max(0.5, 0.0001))"));
+
+		// Its distance is a pin like any other.
+		trial = MakeTrial("DepthFade", "out", "alpha", "EffectSeed", "out", "distance");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "SceneViewDepth(s, s.screenUV) - s.viewDepth) / max(n3_out, 0.0001)"));
+
+		// The two depths by themselves.
+		trial = MakeTrial("SceneDepth", "out", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_out = SceneViewDepth(s, s.screenUV);"));
+		trial = MakeTrial("ViewDepth", "out", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_out = s.viewDepth;") && !Contains(result.source, "SceneViewDepth("));
+
+		// A graph without them never mentions the scene's depth: that is what tells the renderer
+		// which see-through materials have to wait for the depth to be copied.
+		trial = MakeTrial("EffectSeed", "out", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && !Contains(result.source, "SceneViewDepth("));
+
+		// In a vertex offset nothing is read: the scene is far away and the fade is 1.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t fade = trial.graph.AddNode("DepthFade");
+		Connect(trial.graph, fade, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "SceneViewDepth(")); }
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t scene = trial.graph.AddNode("SceneDepth");
+		Connect(trial.graph, scene, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "SceneViewDepth(") && Contains(result.source.substr(vertexAt), "100000.0")); }
+	}
+
 	// ---- The alpha painted on a mesh's vertices (the VFX plan's step 3c) --------------------------------
 
 	void TestVertexAlpha() {
@@ -1697,6 +1743,7 @@ int main(int argc, char** argv) {
 	TestObjectInputs();
 	TestEffectClock();
 	TestVertexAlpha();
+	TestSceneDepth();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);

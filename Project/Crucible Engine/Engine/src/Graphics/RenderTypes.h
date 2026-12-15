@@ -229,7 +229,9 @@ namespace Crucible {
         // material's emissive (glow), yzw = free for effects to come. Objects that share a
         // material can differ here and still be drawn in one instanced draw.
         glm::vec4 params{ 1.0f, 0.0f, 0.0f, 0.0f };
-        glm::uvec2 skin{ 0u };   // x = first palette entry, y = number of joints; zero = rigid
+        // x = first palette entry, y = number of joints; zero = rigid. (kInstanceFacesCamera, 0) =
+        // rigid, and turned about its own Z axis to face each view's camera (see below).
+        glm::uvec2 skin{ 0u };
         // The object's own effect clock, for shader graphs (the Effect Age and Effect Seed nodes):
         // how long the object has been there, in seconds of Playing time, and a number between 0
         // and 1 drawn when it first appeared. RenderExtractSystem keeps both for every entity with
@@ -242,6 +244,18 @@ namespace Crucible {
     static_assert(offsetof(InstanceData, params) == 64 && offsetof(InstanceData, skin) == 80 &&
                   offsetof(InstanceData, effectAge) == 88 && offsetof(InstanceData, effectSeed) == 92,
                   "InstanceData offsets must match ModelVertex.slang.");
+
+    // InstanceData::skin.x (with skin.y = 0, so nothing reads it as a palette) of an instance that
+    // the vertex shaders turn about its own Z axis until its Y points at the camera, in every view
+    // and every pass alike: a beam, whose strip then always shows its full width
+    // (Renderer::SubmitFacingCamera; ModelFacingCamera in ModelVertex.slang, which must match).
+    inline constexpr std::uint32_t kInstanceFacesCamera = 0xFFFFFFFFu;
+
+    // Set 0's binding for the view's scene depth copy (PostTargets::depthCopy): the solid scene's
+    // depth, for see-through materials that ask how far behind them the scene is (Sampler2D
+    // sceneDepthCopy and SceneViewDepth in Surface.slang, which must match). A shader has it in its
+    // code only if it reads it, which is how MaterialShaders::ReadsSceneDepth knows.
+    inline constexpr std::uint32_t kSceneDepthBinding = 12;
 
     /*************************************************************************
      \brief  Push constant of the selection outline's composite pass

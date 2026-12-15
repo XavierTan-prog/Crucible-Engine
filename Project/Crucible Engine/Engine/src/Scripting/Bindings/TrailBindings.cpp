@@ -18,6 +18,10 @@
 *               once when it sees the number change (a teleport, a weapon
 *               put away mid-swing).
 *
+*    SetReach = the tip is pushed out to the edge of an attack's hit area
+*               (Trail's reach fields; TrailReachTip in Trails/TrailRibbon.h),
+*               so the ribbon shows how far the attack reaches.
+*
 *    The colour crosses as ScriptColor (r, g, b, a = Crucible.Color); its
 *    alpha is not used (the ribbon's alpha is its age).
 *
@@ -197,6 +201,34 @@ namespace Crucible::ScriptBindings
 			}
 		}
 
+		/*********************************************************************
+		 \brief  C# Trail.SetReach / ClearReach: the hit area the tip is pushed
+		         out to (Components.h, Trail's reach fields). ahead 0 = off.
+		 *********************************************************************/
+		int32_t ManagedTrailSetReach(int32_t index, int32_t generation, int32_t pivotIndex, int32_t pivotGeneration,
+		                             const ScriptVec3* forward, float ahead, float side) noexcept
+		{
+			try
+			{
+				if (!forward || !std::isfinite(forward->x) || !std::isfinite(forward->y) || !std::isfinite(forward->z) ||
+				    !std::isfinite(ahead) || !std::isfinite(side))
+					return 0;
+				Trail* trail = WriteTrail(index, generation);
+				if (!trail)
+					return 0;
+				trail->reachPivotIndex      = static_cast<std::uint32_t>(pivotIndex);
+				trail->reachPivotGeneration = static_cast<std::uint32_t>(pivotGeneration);
+				trail->reachForward         = {forward->x, forward->y, forward->z};
+				trail->reachAhead           = std::max(ahead, 0.0f);
+				trail->reachSide            = std::max(side, 0.0f);
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
 		template <typename Fn>
 		void Add(const char* name, Fn* function)
 		{
@@ -216,6 +248,7 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.Trail::SetTailWidthInternal", &SetFloat<&Trail::tailWidth>);
 		Add("Crucible.Trail::GetColorInternal", &ManagedTrailGetColor);
 		Add("Crucible.Trail::SetColorInternal", &ManagedTrailSetColor);
+		Add("Crucible.Trail::SetReachInternal", &ManagedTrailSetReach);
 	}
 }
 #endif

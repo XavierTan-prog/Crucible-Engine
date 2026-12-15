@@ -53,7 +53,7 @@ namespace Crucible {
     void TrailSystem::Describe(SystemDesc& desc) const {
 
         desc.Uses<TrailQuery>()                         // WorldTransform + Trail of the trail's entity
-            .Reads<SceneHidden>()                       // editor scene visibility
+            .Reads<SceneHidden, WorldTransform>()       // editor scene visibility; a reach's pivot (Trail.SetReach)
             .RunAfter<AnimatedModelSystem>()            // the blade is where this frame's pose puts it
             .RunAfter<HierarchyTransformSystem>()       // WorldTransform must already be this frame's
             .Affinity(SystemAffinity::MainThread);      // touches the Renderer/ResourceManager
@@ -155,6 +155,18 @@ namespace Crucible {
             record.sceneHidden   = world.HasComponent<SceneHidden>(entity);
             record.base = glm::vec3(worldTransform.matrix * glm::vec4(trail.base, 1.0f));
             record.tip  = glm::vec3(worldTransform.matrix * glm::vec4(trail.tip, 1.0f));
+            // A script asked for the tip to show an attack's real reach (C# Trail.SetReach): pushed
+            // out to the edge of the hit area round the pivot, from where the pivot is this frame.
+            if (trail.reachAhead > 0.0f) {
+                const Entity pivot{ trail.reachPivotIndex, trail.reachPivotGeneration };
+                const WorldTransform* pivotTransform = world.IsAlive(pivot) ? world.Read<WorldTransform>(pivot) : nullptr;
+                if (pivotTransform && pivotTransform->valid) {
+                    // No direction given: the way the pivot itself faces now (its -Z, as Transform.Forward).
+                    glm::vec3 forward = trail.reachForward;
+                    if (glm::dot(forward, forward) < 1e-8f) { forward = -glm::vec3(pivotTransform->matrix[2]); }
+                    record.tip = TrailReachTip(record.tip, glm::vec3(pivotTransform->matrix[3]), forward, trail.reachAhead, trail.reachSide);
+                }
+            }
 
             // A script asked for the ribbon to be forgotten (C# Trail.Clear): at once, no fading.
             if (trail.clearCount != record.clearSeen) {

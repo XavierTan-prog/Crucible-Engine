@@ -79,7 +79,8 @@ namespace Crucible.Scripts
         public float fireVfxSeconds = 3f;   // removed after this long
         // A melee weapon's swing trail (Assets/Prefabs/VFX/* Trail): particle emitters "Trail 1..3" placed
         // along the blade, spawned under this part at its first swing and switched on by MechPlayer
-        // for the fast part of each swing (MechBodyAnimation.cs).
+        // for the fast part of each swing (MechBodyAnimation.cs). A ribbon needs nothing here: put an
+        // entity with a Trail component under the part and it is switched the same way.
         public Prefab trailVfx;
         // Unity's Socket.weaponAttachments: a correction of this part's pose on particular sockets,
         // "Socket:px,py,pz,qx,qy,qz,qw;..." in the mount's frame (SceneGen converts Unity's values).
@@ -335,6 +336,15 @@ namespace Crucible.Scripts
             IsMounted = mounted;
             if (HasComponent<Collider>()) Entity.SetEnabled<Collider>(!mounted);
             if (mounted) highlighted = false;
+            // A melee weapon's ribbons (Trail components under it) draw only during a swing: off here,
+            // whatever the prefab says, and MechPlayer switches them on for the fast part of each
+            // attack (MechBodyAnimation.cs, StartTrail). The prefab's own Emitting tick is what the
+            // Editor shows while the game is not running.
+            if (Weapon != null && Weapon.IsMelee)
+            {
+                Trail.SetEmittingAll(Entity, false);
+                Trail.ClearReachAll(Entity);
+            }
             RefreshLabel();
         }
 

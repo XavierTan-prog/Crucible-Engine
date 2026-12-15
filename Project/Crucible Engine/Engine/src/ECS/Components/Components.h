@@ -628,6 +628,78 @@ namespace Crucible
 		// Run time only (not reflected, so never saved or shown): raised by the C# Trail.Clear().
 		// TrailSystem forgets the ribbon at once whenever it sees the number change.
 		std::uint32_t clearCount = 0;
+
+		// Run time only, set by the C# Trail.SetReach(): the tip is pushed out to the edge of an
+		// attack's hit area round the pivot entity (TrailReachTip in Graphics/Trails/TrailRibbon.h),
+		// so the ribbon shows how far the attack reaches. reachAhead 0 = off. A zero reachForward =
+		// the way the pivot itself faces (its -Z), read each frame.
+		std::uint32_t reachPivotIndex = 0;
+		std::uint32_t reachPivotGeneration = 0;
+		Math::vec3    reachForward{ 0.f, 0.f, 0.f };
+		float         reachAhead = 0.f;
+		float         reachSide = 0.f;
+	};
+
+	/*************************************************************************
+	 \brief
+		A beam: a strip of light from one point to another that always
+		shows its full width to whoever is looking - a laser, a tether, a
+		lightning arc (Graphics/BeamSystem, Graphics/Beams/BeamStrip.h).
+	 \details
+		It runs from `start` to `end`, two points in the entity's own space,
+		so it moves and turns with the entity: put the entity on a muzzle
+		and the beam leaves the muzzle. A script can pin the far end to a
+		point of the world or to another entity instead (C# Beam.SetEnd /
+		SetTarget), which is how a beam reaches what it hit.
+
+		Every machine draws its own beams from the transforms and the script
+		calls it already has: a beam is never a network object. It is drawn
+		in the Editor too, and its Effect Age is held while the game is
+		paused.
+
+		  - on: draw it. Switching it on starts its Effect Age again.
+		  - start / end: the two ends, as points in the entity's own space.
+		    The default runs 5 m forward (-Z).
+		  - width: metres across, at the start.
+		  - endWidth: the far end's width as a share of `width` (1 = the
+		    same; 0 = it closes to a point; above 1 = it flares).
+		  - segments: pieces along the beam. More only matter to a graph
+		    that bends the beam (the Output's vertex offset).
+		  - uvLength: 0 = u runs from 0 at the start to 1 at the end (a
+		    texture is stretched over the whole beam). Above 0 = one repeat
+		    of u for every that many metres (a pattern keeps its size as
+		    the beam gets longer). v is 0 on one edge, 1 on the other.
+		  - colour: the strip's vertex colour (sRGB), which the built-in
+		    shader multiplies in and a graph reads with VertexColour.
+		  - materialAsset: a Material asset (tick Additive on it for a
+		    glow; any shader graph works; Effect Age = seconds since the
+		    beam was switched on). 0 = a plain built-in one: additive, white.
+
+		From a script: the C# Beam class (Beam.Of(entity), On, SetEnd,
+		SetTarget, Width, Color, Restart).
+	 *************************************************************************/
+	struct Beam
+	{
+		bool          on = true;
+		Math::vec3    start{ 0.f, 0.f, 0.f };
+		Math::vec3    end{ 0.f, 0.f, -5.f };
+		float         width = 0.3f;
+		float         endWidth = 1.f;
+		int           segments = 8;
+		float         uvLength = 0.f;
+		Math::vec3    colour{ 1.f, 1.f, 1.f };
+		std::uint64_t materialAsset = 0;
+
+		// Run time only (not reflected, so never saved or shown), set from C#.
+		// Where the far end is: `end` above; or worldEnd, a point of the world (Beam.SetEnd); or
+		// the target entity, with worldEnd an offset in that entity's own space (Beam.SetTarget).
+		static constexpr std::uint8_t kEndLocal = 0, kEndWorld = 1, kEndTarget = 2;
+		std::uint8_t  endMode = kEndLocal;
+		Math::vec3    worldEnd{ 0.f, 0.f, 0.f };
+		std::uint32_t targetIndex = 0;
+		std::uint32_t targetGeneration = 0;
+		// Raised by Beam.Restart(): BeamSystem starts the beam's Effect Age again when it sees the number change.
+		std::uint32_t restartCount = 0;
 	};
 
 	/*************************************************************************
@@ -974,6 +1046,7 @@ namespace Crucible
 	CRUCIBLE_COMPONENT(StressMover, StressMover);
 	CRUCIBLE_COMPONENT(Vine, Vine);
 	CRUCIBLE_COMPONENT(Trail, Trail);
+	CRUCIBLE_COMPONENT(Beam, Beam);
 	CRUCIBLE_COMPONENT(EntityName, EntityName);
 	CRUCIBLE_COMPONENT(EntityTag, EntityTag);
 	CRUCIBLE_COMPONENT(Water, Water);

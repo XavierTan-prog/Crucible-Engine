@@ -17,6 +17,13 @@
     then copies of the colour and depth so far (PostTargets::sceneCopy,
     depthCopy), which the water reads to show the bottom through itself;
     then the water and the particles, on top of what the first half left.
+
+    A see-through material whose shader reads the scene's depth
+    (MaterialShaders::ReadsSceneDepth: the Scene Depth and Depth Fade graph
+    nodes) needs the two halves as well: it is left out of the first, the
+    depth is copied (the colour too only if there is water), and it is
+    drawn in the second, after the water and before the particles, reading
+    the copy through set 0. Every other mesh is drawn where it always was.
 *************************************************************************/
 #pragma once
 
@@ -105,14 +112,18 @@ namespace Crucible {
                     const std::vector<WorldUIDraw>& worldUI) const;
 
     private:
+        // Which of the meshes a DrawQueue call draws. All: every one. BeforeCopy: all but the
+        // see-through materials that read the scene's depth. AfterCopy: only those.
+        enum class DrawPart { All, BeforeCopy, AfterCopy };
         // Meshes, then the sky, then particles, then world-space UI, into the rendering pass Record() has open.
         void DrawQueue(vk::CommandBuffer cmd, uint32_t samples, vk::Extent2D extent, vk::DescriptorSet cameraSet,
                        const std::vector<DrawBatch>& meshes, vk::DescriptorSet skySet, const std::vector<ParticleBatch>& particles,
-                       const std::vector<WorldUIDraw>& worldUI) const;
-        // Between the two halves (water in sight): copies the HDR image and depth as the first
-        // half left them into targets.sceneCopy / depthCopy, and readies every attachment for the
-        // second half to carry on drawing into.
-        void CopyForWater(vk::CommandBuffer cmd, PostTargets& targets, vk::Image depthImage, vk::Extent2D extent, bool msaa) const;
+                       const std::vector<WorldUIDraw>& worldUI, DrawPart part = DrawPart::All) const;
+        // Between the two halves: copies the depth as the first half left it into
+        // targets.depthCopy, and with withColour (water in sight) the HDR image into
+        // targets.sceneCopy, and readies every attachment for the second half to carry on
+        // drawing into.
+        void CopyForWater(vk::CommandBuffer cmd, PostTargets& targets, vk::Image depthImage, vk::Extent2D extent, bool msaa, bool withColour) const;
 
         const RenderResources& m_resources;   // the meshes and materials it draws
         const ParticlePass&    m_particles;   // drawn last, inside this pass

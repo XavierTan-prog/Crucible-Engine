@@ -124,8 +124,9 @@ namespace Crucible
 		NetChildEnabled = 48,    // Network: a network object's synced children's replicated on/off states
 		NetData = 49,            // Network: a network object's replicated byte block (Network/NetComponents.h)
 		Trail = 50,              // Graphics: a ribbon left behind a moving entity - a slash line, a streak - Components.h
+		Beam = 51,               // Graphics: a strip of light between two points that faces the camera - a laser, a tether - Components.h
 
-		MAXCOMPONENT = 51
+		MAXCOMPONENT = 52
 	};
 
 
@@ -330,6 +331,7 @@ namespace Crucible
  X(ScriptComponent)                                                            \
  X(Vine)                                                                       \
  X(Trail)                                                                      \
+ X(Beam)                                                                       \
  X(PrefabInstance)                                                             \
  X(ConstantForce)                                                              \
  X(PhysicsJoint)                                                               \

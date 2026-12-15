@@ -339,6 +339,17 @@ namespace Crucible {
             vk::PipelineStageFlagBits2::eFragmentShader | vk::PipelineStageFlagBits2::eColorAttachmentOutput,
             vk::PipelineStageFlagBits2::eColorAttachmentOutput);
 
+        // The depth copy is read through set 0 by any material whose shader asks for the scene's
+        // depth, in whatever frame that is. It is put in the layout it is read in once, so that
+        // a read before the first copy (a solid material that asks) is of a valid image.
+        if (!t.depthCopyReady && *t.depthCopyView) {
+            TransitionImageLayout(cmd, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth,
+                vk::ImageLayout::eUndefined, vk::ImageLayout::eShaderReadOnlyOptimal,
+                {}, vk::AccessFlagBits2::eShaderSampledRead,
+                vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eFragmentShader);
+            t.depthCopyReady = true;
+        }
+
         vk::RenderingAttachmentInfo color{
             .imageView   = t.hdrView,
             .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
@@ -369,7 +380,17 @@ namespace Crucible {
         // Water in sight: two halves (see ScenePass.h). The first half then keeps what it drew
         // (the multisampled images too), so the second can carry on drawing into it.
         const bool withWater = !water.empty() && *t.waterSet && *t.sceneCopyView && *t.depthCopyView;
-        const vk::AttachmentStoreOp msaaStore = withWater ? vk::AttachmentStoreOp::eStore : vk::AttachmentStoreOp::eDontCare;
+        // A see-through material that reads the scene's depth needs the two halves too: it is
+        // drawn in the second, after the depth so far has been copied for it.
+        bool depthReaders = false;
+        if (*t.depthCopyView) {
+            for (const DrawBatch& batch : meshes) {
+                const GpuMaterial& mat = m_resources.Materials()[batch.material.id];
+                if ((mat.data.additive || mat.data.transparent) && m_shaders.ReadsSceneDepth(mat.data.shader)) { depthReaders = true; break; }
+            }
+        }
+        const bool twoHalves = withWater || depthReaders;
+        const vk::AttachmentStoreOp msaaStore = twoHalves ? vk::AttachmentStoreOp::eStore : vk::AttachmentStoreOp::eDontCare;
         if (msaa) {
             TransitionImageLayout(cmd, t.msaaColor.GetImage(), vk::ImageAspectFlagBits::eColor,
                 vk::ImageLayout::eUndefined, vk::ImageLayout::eColorAttachmentOptimal,
@@ -419,14 +440,15 @@ namespace Crucible {
             static const std::vector<ParticleBatch> kNoParticles;
             static const std::vector<WorldUIDraw> kNoWorldUI;
             cmd.beginRendering(renderingInfo);
-            DrawQueue(cmd, samples, extent, frameSet, meshes, skySet, withWater ? kNoParticles : particles, withWater ? kNoWorldUI : worldUI);
+            DrawQueue(cmd, samples, extent, frameSet, meshes, skySet, twoHalves ? kNoParticles : particles, twoHalves ? kNoWorldUI : worldUI,
+                      depthReaders ? DrawPart::BeforeCopy : DrawPart::All);
             cmd.endRendering();
         }
 
-        if (withWater) {
-            // Copies of the scene so far for the water to read, then the second half: the same
-            // attachments, loaded instead of cleared (and resolved again at its end).
-            CopyForWater(cmd, t, depthImage, extent, msaa);
+        if (twoHalves) {
+            // Copies of the scene so far (the depth; the colour too for the water to read), then the
+            // second half: the same attachments, loaded instead of cleared (and resolved again at its end).
+            CopyForWater(cmd, t, depthImage, extent, msaa, withWater);
             color.loadOp = vk::AttachmentLoadOp::eLoad;
             lines.loadOp = vk::AttachmentLoadOp::eLoad;
             depth.loadOp = vk::AttachmentLoadOp::eLoad;
@@ -446,7 +468,13 @@ namespace Crucible {
             cmd.beginRendering(renderingInfo);
             cmd.setViewport(0, vk::Viewport(0.0f, static_cast<float>(extent.height), static_cast<float>(extent.width), -static_cast<float>(extent.height), 0.0f, 1.0f));
             cmd.setScissor(0, vk::Rect2D(vk::Offset2D(0, 0), extent));
-            m_water.Record(cmd, samples, frameSet, *t.waterSet, water);
+            if (withWater) { m_water.Record(cmd, samples, frameSet, *t.waterSet, water); }
+            if (depthReaders) {
+                // The see-through materials that read the depth just copied: over the water, under the particles.
+                static const std::vector<ParticleBatch> kNoParticles;
+                static const std::vector<WorldUIDraw> kNoWorldUI;
+                DrawQueue(cmd, samples, extent, frameSet, meshes, vk::DescriptorSet{}, kNoParticles, kNoWorldUI, DrawPart::AfterCopy);
+            }
             m_particles.Record(cmd, samples, frameSet, particles);   // over the water: splashes, smoke
             m_worldUI.Record(cmd, samples, frameSet, worldUI);   // over both: signs above the water stay readable
             cmd.endRendering();
@@ -463,7 +491,7 @@ namespace Crucible {
 
     }   // ScenePass::Record()
 
-    void ScenePass::CopyForWater(vk::CommandBuffer cmd, PostTargets& t, vk::Image depthImage, vk::Extent2D extent, bool msaa) const {
+    void ScenePass::CopyForWater(vk::CommandBuffer cmd, PostTargets& t, vk::Image depthImage, vk::Extent2D extent, bool msaa, bool withColour) const {
 
         // What the first half wrote: colour (and, with MSAA, the resolves into the one-sample
         // images) at the colour-attachment stage; depth at the depth-test stages. Resolve writes
@@ -473,19 +501,24 @@ namespace Crucible {
         const vk::AccessFlags2        depthWrites = vk::AccessFlagBits2::eDepthStencilAttachmentWrite | vk::AccessFlagBits2::eColorAttachmentWrite;
 
         // Sources and destinations into copy layouts. The copies were last read by the previous
-        // frame's water (fragment shader); their old contents don't matter.
-        TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eTransferSrcOptimal,
-            vk::AccessFlagBits2::eColorAttachmentWrite, vk::AccessFlagBits2::eTransferRead,
-            vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eCopy);
+        // frame's fragment shaders (the water; materials that read the depth); their old contents
+        // don't matter. The colour is only copied for the water (withColour).
+        if (withColour) {
+            TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eTransferSrcOptimal,
+                vk::AccessFlagBits2::eColorAttachmentWrite, vk::AccessFlagBits2::eTransferRead,
+                vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eCopy);
+        }
         TransitionImageLayout(cmd, depthImage, vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eDepthAttachmentOptimal, vk::ImageLayout::eTransferSrcOptimal,
             depthWrites, vk::AccessFlagBits2::eTransferRead,
             depthStages, vk::PipelineStageFlagBits2::eCopy);
-        TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal,
-            {}, vk::AccessFlagBits2::eTransferWrite,
-            vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eCopy);
+        if (withColour) {
+            TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal,
+                {}, vk::AccessFlagBits2::eTransferWrite,
+                vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eCopy);
+        }
         TransitionImageLayout(cmd, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal,
             {}, vk::AccessFlagBits2::eTransferWrite,
@@ -497,14 +530,16 @@ namespace Crucible {
                                         .extent = { extent.width, extent.height, 1 } };
             cmd.copyImage(from, vk::ImageLayout::eTransferSrcOptimal, to, vk::ImageLayout::eTransferDstOptimal, region);
         };
-        copy(t.hdrImage.GetImage(), t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor);
+        if (withColour) { copy(t.hdrImage.GetImage(), t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor); }
         copy(depthImage, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth);
 
-        // The copies, ready to be sampled by the water.
-        TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
-            vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderSampledRead,
-            vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eFragmentShader);
+        // The copies, ready to be sampled (by the water; by materials that read the depth).
+        if (withColour) {
+            TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
+                vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderSampledRead,
+                vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eFragmentShader);
+        }
         TransitionImageLayout(cmd, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
             vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderSampledRead,
@@ -512,10 +547,12 @@ namespace Crucible {
 
         // The originals back to attachments for the second half (loaded, or with MSAA written
         // again by its resolve).
-        TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eTransferSrcOptimal, vk::ImageLayout::eColorAttachmentOptimal,
-            {}, vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite,
-            vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+        if (withColour) {
+            TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eTransferSrcOptimal, vk::ImageLayout::eColorAttachmentOptimal,
+                {}, vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite,
+                vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+        }
         TransitionImageLayout(cmd, depthImage, vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eTransferSrcOptimal, vk::ImageLayout::eDepthAttachmentOptimal,
             {}, vk::AccessFlagBits2::eDepthStencilAttachmentRead | vk::AccessFlagBits2::eDepthStencilAttachmentWrite | vk::AccessFlagBits2::eColorAttachmentWrite,
@@ -530,6 +567,7 @@ namespace Crucible {
                 vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eColorAttachmentOutput);
         };
         carryColour(t.lineData.GetImage());
+        if (!withColour) { carryColour(t.hdrImage.GetImage()); }   // not copied this time: carried over like the line data
         if (msaa) {
             carryColour(t.msaaColor.GetImage());
             carryColour(t.msaaLineData.GetImage());
@@ -545,7 +583,7 @@ namespace Crucible {
 
     void ScenePass::DrawQueue(vk::CommandBuffer cmd, uint32_t samples, vk::Extent2D extent, vk::DescriptorSet cameraSet,
                               const std::vector<DrawBatch>& meshes, vk::DescriptorSet skySet, const std::vector<ParticleBatch>& particles,
-                              const std::vector<WorldUIDraw>& worldUI) const {
+                              const std::vector<WorldUIDraw>& worldUI, DrawPart part) const {
 
         const std::vector<DrawBatch>& batches = meshes;
 
@@ -586,6 +624,12 @@ namespace Crucible {
 
             const GpuMaterial& mat  = m_resources.Materials()[batch.material.id];   // default-substituted when batched
             const int ownRound = mat.data.additive ? 2 : mat.data.transparent ? 1 : 0;
+            // A see-through material that reads the scene's depth waits for the copy: it is the only
+            // thing the AfterCopy part draws, and the one thing the BeforeCopy part leaves out.
+            if (part != DrawPart::All) {
+                const bool late = ownRound != 0 && m_shaders.ReadsSceneDepth(mat.data.shader);
+                if (late != (part == DrawPart::AfterCopy)) { continue; }
+            }
             if (ownRound != round) { anyAdditive = anyAdditive || ownRound == 2; anyTransparent = anyTransparent || ownRound == 1; continue; }   // another round's
 
             if (!(batch.material == boundMaterial)) {

@@ -71,6 +71,12 @@ struct SurfaceInput {
     float  vertexAlpha;    // the alpha painted on the mesh's vertices with vertexColour (glTF COLOR_0's
                            // fourth number): 1 on a mesh that has none. The template does nothing with
                            // it: a surface multiplies its alpha by it to fade where the mesh says.
+    float  viewDepth;      // how far in front of the camera the pixel is, in metres, measured along the
+                           // way the camera looks (not along the line to the pixel, as CameraDistance is):
+                           // the same measure SceneViewDepth gives for the scene behind it.
+    float3 depthParams;    // for SceneViewDepth: what turns a stored depth into metres (from the
+                           // view's projection: proj[2][2], proj[2][3], proj[3][3]). The third is 2
+                           // where there is nothing behind to ask about: a solid material, a vertex.
 };
 
 // What a surface function answers. The template clamps metallic and roughness to what the
@@ -113,6 +119,26 @@ ConstantBuffer<PushConstants> pc;
 // after another (set 0, binding 11; one buffer per frame in flight, filled by RenderResources).
 // The built-in surface has none: its settings are the factors in the push constant above.
 [[vk::binding(11, 0)]] StructuredBuffer<float4> materialParams;
+
+// ---- The scene behind a see-through surface -------------------------------------------------------
+// This view's depth as the solid scene left it: a copy made in the middle of the scene pass, after
+// everything solid and the sky, before anything see-through that asks for it (set 0, binding 12;
+// ScenePass, PostTargets::depthCopy). 0 = at the near plane, 1 = nothing there (the sky).
+// Only a shader that calls SceneViewDepth has it in its code: the renderer looks for exactly that
+// (MaterialShaders::ReadsSceneDepth) and draws such a see-through material after the copy is made.
+[[vk::binding(12, 0)]] Sampler2D<float> sceneDepthCopy;
+
+// How far in front of the camera the solid scene is at screen position uv (as SurfaceInput::screenUV
+// counts it), in metres along the way the camera looks: the same measure as SurfaceInput::viewDepth,
+// so (this - s.viewDepth) is how far behind the pixel the scene is. Where nothing solid was drawn
+// it is the far plane's distance. For Additive and Transparent materials: a solid one is part of
+// the scene itself and drawn before the copy, so it is told that nothing is behind it (very far).
+float SceneViewDepth(SurfaceInput s, float2 uv) {
+    if (s.depthParams.z > 1.5) { return 100000.0; }   // a solid material (SurfaceTemplate.slang says so)
+    float d = sceneDepthCopy.SampleLevel(uv, 0.0);
+    if (s.depthParams.z > 0.5) { return -(d - s.depthParams.y) / s.depthParams.x; }   // an orthographic view
+    return s.depthParams.y / (d + s.depthParams.x);
+}
 
 // Where the material being drawn has its parameters in materialParams. Every entry point of the
 // template sets this first, from its own pass's push constant (the scene's is pc.paramOffset;

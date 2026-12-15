@@ -71,6 +71,7 @@ namespace Crucible.Scripts
         public float ProjectileSpeed;   // m/s (Unity: ProjectileSpeed)
         public float ProjectileSize;    // sphere radius of the shot, m (Unity: ProjectileSize)
         public bool Piercing;
+        public bool ShotBeam;           // the shot leaves a streak in the air when it is fired: blue for the player's, red for a golem's (VFX/ShotBeam.cs)
         public float MeleeWidth;        // greybox box width in metres; zero uses the mech's settings
         public MechWeaponMechanic Mechanic;
         public float AbilityCooldown;   // head / torso / legs
@@ -127,7 +128,7 @@ namespace Crucible.Scripts
                               Damage = 35f, FireRate = 2f, RangeGolems = 8f, ProjectileSpeed = 100f, ProjectileSize = .18f },
             new MechPartDef { Id = "large_crossbow", Name = "SNIPER", Kind = MechPartKind.Shoulder, Attack = MechAttackType.Projectile,
                               Damage = 180f, Ammo = 30, Magazine = 1, FireRate = 1f, Reload = 2.5f,
-                              RangeGolems = 20f, Speed = -5f, ProjectileSpeed = 160f, ProjectileSize = .07f, Piercing = true },
+                              RangeGolems = 20f, Speed = -5f, ProjectileSpeed = 160f, ProjectileSize = .07f, Piercing = true, ShotBeam = true },
             new MechPartDef { Id = "cannon", Name = "CANNON", Kind = MechPartKind.Shoulder, Attack = MechAttackType.Splash,
                               Damage = 200f, SplashDamage = 120f, SplashRadius = 4f, Ammo = 30, Magazine = 1, FireRate = 1f, Reload = 5f,
                               RangeGolems = 10f, Speed = -4f, ProjectileSpeed = 100f, ProjectileSize = .3f },

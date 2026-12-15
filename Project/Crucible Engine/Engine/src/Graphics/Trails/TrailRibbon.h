@@ -22,8 +22,9 @@
     leaves nothing once what it laid has faded.
 
     STRIPS. Switching emitting off and on again, or a jump too far to be a
-    movement (kBreakStep in one frame: a teleport, a respawn), starts a new
-    strip: the old ribbon fades where it was and is not joined to the new.
+    movement (kBreakStep in one frame, or twice the ribbon's width if that
+    is more: a teleport, a respawn), starts a new strip: the old ribbon
+    fades where it was and is not joined to the new.
 
     WHAT A GRAPH IS GIVEN (through the mesh's vertices):
       - UV: v across the ribbon, 0 on the base edge and 1 on the tip edge.
@@ -68,10 +69,30 @@ namespace Crucible {
         glm::vec3 colour{ 1.0f };      // linear
     };
 
+    /*************************************************************************
+     \brief
+        Where a trail's tip should be so that the ribbon shows how far an
+        attack really reaches, not only where the blade is.
+     \param[in] tip      The blade's own tip, in world space.
+     \param[in] pivot    Where the attack's hit area is measured from (the
+                         attacker's position).
+     \param[in] forward  The way the hit area points (only its direction on
+                         the ground plane is used).
+     \param[in] ahead    How far ahead of the pivot the area goes, in metres.
+     \param[in] side     How far to each side: a box, starting at the pivot.
+                         0 = a circle of radius `ahead` instead.
+     \return
+        The tip pushed out, along the line on the ground plane from the pivot
+        through it, to the edge of that area; its height is kept. Never
+        closer to the pivot than the blade's own tip, so a blade pointing
+        behind a box (where the box has nothing) is left as it is.
+     *************************************************************************/
+    glm::vec3 TrailReachTip(const glm::vec3& tip, const glm::vec3& pivot, const glm::vec3& forward, float ahead, float side);
+
     class TrailRibbon {
     public:
         static constexpr std::size_t kMaxPoints = 256;    // the oldest go first beyond this
-        static constexpr float       kBreakStep = 4.0f;   // metres in one frame that count as a jump, not a movement
+        static constexpr float       kBreakStep = 4.0f;   // metres in one frame that count as a jump, not a movement (twice the width for a ribbon wider than 2 m)
         static constexpr int         kMaxSmoothing = 8;
 
         /// Forgets the whole ribbon.

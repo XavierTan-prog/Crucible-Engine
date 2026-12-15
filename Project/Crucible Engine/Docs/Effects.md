@@ -141,12 +141,59 @@ fades and goes after **Lifetime** seconds. A blade that is still leaves nothing.
   ribbon already laid finishes fading instead of being cut off.
 - **Multiplayer:** nothing to do. Every machine builds its own ribbon from the
   transforms it already has.
-- **For an attack only:** leave Emitting unticked in the prefab and switch it
-  from the weapon's script where the swing starts and ends (see "Switching a
-  trail from a script" below). Left ticked, the trail is on whenever its entity
-  moves.
+- **For an attack only:** switch it from the weapon's script where the swing
+  starts and ends (see "Switching a trail from a script" below). Left alone and
+  ticked, the trail is on whenever its entity moves.
+- **On the mech's weapons this is already done.** A ribbon under a melee weapon
+  part (an entity with a Trail, anywhere under the part) is off while the game
+  runs, whatever its Emitting tick says, and on only for the fast part of each
+  swing (and for the whole of the Spinner's Spin). See "The mech's melee
+  trails" below. The tick still decides what the Editor shows while the game is
+  not running, so leave it on to see the ribbon when lining it up.
 - A blade that stops leaves nothing once what it laid has faded, and one that
   only sways leaves no more than a hair's width.
+
+### A beam between two points
+
+Add a **Beam** component to an entity: a strip of light from the entity to a
+far end - a laser, a tether, a lightning arc. It always shows its full width to
+whoever is looking: the Scene view, the Game view and every player's own camera
+each see it full on.
+
+Put the entity where the beam starts (a child on the weapon's muzzle is
+easiest). The far end is **End**, a point in the entity's own space, so the
+beam moves and turns with the entity: by default 5 m forward. A script can put
+the far end on a point of the world or on another entity instead (see
+"Switching a beam from a script" below).
+
+| Field | Meaning |
+|---|---|
+| On | draw it. Switching it on starts its Effect Age from 0 |
+| Start, End | the two ends, as points in the entity's own space. Forward is -Z |
+| Width | metres across, at the start (0.3) |
+| End Width | the far end's width as a share of Width: 1 = the same, 0 = it closes to a point, above 1 = it flares |
+| Segments | pieces along the beam (8). More only matter to a graph that bends the beam with the Output's vertex offset |
+| Uv Length | 0 = `u` runs from 0 at the start to 1 at the end (a pattern is stretched over the beam). Above 0 = one repeat every that many metres (a pattern keeps its size as the beam gets longer) |
+| Colour | the strip's vertex colour |
+| Material Asset | empty = a built-in glow (additive, plain white strip tinted by Colour). Or any material: `ShaderGraphs/BeamGlow` is a starting point (a bright core, soft edges, streaks flowing along the beam, and a flash when it is switched on) |
+
+- **It works in the Editor too:** the beam is drawn as soon as the component is
+  added, and follows the entity as you drag or turn it.
+- **What a graph is given:** `u` along the beam as above; `v` across it, 0 on
+  one edge and 1 on the other (0.5 down the middle); `VertexColour` is the
+  Colour (its `alpha` is 1); `EffectAge` is seconds since the beam was switched
+  on, so a material can flash when it fires and settle; `EffectSeed` differs
+  from beam to beam.
+- **The flash when it fires** is the material's doing, from `EffectAge`. In
+  `BeamGlow`: the beam is four times as bright the moment it is switched on and
+  settles over **flash** seconds (0.25). The built-in material has no flash.
+- **A beam for one shot** is easiest as a prefab: an entity with a Beam and the
+  `EffectLife` script (Seconds = how long the shot shows). Its material fades
+  with `EffectProgress`. Spawn it at the muzzle, give it its far end, and it
+  removes itself.
+- **Use an Additive or Transparent material.** A beam is a flat strip turned to
+  the camera; a solid (opaque) material works but looks like a card.
+- **Multiplayer:** each machine draws its own beams. Nothing of a beam is sent.
 
 ### What a see-through material draws
 
@@ -173,6 +220,35 @@ Three things that catch people out on an Additive material:
 The Shader Graph window's preview is a solid material on a shape with alpha 1,
 so it shows neither the see-through nor a painted fade: look at the mesh in the
 scene.
+
+### Where an effect meets the scene
+
+A glow, a puff of smoke or a shield that cuts into the ground ends there in a
+hard line. Three nodes let a see-through material ask what is behind it:
+
+| Node | Gives |
+|---|---|
+| **Depth Fade** | 0 where the surface meets the solid scene behind it, rising to 1 once it is **Distance** metres in front of it (0.5) |
+| **Scene Depth** | how far in front of the camera the solid scene behind the pixel is, in metres (very far where there is only sky) |
+| **View Depth** | how far in front of the camera the pixel itself is, by the same measure |
+
+- **A soft edge:** multiply what goes into the Output's `alpha` by Depth Fade.
+  The effect now fades out over Distance metres as it nears whatever is behind
+  it, instead of being cut by it.
+- **A line of light where it touches** (a shield, a force field): One Minus of
+  Depth Fade is 1 along the line where the surface meets the world and falls to
+  0 away from it. `ShaderGraphs/ShieldGlow` is a starting point: that contact
+  line, a glowing rim, and a faint body (`contact` = how wide the line is).
+- **Only for Additive and Transparent materials.** They are drawn after the
+  solid scene, so there is something behind them to ask about. On a solid
+  material Depth Fade is always 1 and Scene Depth always far. The Shader Graph
+  window's preview is solid, so that is what it shows: judge these in a scene.
+- **What it sees** is the solid scene: not other see-through things, not
+  particles, not the water's surface.
+- **What it costs:** while such a material is on screen, the view keeps a copy
+  of its depth (one copy a frame), and that material is drawn a little later
+  than other see-through ones: after the water, just before the particles.
+- In a vertex offset there is nothing to read: Depth Fade is 1 there.
 
 ## For whoever spawns it
 
@@ -209,6 +285,110 @@ only, the trail shows on that machine only.
 `Assets/Scripts/TestScripts/TrailTest.cs` flies its entity in a circle and tries
 all of this from the keyboard (T, C, X).
 
+### A trail that shows what the attack hits
+
+A blade is usually shorter than its attack reaches. `SetReach` pushes the
+ribbon's tip out to the edge of the attack's hit area, so the streak shows what
+the swing hits and not only where the blade is:
+
+```csharp
+Trail.SetReachAll(weapon, attacker, 6f, 2.75f);   // 6 m ahead of the attacker, 2.75 m to each side
+Trail.ClearReachAll(weapon);                      // the blade's own tip again
+```
+
+The area lies on the ground plane and is measured from where `attacker` is each
+frame, along the way it faces (or along a direction you pass, for an attack
+whose direction was fixed when it started). With a side it is a box that starts
+at the attacker; with side 0 it is a circle of that radius. The tip keeps its
+height and its bearing from the attacker and is only moved outwards: never
+closer than the blade's own tip, and a blade pointing behind a box is left
+alone. The ribbon's base stays on the blade. Nothing is saved: it lasts until
+`ClearReach`.
+
+### The mech's melee trails
+
+`MechPlayer` does all of the above for the mech's weapons
+(`Assets/Scripts/Player/MechBodyAnimation.cs`, `StartTrail` / `AimTrail`):
+
+- Every ribbon under a melee weapon part is off while the game runs
+  (`MechPart.SetMounted`), and on from **Trail Lead Seconds** before the hit
+  lands to **Trail Tail Seconds** after it (0.22 and 0.12, on the Mech Player).
+  The Spinner's third sword hit keeps its trail on for as long as its hit area
+  is active (**Sword Spin Hit Seconds**), and during the Spinner's Spin the
+  melee weapons' trails are on for the whole ability.
+- **Trail Shows Reach** is unticked by default: the ribbon follows the blade.
+  Ticked, its tip is drawn at the edge
+  of that swing's hit area, from the same numbers the damage uses: the sword's
+  box (Melee Center Z, Melee Size X / Z and Unity Scale on the Mech Player:
+  6.05 m ahead, 2.75 m to each side, slid forward when the reach assist does);
+  a weapon with its own Melee Width, its Range and that width; the Spinner's
+  third sword hit, a circle of its all-round reach.
+- **Trail Reach Round** draws an arc as far out as the box goes ahead instead
+  of the box itself: smoother, but it shows a little less than the box's corners
+  really hit and more than its sides do.
+- A new melee weapon needs nothing in code: put an entity with a Trail under its
+  part and it is switched and aimed the same way.
+
+### Switching a beam from a script
+
+```csharp
+Beam beam = Beam.Of(muzzle);     // null if that entity has no Beam
+beam.SetEnd(hitPoint);           // the far end: a point of the world
+beam.On = true;                  // show it
+...
+beam.On = false;                 // gone
+```
+
+| Call | Does |
+|---|---|
+| `Beam.Of(entity)` | the Beam on that one entity, or null |
+| `Beam.SetOnAll(entity, on)` | switches every Beam on the entity and under it; returns how many |
+| `beam.On` | draw it or not. On again = its Effect Age starts from 0 |
+| `beam.SetEnd(worldPoint)` | the far end is that point of the world (give it every frame for a moving hit point) |
+| `beam.SetTarget(entity)`, `beam.SetTarget(entity, offset)` | the far end follows that entity (offset: a point in the entity's own space, `Vector3.Up` = 1 m above its origin). If the entity is destroyed the beam stays where it last was until you switch it off or give it another end |
+| `beam.UseLocalEnd()` | the far end is the Inspector's End again |
+| `beam.Start`, `beam.LocalEnd` | the Inspector's two points, to change while playing |
+| `beam.Width`, `beam.Color` | its width and colour, to change while playing |
+| `beam.Restart()` | its Effect Age starts from 0 again without switching it off. It only shows with a material that uses `EffectAge` or `EffectProgress`: with `BeamGlow` the beam flashes again, as if fired again; with the built-in material nothing changes |
+
+The same rule as for trails: a beam is drawn on each machine and nothing of it
+is sent, so switch it where every machine runs the same code.
+
+### A shot's streak
+
+For the line a shot leaves in the air there is nothing to set up: no entity, no
+component, no material. One call where the shot leaves:
+
+```csharp
+Beam.Shoot(muzzle, hitPoint, new Color(0.25f, 0.6f, 1f));
+```
+
+It draws a soft-edged line between the two points of the world: bright and wide
+at once, then thinning and gone. It faces every camera like any beam, and there
+is nothing to switch off or destroy afterwards.
+
+| Argument | Meaning |
+|---|---|
+| `from`, `to` | the two ends, as points of the world |
+| `color` | its colour |
+| `width` | metres across at the moment of the shot (0.4). It thins to about a third |
+| `seconds` | how long it lasts (0.25) |
+| `brightness` | how many times brighter than the colour it starts (4). Above 1 it blooms. It falls away fast at first |
+| `endWidth` | the far end's width as a share of the width (1) |
+
+**The Sniper does this already.** A weapon whose entry in `MechLoadout.cs` has
+`ShotBeam = true` (the Sniper) draws a streak along its shot when it fires, from
+the muzzle to the end of its range or the first piece of the level in the way:
+blue when the player fired it, red when a golem did. The colours, width, time
+and brightness are the five numbers at the top of
+`Assets/Scripts/VFX/ShotBeam.cs`. To give another weapon a streak, add
+`ShotBeam = true` to its entry. The streak is decoration: the shot is still the
+projectile, and hits when and what the projectile hits.
+
+`Assets/Scripts/TestScripts/BeamTest.cs` sweeps a beam round its entity and
+tries all of this from the keyboard (B, G, R, X). Give the beam a material made
+from `BeamGlow` first, or R has nothing to show.
+
 ### The one rule for multiplayer
 
 An effect is decoration. **Spawn it on every machine, from the thing that
@@ -235,3 +415,8 @@ game's rules may depend on what an effect looks like.
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |
 | Trails | the `Trail` component (`Engine/src/ECS/Components/Components.h`), `TrailSystem` and `Trails/TrailRibbon` (`Engine/src/Graphics`); tests in `Tools/TrailTests`; from C#: `ManagedScripts/Runtime/Trail.cs`, `Engine/src/Scripting/Bindings/TrailBindings.cpp` |
+| A trail's tip at an attack's reach | `TrailReachTip` (`Engine/src/Graphics/Trails/TrailRibbon.h`), `Trail.SetReach` (C#); for the mech: `AimTrail` in `Assets/Scripts/Player/MechBodyAnimation.cs` |
+| Beams | the `Beam` component (`Components.h`), `BeamSystem` and `Beams/BeamStrip` (`Engine/src/Graphics`); tests in `Tools/TrailTests`; from C#: `ManagedScripts/Runtime/Beam.cs`, `Engine/src/Scripting/Bindings/BeamBindings.cpp` |
+| Turning a strip to each camera | `Renderer::SubmitFacingCamera` (`RenderSystem.h`), `kInstanceFacesCamera` (`RenderTypes.h`), `ModelFacingCamera` (`Assets/Shaders/ModelVertex.slang`) |
+| The scene's depth for see-through materials | `SceneViewDepth` and `sceneDepthCopy` (`Assets/Shaders/Surface.slang`); `kSceneDepthBinding` (`RenderTypes.h`); the copy and the draw order: `ScenePass` (`Engine/src/Graphics/Passes`); which shaders ask: `MaterialShaders::ReadsSceneDepth` |
+| A shot's streak | `Beam.Shoot` (C#), `BeamSystem::Shoot` and `BeamShotLook` (`Engine/src/Graphics/BeamSystem.h`, `Beams/BeamStrip.h`); the Sniper's: `Assets/Scripts/VFX/ShotBeam.cs`, called from `MechProjectile.Launch` |

@@ -17,6 +17,10 @@ import glob, json, os, re, struct, sys
 
 NONE = 4294967295          # "no clip": the model's rest pose
 ANY = 'Any'
+# The Spinner's Spin: how fast its loop plays. The SpinLoop clip is one turn in 0.4 s (2.5 turns a second), so 1.5
+# gives 3.75. SpinStart and SpinEnd stay as authored. MechPlayer's spinTurnsPerSecond (MechBodyAnimation.cs) is
+# 2.5 x this: change the two together, or a spinning sword's hits no longer come once a turn.
+SPIN_LOOP_SPEED = 1.5
 
 # ------------------------------------------------------------------------------------------------ builder
 class Controller:
@@ -204,7 +208,7 @@ def torso_spinner(out):
     s = c.state('ShoulderFire', P + 'ShoulderFire', loop=False)
     c.go(idle, s, [('ShoulderFire',)], fade=0.03); c.go(s, s, [('ShoulderFire',)], fade=0.03, again=True)
     c.exits.append((s, idle, 0.15))
-    a = c.state('SpinStart', P + 'SpinStart', loop=False); l = c.state('SpinLoop', P + 'SpinLoop'); e = c.state('SpinEnd', P + 'SpinEnd', loop=False)
+    a = c.state('SpinStart', P + 'SpinStart', loop=False); l = c.state('SpinLoop', P + 'SpinLoop', speed=SPIN_LOOP_SPEED); e = c.state('SpinEnd', P + 'SpinEnd', loop=False)
     c.go(idle, a, [('Spin',)], fade=0.08)
     c.go(a, l, fade=0.0, exit=1.0)
     c.go(l, e, [('Spin', False)], fade=0.0, exit=0.999)
@@ -229,7 +233,7 @@ def blaster(out):
     c.param('SwordSpin', 'Trigger', note="Spinner's sword hit 3: fire it on the OTHER arm's blaster so it points outward")
     f = c.state('Fire', 'Blaster_Fire', loop=False)
     c.go('Hold', f, [('Fire',)], fade=0.0); c.go(f, f, [('Fire',)], fade=0.0, again=True); c.exits.append((f, 'Hold', 0.04))
-    a = c.state('SpinStart', 'Blaster_SpinStart', loop=False); l = c.state('SpinLoop', 'Blaster_SpinLoop'); e = c.state('SpinEnd', 'Blaster_SpinEnd', loop=False)
+    a = c.state('SpinStart', 'Blaster_SpinStart', loop=False); l = c.state('SpinLoop', 'Blaster_SpinLoop', speed=SPIN_LOOP_SPEED); e = c.state('SpinEnd', 'Blaster_SpinEnd', loop=False)
     c.go('Hold', a, [('Spin',)], fade=0.08); c.go(a, l, fade=0.0, exit=1.0); c.go(l, e, [('Spin', False)], fade=0.0, exit=0.999)
     c.exits.append((e, 'Hold', 0.1))
     s = c.state('SwordSpin3_Attack', 'Blaster_SwordSpin3_Attack', loop=False); r = c.state('SwordSpin3_Recover', 'Blaster_SwordSpin3_Recover', loop=False)

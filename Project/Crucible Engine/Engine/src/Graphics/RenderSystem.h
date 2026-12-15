@@ -760,7 +760,7 @@ namespace Crucible {
         void                      SetEffectClockRunning(bool running) { m_effectClockRunning = running; }
 
         /*********************************************************************
-         rief  VSync on (no tearing, frame rate follows the monitor) or
+         \brief  VSync on (no tearing, frame rate follows the monitor) or
                  off. A change rebuilds the swapchain after this frame, the
                  same way a window resize does.
          *********************************************************************/
@@ -995,6 +995,26 @@ namespace Crucible {
         ENGINE_API void Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model,
                                const glm::vec4& params = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f), bool sceneHidden = false,
                                const glm::vec2& effect = glm::vec2(0.0f, 0.0f));
+
+        /*********************************************************************
+         \brief
+            Submit() for a strip that must always be seen full on: a beam.
+            In every view, and every pass of it alike, the object is turned
+            about its own Z axis until its Y axis points at that view's
+            camera.
+
+         \details
+            Build the mesh along Z, its width along X and its normals along
+            +Y (BeamStrip.h does), and give a model matrix whose Z axis runs
+            along the beam. The model's X and Y only matter to a camera
+            exactly on the axis, and to culling, which uses the matrix as
+            given: keep the mesh's bounds as deep in Y as it is wide in X.
+            The turning is done by the vertex shaders (ModelFacingCamera,
+            ModelVertex.slang), so nothing is rebuilt per view.
+         *********************************************************************/
+        ENGINE_API void SubmitFacingCamera(MeshHandle mesh, MaterialHandle material, const glm::mat4& model,
+                                           const glm::vec4& params = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f), bool sceneHidden = false,
+                                           const glm::vec2& effect = glm::vec2(0.0f, 0.0f));
 
         // ---- Render proxies (persistent, culled objects) -------------------------------------
 

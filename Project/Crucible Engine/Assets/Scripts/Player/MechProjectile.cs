@@ -147,6 +147,10 @@ namespace Crucible.Scripts
             }
             live = MechMath.SqrLength(direction) > 0f;
             if (live) Transform.WorldRotation = Quaternion.LookRotation(direction, Vector3.Up);
+            // A weapon whose shot leaves a streak (the Sniper): from here to where this flight would
+            // end, in the shooter's colour. Every shot comes through here, the player's and the golems'.
+            if (live && definition.ShotBeam && arcTime <= 0f)
+                ShotBeam.Fire(Transform.WorldPosition, direction, remaining, shieldable, owner);
             Entity child = Entity.FindChild("Visual");
             visual = child != null ? child.Transform : null;
             if (!live) Destroy(Entity);

@@ -23,6 +23,10 @@ namespace Crucible {
         constexpr size_t   kSpirvHeaderWords = 5;
         constexpr uint32_t kOpEntryPoint     = 15;   // execution model, entry point id, name, interface ids...
         constexpr uint32_t kOpFunction       = 54;   // entry points are all declared before the first function
+        constexpr uint32_t kOpDecorate       = 71;   // target id, decoration, its numbers...; also before the first function
+        constexpr uint32_t kDecorationBinding       = 33;
+        constexpr uint32_t kDecorationDescriptorSet = 34;
+        constexpr uint32_t kSpirv14          = 0x00010400u;   // from this version an entry point lists every global it uses
         constexpr uint32_t kModelVertex      = 0;
         constexpr uint32_t kModelFragment    = 4;
 
@@ -47,7 +51,7 @@ namespace Crucible {
     //  CHECKING CODE
     // ------------------------------------------------------------------------------------------------------------- //
 
-    bool MaterialShaders::CheckCode(std::span<const uint32_t> spirv, std::string& error, bool* movesVertices) {
+    bool MaterialShaders::CheckCode(std::span<const uint32_t> spirv, std::string& error, bool* movesVertices, bool* readsSceneDepth) {
 
         if (spirv.size() < kSpirvHeaderWords || spirv.front() != kSpirvMagic) {
             error = "not a SPIR-V module (" + std::to_string(spirv.size()) + " words)";
@@ -58,6 +62,9 @@ namespace Crucible {
         // low half) as far as the first function, noting the entry points on the way.
         bool hasVertex = false, hasFragment = false;
         uint32_t movedFound = 0;   // bit i: it has kMovedEntries[i]
+        // For readsSceneDepth: the globals the fragment entry point uses, and the variables
+        // decorated as set 0 / the scene depth binding.
+        std::vector<uint32_t> fragmentGlobals, inSetZero, atDepthBinding;
         for (size_t i = kSpirvHeaderWords; i < spirv.size();) {
             const uint32_t wordCount = spirv[i] >> 16;
             const uint32_t opcode    = spirv[i] & 0xFFFFu;
@@ -70,10 +77,21 @@ namespace Crucible {
                 const uint32_t    model = spirv[i + 1];
                 const std::string name  = LiteralString(spirv.subspan(i + 3, wordCount - 3));
                 if (model == kModelVertex   && name == kVertexEntry)   { hasVertex = true; }
-                if (model == kModelFragment && name == kFragmentEntry) { hasFragment = true; }
+                if (model == kModelFragment && name == kFragmentEntry) {
+                    hasFragment = true;
+                    const size_t nameWords = name.size() / 4 + 1;   // the string with its terminator, in words
+                    if (3 + nameWords <= wordCount) {
+                        fragmentGlobals.assign(spirv.begin() + static_cast<std::ptrdiff_t>(i + 3 + nameWords),
+                                               spirv.begin() + static_cast<std::ptrdiff_t>(i + wordCount));
+                    }
+                }
                 for (size_t m = 0; m < kMovedEntries.size(); ++m) {
                     if (name == kMovedEntries[m]) { movedFound |= 1u << m; }
                 }
+            }
+            if (opcode == kOpDecorate && wordCount >= 4) {
+                if (spirv[i + 2] == kDecorationDescriptorSet && spirv[i + 3] == 0)                  { inSetZero.push_back(spirv[i + 1]); }
+                if (spirv[i + 2] == kDecorationBinding       && spirv[i + 3] == kSceneDepthBinding) { atDepthBinding.push_back(spirv[i + 1]); }
             }
             i += wordCount;
         }
@@ -94,6 +112,18 @@ namespace Crucible {
             return false;
         }
         if (movesVertices) { *movesVertices = movedFound == movedAll; }
+        if (readsSceneDepth) {
+            // The scene depth copy is the variable at set 0, kSceneDepthBinding. It is in the code
+            // only when something reads it, and from SPIR-V 1.4 the fragment entry point lists it
+            // among the globals it uses; in an older module its being there at all is the sign.
+            bool reads = false;
+            const bool listed = spirv[1] >= kSpirv14;
+            for (const uint32_t id : atDepthBinding) {
+                if (std::find(inSetZero.begin(), inSetZero.end(), id) == inSetZero.end()) { continue; }
+                if (!listed || std::find(fragmentGlobals.begin(), fragmentGlobals.end(), id) != fragmentGlobals.end()) { reads = true; break; }
+            }
+            *readsSceneDepth = reads;
+        }
         return true;
 
     }   // MaterialShaders::CheckCode()
@@ -198,7 +228,7 @@ namespace Crucible {
         entry.name = std::move(name);
         if (!spirv.empty()) {
             std::string error;
-            if (CheckCode(spirv, error, &entry.movesVertices)) {
+            if (CheckCode(spirv, error, &entry.movesVertices, &entry.readsSceneDepth)) {
                 entry.code    = std::make_shared<const std::vector<uint32_t>>(std::move(spirv));
                 entry.version = 1;
             } else {
@@ -216,13 +246,14 @@ namespace Crucible {
             error = "that is not a loaded material shader";
             return false;
         }
-        bool moves = false;
-        if (!CheckCode(spirv, error, &moves)) { return false; }
+        bool moves = false, readsDepth = false;
+        if (!CheckCode(spirv, error, &moves, &readsDepth)) { return false; }
 
         // The next Update() sees a version nothing has been built for and queues it. The
         // pipelines already there keep drawing until then.
         Entry& entry = m_entries[shader.id];
         entry.movesVertices = moves;
+        entry.readsSceneDepth = readsDepth;
         entry.code = std::make_shared<const std::vector<uint32_t>>(std::move(spirv));
         ++entry.version;
         return true;
@@ -238,6 +269,7 @@ namespace Crucible {
         // version stays, so the code SetCode() brings back is newer than any pipelines kept.
         entry.code = nullptr;
         entry.movesVertices = false;
+        entry.readsSceneDepth = false;
         CRU_INFO("[Renderer | Shaders] {} has no source any more - its materials draw with the error shader.", entry.name);
 
     }   // MaterialShaders::SetMissing()
@@ -294,6 +326,14 @@ namespace Crucible {
         return entry.movesVertices || entry.levels[m_levelInUse].hasMoved;
 
     }   // MaterialShaders::MovesVertices()
+
+    bool MaterialShaders::ReadsSceneDepth(MaterialShaderHandle shader) const {
+
+        if (shader.id >= Count()) { return false; }
+        const Entry& entry = m_entries[shader.id];
+        return entry.code && entry.readsSceneDepth;   // SetMissing: drawn with the error shader, which does not
+
+    }   // MaterialShaders::ReadsSceneDepth()
 
     vk::Pipeline MaterialShaders::MovedPipeline(MaterialShaderHandle shader, DepthPass pass, bool cutout) const {
 

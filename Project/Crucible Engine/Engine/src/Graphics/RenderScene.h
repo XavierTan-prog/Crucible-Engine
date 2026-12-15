@@ -54,7 +54,7 @@ namespace Crucible {
         void Init(uint32_t framesInFlight);
 
         // ---- What to draw (see the Renderer functions these forward from) ----
-        void Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect);
+        void Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect, bool facesCamera = false);
         RenderProxyHandle CreateProxy(std::uint64_t userData);
         void SetProxy(RenderProxyHandle handle, MeshHandle mesh, MaterialHandle material, const glm::mat4& model, bool visible, const glm::vec4& params);
         /// A proxy's effect age and seed: the time (on the clock BeginViews' effectNow is read

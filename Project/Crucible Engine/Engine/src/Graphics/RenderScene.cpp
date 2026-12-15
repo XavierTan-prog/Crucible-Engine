@@ -64,11 +64,13 @@ namespace Crucible {
         }
     }
 
-    void RenderScene::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect) {
+    void RenderScene::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect, bool facesCamera) {
 
         RenderItem item{ mesh, material, model, params };
         item.sceneHidden = sceneHidden;
         item.effect = effect;
+        // Rigid (no joints), and marked for the vertex shaders to turn towards each view's camera.
+        if (facesCamera) { item.skin = glm::uvec4(kInstanceFacesCamera, 0u, 0u, 0u); }
         m_renderQueue.push_back(item);
 
     }   // RenderScene::Submit()

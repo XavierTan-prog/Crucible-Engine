@@ -105,6 +105,13 @@ namespace Crucible::ShaderGraph {
 				{ "EffectSeed", "Input", "A number between 0 and 1 picked when this object appeared: the same for its whole life, different for the next object. "
 				  "Add it to a noise's coordinates so that two copies of an effect do not look alike.",
 				  {}, { { "out", Float, "s.effectSeed" } } },
+				{ "SceneDepth", "Input", "How far in front of the camera the solid scene behind this pixel is, in metres, measured along the way the camera looks "
+				  "(very far where there is only sky). For Additive and Transparent materials: they are drawn after the solid scene, so they can ask what is behind them. "
+				  "In a vertex offset it is always far away.",
+				  {}, { { "out", Float, "SceneViewDepth(s, s.screenUV)", 0, "100000.0" } } },
+				{ "ViewDepth", "Input", "How far in front of the camera this pixel is, in metres, measured along the way the camera looks: the same measure Scene Depth gives "
+				  "for the scene behind it, so Scene Depth minus this is how far behind the pixel the scene is.",
+				  {}, { { "out", Float, "s.viewDepth" } } },
 				// The material's built-in controls (IsMaterialFactorNode). The Inspector greys those
 				// out on a graph material - unless the graph has one of these nodes to read them.
 				{ "MaterialTint", "Input", "The material's Albedo Tint, set in the Inspector: its colour and its alpha.",
@@ -324,6 +331,11 @@ namespace Crucible::ShaderGraph {
 				{ "Clouds3D", "Effect", "Four layers of Noise 3D, each finer and fainter than the last: smoke and energy with no UVs and no seams. Between 0 and 1.",
 				  { { "position", Float3, {}, "s.worldPos" }, { "scale", Float, { 1.0f } } },
 				  { { "out", Float, "GraphClouds3D({position} * {scale})" } } },
+				{ "DepthFade", "Effect", "0 where this surface meets the solid scene behind it, rising to 1 once it is Distance metres in front of it. "
+				  "Multiply the Output's alpha by it and a glow, a puff or a beam no longer ends in a hard line where it cuts into the ground or a wall; "
+				  "One Minus of it is a glow along the line where a shield meets the world. For Additive and Transparent materials. In a vertex offset it is always 1.",
+				  { { "distance", Float, { 0.5f } } },
+				  { { "out", Float, "saturate((SceneViewDepth(s, s.screenUV) - s.viewDepth) / max({distance}, 0.0001))", 0, "1.0" } } },
 				{ "Erode", "Effect", "Eats a pattern away: Mask (a noise or a texture, 0..1) is cut lowest first as Amount goes from 0 (all there) to 1 (all gone). "
 				  "Alpha is what is left; Edge is a band along the cut, to colour and add to the emissive - the glowing rim of a burn or a dissolve.",
 				  { { "mask", Float, { 0.5f } }, { "amount", Float, { 0.5f } }, { "softness", Float, { 0.02f } }, { "edgeWidth", Float, { 0.08f } } },

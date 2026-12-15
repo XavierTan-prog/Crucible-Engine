@@ -130,6 +130,8 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
     ObjectPlacement(instanceID, vertexIn.objectPos, vertexIn.objectScale);
     vertexIn.effectAge    = instances[instanceID].effectAge;
     vertexIn.effectSeed   = instances[instanceID].effectSeed;
+    vertexIn.viewDepth    = -mul(frame.view, float4(worldPos, 1.0)).z;
+    vertexIn.depthParams  = float3(frame.proj[2][2], frame.proj[2][3], 2.0);   // a vertex: nothing behind to ask about
     return worldPos + EvaluateVertexOffset(vertexIn);
 }
 #endif
@@ -138,7 +140,7 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
 VSOutput vertMain(VSInput input, uint instanceID : SV_VulkanInstanceID) {
     VSOutput output;
 
-    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights);
+    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights, frame.cameraPosWS.xyz);
     float4 worldPos4 = mul(model, float4(input.inPosition, 1.0));
 #ifdef SURFACE_MOVES_VERTICES
     gMaterialParamOffset = pc.paramOffset;
@@ -441,6 +443,10 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     surfaceIn.objectScale  = inVert.objectScale;
     surfaceIn.effectAge    = inVert.effect.x;
     surfaceIn.effectSeed   = inVert.effect.y;
+    surfaceIn.viewDepth    = -mul(frame.view, float4(inVert.worldPos, 1.0)).z;
+    // Only a see-through material has a scene behind it to ask about (it is drawn after the depth
+    // was copied); a solid one is told there is nothing there.
+    surfaceIn.depthParams  = float3(frame.proj[2][2], frame.proj[2][3], (kAdditive || kTransparent) ? frame.proj[3][3] : 2.0);
     SurfaceData surface = EvaluateSurface(surfaceIn);
 
     if (kCutout && surface.alpha < pc.alphaCutoff) { discard; }
@@ -616,7 +622,7 @@ bool SurfaceCutOut(float2 uv, float alphaTint, float alphaCutoff) {
 
 float4 MovedWorld(VSInput input, uint instanceID, uint paramOffset, out float3 normalWS) {
     gMaterialParamOffset = paramOffset;
-    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights);
+    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights, frame.cameraPosWS.xyz);
     float3   world = mul(model, float4(input.inPosition, 1.0)).xyz;
     normalWS = ModelNormal((float3x3)model, input.inNormal);
     return float4(MovedWorldPosition(input, instanceID, model, world), 1.0);

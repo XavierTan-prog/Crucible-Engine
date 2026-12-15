@@ -38,6 +38,34 @@ namespace Crucible {
 
     }   // anonymous namespace
 
+    glm::vec3 TrailReachTip(const glm::vec3& tip, const glm::vec3& pivot, const glm::vec3& forward, float ahead, float side) {
+
+        if (!(ahead > 0.0f)) { return tip; }
+        const glm::vec3 offset = tip - pivot;
+        const glm::vec3 flat(offset.x, 0.0f, offset.z);
+        const float     length = glm::length(flat);
+        if (length < 1e-4f) { return tip; }   // straight above or below the pivot: no direction to push it in
+        const glm::vec3 direction = flat / length;
+
+        float reach = ahead;   // a circle
+        if (side > 0.0f) {
+            // A box from the pivot: `ahead` deep, `side` to each side. How far along `direction`
+            // until its far face or one of its side faces is met.
+            const glm::vec3 flatForward(forward.x, 0.0f, forward.z);
+            if (glm::dot(flatForward, flatForward) < 1e-8f) { return tip; }
+            const glm::vec3 front   = glm::normalize(flatForward);
+            const glm::vec3 right   = glm::cross(front, glm::vec3(0.0f, 1.0f, 0.0f));
+            const float     along   = glm::dot(direction, front);
+            const float     across  = std::fabs(glm::dot(direction, right));
+            if (along <= 1e-4f) { return tip; }   // pointing along the box's back edge, or behind it
+            reach = ahead / along;
+            if (across > 1e-4f) { reach = (std::min)(reach, side / across); }
+        }
+        if (reach <= length) { return tip; }
+        return pivot + direction * reach + glm::vec3(0.0f, offset.y, 0.0f);
+
+    }   // TrailReachTip()
+
     void TrailRibbon::Clear() {
         m_points.clear();
         m_following = false;
@@ -93,7 +121,10 @@ namespace Crucible {
             } else {
                 Point& head = m_points.back();
                 const float moved = (std::max)(glm::distance(base, head.base), glm::distance(tip, head.tip));
-                if (moved > kBreakStep) {
+                // What counts as a jump grows with the ribbon's width: the far edge of a wide ribbon
+                // (a tip pushed out to an attack's reach) covers metres in one frame of a fast swing.
+                const float jump  = (std::max)(kBreakStep, 2.0f * glm::distance(base, tip));
+                if (moved > jump) {
                     // A jump (a teleport, a respawn): the old ribbon stays where it was.
                     begin();
                 } else if (moved > kSameSpot) {

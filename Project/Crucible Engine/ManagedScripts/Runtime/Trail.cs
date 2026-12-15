@@ -25,6 +25,13 @@
 *    Clear() forgets the ribbon at once, without fading: after a teleport, or
 *    when a weapon is put away in the middle of a swing.
 *
+*    Showing what an attack really hits: SetReach pushes the ribbon's tip out
+*    to the edge of the attack's hit area round the attacker, so the streak
+*    is as long as the attack's reach and not only as long as the blade:
+*
+*        Trail.SetReachAll(weapon, attacker, 6f, 2.75f);   // 6 m ahead, 2.75 m to each side
+*        Trail.ClearReachAll(weapon);                      // the blade's own tip again
+*
 *    WHO SEES IT. A trail is built on each machine from the transforms that
 *    machine already has; nothing of it is sent. Switch Emitting where every
 *    machine runs the same code (a script that runs Everywhere, following
@@ -89,6 +96,36 @@ namespace Crucible
             return found;
         }
 
+        /// <summary>
+        /// Makes every Trail on <paramref name="root"/> and under it show an attack's real reach:
+        /// see <see cref="SetReach(Entity, Vector3, float, float)"/>. Returns how many trails it found.
+        /// </summary>
+        public static int SetReachAll(Entity root, Entity pivot, float ahead, float side)
+        {
+            return SetReachAll(root, pivot, Vector3.Zero, ahead, side);
+        }
+
+        /// <summary>The same, along a fixed direction instead of the way the pivot faces.</summary>
+        public static int SetReachAll(Entity root, Entity pivot, Vector3 forward, float ahead, float side)
+        {
+            if (root == null || !root.IsAlive || pivot == null) return 0;
+            int found = SetReachInternal((int)root.Index, (int)root.Generation, (int)pivot.Index, (int)pivot.Generation, ref forward, ahead, side) != 0 ? 1 : 0;
+            Transform transform = root.Transform;
+            for (int i = 0; i < transform.ChildCount; i++) found += SetReachAll(transform.GetChild(i), pivot, forward, ahead, side);
+            return found;
+        }
+
+        /// <summary>Back to the blade's own tip, for every Trail on the entity and under it.</summary>
+        public static int ClearReachAll(Entity root)
+        {
+            if (root == null || !root.IsAlive) return 0;
+            Vector3 none = Vector3.Zero;
+            int found = SetReachInternal((int)root.Index, (int)root.Generation, 0, 0, ref none, 0f, 0f) != 0 ? 1 : 0;
+            Transform transform = root.Transform;
+            for (int i = 0; i < transform.ChildCount; i++) found += ClearReachAll(transform.GetChild(i));
+            return found;
+        }
+
         // --- one trail ----------------------------------------------------------- //
 
         /// <summary>The entity this trail is on.</summary>
@@ -131,6 +168,32 @@ namespace Crucible
             set { SetColorInternal(I, G, ref value); }
         }
 
+        /// <summary>
+        /// Pushes the ribbon's tip out to the edge of an attack's hit area, so the trail shows how
+        /// far the attack really reaches and not only where the blade is. The area is on the
+        /// ground plane, measured from where <paramref name="pivot"/> (the attacker) is each frame:
+        /// <paramref name="ahead"/> metres along <paramref name="forward"/> and
+        /// <paramref name="side"/> metres to each side (a box that starts at the pivot);
+        /// side 0 = a circle of radius ahead. A zero <paramref name="forward"/> = the way the
+        /// pivot itself faces, followed every frame as it turns. The tip is never pulled in
+        /// closer than the blade's own. Not saved; lasts until ClearReach.
+        /// </summary>
+        public void SetReach(Entity pivot, Vector3 forward, float ahead, float side)
+        {
+            if (pivot == null) return;
+            SetReachInternal(I, G, (int)pivot.Index, (int)pivot.Generation, ref forward, ahead, side);
+        }
+
+        /// <summary>The same, along the way the pivot itself faces (followed as it turns).</summary>
+        public void SetReach(Entity pivot, float ahead, float side) { SetReach(pivot, Vector3.Zero, ahead, side); }
+
+        /// <summary>Back to the blade's own tip.</summary>
+        public void ClearReach()
+        {
+            Vector3 none = Vector3.Zero;
+            SetReachInternal(I, G, 0, 0, ref none, 0f, 0f);
+        }
+
         public override string ToString() { return "Trail on " + Entity; }
 
         // --- internal calls (Engine/src/Scripting/Bindings/TrailBindings.cpp) ---- //
@@ -145,5 +208,6 @@ namespace Crucible
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetTailWidthInternal(int index, int generation, ref float value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetColorInternal(int index, int generation, out Color value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetColorInternal(int index, int generation, ref Color value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetReachInternal(int index, int generation, int pivotIndex, int pivotGeneration, ref Vector3 forward, float ahead, float side);
     }
 }

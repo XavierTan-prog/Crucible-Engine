@@ -193,9 +193,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": -2.4570510387420654,
+                        "x": -2.978095054626465,
                         "y": 0.0,
-                        "z": -2.402966022491455
+                        "z": -5.071434497833252
                     },
                     "rotation": {
                         "x": 0.0,
@@ -281,9 +281,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 2.5739760398864746,
-                        "y": 0.0,
-                        "z": -1.0575708150863647
+                        "x": 3.8042662143707275,
+                        "y": 0.46119439601898193,
+                        "z": -1.8690921068191528
                     },
                     "rotation": {
                         "x": 0.0,
@@ -516,13 +516,76 @@
             }
         },
         {
+            "id": "640F78EB39100087",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 3.789902448654175,
+                        "y": 0.5205270051956177,
+                        "z": 4.252341270446777
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Empty"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "BeamTest",
+                            "fields": []
+                        }
+                    ]
+                },
+                "Beam": {
+                    "on": true,
+                    "start": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "end": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": -13.899999618530273
+                    },
+                    "width": 0.21400000154972076,
+                    "endWidth": 0.0,
+                    "segments": 8,
+                    "uvLength": 0.0,
+                    "colour": {
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.9066665172576904
+                    },
+                    "materialAsset": 631490120555937803
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "673152508FAD3533",
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 1.5483254194259644,
+                        "x": 1.8547146320343018,
                         "y": 0.0,
-                        "z": -0.4470231831073761
+                        "z": 0.37097233533859253
                     },
                     "rotation": {
                         "x": 0.0,
@@ -548,6 +611,49 @@
                 },
                 "EntityName": {
                     "name": "Entity 20"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "835DE0EB414B0003",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 1.400997519493103,
+                        "y": 0.9079046249389648,
+                        "z": 1.4221868515014648
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 3.990000009536743,
+                        "y": 3.990000009536743,
+                        "z": 3.990000009536743
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 8362592118289502741,
+                    "materialAsset": 10042430045120577537
+                },
+                "EntityName": {
+                    "name": "Sphere"
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -1131,6 +1237,49 @@
                 },
                 "EntityName": {
                     "name": "Entity 8"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "DB5DE0EB41548005",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -1.7781751155853271,
+                        "y": 0.13576126098632813,
+                        "z": -0.7655091285705566
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 2.8299999237060547,
+                        "y": 2.8299999237060547,
+                        "z": 2.8299999237060547
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 8362592118289502741,
+                    "materialAsset": 12348273054345936905
+                },
+                "EntityName": {
+                    "name": "Cube"
                 },
                 "EntityTag": {
                     "tag": "Untagged"

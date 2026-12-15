@@ -101,6 +101,7 @@ namespace Crucible {
                 .image = t.depthCopy.GetImage(), .viewType = vk::ImageViewType::e2D, .format = m_depthFormat,
                 .subresourceRange = { .aspectMask = vk::ImageAspectFlagBits::eDepth, .levelCount = 1, .layerCount = 1 } };
             t.depthCopyView = vk::raii::ImageView(m_context.GetDevice(), info);
+            t.depthCopyReady = false;   // a new image: no layout yet
         }
 
         // The scene pass's line data for the toon outline pass (same size, its own format).

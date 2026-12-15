@@ -369,6 +369,7 @@ namespace Crucible {
         m_scene.SetProxyAnimation(handle, palette, boundsMin, boundsMax);
     }
     void Renderer::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect) { m_scene.Submit(mesh, material, model, params, sceneHidden, effect); }
+    void Renderer::SubmitFacingCamera(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect) { m_scene.Submit(mesh, material, model, params, sceneHidden, effect, true); }
 
     void Renderer::CreatePrimitiveMeshes() {
 
@@ -858,7 +859,7 @@ namespace Crucible {
         // ... plus three textures: the environment map (8), the view's ambient occlusion (9) and
         // its fog volume (10).
         std::array<vk::DescriptorPoolSize, 5> poolSizes{ {
-            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxFrames * 3 },
+            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxFrames * 4 },   // and the scene depth copy (12)
             { .type = vk::DescriptorType::eUniformBuffer, .descriptorCount = maxFrames },
             { .type = vk::DescriptorType::eStorageBuffer, .descriptorCount = maxFrames * 6 },
             { .type = vk::DescriptorType::eSampledImage,  .descriptorCount = maxFrames },
@@ -1131,6 +1132,16 @@ namespace Crucible {
     }   // Renderer::VolumetricFogActive()
 
     void Renderer::WriteViewTextures(vk::DescriptorSet frameSet, const PostTargets& targets, const FogVolumeTargets* fog) {
+
+        // The view's scene depth copy, for materials that read the scene's depth (Surface.slang,
+        // SceneViewDepth). First and by itself: it does not depend on what the rest waits for.
+        if (*targets.depthCopyView) {
+            vk::DescriptorImageInfo depthInfo{
+                .sampler = *m_viewTargets.PointSampler(), .imageView = *targets.depthCopyView, .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal };
+            const vk::WriteDescriptorSet depthWrite{ .dstSet = frameSet, .dstBinding = kSceneDepthBinding, .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eCombinedImageSampler, .pImageInfo = &depthInfo };
+            m_context.GetDevice().updateDescriptorSets(depthWrite, {});
+        }
 
         if (m_environmentMaps.Cubemaps().empty() || !*targets.aoBlurView) { return; }
 

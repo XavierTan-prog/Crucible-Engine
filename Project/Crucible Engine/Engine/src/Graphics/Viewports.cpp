@@ -100,7 +100,7 @@ namespace Crucible {
         // ... plus three textures: the environment map (8), the view's ambient occlusion (9) and
         // its fog volume (10).
         std::array<vk::DescriptorPoolSize, 5> poolSizes{ {
-            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxSets * 3 },
+            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxSets * 4 },   // and the scene depth copy (12)
             { .type = vk::DescriptorType::eUniformBuffer, .descriptorCount = maxSets },
             { .type = vk::DescriptorType::eStorageBuffer, .descriptorCount = maxSets * 6 },
             { .type = vk::DescriptorType::eSampledImage,  .descriptorCount = maxSets },
