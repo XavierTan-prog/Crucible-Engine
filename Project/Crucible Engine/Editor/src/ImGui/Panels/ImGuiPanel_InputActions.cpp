@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.3
+* \version       1.4
 * \brief
 *                The Input Actions window: draws the asset in three
 *                columns, edits it, keeps undo, saves it and hands it to
@@ -16,6 +16,13 @@
 *    -v1.2       12 December 2026: ids, delete prompt, mismatch fix button
 *    -v1.3       14 December 2026: the Ctrl-chord warning (ChordClash); the X
 *                and the Input menu close through RequestClose
+*    -v1.4       14 December 2026: colour coding - map dots, action type and
+*                scheme tags, composite parts, coloured section titles, a
+*                gold "pressed", a green Save Asset while there are edits;
+*                colours follow the editor theme (palette, darker on light
+*                themes), scheme tags coloured by place in the scheme list;
+*                ember-orange accent on buttons and check marks; grey
+*                selected rows and column titles
 *
 **************************************************************************/
 #include "ImGuiPanel_InputActions.h"
@@ -40,13 +47,180 @@
 #include "Input/InputRebind.h"
 #include "Input/KeyChord.h"
 
+// Editor
+#include "ImGui/EditorTheme.h"   // GetPalette(): the theme's warning / error / ok colours
+
 namespace Crucible {
 
     namespace {
 
-        constexpr ImVec4 kErrorColor { 1.0f, 0.55f, 0.43f, 1.0f };
-        constexpr ImVec4 kGoodColor  { 0.6f, 0.85f, 0.6f, 1.0f };
-        constexpr ImVec4 kWarnColor  { 1.0f, 0.75f, 0.4f, 1.0f };
+        // --- colour coding ------------------------------------------------------------------- //
+        // One colour per kind of thing, the same in every column, so the eye finds a map, an
+        // action's type or a scheme without reading (Unity's window colours its columns too).
+        //
+        // Every colour follows the editor theme (View > Theme), like the Console's do:
+        //  - warning, error and "ok" ARE the theme's own (EditorTheme::GetPalette()), so this
+        //    window's warnings look like every other panel's.
+        //  - the coding colours below are soft tones made for a dark background; on a light
+        //    theme (Light, or a Custom one with a pale background) Tone() darkens them, else
+        //    pale blue text on white would be unreadable. A function, not a constant, because
+        //    the theme can change while the window is open.
+
+        // A light window background (Light theme, or a pale Custom one)? The same test the theme
+        // itself uses to pick its palette (EditorTheme.cpp, HasLightBackground): perceived
+        // brightness of the window colour above one half.
+        bool LightTheme() {
+            const ImVec4 bg = ImGui::GetStyle().Colors[ImGuiCol_WindowBg];
+            return 0.2126f * bg.x + 0.7152f * bg.y + 0.0722f * bg.z > 0.5f;
+        }   // LightTheme()
+
+        // A coding colour as drawn on the current theme: as is on a dark one, darker on a light
+        // one. Why 0.32 and not about 0.6 (how much darker the theme's own light palette is):
+        // the editor draws into an sRGB target (Vulkan), which brightens every mid-tone ImGui
+        // colour on screen, so a colour has to be scaled by about 0.6 ^ 2.2 = 0.32 to LOOK 0.6
+        // as bright. Measured on the Light theme: 0.6 left the tags pale and hard to read.
+        ImVec4 Tone(float r, float g, float b) {
+            const float k = LightTheme() ? 0.32f : 1.0f;
+            return { r * k, g * k, b * k, 1.0f };
+        }   // Tone()
+
+        ImVec4 ErrorColor() { return EditorTheme::GetPalette().error; }
+        ImVec4 GoodColor()  { return EditorTheme::GetPalette().success; }
+        ImVec4 WarnColor()  { return EditorTheme::GetPalette().warning; }
+
+        ImVec4 ActionColor()  { return Tone(0.56f, 0.86f, 0.60f); }   // green: actions, the Action section
+        ImVec4 BindingColor() { return Tone(0.45f, 0.84f, 0.86f); }   // teal: bindings, composite parts
+        ImVec4 ExtraColor()   { return Tone(0.78f, 0.64f, 1.00f); }   // violet: interactions, processors
+        ImVec4 LiveColor()    { return Tone(1.00f, 0.84f, 0.38f); }   // gold: the Live section, "pressed"
+
+        // Each map its own colour, by its place in the list (so a new map always gets one), and
+        // its actions' header and Action Map section match it. Past five it starts again.
+        ImVec4 MapColor(int index) {
+            constexpr std::array<std::array<float, 3>, 5> kMapColors = { {
+                { 0.47f, 0.70f, 1.00f },   // blue
+                { 0.45f, 0.84f, 0.86f },   // teal
+                { 0.95f, 0.62f, 0.42f },   // coral
+                { 0.78f, 0.64f, 1.00f },   // violet
+                { 0.95f, 0.55f, 0.75f },   // pink
+            } };
+            const auto& c = kMapColors[static_cast<std::size_t>(std::max(index, 0)) % kMapColors.size()];
+            return Tone(c[0], c[1], c[2]);
+        }   // MapColor()
+
+        // An action's type: what a script reads from it. Always one of the three, so every
+        // action has a colour.
+        ImVec4 TypeColor(InputActionType type) {
+            switch (type) {
+            case InputActionType::Button:  return Tone(0.55f, 0.75f, 1.00f);   // sky
+            case InputActionType::Axis:    return Tone(1.00f, 0.68f, 0.45f);   // orange
+            case InputActionType::Vector2: return Tone(0.62f, 0.90f, 0.55f);   // green
+            }
+            return BindingColor();
+        }   // TypeColor()
+
+        /*! \brief
+            A binding's control scheme tag colour, by the scheme's place in the asset's scheme
+            list: any scheme someone adds gets a colour, whatever it is called. The first two
+            are blue and green (Keyboard&Mouse and Gamepad in Game.inputactions), so the two
+            devices tell apart at a glance; more schemes take the colours after them.
+            A name not in the list (a typo in the file) gets the theme's disabled grey.
+        */
+        ImVec4 SchemeColor(const InputActionAsset& asset, const std::string& scheme) {
+            constexpr std::array<std::array<float, 3>, 5> kSchemeColors = { {
+                { 0.60f, 0.72f, 1.00f },   // blue (Keyboard&Mouse, the first)
+                { 0.62f, 0.90f, 0.62f },   // green (Gamepad, the second)
+                { 0.95f, 0.55f, 0.75f },   // pink
+                { 0.95f, 0.80f, 0.45f },   // sand
+                { 0.95f, 0.62f, 0.42f },   // coral
+            } };
+            for (std::size_t s = 0; s < asset.schemes.size(); ++s) {
+                if (asset.schemes[s].name != scheme) continue;
+                const auto& c = kSchemeColors[s % kSchemeColors.size()];
+                return Tone(c[0], c[1], c[2]);
+            }
+            return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+        }   // SchemeColor()
+
+        // `from` moved `t` of the way to `to`: tints a theme colour without replacing it.
+        // Alpha too: the Light theme's rows and buttons are see-through (alpha 0.3 - 0.4), so a
+        // tint that kept their alpha would barely show.
+        ImVec4 Mix(const ImVec4& from, const ImVec4& to, float t) {
+            return { from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t,
+                     from.z + (to.z - from.z) * t, from.w + (to.w - from.w) * t };
+        }   // Mix()
+
+        // The window's accent: ember orange, on what you click (the + buttons, the small buttons,
+        // the dropdown arrows, ticked boxes). The selected row and the column titles are a plain
+        // grey (Neutral), so orange and the coding tags are the only colour. The values look low for a bright
+        // orange because the sRGB target brightens them on screen (see Tone). Not through Tone on a
+        // light theme: darkened that much it turns brown, and the tinted rows and buttons grey;
+        // a slightly deeper orange still reads on white and stays orange.
+        ImVec4 Accent() { return LightTheme() ? ImVec4{ 0.80f, 0.22f, 0.02f, 1.0f } : ImVec4{ 0.95f, 0.35f, 0.06f, 1.0f }; }
+
+        /*! \brief
+            Pushes the accent into the theme colours the columns use: buttons (the +, Copy,
+            Reset, dropdown arrows) and check marks. On a dark theme each is the theme's own
+            colour moved part of the way to orange, so it still fits the theme. A light theme's
+            own button colour is a see-through blue, and blue mixed with orange comes out pink,
+            so there it is orange itself, see-through enough for black text.
+            The selected and hovered rows (Header) are grey instead: the theme's background
+            moved a little toward its text colour, so it is a light grey on a light theme and a
+            dark grey on a dark one, and the row's text stays readable on both.
+            Pair with PopAccent().
+        */
+        void PushAccent() {
+            const ImVec4 text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+            const ImVec4 back = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+            ImGui::PushStyleColor(ImGuiCol_Header,        Mix(back, text, 0.20f));
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, Mix(back, text, 0.13f));
+            ImGui::PushStyleColor(ImGuiCol_HeaderActive,  Mix(back, text, 0.27f));
+
+            const ImVec4 orange = Accent();
+            const bool   light  = LightTheme();
+            const auto tint = [&](ImGuiCol col, float t) {
+                const ImVec4 seeThrough{ orange.x, orange.y, orange.z, t * 0.6f };
+                ImGui::PushStyleColor(col, light ? seeThrough : Mix(ImGui::GetStyleColorVec4(col), orange, t));
+            };
+            tint(ImGuiCol_Button,        0.55f);
+            tint(ImGuiCol_ButtonHovered, 0.70f);
+            tint(ImGuiCol_ButtonActive,  0.85f);
+            ImGui::PushStyleColor(ImGuiCol_CheckMark, orange);
+        }   // PushAccent()
+
+        void PopAccent() { ImGui::PopStyleColor(7); }
+
+        // The column titles' grey: between the theme's text and its disabled text, so a title
+        // reads as a label, not as greyed out.
+        ImVec4 Neutral() {
+            return Mix(ImGui::GetStyleColorVec4(ImGuiCol_Text), ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), 0.5f);
+        }   // Neutral()
+
+        /*! \brief
+            A small rounded tag ("Button", "Gamepad") at the cursor: the text in `color` on a faint
+            fill of the same colour. Takes one text line of height, like the text beside it, so
+            rows don't grow.
+        */
+        void Badge(const char* text, const ImVec4& color) {
+            const ImVec2 size = ImGui::CalcTextSize(text);
+            const float  padX = 5.0f;
+            const ImVec2 at   = ImGui::GetCursorScreenPos();
+            ImVec4 fill = color;
+            fill.w = 0.18f;
+            ImDrawList* draw = ImGui::GetWindowDrawList();
+            draw->AddRectFilled({ at.x, at.y - 1.0f }, { at.x + size.x + padX * 2.0f, at.y + size.y + 1.0f }, ImGui::GetColorU32(fill), 4.0f);
+            draw->AddText({ at.x + padX, at.y }, ImGui::GetColorU32(color), text);
+            ImGui::Dummy({ size.x + padX * 2.0f, size.y });
+        }   // Badge()
+
+        // SeparatorText with the title and its line in `color`: tells the property sections apart.
+        void Section(const char* title, const ImVec4& color) {
+            ImVec4 line = color;
+            line.w = 0.45f;
+            ImGui::PushStyleColor(ImGuiCol_Text, color);
+            ImGui::PushStyleColor(ImGuiCol_Separator, line);
+            ImGui::SeparatorText(title);
+            ImGui::PopStyleColor(2);
+        }   // Section()
 
         // Undo steps kept. Each is a whole copy of the asset (a few KB), so 100 is still small.
         constexpr std::size_t kMaxUndo = 100;
@@ -313,6 +487,9 @@ namespace Crucible {
             const float right   = std::max(330.0f, full * 0.4f);
             const float middle  = std::max(140.0f, full - left - right - spacing * 2.0f);
 
+            // Orange buttons and ticks, grey selection, in the three columns (PushAccent). Not
+            // around the toolbar, whose Save Asset has its own green.
+            PushAccent();
             ImGui::BeginChild("Maps", { left, 0.0f }, ImGuiChildFlags_Borders);
             DrawMaps();
             ImGui::EndChild();
@@ -324,6 +501,7 @@ namespace Crucible {
             ImGui::BeginChild("Properties", { 0.0f, 0.0f }, ImGuiChildFlags_Borders);
             DrawProperties();
             ImGui::EndChild();
+            PopAccent();
 
         }
         ImGui::End();
@@ -367,7 +545,7 @@ namespace Crucible {
         ImGui::Text("%s has unsaved changes.", kGameInputActionsPath);
         ImGui::TextUnformatted("Save them before closing the window?");
         // A failed save stays here with its reason, so the edits are never lost by surprise.
-        if (!m_closeError.empty()) ImGui::TextColored(kErrorColor, "%s", m_closeError.c_str());
+        if (!m_closeError.empty()) ImGui::TextColored(ErrorColor(), "%s", m_closeError.c_str());
         ImGui::Separator();
 
         if (ImGui::Button("Save", { 120.0f, 0.0f })) {
@@ -493,7 +671,18 @@ namespace Crucible {
         const bool dirty = m_asset != m_saved;
 
         ImGui::BeginDisabled(!dirty);
-        if (ImGui::Button("Save Asset")) Save();
+        // Green while there is something to save, so unsaved edits are hard to miss. The theme's
+        // own button colours tinted toward its "ok" green, rather than a fixed green, so the
+        // button still matches the theme (and its text stays readable) on light and dark ones.
+        if (dirty) {
+            const ImVec4 green = GoodColor();
+            ImGui::PushStyleColor(ImGuiCol_Button,        Mix(ImGui::GetStyleColorVec4(ImGuiCol_Button),        green, 0.45f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Mix(ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered), green, 0.45f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive,  Mix(ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive),  green, 0.45f));
+        }
+        const bool save = ImGui::Button("Save Asset");
+        if (dirty) ImGui::PopStyleColor(3);
+        if (save) Save();
         ImGui::SameLine();
         if (ImGui::Button("Revert")) Load();
         ImGui::EndDisabled();
@@ -526,7 +715,7 @@ namespace Crucible {
         // is shown here, which would otherwise look like the window is wrong.
         const std::size_t rebinds = m_core.GetUserSettings().input.bindingOverrides.size();
         if (rebinds > 0) {
-            ImGui::TextColored(kWarnColor, "This PC's player has %d rebind(s) in UserSettings.json; in the game they replace these keys.", static_cast<int>(rebinds));
+            ImGui::TextColored(WarnColor(), "This PC's player has %d rebind(s) in UserSettings.json; in the game they replace these keys.", static_cast<int>(rebinds));
             // Parked: rebinds whose binding is gone, kept in case it comes back (InputActions).
             if (const std::size_t parked = InputActions::GetParkedBindingOverrideCount(); parked > 0) {
                 ImGui::SameLine();
@@ -544,15 +733,15 @@ namespace Crucible {
         }
 
         if (const std::string problem = Problem(); !problem.empty())
-            ImGui::TextColored(kErrorColor, "Can't save yet: %s", problem.c_str());
+            ImGui::TextColored(ErrorColor(), "Can't save yet: %s", problem.c_str());
         else if (!m_message.empty())
-            ImGui::TextColored(m_messageIsError ? kErrorColor : kGoodColor, "%s", m_message.c_str());
+            ImGui::TextColored(m_messageIsError ? ErrorColor() : GoodColor(), "%s", m_message.c_str());
 
     }   // InputActionsPanel::DrawToolbar()
 
     void InputActionsPanel::DrawMaps() {
 
-        ImGui::TextUnformatted("Action Maps");
+        ImGui::TextColored(Neutral(), "Action Maps");
         RightAlign("+##AddMap");
         if (ImGui::SmallButton("+##AddMap")) AddMap();
         ImGui::SetItemTooltip("Add an action map");
@@ -562,7 +751,13 @@ namespace Crucible {
             const InputActionMap& map = m_asset.maps[static_cast<std::size_t>(m)];
             ImGui::PushID(m);
 
-            if (ImGui::Selectable(map.name.empty() ? "<no name>" : map.name.c_str(), m == m_map)) Select(m, -1, -1, {});
+            // A dot in the map's colour before its name (the Actions column's title uses the same
+            // colour). The Selectable's label is drawn indented to leave room for the dot.
+            const ImVec2 row = ImGui::GetCursorScreenPos();
+            const std::string label = std::string("   ") + (map.name.empty() ? "<no name>" : map.name);
+            if (ImGui::Selectable(label.c_str(), m == m_map)) Select(m, -1, -1, {});
+            const float dotY = row.y + ImGui::GetTextLineHeight() * 0.5f;
+            ImGui::GetWindowDrawList()->AddCircleFilled({ row.x + 7.0f, dotY }, 4.0f, ImGui::GetColorU32(MapColor(m)));
 
             bool changed = false;   // the list changed under us: stop drawing it this frame
             if (ImGui::BeginPopupContextItem("MapMenu")) {
@@ -572,7 +767,8 @@ namespace Crucible {
             }
             if (!changed && map.editorOnly) {
                 ImGui::SameLine();
-                ImGui::TextDisabled("editor");
+                Badge("editor", WarnColor());
+                ImGui::SetItemTooltip("Editor only: on in the editor (also in Play), off in the built game.");
             }
 
             ImGui::PopID();
@@ -583,12 +779,15 @@ namespace Crucible {
 
     void InputActionsPanel::DrawActions() {
 
-        ImGui::TextUnformatted("Actions");
+        ImGui::TextColored(Neutral(), "Actions");
         if (m_map < 0 || m_map >= static_cast<int>(m_asset.maps.size())) {
             ImGui::Separator();
             ImGui::TextDisabled("Add an action map first (+ on the left).");
             return;
         }
+        // Which map these are, in that map's colour (its dot on the left).
+        ImGui::SameLine();
+        ImGui::TextColored(MapColor(m_map), "in %s", m_asset.maps[static_cast<std::size_t>(m_map)].name.c_str());
         RightAlign("+##AddAction");
         if (ImGui::SmallButton("+##AddAction")) AddAction();
         ImGui::SetItemTooltip("Add an action to this map");
@@ -615,6 +814,12 @@ namespace Crucible {
                 ImGui::EndPopup();
             }
 
+            // Its type as a tag after the name, coloured per type: what a script reads from it.
+            if (!changed) {
+                ImGui::SameLine();
+                Badge(ToString(action.type), TypeColor(action.type));
+            }
+
             // Unity's "+" at the end of the action's row: add a binding.
             if (!changed) {
                 RightAlign("+");
@@ -634,8 +839,12 @@ namespace Crucible {
                         | (composite ? ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow
                                      : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen);
                     if (a == m_action && b == m_binding && m_part.empty()) bindingFlags |= ImGuiTreeNodeFlags_Selected;
+                    // A composite's title ("2D Vector") in the binding colour; a plain key stays
+                    // white, the most readable, since the key is what people look for.
                     const std::string label = BindingLabel(binding);
+                    if (composite) ImGui::PushStyleColor(ImGuiCol_Text, BindingColor());
                     const bool partsOpen = ImGui::TreeNodeEx("##Binding", bindingFlags, "%s", label.c_str());
+                    if (composite) ImGui::PopStyleColor();
                     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) Select(m_map, a, b, {});
 
                     if (ImGui::BeginPopupContextItem("BindingMenu")) {
@@ -645,7 +854,7 @@ namespace Crucible {
                     }
                     if (!changed && !binding.scheme.empty()) {
                         ImGui::SameLine();
-                        ImGui::TextDisabled("%s", binding.scheme.c_str());
+                        Badge(binding.scheme.c_str(), SchemeColor(m_asset, binding.scheme));
                     }
 
                     if (composite && partsOpen) {
@@ -653,8 +862,13 @@ namespace Crucible {
                             const InputBindingPart& part = binding.parts[p];
                             ImGuiTreeNodeFlags partFlags = ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
                             if (a == m_action && b == m_binding && m_part == part.name) partFlags |= ImGuiTreeNodeFlags_Selected;
-                            ImGui::TreeNodeEx(part.name.c_str(), partFlags, "%s: %s", part.name.c_str(), BindingKeyToString(part.chord).c_str());
+                            // "Up:" in the binding colour, its key in white after it.
+                            ImGui::PushStyleColor(ImGuiCol_Text, BindingColor());
+                            ImGui::TreeNodeEx(part.name.c_str(), partFlags, "%s:", part.name.c_str());
+                            ImGui::PopStyleColor();
                             if (ImGui::IsItemClicked()) Select(m_map, a, b, part.name);
+                            ImGui::SameLine();
+                            ImGui::TextUnformatted(BindingKeyToString(part.chord).c_str());
                         }
                         ImGui::TreePop();
                     }
@@ -695,10 +909,13 @@ namespace Crucible {
 
     void InputActionsPanel::DrawProperties() {
 
-        ImGui::TextUnformatted("Properties");
+        // Grey like the other column titles; the sections below have the colour of what is
+        // selected (map, action, binding).
+        const bool hasMap = m_map >= 0 && m_map < static_cast<int>(m_asset.maps.size());
+        ImGui::TextColored(Neutral(), "Properties");
         ImGui::Separator();
 
-        if (m_map < 0 || m_map >= static_cast<int>(m_asset.maps.size())) { ImGui::TextDisabled("Nothing selected."); return; }
+        if (!hasMap) { ImGui::TextDisabled("Nothing selected."); return; }
         InputActionMap& map = m_asset.maps[static_cast<std::size_t>(m_map)];
         if (m_action < 0 || m_action >= static_cast<int>(map.actions.size())) { DrawMapProperties(map); return; }
         InputAction& action = map.actions[static_cast<std::size_t>(m_action)];
@@ -709,7 +926,7 @@ namespace Crucible {
 
     void InputActionsPanel::DrawMapProperties(InputActionMap& map) {
 
-        ImGui::SeparatorText("Action Map");
+        Section("Action Map", MapColor(m_map));
         Label("Name");
         ImGui::InputText("##Name", &map.name);
         ImGui::Checkbox("On at start", &map.enabledOnStart);
@@ -718,7 +935,7 @@ namespace Crucible {
         ImGui::SetItemTooltip("On only inside the editor (Edit and Play), never in the built game: test keys like Debug's K and H.\n"
                               "It goes by the app, not Debug / Release, because the team runs the editor in Release too.");
 
-        ImGui::SeparatorText("Live");
+        Section("Live", LiveColor());
         const bool exists = InputActions::GetAsset() && std::any_of(InputActions::GetAsset()->maps.begin(), InputActions::GetAsset()->maps.end(),
                                                                     [&](const InputActionMap& live) { return live.name == map.name; });
         if (!exists) ImGui::TextDisabled("Not in the game yet: Save Asset first.");
@@ -728,7 +945,7 @@ namespace Crucible {
 
     void InputActionsPanel::DrawActionProperties(InputActionMap& map, InputAction& action) {
 
-        ImGui::SeparatorText("Action");
+        Section("Action", ActionColor());
         Label("Name");
         ImGui::InputText("##Name", &action.name);
 
@@ -763,13 +980,13 @@ namespace Crucible {
                 for (const InputBinding& binding : action.bindings)
                     if (key.substr(0, key.find('/')) == BindingIdToString(binding.id)) ++rebound;
             if (rebound > 0)
-                ImGui::TextColored(kWarnColor, "This PC has %d rebind(s) on it: they stop applying while it is not rebindable (kept, not erased).", rebound);
+                ImGui::TextColored(WarnColor(), "This PC has %d rebind(s) on it: they stop applying while it is not rebindable (kept, not erased).", rebound);
         }
 
-        ImGui::SeparatorText("Interaction");
+        Section("Interaction", ExtraColor());
         if (action.type != InputActionType::Button) {
             ImGui::TextDisabled("Interactions are for Button actions.");
-            if (action.interaction.kind != InteractionKind::None) ImGui::TextColored(kWarnColor, "Its %s is ignored while it is not a Button.", ToString(action.interaction.kind));
+            if (action.interaction.kind != InteractionKind::None) ImGui::TextColored(WarnColor(), "Its %s is ignored while it is not a Button.", ToString(action.interaction.kind));
         }
         else {
             InteractionKind kind = action.interaction.kind;
@@ -803,7 +1020,7 @@ namespace Crucible {
             }
         }
 
-        ImGui::SeparatorText("Bindings");
+        Section("Bindings", BindingColor());
         ImGui::TextDisabled("%d binding(s). Select one in the middle to edit its keys; + adds one.", static_cast<int>(action.bindings.size()));
 
         DrawLive(map, action);
@@ -813,7 +1030,7 @@ namespace Crucible {
     void InputActionsPanel::DrawBindingProperties(InputBinding& binding) {
 
         const InputAction& action = m_asset.maps[static_cast<std::size_t>(m_map)].actions[static_cast<std::size_t>(m_action)];
-        ImGui::SeparatorText("Binding");
+        Section("Binding", BindingColor());
 
         // The scheme: which column of the options menu it shows in, and which devices Listen takes.
         Label("Scheme");
@@ -831,7 +1048,7 @@ namespace Crucible {
         for (const InputControlScheme& scheme : m_asset.schemes) {
             if (scheme.name != binding.scheme || device == InputDevice::None || scheme.devices.empty()) continue;
             if (std::find(scheme.devices.begin(), scheme.devices.end(), device) == scheme.devices.end())
-                ImGui::TextColored(kWarnColor, "A %s control in the %s scheme: the options menu will show it in the wrong column.", ToString(device), scheme.name.c_str());
+                ImGui::TextColored(WarnColor(), "A %s control in the %s scheme: the options menu will show it in the wrong column.", ToString(device), scheme.name.c_str());
         }
 
         Shape shape = ShapeOf(binding);
@@ -867,7 +1084,7 @@ namespace Crucible {
         }
         if (lost) {
             ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextColored(kWarnColor, "%s", lost);
+            ImGui::TextColored(WarnColor(), "%s", lost);
             ImGui::PopTextWrapPos();
             const std::string fix = std::format("Make the action {}", ToString(fits));
             if (ImGui::SmallButton(fix.c_str())) {
@@ -898,7 +1115,7 @@ namespace Crucible {
             break;
         }
 
-        ImGui::SeparatorText("Processors");
+        Section("Processors", ExtraColor());
         DrawProcessors(binding.processors);
 
         ImGui::Spacing();
@@ -914,7 +1131,7 @@ namespace Crucible {
         ImGui::SameLine(kLabelWidth);
 
         if (m_listening && m_listenId == id && m_listenPart == part) {
-            ImGui::TextColored(kWarnColor, "Press a key...");
+            ImGui::TextColored(WarnColor(), "Press a key...");
             ImGui::SameLine();
             if (ImGui::SmallButton("Cancel")) InputRebind::Cancel();    // PollRebind sees Cancelled next frame
             ImGui::PopID();
@@ -967,7 +1184,7 @@ namespace Crucible {
         // A bare modifier on one action and a chord with it on another (see ChordClash).
         if (const std::string clash = ChordClash(m_asset, chord, id, part); !clash.empty()) {
             ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextColored(kWarnColor, "%s", clash.c_str());
+            ImGui::TextColored(WarnColor(), "%s", clash.c_str());
             ImGui::PopTextWrapPos();
         }
         ImGui::PopID();
@@ -1058,7 +1275,7 @@ namespace Crucible {
 
     void InputActionsPanel::DrawLive(const InputActionMap& map, const InputAction& action) {
 
-        ImGui::SeparatorText("Live");
+        Section("Live", LiveColor());
 
         // Only once the game knows it: FindById would log an error for an id that isn't saved
         // yet. By id, like a script's reference, so an unsaved rename still shows it live.
@@ -1072,10 +1289,16 @@ namespace Crucible {
 
         // The map's on / off is asked by the name the GAME has (it may not have this rename yet).
         const std::string liveMap = livePath.substr(0, livePath.find('/'));
-        if (!InputActions::IsMapEnabled(liveMap)) ImGui::TextColored(kWarnColor, "Its map is off: it reads nothing.");
+        if (!InputActions::IsMapEnabled(liveMap)) ImGui::TextColored(WarnColor(), "Its map is off: it reads nothing.");
         const Math::vec2 value = InputActions::ReadVector2(handle);
-        ImGui::Text("Pressed: %s   Value: (%.2f, %.2f)", InputActions::IsPressed(handle) ? "yes" : "no",
-                    static_cast<double>(value.x), static_cast<double>(value.y));
+        // "yes" lights up gold while the key is held, so a press is seen from across the window.
+        const bool pressed = InputActions::IsPressed(handle);
+        ImGui::TextUnformatted("Pressed:");
+        ImGui::SameLine();
+        if (pressed) ImGui::TextColored(LiveColor(), "yes");
+        else         ImGui::TextDisabled("no ");
+        ImGui::SameLine();
+        ImGui::Text("  Value: (%.2f, %.2f)", static_cast<double>(value.x), static_cast<double>(value.y));
         ImGui::Text("Performed: %d time(s)%s", m_livePerformed, InputActions::IsInProgress(handle) ? "   (in progress)" : "");
         ImGui::SameLine();
         if (ImGui::SmallButton("Reset")) m_livePerformed = 0;
@@ -1179,7 +1402,7 @@ namespace Crucible {
 
         const ActionUsage& usage = m_deleteUsage;
         if (!usage.code.empty() || !usage.assets.empty()) {
-            ImGui::TextColored(kWarnColor, "These use it and will stop working (they read it as never pressed):");
+            ImGui::TextColored(WarnColor(), "These use it and will stop working (they read it as never pressed):");
             // A scroll box, so a long list can't push the buttons off the screen.
             const float rows = static_cast<float>(std::min<std::size_t>(usage.code.size() + usage.assets.size(), 12));
             ImGui::BeginChild("Uses", { 820.0f, rows * ImGui::GetTextLineHeightWithSpacing() + 8.0f }, ImGuiChildFlags_Borders);
@@ -1198,7 +1421,7 @@ namespace Crucible {
                 ImGui::TextDisabled("Scenes and prefabs are read from disk: save the open scene first to include its changes.");
         }
         if (usage.rebinds > 0)
-            ImGui::TextColored(kWarnColor, "This PC's player has %d rebind(s) on it. They stop applying, but stay in UserSettings.json,\n"
+            ImGui::TextColored(WarnColor(), "This PC's player has %d rebind(s) on it. They stop applying, but stay in UserSettings.json,\n"
                                            "unused, so they work again if the binding comes back (an undo, a branch switch).", static_cast<int>(usage.rebinds));
         ImGui::TextDisabled("Undo (Ctrl+Z) brings it back, with its id, until you close the window.");
         ImGui::Separator();
