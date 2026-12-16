@@ -16,7 +16,7 @@
 * \par:          Email: jeandavidvidal.c@digipen.edu,
 *                Email: low.h@digipen.edu
 * \date          31 October 2026
-* \version       1.13
+* \version       1.14
 * \brief
 *                Bakes the NavGrid from the scene, and draws it.
 *
@@ -97,6 +97,8 @@
 *                padding as well as the step height
 *    -v1.13      AddGoal / RemoveGoal: extra goals (alive, valid transform)
 *                join the players in CollectGoals; forgotten at Stop
+*    -v1.14      the grid overlay's lines kept in m_gridLines between
+*                frames (NavDebugDraw::GridLines) (Hugo)
 *
 **************************************************************************/
 #include "ECSNavigationSystem.h"
@@ -331,6 +333,7 @@ namespace Crucible {
         if (!hasSurface) {
             m_field.Clear();     // first: it points at the grid being reset
             m_grid = NavGrid{};
+            m_gridLines = {};    // and its overlay: frees the lines' memory
             m_baker.Clear();
             m_goals.ForgetLastBuild();
             m_dynamicObstacles.Clear();
@@ -348,9 +351,11 @@ namespace Crucible {
             m_mover.Move(world, m_field, m_goals, m_grid, m_baker.Terrain());
         }
 
-        // Skipped outright when nothing would show them (Gizmos off, or their
-        // category off): on a 500 m map the loops visit 62,500 cells a frame.
-        if (m_grid.IsBaked()  && NavDebugDraw::WantsGrid())   NavDebugDraw::Grid(m_grid, m_baker.Terrain());
+        // Skipped outright when nothing would show them (Gizmos off, their
+        // category off, or the Scene view's tab hidden): on a 500 m map the
+        // arrows' loop visits 62,500 cells a frame. The grid's lines are
+        // only worked out again when the grid changes (m_gridLines).
+        if (m_grid.IsBaked()  && NavDebugDraw::WantsGrid())   NavDebugDraw::Grid(m_grid, m_baker.Terrain(), m_gridLines);
         if (m_field.HasFlow() && NavDebugDraw::WantsArrows()) NavDebugDraw::Arrows(m_grid, m_field);
 
     }   // ECSNavigationSystem::Update()

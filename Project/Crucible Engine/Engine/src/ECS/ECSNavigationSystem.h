@@ -15,7 +15,7 @@
 * \par:          Email: jeandavidvidal.c@digipen.edu,
 *                Email: low.h@digipen.edu
 * \date          31 October 2026
-* \version       1.13
+* \version       1.14
 * \brief
 *                Enemy navigation's ECS side: bakes the NavGrid from the
 *                scene's FlowFieldSurface and "Obstacle"-tagged colliders, and draws
@@ -113,6 +113,7 @@
 #include "Navigation/FlowField.h"
 #include "Navigation/NavAgentMover.h"
 #include "Navigation/NavBaker.h"
+#include "Navigation/NavDebugDraw.h"       // GridLines
 #include "Navigation/NavDynamicObstacles.h"
 #include "Navigation/NavGoalTracker.h"
 #include "Navigation/NavGrid.h"
@@ -334,6 +335,8 @@ namespace Crucible {
         std::vector<int>                m_changedCells;        // cells that went open <-> blocked in this check
         float                           m_dynamicTimer   = 0.0f;   // seconds since the last check
         int                             m_dynamicRefresh = 0;      // after Stop: frames until the restored positions are re-stamped
+
+        NavDebugDraw::GridLines  m_gridLines;   // the grid overlay's lines, kept until the grid changes (NavDebugDraw::Grid)
 
         NavGoalTracker           m_goals;   // this frame's players, and when the field is rebuilt towards them
         std::vector<Entity>      m_extraGoals;   // AddGoal: entities besides the players the field leads to

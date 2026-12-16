@@ -5,7 +5,7 @@
 * \par:          Email: jeandavidvidal.c@digipen.edu,
 *                Email: low.h@digipen.edu
 * \date          31 October 2026
-* \version       1.9
+* \version       1.10
 * \brief
 *                NavGrid: a flat 2D grid over the map where every cell is
 *                open or blocked. The bottom layer of enemy navigation.
@@ -91,6 +91,9 @@
 *    -v1.9       cave V4b: cave floors linked by following each floor
 *                (BuildLinks); to the ground at the cave's edge by the
 *                climb rule
+*    -v1.10      Revision(): changes with every bake and every node a
+*                dynamic obstacle opens or closes, so the debug overlay can
+*                keep its lines until then (Hugo)
 *
 **************************************************************************/
 #pragma once
@@ -203,6 +206,13 @@ namespace Crucible {
                   const std::vector<NavWalkable>& walkables = {});
 
         bool  IsBaked()  const { return m_baked; }
+
+        // A number that changes whenever what the grid would draw does: every
+        // bake, and every node a dynamic obstacle opens or closes. Never the
+        // same for two different grids, so it can't be confused with an old
+        // grid's after a reset. NavDebugDraw keeps its lines until it changes.
+        std::uint64_t Revision() const { return m_revision; }
+
         int   Cols()     const { return m_cols; }
         int   Rows()     const { return m_rows; }
         float CellSize() const { return m_settings.cellSize; }
@@ -364,6 +374,7 @@ namespace Crucible {
 
         std::vector<int>           m_footprint;     // one obstacle's nodes during a bake (memory reused)
         bool                       m_baked   = false;
+        std::uint64_t              m_revision = 0;  // see Revision(); 0 = never baked
 
     };  // NAVGRID CLASS
 

@@ -6,6 +6,7 @@
 #include "Core.h"
 #include "Configuration/EngineConfigLoader.h"
 #include "AssetPipe/AssetPaths.h"
+#include "Diagnostics/CrashHandler.h"
 #include "Diagnostics/FatalError.h"
 #include "Diagnostics/Logger.h"
 #include "ImGui/ImGuiLayer.h"
@@ -20,6 +21,11 @@ int main(int argc, char** argv)
     // messages still reach the file. Without it the logger starts itself on the first
     // message and is never shut down.
     Crucible::Debug::LogSession logSession{};
+
+    // Right after the log: a native crash from here on (an access violation, abort()...) leaves
+    // a minidump and a copy of the log in a Crashes folder beside the .exe, and says so, instead
+    // of the editor just closing (Diagnostics/CrashHandler.h).
+    Crucible::Debug::InstallCrashHandler("Crucible Editor");
 
     // Before anything else: without the Assets folder there is no config, no shaders and no
     // scenes. This says what was searched, instead of failing somewhere inside the engine.

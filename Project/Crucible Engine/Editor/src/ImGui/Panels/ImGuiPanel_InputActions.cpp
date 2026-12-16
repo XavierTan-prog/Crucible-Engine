@@ -805,6 +805,17 @@ namespace Crucible {
             const bool open = ImGui::TreeNodeEx("##Action", flags, "%s", action.name.empty() ? "<no name>" : action.name.c_str());
             if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) Select(m_map, a, -1, {});
 
+            // Drag the row onto an InputActionReference field in the Inspector. The payload is the
+            // id, not the name, which is what the field stores. The field looks the id up in the
+            // saved asset, so an action added since the last Save Asset shows "(missing)" there
+            // until it is saved: the tooltip says so.
+            if (ImGui::BeginDragDropSource()) {
+                ImGui::SetDragDropPayload(kInputActionPayload, &action.id, sizeof(action.id));
+                ImGui::Text("%s/%s", map.name.c_str(), action.name.c_str());
+                if (IsDirty()) ImGui::TextColored(WarnColor(), "Save Asset first, or the field can't find it");
+                ImGui::EndDragDropSource();
+            }
+
             bool changed = false;   // map.actions changed: `action` may point at freed memory now
             if (ImGui::BeginPopupContextItem("ActionMenu")) {
                 DrawAddBindingItems(a);

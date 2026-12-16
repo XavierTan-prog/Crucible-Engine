@@ -14,6 +14,7 @@
 #include "ImGuiPanel_Inspector.h"
 #include "ImGui/Panels/ImGuiPanel_Animator.h"
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"   // ping: show an asset field's file
+#include "ImGui/Panels/ImGuiPanel_InputActions.h"   // kInputActionPayload: actions dragged out of that window
 #include "ImGui/EditorWidgets.h"
 #include "ImGui/EditorTheme.h"
 #include "Shaders/MaterialShaderUI.h"
@@ -719,6 +720,17 @@ namespace {
 		if (missing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.35f, 1.0f));
 		bool const open = ImGui::BeginCombo("##Action", shown.c_str(), ImGuiComboFlags_HeightLarge);
 		if (missing) ImGui::PopStyleColor();
+		// An action row dragged out of the Input Actions window (Unity: drag an action out of the
+		// .inputactions asset onto the field). Only while the dropdown is shut, since its popup
+		// would be the item under the mouse otherwise.
+		if (!open && ImGui::BeginDragDropTarget()) {
+			if (ImGuiPayload const* payload = ImGui::AcceptDragDropPayload(Crucible::kInputActionPayload)) {
+				std::uint64_t dropped = 0;
+				std::memcpy(&dropped, payload->Data, sizeof(dropped));
+				if (dropped != id) { id = dropped; changed = true; }
+			}
+			ImGui::EndDragDropTarget();
+		}
 		if (ImGui::IsItemHovered() && !open) {
 			if (missing)
 				ImGui::SetTooltip("No action in Game.inputactions has the id %016llx any more (it was deleted).\n"

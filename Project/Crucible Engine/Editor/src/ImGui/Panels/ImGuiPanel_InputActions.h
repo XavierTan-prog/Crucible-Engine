@@ -69,6 +69,11 @@ namespace Crucible {
 
     class Core;
 
+    // Drag-drop payload of an action row dragged out of this window: the action's id (std::uint64_t).
+    // The Inspector's InputActionReference fields accept it, like dragging an action out of a Unity
+    // .inputactions asset onto a field.
+    inline constexpr char const* kInputActionPayload = "CRUCIBLE_INPUT_ACTION";
+
     class InputActionsPanel final : public EditorPanel {
 
     public:
