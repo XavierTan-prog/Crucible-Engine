@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       2.0
+* \version       2.1
 * \brief
 *                Running a state graph: checking the arrows, switching
 *                state, and ticking the current state - in C#.
@@ -11,6 +11,7 @@
 * \history
 *    -v1.0       first version (ran C++ nodes)
 *    -v2.0       builds and ticks C# copies through NodeHostBridge
+*    -v2.1       keeps each tree's node ids; CurrentNodeStatuses
 *
 **************************************************************************/
 #include "StateGraph.h"
@@ -56,7 +57,8 @@ namespace Crucible {
 
         for (const GraphState& state : instance->m_graph->m_states) {
             const BehaviorGraph* behavior = state.m_subgraph != 0 ? useSubgraph(state.m_subgraph) : &state.m_behavior;
-            instance->m_roots.push_back(behavior && behavior->Root() ? host.BuildTree(*behavior->Root(), self, useSubgraph) : 0);
+            std::vector<int>& nodeIds = instance->m_nodeIds.emplace_back();   // for the Editor's live view
+            instance->m_roots.push_back(behavior && behavior->Root() ? host.BuildTree(*behavior->Root(), self, useSubgraph, &nodeIds) : 0);
             instance->m_enters.push_back(state.m_onEnter ? host.BuildTree(*state.m_onEnter, self, useSubgraph) : 0);
             instance->m_exits.push_back(state.m_onExit ? host.BuildTree(*state.m_onExit, self, useSubgraph) : 0);
         }
@@ -161,6 +163,13 @@ namespace Crucible {
         m_host->Abort(m_enters[static_cast<std::size_t>(m_current)]);
 
     }   // StateGraphInstance::Abort()
+
+    std::string StateGraphInstance::CurrentNodeStatuses() const {
+
+        if (!m_host || m_current < 0) return {};
+        return m_host->Statuses(m_nodeIds[static_cast<std::size_t>(m_current)]);
+
+    }   // StateGraphInstance::CurrentNodeStatuses()
 
     std::string_view StateGraphInstance::CurrentStateName() const {
 

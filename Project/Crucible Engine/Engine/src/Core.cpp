@@ -3,6 +3,8 @@
 #include "AssetPipe/Assetmanager.h"
 #include "Configuration/EngineConfigLoader.h"
 #include "Diagnostics/Logger.h"
+#include "Diagnostics/Profiler.h"
+#include "Input/InputActionIO.h"         // kGameInputActionsPath
 #include "ECS/ECSAudioSystem.h"
 #include "ECS/ECSPhysicsSystem.h"
 #include "ECS/ECSPlayerControllerSystem.h"
@@ -243,6 +245,15 @@ namespace Crucible {
         // Without an asset index nothing resolves (scenes, meshes, materials): stop rather than run
         // a half-working engine. The mains' RequireAssetRoot() check normally catches this first.
         if (!m_assets->Init()) { CRU_ERROR("[Core] AssetManager found no asset root - cannot start"); return false; }
+        // Named input actions (Input/InputActionSystem.h), from the one project-wide asset. Needs
+        // the asset root to find it; editor-only maps (the Debug keys) only switch on in the editor.
+        // The player's rebinds come from m_userSettings, loaded in the constructor. Init drops the
+        // ones that fit no binding; saving then cleans them out of the file, so the warning
+        // shows once instead of every launch.
+        const std::size_t rebinds = m_userSettings.input.bindingOverrides.size();
+        m_inputActions.Init(m_assets->Resolve(kGameInputActionsPath), m_config.app == AppKind::Editor, &m_userSettings.input);
+        if (m_userSettings.input.bindingOverrides.size() != rebinds) SaveUserSettings();
+
         m_resources = std::make_unique<ResourceManager>(*m_assets, *m_renderer);
         m_resources->Init();
         m_scenes->SetResources(m_resources.get());   // scenes by GUID load through the ResourceManager
@@ -380,6 +391,10 @@ namespace Crucible {
 
         while (!m_window->ShouldClose()) {
 
+            // The profiler's phases (Diagnostics/Profiler.h): each CRU_PROFILE_LAP below gives
+            // the time since the previous one to that phase, and EndFrame closes the frame.
+            Debug::ProfileLaps laps;
+
             double const now = glfwGetTime();
             float dt = static_cast<float>(now - lastTime);
             lastTime = now;
@@ -394,6 +409,10 @@ namespace Crucible {
             m_input.BeginFrame();
             m_window->PollEvents();
             m_events.engine.DeliverPending();   // window/input events queued by callbacks
+            // Actions from this frame's snapshot, before any system or script runs, so all of
+            // them see the same "Player/Jump" this frame.
+            m_inputActions.Update(dt);
+            CRU_PROFILE_LAP(laps, "Input + window events");
 
             // The safe point: nothing is iterating the world yet this frame. Scene swaps
             // destroy every entity, and play-mode transitions snapshot, restore and start or
@@ -413,24 +432,29 @@ namespace Crucible {
             m_scenes->ApplyPending();
             m_network->CheckSceneLoad();   // a load the session issued that did not happen ends it
             m_playMode->ApplyRequests();
+            CRU_PROFILE_LAP(laps, "Scene loads + play mode");
 
             // S3 instances follow Core lifetime. This tick excludes entity-owned
             // instances, which EntityScriptSystem schedules through PlayMode.
             if (m_scriptRuntime->IsRunning()) m_scriptRuntime->UpdateInstances(dt);
+            CRU_PROFILE_LAP(laps, "C# standalone scripts");
 
             m_world->SetDeltaTime(dt);
             m_world->AdvanceTick();
             m_playMode->UpdateSystems();        // every system (SimulationOnly ones only while Playing); each stage delivers its own events
+            CRU_PROFILE_LAP(laps, "Systems");
 
             m_playMode->TickEvents(dt);         // delayed events whose time has come get queued (gameplay time only while Playing)
 
             for (auto& layer : m_layers) layer->OnUpdate(dt);
+            CRU_PROFILE_LAP(laps, "Timed events + layers");
 
             // Minimized: nothing can be seen, so nothing is drawn. Everything else above still
             // runs, so a network session or a script keeps ticking.
             const bool minimized = m_window->IsMinimized();
             m_renderer->SetDrawSuspended(minimized);
             m_renderer->Update(dt);
+            CRU_PROFILE_LAP(laps, "Render");
 
             // Wait out the rest of this frame. The schedule advances by whole periods so the
             // average rate is exact; if the loop has fallen more than a frame behind (a slow
@@ -445,6 +469,8 @@ namespace Crucible {
             } else {
                 nextFrame = glfwGetTime();
             }
+            CRU_PROFILE_LAP(laps, Debug::kFrameCapPhase);
+            Debug::Profiler::EndFrame();
         }
         // Entity teardown precedes GPU shutdown as well as world destruction.
         if (auto* scripts = m_systems.FindSystem<EntityScriptSystem>()) scripts->StopAll();
@@ -564,6 +590,7 @@ namespace Crucible {
         // Remember how the window was left (fullscreen / maximized) for the next launch.
         SaveWindowState();
 
+        m_inputActions.Shutdown();   // reads Input, so it goes first
         m_input.Shutdown();
         m_window->ShutDown();
     }

@@ -3,10 +3,10 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          27 October 2026
-* \version       1.1
+* \version       1.5
 * \brief
 *                UserSettings: what the PLAYER can change from an options
-*                menu (volumes, look sensitivity, invert Y, keybinds), and
+*                menu (volumes, look sensitivity, invert Y, rebinds), and
 *                UserSettingsLoader, which reads and writes them.
 *
 * \details
@@ -27,8 +27,7 @@
 *                    {
 *                        "audio": { "masterVolume": 1.0, "musicVolume": 1.0, "sfxVolume": 1.0 },
 *                        "input": { "mouseSensitivity": 1.0, "stickSensitivity": 1.0, "invertY": false,
-*                                   "keys": { "forward": "W", "back": "S", "left": "A", "right": "D",
-*                                             "jump": "Space", "jumpButton": "GamepadA" } },
+*                                   "bindings": { "c12890fdf5314a0b/Up": "Up", "b2050434ad022852": "Ctrl+J" } },
 *                        "quality": { "level": "High", "antiAliasing": "MSAA4x", "shadowQuality": "High",
 *                                     "ambientOcclusion": true, "bloom": true, "volumetricFog": true,
 *                                     "vsync": true, "frameRateLimit": -1,
@@ -57,6 +56,12 @@
 *                frameRateLimit); outside the presets (Tan Chun Kwang Xavier)
 *    -v1.4       brightness, FOV offset, vignette / film grain / chromatic
 *                aberration switches; outside the presets (Tan Chun Kwang Xavier)
+*    -v1.5       the six keybinds became the player's overrides of Input
+*                Actions bindings (InputSettings::bindingOverrides, saved
+*                under "input/bindings"); kLegacyKeyBinds says which binding
+*                each old key became, for the one-time migration
+*    -v1.6       the old keybinds' migration (kLegacyKeyBinds) removed:
+*                an old file's "input/keys" is dropped on the next save (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #pragma once
@@ -64,10 +69,11 @@
 // STL
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <string>
 
 // Crucible engine
 #include "EngineExport.h"
-#include "Input/KeyCode.h"
 
 namespace Crucible {
 
@@ -90,16 +96,14 @@ namespace Crucible {
         float stickSensitivity = 1.0f;
         bool  invertY          = false;     // up on the mouse / right stick looks DOWN
 
-        // The mech's keybinds (ECSPlayerControllerSystem). Any KeyCode works, mouse
-        // and gamepad buttons included; Unknown = unbound. The gamepad's left stick
-        // always walks as well. Saved by name ("W"), so reordering KeyCode.h never
-        // changes what a saved file means.
-        KeyCode forwardKey = KeyCode::W;
-        KeyCode backKey    = KeyCode::S;
-        KeyCode leftKey    = KeyCode::A;
-        KeyCode rightKey   = KeyCode::D;
-        KeyCode jumpKey    = KeyCode::Space;
-        KeyCode jumpButton = KeyCode::GamepadA;     // a second jump binding, for the gamepad
+        // The player's rebinds, on top of the team's keys in Game.inputactions (Unity:
+        // binding overrides). Key: the binding's id, plus "/Part" for a composite's part
+        // ("c12890fdf5314a0b/Up" = Move's Up); value: the key or chord as text ("Ctrl+Z",
+        // "None" = unbound). Only bindings the player changed are here, so a player who
+        // never rebinds follows the team when a default changes.
+        // Change it through InputActions::SetBindingOverride / RemoveBindingOverride: they
+        // check the key and apply it at once. A direct edit here only shows up next launch.
+        std::map<std::string, std::string> bindingOverrides;
     };  // INPUTSETTINGS STRUCT
 
     // The options menu's Graphics page (C# QualitySettings). Saved by name ("High",

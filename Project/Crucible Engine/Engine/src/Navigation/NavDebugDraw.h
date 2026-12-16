@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          17 November 2026
-* \version       1.2
+* \version       1.3
 * \brief
 *                NavDebugDraw: the navigation overlay - the surface's
 *                outline, the grid's cells and blocked cells, and the flow
@@ -27,9 +27,15 @@
 *                behaviour change)
 *    -v1.1       raised layers drawn in green at their own height
 *    -v1.2       arrows per layer at its own height (no terrain needed)
+*    -v1.3       the grid's lines kept in GridLines between frames and
+*                rebuilt only when the grid changes (Hugo)
 *
 **************************************************************************/
 #pragma once
+
+// STL
+#include <cstdint>
+#include <vector>
 
 // Crucible engine
 #include "Navigation/FlowField.h"
@@ -46,10 +52,25 @@ namespace Crucible::NavDebugDraw {
     // The surface's (or the baked area's) edge as a bright cyan rectangle at its own height.
     void Outline(const NavArea& area);
 
+    // The grid's lines, worked out once and kept until the grid changes
+    // (NavGrid::Revision). Walking all 62,500 cells of a 500 m map every
+    // frame, and sending each square to DebugDraw a line at a time, cost
+    // about 4 ms a frame in the editor. Owned by whoever draws the grid (the
+    // navigation system), so it is freed with it rather than at exit.
+    struct GridLines {
+        std::uint64_t           revision = 0;   // the grid's Revision() these were built from; 0 = none yet
+        std::vector<Math::vec3> cells;          // every list is in pairs: each pair is one line
+        std::vector<Math::vec3> blocked;
+        std::vector<Math::vec3> raised;
+        std::vector<Math::vec3> climbs;
+        std::vector<Math::vec3> drops;          // each pair is one drop arrow: where it starts, where it lands
+    };
+
     // The cell lines in blue (not grey, which the editor's own world grid
     // uses), each blocked cell as a red square just above the ground, and
     // each raised layer (a Walkable top) as a green square at its height.
-    void Grid(const NavGrid& grid, const NavTerrain& ground);
+    // Rebuilds `lines` first if the grid changed since they were made.
+    void Grid(const NavGrid& grid, const NavTerrain& ground, GridLines& lines);
 
     // One yellow arrow per layer that has a direction, at that layer's
     // height, pointing the way an enemy standing there would go. Only flooded
