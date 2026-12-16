@@ -20,16 +20,25 @@
 * twenty thousand frames of a pulsing layer with random flashes stay in range and leave
 * nothing behind.
 *
+* Also here, because it too needs neither the renderer nor a window: the order see-through
+* meshes are drawn in (Engine/src/Graphics/SeeThroughOrder.h). With every material's order 0
+* the scene pass draws exactly what it drew before there was an order; with orders, every
+* mesh is drawn once, a lower order before a higher one, in one half or in two.
+*
 * All Content copyrighted 2026 DigiPen Institute of Technology Singapore.
 * All Rights Reserved
 */
 #include "Graphics/ScreenEffects.h"
+#include "Graphics/SeeThroughOrder.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <limits>
 #include <string>
+#include <vector>
 
 using namespace Crucible;
 
@@ -336,6 +345,238 @@ namespace {
 		CHECK(stack.ActiveCount() == 0);
 	}
 
+	// ---- The order see-through meshes are drawn in (Graphics/SeeThroughOrder.h) ----
+
+	// A batch as the scene pass sees its material.
+	struct Sheet {
+		bool additive    = false;
+		bool transparent = false;
+		bool readsDepth  = false;
+		int  order       = 0;
+	};
+
+	using Part = SeeThroughOrder::Part;
+
+	// The scene pass's own walk over the batches (ScenePass::DrawQueue), with each draw replaced
+	// by writing down which batch it was: round 0, then every (order, kind) found on the way.
+	std::vector<int> Walk(const std::vector<Sheet>& batches, Part part) {
+		std::vector<int> drawn;
+		SeeThroughOrder::Seen seen;
+		const auto drawMeshes = [&](int round, int order) {
+			for (std::size_t i = 0; i < batches.size(); ++i) {
+				const Sheet& sheet = batches[i];
+				const int ownRound = SeeThroughOrder::RoundOf(sheet.additive, sheet.transparent);
+				const int ownOrder = SeeThroughOrder::OrderOf(ownRound, sheet.order);
+				if (part != Part::All) {
+					const bool late = SeeThroughOrder::Late(ownRound, ownRound != 0 && sheet.readsDepth, ownOrder);
+					if (!SeeThroughOrder::InPart(part, late)) { continue; }
+				}
+				if (ownRound != round || ownOrder != order) {
+					if (round == SeeThroughOrder::kSolidRound) { seen.Note(ownRound, ownOrder); }
+					continue;
+				}
+				drawn.push_back(static_cast<int>(i));
+			}
+		};
+		drawMeshes(SeeThroughOrder::kSolidRound, 0);
+		if (seen.Any()) { SeeThroughOrder::ForEach(seen, drawMeshes); }
+		return drawn;
+	}
+
+	// The walk as it was before materials had an order: everything solid, the transparent ones,
+	// the additive ones; in two halves, a see-through material that reads the depth is in the second.
+	std::vector<int> WalkAsBefore(const std::vector<Sheet>& batches, Part part) {
+		std::vector<int> drawn;
+		for (int round = 0; round < 3; ++round) {
+			for (std::size_t i = 0; i < batches.size(); ++i) {
+				const Sheet& sheet = batches[i];
+				const int ownRound = sheet.additive ? 2 : sheet.transparent ? 1 : 0;
+				if (part != Part::All) {
+					const bool late = ownRound != 0 && sheet.readsDepth;
+					if (late != (part == Part::AfterCopy)) { continue; }
+				}
+				if (ownRound != round) { continue; }
+				drawn.push_back(static_cast<int>(i));
+			}
+		}
+		return drawn;
+	}
+
+	// A list of batches of every kind. withOrders false: only solid materials carry a number
+	// (which must not count); true: the see-through ones do too, some of them beyond the limits.
+	std::vector<Sheet> RandomBatches(std::uint32_t& seed, bool withOrders) {
+		const auto next = [&seed] {
+			seed = seed * 1664525u + 1013904223u;
+			return seed >> 8;
+		};
+		std::vector<Sheet> batches(next() % 40u);
+		for (Sheet& sheet : batches) {
+			const std::uint32_t kind = next() % 8u;
+			sheet.additive    = kind == 0 || kind == 1 || kind == 2;
+			sheet.transparent = kind == 2 || kind == 3 || kind == 4;   // kind 2: marked as both, additive wins
+			sheet.readsDepth  = next() % 3u == 0;                      // on a solid one it must not count
+			const bool solid  = !sheet.additive && !sheet.transparent;
+			if (solid || withOrders) { sheet.order = static_cast<int>(next() % 25u) - 12; }
+			if (withOrders && next() % 3u == 0) { sheet.order = 0; }
+		}
+		return batches;
+	}
+
+	int KindOf(const Sheet& sheet) { return SeeThroughOrder::RoundOf(sheet.additive, sheet.transparent); }
+	int OrderOf(const Sheet& sheet) { return SeeThroughOrder::OrderOf(KindOf(sheet), sheet.order); }
+
+	void TestSeeThroughBasics() {
+		static_assert(SeeThroughOrder::Clamp(0) == 0 && SeeThroughOrder::Clamp(3) == 3 && SeeThroughOrder::Clamp(-3) == -3);
+		static_assert(SeeThroughOrder::Clamp(1000) == SeeThroughOrder::kLimit && SeeThroughOrder::Clamp(-1000) == -SeeThroughOrder::kLimit);
+		static_assert(SeeThroughOrder::RoundOf(false, false) == 0 && SeeThroughOrder::RoundOf(false, true) == 1);
+		static_assert(SeeThroughOrder::RoundOf(true, false) == 2 && SeeThroughOrder::RoundOf(true, true) == 2);
+		static_assert(SeeThroughOrder::OrderOf(0, 5) == 0 && SeeThroughOrder::OrderOf(1, 5) == 5 && SeeThroughOrder::OrderOf(2, -50) == -SeeThroughOrder::kLimit);
+		// The second half: a see-through material that reads the depth, or has an order above 0.
+		static_assert(!SeeThroughOrder::Late(0, true, 5) && !SeeThroughOrder::Late(1, false, 0) && !SeeThroughOrder::Late(2, false, -3));
+		static_assert(SeeThroughOrder::Late(1, true, 0) && SeeThroughOrder::Late(2, true, -3) && SeeThroughOrder::Late(1, false, 1));
+		static_assert(SeeThroughOrder::InPart(Part::All, true) && SeeThroughOrder::InPart(Part::All, false));
+		static_assert(SeeThroughOrder::InPart(Part::BeforeCopy, false) && !SeeThroughOrder::InPart(Part::BeforeCopy, true));
+		static_assert(SeeThroughOrder::InPart(Part::AfterCopy, true) && !SeeThroughOrder::InPart(Part::AfterCopy, false));
+		// The limits fit the 32 bits they are kept in.
+		static_assert(2 * SeeThroughOrder::kLimit + 1 <= 32);
+
+		SeeThroughOrder::Seen seen;
+		CHECK(!seen.Any());
+		seen.Note(SeeThroughOrder::kSolidRound, 3);   // a solid material is never noted
+		CHECK(!seen.Any());
+		seen.Note(SeeThroughOrder::kAdditiveRound, 2);
+		seen.Note(SeeThroughOrder::kTransparentRound, 2);
+		seen.Note(SeeThroughOrder::kAdditiveRound, -99);   // beyond the limit: the lowest order
+		seen.Note(SeeThroughOrder::kTransparentRound, 99);
+		seen.Note(SeeThroughOrder::kAdditiveRound, 2);     // again: still once
+		CHECK(seen.Any());
+		std::vector<int> calls;
+		SeeThroughOrder::ForEach(seen, [&calls](int round, int order) { calls.push_back(order * 10 + round); });
+		const int low = -SeeThroughOrder::kLimit * 10, high = SeeThroughOrder::kLimit * 10;
+		const std::vector<int> expected{ low + 2, 21, 22, high + 1 };
+		CHECK(calls == expected);
+	}
+
+	void TestSeeThroughUnchangedAtZero() {
+		// No see-through material has an order: what is drawn, and in which sequence, is exactly
+		// what it was - whole, and in each of the two halves.
+		std::uint32_t seed = 2026;
+		bool same = true;
+		std::size_t seeThrough = 0;
+		for (int trial = 0; trial < 4000; ++trial) {
+			const std::vector<Sheet> batches = RandomBatches(seed, false);
+			for (const Sheet& sheet : batches) { seeThrough += KindOf(sheet) != 0 ? 1u : 0u; }
+			for (const Part part : { Part::All, Part::BeforeCopy, Part::AfterCopy }) {
+				same = same && Walk(batches, part) == WalkAsBefore(batches, part);
+			}
+		}
+		CHECK(same);
+		CHECK(seeThrough > 20000);   // the trials really had see-through batches in them
+	}
+
+	// Every batch in `drawn` once, the solid ones first in list order, then by order, then
+	// transparent before additive, then list order (which is far to near for the transparent ones).
+	bool InSequence(const std::vector<Sheet>& batches, const std::vector<int>& drawn) {
+		for (std::size_t k = 1; k < drawn.size(); ++k) {
+			const Sheet& a = batches[static_cast<std::size_t>(drawn[k - 1])];
+			const Sheet& b = batches[static_cast<std::size_t>(drawn[k])];
+			const bool solidA = KindOf(a) == 0, solidB = KindOf(b) == 0;
+			if (solidA != solidB) { if (solidB) { return false; } continue; }
+			if (solidA) { if (drawn[k - 1] >= drawn[k]) { return false; } continue; }
+			if (OrderOf(a) != OrderOf(b)) { if (OrderOf(a) > OrderOf(b)) { return false; } continue; }
+			if (KindOf(a) != KindOf(b)) { if (KindOf(a) > KindOf(b)) { return false; } continue; }
+			if (drawn[k - 1] >= drawn[k]) { return false; }
+		}
+		return true;
+	}
+
+	void TestSeeThroughOrders() {
+		std::uint32_t seed = 77;
+		bool once = true, sequence = true, halves = true, rule = true;
+		std::size_t pairsTried = 0, exceptions = 0;
+		for (int trial = 0; trial < 4000; ++trial) {
+			const std::vector<Sheet> batches = RandomBatches(seed, true);
+
+			// One half: every batch once, in sequence.
+			const std::vector<int> all = Walk(batches, Part::All);
+			std::vector<int> sorted = all;
+			std::sort(sorted.begin(), sorted.end());
+			once = once && sorted.size() == batches.size();
+			for (std::size_t i = 0; i < sorted.size() && once; ++i) { once = sorted[i] == static_cast<int>(i); }
+			sequence = sequence && InSequence(batches, all);
+
+			// Two halves: between them every batch once; nothing solid in the second; the second
+			// holds exactly the see-through ones that read the depth or have an order above 0.
+			const std::vector<int> before = Walk(batches, Part::BeforeCopy);
+			const std::vector<int> after  = Walk(batches, Part::AfterCopy);
+			std::vector<int> both = before;
+			both.insert(both.end(), after.begin(), after.end());
+			sorted = both;
+			std::sort(sorted.begin(), sorted.end());
+			once = once && sorted.size() == batches.size();
+			for (std::size_t i = 0; i < sorted.size() && once; ++i) { once = sorted[i] == static_cast<int>(i); }
+			sequence = sequence && InSequence(batches, before) && InSequence(batches, after);
+			for (const int index : after) {
+				const Sheet& sheet = batches[static_cast<std::size_t>(index)];
+				halves = halves && KindOf(sheet) != 0 && (sheet.readsDepth || OrderOf(sheet) > 0);
+			}
+			for (const int index : before) {
+				const Sheet& sheet = batches[static_cast<std::size_t>(index)];
+				halves = halves && (KindOf(sheet) == 0 || (!sheet.readsDepth && OrderOf(sheet) <= 0));
+			}
+
+			// The rule across the two halves: a lower order is drawn before a higher one, with one
+			// exception - a depth reader cannot come before a material of order 0 or below that is
+			// not one.
+			for (std::size_t i = 0; i < both.size(); ++i) {
+				for (std::size_t j = i + 1; j < both.size(); ++j) {
+					const Sheet& first  = batches[static_cast<std::size_t>(both[i])];
+					const Sheet& second = batches[static_cast<std::size_t>(both[j])];
+					if (KindOf(first) == 0 || KindOf(second) == 0) { continue; }
+					++pairsTried;
+					if (OrderOf(first) <= OrderOf(second)) { continue; }
+					// Drawn first with the higher order: only the exception allows it.
+					++exceptions;
+					rule = rule && second.readsDepth && !first.readsDepth && OrderOf(first) <= 0;
+				}
+			}
+		}
+		CHECK(once);
+		CHECK(sequence);
+		CHECK(halves);
+		CHECK(rule);
+		CHECK(pairsTried > 100000 && exceptions > 100);   // the rule and its exception were both met
+	}
+
+	void TestSeeThroughEffects() {
+		// The cases the order is for.
+		const Sheet solid{};
+		const Sheet fire{ true, false, true, 0 };      // additive, reads the depth (Depth Fade)
+		const Sheet core{ false, true, true, 1 };      // a dark, unlit core from the same graph, over the fire
+		const Sheet smoke{ false, true, false, 1 };    // dark smoke from a graph that does not read the depth
+		const Sheet fill{ false, true, false, 0 };     // a warning's see-through fill ...
+		const Sheet edge{ true, false, false, 0 };     // ... and its glowing edge, as they are today
+		const Sheet under{ true, false, false, -1 };   // a glow that must lie under the fill
+
+		const auto place = [](const std::vector<int>& drawn, int index) {
+			return std::find(drawn.begin(), drawn.end(), index) - drawn.begin();
+		};
+		// The core is listed first and still drawn after its fire; the smoke too, although it is
+		// not a depth reader and the fire is.
+		const std::vector<Sheet> blast{ core, smoke, solid, fire };
+		const std::vector<int> whole = Walk(blast, Part::All);
+		CHECK(whole.size() == 4 && whole[0] == 2 && place(whole, 3) < place(whole, 0) && place(whole, 3) < place(whole, 1));
+		const std::vector<int> before = Walk(blast, Part::BeforeCopy);
+		const std::vector<int> after  = Walk(blast, Part::AfterCopy);
+		CHECK(before.size() == 1 && before[0] == 2);
+		CHECK(after.size() == 3 && after[0] == 3);
+
+		// Nothing given an order: the fill, then the edge, as always. A glow of order -1 goes under.
+		const std::vector<Sheet> warning{ edge, fill, under };
+		const std::vector<int> expected{ 2, 1, 0 };
+		CHECK(Walk(warning, Part::All) == expected);
+	}
+
 }   // anonymous namespace
 
 int main() {
@@ -350,6 +591,10 @@ int main() {
 	TestBadValues();
 	TestColours();
 	TestManyFrames();
+	TestSeeThroughBasics();
+	TestSeeThroughUnchangedAtZero();
+	TestSeeThroughOrders();
+	TestSeeThroughEffects();
 
 	std::printf("ScreenEffectsTests: %d checks, %d failed\n", g_checks, g_failed);
 	return g_failed == 0 ? 0 : 1;

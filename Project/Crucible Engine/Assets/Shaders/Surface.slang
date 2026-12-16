@@ -103,7 +103,8 @@ struct PushConstants {
     float  roughnessFactor;
     float  alphaCutoff;   // 0 = solid
     uint   flags;         // bits 0-1: shading (0 = the scene's, 1 = toon, 2 = realistic),
-                          // bit 2: toonEdge applies, bit 3: toonShade applies
+                          // bit 2: toonEdge applies, bit 3: toonShade applies,
+                          // bit 4: unlit (transparent materials only)
     float  outline;       // toon outlines on this material (0..1)
     float4 toonEdge;      // x = edge position, y = softness (the material's own, flag bit 2)
     float4 toonShade;     // rgb = shade tint, linear (the material's own, flag bit 3)

@@ -928,6 +928,18 @@ namespace Crucible {
         // against the depth but not written to it; no shadow, no ambient occlusion, no toon outline.
         // The alpha cutoff is ignored. additive wins when both are set.
         bool             transparent = false;
+        // Unlit (transparent materials only): the colour the surface gives - its albedo plus its
+        // emissive - is the colour drawn. No sun, no shade, no toon bands: the same in light and in
+        // shadow; fog still covers it. For effects whose colours are chosen, dark ones included (an
+        // additive material can only add light). Ignored by every other kind of material.
+        bool             unlit = false;
+        // Where a see-through (additive or transparent) material comes among the see-through
+        // meshes: the lowest order is drawn first, and within one order the transparent materials
+        // (farthest object first), then the additive ones. -SeeThroughOrder::kLimit to kLimit
+        // (SeeThroughOrder.h, which has the whole rule). 0 everywhere is how they were always
+        // drawn; a piece that must lie over another piece of its own effect (a dark core over its
+        // glow) is given a higher order. Ignored by solid and cut-out materials.
+        int              order = 0;
         MaterialToon     toon{};
         // The mesh shader that draws it (Renderer::LoadMaterialShader). Invalid, the default, is
         // the built-in shader (DefaultShader.slang). Many materials share one shader.
@@ -964,7 +976,7 @@ namespace Crucible {
     struct PushConstants {
         MaterialFactors  factors{};
         float            alphaCutoff = 0.0f;   // 0 = solid
-        uint32_t         flags = 0;            // bits 0-1: MaterialShading, bit 2: toonEdge applies, bit 3: toonShade applies
+        uint32_t         flags = 0;            // bits 0-1: MaterialShading, bit 2: toonEdge applies, bit 3: toonShade applies, bit 4: unlit (transparent materials)
         float            outline = 1.0f;       // strength of toon outlines on this material (0..1), MaterialToon::outline
         glm::vec4        toonEdge{ 0.1f, 0.03f, 0.0f, 0.0f };   // x = edge position, y = softness (flag bit 2)
         glm::vec4        toonShade{ 1.0f };                     // rgb = shade tint, linear (flag bit 3)
@@ -973,6 +985,7 @@ namespace Crucible {
     };
     inline constexpr uint32_t kMaterialFlagOwnEdge  = 1u << 2;
     inline constexpr uint32_t kMaterialFlagOwnShade = 1u << 3;
+    inline constexpr uint32_t kMaterialFlagUnlit    = 1u << 4;   // MaterialData::unlit (SurfaceTemplate.slang's kFlagUnlit)
     static_assert(sizeof(MaterialFactors) == 36 && offsetof(PushConstants, alphaCutoff) == 36 && offsetof(PushConstants, flags) == 40
                   && offsetof(PushConstants, outline) == 44 && offsetof(PushConstants, toonEdge) == 48 && offsetof(PushConstants, toonShade) == 64 && offsetof(PushConstants, toonLit) == 80
                   && offsetof(PushConstants, paramOffset) == 96 && sizeof(PushConstants) == 100,

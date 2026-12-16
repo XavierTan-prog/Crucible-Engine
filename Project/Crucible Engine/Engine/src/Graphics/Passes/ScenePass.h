@@ -29,12 +29,19 @@
     copy, so a view with such a batch in it is drawn in two halves too;
     the particles themselves are drawn where they always were, last but
     for the world-space UI.
+
+    The see-through meshes (additive and transparent materials) are drawn
+    after everything solid and the sky, in the order of their materials'
+    MaterialData::order, lowest first; within one order the transparent
+    ones, then the additive ones (SeeThroughOrder.h has the whole rule,
+    and which half each belongs to when there are two).
 *************************************************************************/
 #pragma once
 
 #include "Graphics/ViewTargets.h"
 #include "Graphics/RenderTypes.h"
 #include "Graphics/DrawList.h"
+#include "Graphics/SeeThroughOrder.h"
 
 #include <array>
 #include <span>
@@ -118,8 +125,9 @@ namespace Crucible {
 
     private:
         // Which of the meshes a DrawQueue call draws. All: every one. BeforeCopy: all but the
-        // see-through materials that read the scene's depth. AfterCopy: only those.
-        enum class DrawPart { All, BeforeCopy, AfterCopy };
+        // see-through materials that belong to the second half (SeeThroughOrder::Late: those that
+        // read the scene's depth, and those with an order above 0). AfterCopy: only those.
+        using DrawPart = SeeThroughOrder::Part;
         // Meshes, then the sky, then particles, then world-space UI, into the rendering pass Record() has open.
         void DrawQueue(vk::CommandBuffer cmd, uint32_t samples, vk::Extent2D extent, vk::DescriptorSet cameraSet,
                        const std::vector<DrawBatch>& meshes, vk::DescriptorSet skySet, const std::vector<ParticleBatch>& particles,

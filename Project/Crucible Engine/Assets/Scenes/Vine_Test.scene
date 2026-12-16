@@ -649,9 +649,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 1.7654860019683838,
+                        "x": 1.7900179624557495,
                         "y": 0.0,
-                        "z": -0.4184666872024536
+                        "z": 0.4079131782054901
                     },
                     "rotation": {
                         "x": 0.0,
@@ -864,7 +864,7 @@
                     }
                 },
                 "EntityName": {
-                    "name": "Spawner"
+                    "name": "SpawnerSlash"
                 },
                 "ScriptComponent": {
                     "scripts": [
@@ -1201,6 +1201,118 @@
                 },
                 "EntityName": {
                     "name": "Entity 11"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "ACC9B0EB968A8013",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 3.2047626972198486,
+                        "y": 0.0,
+                        "z": 5.19999361038208
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "SpawnerExplosion"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "SpawnTest",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.SpawnTest",
+                                    "name": "prefab",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 15332794645290827441,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.SpawnTest",
+                                    "name": "lifetime",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "BCC9B0EB96CA8015",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -0.9199334383010864,
+                        "y": 0.648625373840332,
+                        "z": 5.275651931762695
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 6.109999656677246,
+                        "y": 6.109999656677246,
+                        "z": 6.109999656677246
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 10106769966866986419
+                },
+                "EntityName": {
+                    "name": "Cube"
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -1667,7 +1779,7 @@
                     "materialAsset": 12348273054345936905
                 },
                 "EntityName": {
-                    "name": "Cube"
+                    "name": "Soft Dome"
                 },
                 "EntityTag": {
                     "tag": "Untagged"

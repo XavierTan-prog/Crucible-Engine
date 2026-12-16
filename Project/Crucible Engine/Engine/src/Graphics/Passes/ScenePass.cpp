@@ -617,13 +617,15 @@ namespace Crucible {
         MeshHandle     boundMesh;       // starts Invalid
         MaterialHandle boundMaterial;   // starts Invalid
         uint32_t       indexCount = 0;  // of boundMesh
-        // Three rounds over the same batches: everything solid or cut-out now (round 0); after the
-        // sky (below), the transparent materials (round 1: they come last in the list, one object
-        // per batch, farthest first - RenderScene::BuildViewBatches) and then the additive ("glow")
-        // ones (round 2). Neither writes depth, so the sky would otherwise be drawn over them.
-        bool anyTransparent = false, anyAdditive = false;
-        const auto drawMeshes = [&](int round) {
-        const bool additiveRound = round == 2;
+        // Rounds over the same batches: everything solid or cut-out now (round 0); after the sky
+        // (below), the see-through materials by their order (MaterialData::order), lowest first, and
+        // within one order the transparent ones (round 1: they come last in the list, one object per
+        // batch, farthest first - RenderScene::BuildViewBatches) and then the additive ("glow") ones
+        // (round 2). Neither writes depth, so the sky would otherwise be drawn over them. With every
+        // order 0 these are the three rounds there always were (SeeThroughOrder.h).
+        SeeThroughOrder::Seen seeThrough;   // which orders have something of each kind: found in round 0
+        const auto drawMeshes = [&](int round, int order) {
+        const bool additiveRound = round == SeeThroughOrder::kAdditiveRound;
         for (const DrawBatch& batch : batches) {
 
             if (batch.mirrored != mirroredBound) {
@@ -632,21 +634,26 @@ namespace Crucible {
             }
 
             const GpuMaterial& mat  = m_resources.Materials()[batch.material.id];   // default-substituted when batched
-            const int ownRound = mat.data.additive ? 2 : mat.data.transparent ? 1 : 0;
-            // A see-through material that reads the scene's depth waits for the copy: it is the only
-            // thing the AfterCopy part draws, and the one thing the BeforeCopy part leaves out.
+            const int ownRound = SeeThroughOrder::RoundOf(mat.data.additive, mat.data.transparent);
+            const int ownOrder = SeeThroughOrder::OrderOf(ownRound, mat.data.order);
+            // A see-through material that reads the scene's depth waits for the copy, and so does one
+            // whose order is above 0 (to stay after those): they are the only things the AfterCopy
+            // part draws, and the only things the BeforeCopy part leaves out.
             if (part != DrawPart::All) {
-                const bool late = ownRound != 0 && m_shaders.ReadsSceneDepth(mat.data.shader);
-                if (late != (part == DrawPart::AfterCopy)) { continue; }
+                const bool late = SeeThroughOrder::Late(ownRound, ownRound != 0 && m_shaders.ReadsSceneDepth(mat.data.shader), ownOrder);
+                if (!SeeThroughOrder::InPart(part, late)) { continue; }
             }
-            if (ownRound != round) { anyAdditive = anyAdditive || ownRound == 2; anyTransparent = anyTransparent || ownRound == 1; continue; }   // another round's
+            if (ownRound != round || ownOrder != order) {   // another round's, or another order's
+                if (round == SeeThroughOrder::kSolidRound) { seeThrough.Note(ownRound, ownOrder); }
+                continue;
+            }
 
             if (!(batch.material == boundMaterial)) {
                 // The pipeline is the material's shader's - the one that can discard, for a cut-out
                 // material. While a shader's pipelines are still being built, its materials get the
                 // built-in shader's (MaterialShaders::Pipeline). Double-sided materials draw
                 // without culling.
-                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f, additiveRound, round == 1);
+                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f, additiveRound, round == SeeThroughOrder::kTransparentRound);
                 if (pipeline != boundPipeline) {
                     cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
                     boundPipeline = pipeline;
@@ -672,7 +679,7 @@ namespace Crucible {
             if (indexCount != 0) { cmd.drawIndexed(indexCount, batch.instanceCount, 0, 0, batch.firstInstance); }
         }
         };   // drawMeshes
-        drawMeshes(0);
+        drawMeshes(SeeThroughOrder::kSolidRound, 0);
 
         // Sky last: it's depth-tested against everything drawn above, so only uncovered pixels
         // pay for it. Viewport/scissor are dynamic state and stay set across the pipeline switch.
@@ -686,10 +693,11 @@ namespace Crucible {
             cmd.draw(36, 1, 0, 0);
         }
 
-        // Additive ("glow") materials: over everything opaque and the sky, under the particles and
+        // The see-through materials: over everything opaque and the sky, under the particles and
         // the world-space UI. The sky's pipeline has another layout, so set 0 is bound again and
         // nothing is assumed still bound.
-        if (anyTransparent || anyAdditive) {
+        if (seeThrough.Any()) {
+            const bool anyTransparent = seeThrough.transparent != 0;
             boundPipeline = m_shaders.Pipeline(MaterialShaderHandle{}, msaa, false, !anyTransparent, anyTransparent);
             cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, boundPipeline);
             cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 0, cameraSet, nullptr);
@@ -700,8 +708,7 @@ namespace Crucible {
             boundMesh     = MeshHandle{};
             boundMaterial = MaterialHandle{};
             indexCount    = 0;
-            if (anyTransparent) { drawMeshes(1); }
-            if (anyAdditive)    { drawMeshes(2); }
+            SeeThroughOrder::ForEach(seeThrough, drawMeshes);
         }
 
         // Particles after everything opaque and the sky: they blend over what is behind them.

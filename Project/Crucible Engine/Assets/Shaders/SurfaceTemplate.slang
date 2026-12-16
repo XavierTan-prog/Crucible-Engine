@@ -46,6 +46,7 @@ static const uint kShadingToon      = 1;
 static const uint kShadingRealistic = 2;
 static const uint kFlagOwnEdge      = 4;
 static const uint kFlagOwnShade     = 8;
+static const uint kFlagUnlit        = 16;   // Crucible::kMaterialFlagUnlit: a transparent material that is not lit
 
 // Cut-out pipelines (ScenePass's second set) are built with this on: pixels whose alpha is below
 // pc.alphaCutoff are discarded. Solid materials use pipelines with it off, where the discard is
@@ -58,7 +59,8 @@ static const uint kFlagOwnShade     = 8;
 // Transparent pipelines (ScenePass's fourth) are built with this on: the surface is lit as usual
 // and laid over what is behind it by its alpha (the pipeline blends ONE + (1 - alpha) and writes no
 // depth). The object's glow multiplier (MaterialParams' emissiveScale) is its OPACITY here, and
-// does not scale the emissive. It writes no line data.
+// does not scale the emissive. It writes no line data. With the material's Unlit flag
+// (kFlagUnlit) the surface is not lit: its albedo plus its emissive is the colour laid over.
 [[vk::constant_id(2)]] const bool kTransparent = false;
 
 // Every object drawn this frame, by every view and pass (Renderer::UploadInstances). A draw's
@@ -485,7 +487,12 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
              && (shading == kShadingToon || (shading == kShadingScene && frame.toonParams.x > 0.5));
 
     float3 colour;
-    if (toon) {
+    if (kTransparent && (pc.flags & kFlagUnlit) != 0) {
+        // Unlit: the colour the surface gave is the colour drawn. No sun, no shade, no toon bands,
+        // no ambient light: the same in light and in shadow. The fog and the opacity below treat it
+        // like any other transparent surface.
+        colour = albedo + emissive;
+    } else if (toon) {
         ToonSurface s;
         s.diffuseAlbedo = albedo * lerp(1.0, 0.75, metallic);
         s.albedo        = albedo;

@@ -197,14 +197,61 @@ the far end on a point of the world or on another entity instead (see
 
 ### What a see-through material draws
 
-A graph alone does not make a mesh see-through. The **material** does, with one
-of two tick boxes, and each uses the Output's pins in its own way:
+A graph alone does not make a mesh see-through. The **material** does, with its
+tick boxes, and each uses the Output's pins in its own way:
 
 | Material | What is drawn | So |
 |---|---|---|
 | neither ticked | a solid, lit surface | the Output's `alpha` does nothing |
-| **Additive (glow)** | `albedo` x `alpha`, plus the `emissive`, added to what is behind. Not lit, no shadow. | where `alpha` is 0 the albedo adds nothing; the emissive is added everywhere, whatever the alpha |
-| **Transparent (alpha blend)** | the lit surface, laid over what is behind by its `alpha`. No shadow. | where `alpha` is 0 nothing is drawn |
+| **Additive (glow)** | `albedo` x `alpha`, plus the `emissive`, added to what is behind. Not lit, no shadow. | where `alpha` is 0 the albedo adds nothing; the emissive is added everywhere, whatever the alpha. It can only make things brighter |
+| **Transparent (alpha blend)** | the lit surface, laid over what is behind by its `alpha`. No shadow. | where `alpha` is 0 nothing is drawn. Its colour changes with the sun, the shade and the toon bands |
+| **Transparent** + **Unlit** | `albedo` + `emissive`, exactly as given, laid over what is behind by its `alpha`. Not lit, no shadow. | the colour you chose is the colour you see, in sun and in shade, dark colours included |
+
+**Which one.** Light that adds up (a glow, a beam, sparks): Additive. A thing
+that should sit in the world's light (smoke, dust, glass): Transparent. A shape
+in chosen colours that covers what is behind it (a dark core, a toon flame with
+dark edges, a warning on the ground): Transparent with Unlit.
+
+For a Transparent material, lit or not:
+
+- **The object's opacity** is its `MaterialParams` Emissive Scale (0 = gone,
+  1 = as the material says); it does not scale the emissive.
+- **The emissive is covered by the alpha too**, unlike on an Additive material.
+  A colour above 1 still blooms.
+- **Fog** covers it like anything else.
+- **On a closed shape (a ball, a dome) leave Double-Sided off.** One object's
+  own faces are not sorted, so with both sides drawn, patches of the far side
+  come out on top of the near side. (An Additive material does not care.)
+
+### Which see-through thing is drawn over which
+
+See-through meshes write no depth, so the one drawn later lies over the one
+drawn earlier. The sequence, after everything solid and the sky:
+
+1. by the material's **Draw Order**, lowest number first (-8 to 8; 0 unless
+   you set it);
+2. within one number: the Transparent ones, farthest object first; then the
+   Additive ones.
+
+With every Draw Order at 0 that is how it always was. The number is for the
+pieces of **one effect**, which sit on the same spot and so cannot be sorted by
+distance: give the piece that must be on top the higher number. A dark core
+inside a glowing ball is Transparent + Unlit with Draw Order 1; the ball stays
+at 0.
+
+- **The number comes before the distance.** Where two effects overlap on
+  screen, a far piece of order 1 is drawn over a near piece of order 0. Use it
+  for the layers of an effect, not for sorting the level.
+- **Materials that read the scene's depth** (Depth Fade, Scene Depth) are drawn
+  in a later group than those that do not. To put a piece over one of them,
+  give it a Draw Order above 0: it then joins that group, in its order. The one
+  thing the number cannot do is draw a depth-reading material *before* a
+  material of order 0 or below that is not one.
+- **Particles** are drawn after all of this, whatever the numbers.
+
+`Materials/ExplosionCoreMat_Dark` is an example to try: the explosion's core as
+a Transparent, Unlit material of Draw Order 1 in dark colours. Put it on the
+Core of `Prefabs/VFX/Explosion_VFX` in place of `ExplosionCoreMat`.
 
 Three things that catch people out on an Additive material:
 
@@ -483,6 +530,81 @@ More:
 - The shape outline drawn in the Scene view is at the child entity, not at
   the particles it is fed by.
 
+### The explosion: an effect made of meshes and shaders
+
+`Prefabs/VFX/Explosion_VFX` is how effects are made from here on: the body of the
+effect is **meshes with shader-graph materials**, and nothing in it is a drawn
+texture. Particles are only the small bright things. Spawn it and it plays
+and removes itself:
+
+    Entity blast = explosionPrefab.Instantiate(position, Quaternion.Identity);
+
+It is decoration: spawn it on each machine from the event that caused it.
+
+| Part | What it is | Where its look is set |
+|---|---|---|
+| Fire | the built-in Sphere: a dome of swirling bands that grows and is eaten away | material `ExplosionFireMat` (graph `ExplosionFire`) |
+| Core | a smaller Sphere inside it: quicker, hotter, turning the other way | material `ExplosionCoreMat` (the same graph) |
+| Shock Ring | the built-in Plane, lying just above the ground: a ring that runs out and breaks into arcs | material `ExplosionRingMat` (graph `ExplosionRing`) |
+| Flash | one soft dot for an eighth of a second, with a light | its Particle Emitter |
+| Sparks, Spark Trail | streaks thrown out; each leaves a line of embers (a `Trail` sub-emitter) | their Particle Emitters |
+| Embers, Ember Pop | slower pieces; each goes off where it dies (a `Death` sub-emitter) | their Particle Emitters |
+
+How the `ExplosionFire` graph makes the dome (open it in the graph editor):
+
+1. **Where on the ball**: World Position minus Object Position, normalised:
+   a direction from the centre. No UVs are used, so it works on any mesh.
+2. **The swirl**: that direction is turned round the upright axis (Rotate UV
+   on its x and z) by Time x `spin`, plus its height x `twist`, plus Effect
+   Seed (so no two explosions match).
+3. **The bands**: its height is multiplied by `stretch` and slid by Effect Age
+   x `rise`, and the three numbers go into Noise 3D (`bands` = how many).
+4. **The hard edge, eaten away**: Erode cuts the noise at a level that climbs
+   from `eaten` to everything as Effect Progress (`seconds`) runs from 0 to 1.
+   Its Edge output is the bright rim along the cut.
+5. **The colours**: `colourHot` well inside a band, `colourMid` near its edge,
+   both fading to `colourCool` as the life runs out; all times `glow`.
+6. **Soft where it should be**: the alpha is multiplied by One Minus Fresnel
+   (hides the ball's outline) and by Depth Fade (no hard line at the ground).
+7. **Growing**: the Output's `vertexOffset` is (World Position minus Object
+   Position) x (size - 1), with size easing from `startSize` to 1.
+
+To change it:
+
+- **Colour, speed, shape of the bands**: the parameters on the materials. A
+  blue energy burst is the same materials with other colours; copy them.
+- **Size**: scale the Fire, Core and Shock Ring entities (the Shock Ring's x
+  and z). The particles are sized by their own fields.
+- **How long**: `seconds` on each material; the particles' lifetimes.
+- All three materials are **Additive**: they glow and never darken. The fire
+  reads the scene's depth (Depth Fade), which costs what the shield glow costs.
+
+**Placed in a scene, outside Play, these materials draw a mesh small.** A mesh
+that is not spawned has Effect Age 0 until Play, and at age 0 the graph draws
+it at its `startSize`: the Fire at about a quarter of its size, the Core at
+15%. The Scene view still **clicks it at its full size**: a click is a ray
+against the mesh as it was modelled, and it does not know what a graph's
+vertex offset does to it (the orange outline does: it is drawn by the shader).
+So a Cube of scale 6 wearing the core's material looks 0.9 m wide and takes
+every click within 6 m of itself. This holds for any graph that uses the
+Output's `vertexOffset`. What to do:
+
+- Select such a mesh in the Hierarchy. To click what is behind it, hide it
+  with the eye on its Hierarchy row (or H): a mesh hidden in the Scene view is
+  clicked through.
+- To look at a material on a still object, use one whose graph does not move
+  the vertices, or a copy of this one with `startSize` 1.
+- These materials are made to be spawned: in Play a placed mesh grows to its
+  full size, is eaten away within `seconds`, and stays in the scene unseen.
+
+What it does not have yet: smoke. Its three materials are Additive, and an
+Additive material can only add light. A dark piece is a Transparent material
+(the golems' attack warnings use them: `Materials/VFX/Telegraph_*.mat`): with
+Unlit ticked for a shape in chosen colours, without it for smoke that should
+sit in the world's light, and with a Draw Order above 0 so that it is drawn
+over the fire ("Which see-through thing is drawn over which", above).
+`Materials/ExplosionCoreMat_Dark` is the core made that way.
+
 ### A hit on a shield
 
 `ShaderGraphs/ShieldHit` draws one hit on a round shield: a flash where it was
@@ -664,6 +786,55 @@ projectile, and hits when and what the projectile hits.
 tries all of this from the keyboard (B, G, R, X). Give the beam a material made
 from `BeamGlow` first, or R has nothing to show.
 
+### The cannon's explosion
+
+A shot whose weapon has Splash bursts where it lands, in the colour of whoever
+fired it. The two effects are fields of the `MechProjectile` script on the
+shot's own prefab:
+
+| Field | Meaning |
+|---|---|
+| `playerExplosion` | the effect prefab for a player's shot. Empty = none |
+| `enemyExplosion` | the effect prefab for an enemy's shot. Empty = none |
+| `explosionGroundSnap` | metres (1.5). Ground this close under the impact takes the burst, so that its ring lies on the ground; a hit higher up bursts where it is. 0 = always at the impact |
+| `explosionFit` | 1. The burst is scaled so that its fire reaches this share of the weapon's splash radius. 0 = the size the effect was made |
+
+They are set on `Prefabs/Player/Projectile Cannon`, the one shell that the
+player's Cannon part and the golems' cannons all fire:
+
+| Who fired | Effect | Its materials |
+|---|---|---|
+| a player | `Prefabs/VFX/Explosion_VFX` | `ExplosionFireMat`, `ExplosionCoreMat`, `ExplosionRingMat` |
+| an enemy | `Prefabs/VFX/Explosion_VFX_Enemy` | the same three with `_Enemy` at the end |
+
+- **The burst is the size of the damage.** The whole effect is scaled so that
+  its child named `Fire` (a built-in Sphere) is as wide as the weapon's
+  `SplashRadius`, the one the damage and the golems' warning disc use, as it
+  was rolled for that weapon. Everything else in the effect keeps its
+  proportion to the fire: to have a wider ring, scale the Shock Ring in the
+  prefab. Particles keep their own speeds and sizes. The fire's edge is soft,
+  so at `explosionFit` 1 what is seen ends a little inside the radius; raise or
+  lower the number to taste. An effect with no child named `Fire` is not
+  scaled.
+- **Who fired** is asked once, when the shot leaves: an enemy's shot is one
+  launched at a target, or one whose shooter is an `Enemy`. Everything else is
+  a player's, a `NetMechPlayer` included. The Sniper's streak asks the same.
+- **The enemy's effect is a copy** of the player's with other colours: the
+  three materials' colour parameters, each emitter's Colour Start and End, and
+  the Flash's light. A change to the shape of one (sizes, timings, counts) has
+  to be made in the other too.
+- **Another weapon**: give its projectile prefab the two fields. Only a Splash
+  weapon bursts (`Attack = MechAttackType.Splash` and a `SplashRadius` in
+  `MechLoadout.cs`).
+- **A shell stopped by a Shield dome does not burst**: the dome shows its own
+  hit. Nor does a player's shell that reaches the end of its range having hit
+  nothing: it ends in the air, as it always has.
+- `Tools/SceneGen/SceneGen.Player.ps1` writes the projectile prefabs afresh
+  with `spinDegreesPerSecond` alone. After it has been run, the two fields on
+  `Projectile Cannon` are empty and have to be set again.
+- The burst is decoration: each machine that runs the shot's impact spawns its
+  own, and it is never a network object.
+
 ### A hit on a shield, from a script
 
 ```csharp
@@ -716,6 +887,9 @@ game's rules may depend on what an effect looks like.
 | The scene's depth for see-through materials | `SceneViewDepth` and `sceneDepthCopy` (`Assets/Shaders/Surface.slang`); `kSceneDepthBinding` (`RenderTypes.h`); the copy and the draw order: `ScenePass` (`Engine/src/Graphics/Passes`); which shaders ask: `MaterialShaders::ReadsSceneDepth` |
 | Particles over their life | `Engine/src/Graphics/Particles/ParticleCurves.h` (the lists of keys; `Tools/ParticleTests`), `ParticleSystem::Submit`, the Inspector's fields: `Editor/src/ImGui/CurveWidgets.{h,cpp}` (properties marked `MetaDataTypes::GRADIENT` / `CURVE`) |
 | Particle turbulence and inherited velocity | `Engine/src/Graphics/Particles/ParticleMotion.h` (the wind, the emitter's velocity; `Tools/ParticleTests`), `ParticleSystem::Simulate` and `Spawn` |
+| What a see-through material draws, and in which order | `MaterialData::unlit` and `order` (`RenderTypes.h`); the Unlit branch of `fragMain` (`Assets/Shaders/SurfaceTemplate.slang`, `kFlagUnlit`); the sequence: `Engine/src/Graphics/SeeThroughOrder.h` (`Tools/ScreenEffectsTests`), used by `ScenePass::DrawQueue`; the material file's `unlit` and `order` keys: `ResourceManager.cpp`; an example: `Assets/Materials/ExplosionCoreMat_Dark.mat` |
+| The cannon's explosion | `MechProjectile.SpawnExplosion`, `FitExplosion` and `enemyShot` (`Assets/Scripts/Player/MechProjectile.cs`); the fields are set on `Assets/Prefabs/Player/Projectile Cannon.cprefab`; the enemy's copy: `Assets/Prefabs/VFX/Explosion_VFX_Enemy.cprefab`, `Assets/Materials/Explosion*Mat_Enemy.mat` |
+| The explosion (meshes and shaders) | `Assets/Prefabs/VFX/Explosion_VFX.cprefab`; `Assets/ShaderGraphs/ExplosionFire.shadergraph`, `ExplosionRing.shadergraph`; `Assets/Materials/ExplosionFireMat.mat`, `ExplosionCoreMat.mat`, `ExplosionRingMat.mat` |
 | Sub-emitters | `ParticleEmitter::subEmitter` and `ParticleSubEmitter` (`Components.h`); when and where the sub-particles are born: `Engine/src/Graphics/Particles/ParticleSubEmit.h` (`Tools/ParticleTests`); who is fed by whom, the order, switching off and on: `ParticleSystem::Update`, `OrderSubEmitters`, `SpawnFromParent` (`ParticleSystem.cpp`) |
 | Particles turned the way they travel | `ParticleEmitter::alignToVelocity` (`Components.h`); which way: `ParticleMotion::TravelDirection` (`ParticleMotion.h`; `Tools/ParticleTests`), put into `GpuParticle::misc` by `ParticleSystem::Submit`; the turn, for each camera: `TravelAcrossPicture` and `CornerTurnedToTravel` in `Assets/Shaders/Particle.slang` |
 | Soft particles | `ParticleEmitter::softDistance` (`Components.h`), `ParticlePush::soft` (`RenderTypes.h`), `SoftParticleFade` in `Assets/Shaders/Particle.slang`; the copy: `ScenePass` |

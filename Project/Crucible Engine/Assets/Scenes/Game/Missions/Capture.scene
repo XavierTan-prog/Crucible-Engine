@@ -10300,7 +10300,7 @@
                                     "name": "resourceTotal",
                                     "type": "Int",
                                     "boolean": false,
-                                    "integer": 70,
+                                    "integer": 200,
                                     "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
@@ -10588,62 +10588,6 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy8",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 17813855869472875793,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight8",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 3.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy9",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 13891135908104764598,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight9",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 2.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
                                 }
                             ]
                         }
@@ -10654,9 +10598,7 @@
                     "fileId": 7215836142948912021,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": [
-                        "ScriptComponent/scripts"
-                    ]
+                    "overrides": []
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -15346,7 +15288,7 @@
                                     "name": "resourceTotal",
                                     "type": "Int",
                                     "boolean": false,
-                                    "integer": 50,
+                                    "integer": 80,
                                     "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
@@ -15634,62 +15576,6 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy8",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 17813855869472875793,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight8",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 3.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy9",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 13891135908104764598,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight9",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 2.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
                                 }
                             ]
                         }
@@ -15700,9 +15586,7 @@
                     "fileId": 9660340252015486017,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": [
-                        "ScriptComponent/scripts"
-                    ]
+                    "overrides": []
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -18964,62 +18848,6 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy8",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 17813855869472875793,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight8",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 3.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy9",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 13891135908104764598,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight9",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 2.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
                                 }
                             ]
                         }
@@ -19030,9 +18858,7 @@
                     "fileId": 18343180885004888015,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": [
-                        "ScriptComponent/scripts"
-                    ]
+                    "overrides": []
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -19078,7 +18904,7 @@
                                     "name": "resourceTotal",
                                     "type": "Int",
                                     "boolean": false,
-                                    "integer": 50,
+                                    "integer": 70,
                                     "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
@@ -19366,62 +19192,6 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy8",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 17813855869472875793,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight8",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 3.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "enemy9",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 13891135908104764598,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Wave",
-                                    "name": "weight9",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 2.5,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
                                 }
                             ]
                         }
@@ -19432,9 +19202,7 @@
                     "fileId": 10438207303344561313,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": [
-                        "ScriptComponent/scripts"
-                    ]
+                    "overrides": []
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -24066,7 +23834,7 @@
                     "prefabAsset": 9888449180139706663,
                     "fileId": 12268337129916383591,
                     "isRoot": true,
-                    "prefabHash": 11525710848485259874,
+                    "prefabHash": 8986731941364916218,
                     "overrides": []
                 },
                 "EntityTag": {

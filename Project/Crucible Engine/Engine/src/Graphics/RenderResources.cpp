@@ -569,6 +569,7 @@ namespace Crucible {
         push.flags       = static_cast<uint32_t>(data.shading) & 3u;
         if (data.toon.ownEdge)        { push.flags |= kMaterialFlagOwnEdge; }
         if (data.toon.ownShadeColour) { push.flags |= kMaterialFlagOwnShade; }
+        if (data.unlit)               { push.flags |= kMaterialFlagUnlit; }   // only the transparent pipeline looks at it
         push.toonEdge  = glm::vec4(std::clamp(data.toon.threshold, 0.0f, 0.95f), std::clamp(data.toon.softness, 0.0f, 1.0f), 0.0f, 0.0f);
         push.toonShade = glm::vec4(toLinear(data.toon.shadeColour), 1.0f);
         push.toonLit   = glm::vec4(toLinear(data.toon.litColour), 1.0f);

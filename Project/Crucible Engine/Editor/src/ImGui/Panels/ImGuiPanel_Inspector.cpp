@@ -29,6 +29,7 @@
 #include "Resources/RenderedModel.h"
 #include "Animation/ModelSockets.h"
 #include "Graphics/Particles/ParticleCurves.h"   // a Particle Emitter's lists over life
+#include "Graphics/SeeThroughOrder.h"            // a material's Draw Order: its limits
 #include "Scripting/ScriptRuntime.h"
 #include "Scripting/EntityScriptSystem.h"
 #include "Scripting/ScriptAuthoring.h"
@@ -1259,9 +1260,19 @@ bool Crucible::Inspector::DrawMaterialSection(MeshRenderer& renderer, bool impor
 	changed |= ImGui::Checkbox("Double-Sided", &data.doubleSided);
 	changed |= ImGui::Checkbox("Transparent (alpha blend)", &data.transparent);
 	ImGui::SetItemTooltip("See-through: lit as usual, then laid over what is behind it by its alpha\n(albedo texture alpha x Albedo Tint alpha x the object's MaterialParams Emissive Scale, which is its opacity here).\nNo shadow, no outline; the alpha cutoff is ignored. Objects are sorted far to near; one object's own faces are not.");
+	// Unlit: a Transparent material drawn in the colours it was given (MaterialData::unlit).
+	ImGui::BeginDisabled(!data.transparent || data.additive);
+	changed |= ImGui::Checkbox("Unlit", &data.unlit);
+	ImGui::EndDisabled();
+	ImGui::SetItemTooltip("Transparent materials only: not lit. Its colour (albedo + emissive) is drawn as it is,\nthe same in sun and in shade, and laid over what is behind it by its alpha.\nFor effects with chosen colours, dark ones included (an Additive material can only add light).");
 	changed |= ImGui::Checkbox("Additive (glow)", &data.additive);
 	ImGui::SetItemTooltip("For effects: not lit, its colour (albedo + emissive, times alpha) is ADDED to what is behind it.\nBlack adds nothing. No shadow, no outline; the alpha cutoff is ignored.");
 	ImGui::SetItemTooltip("Draw both sides (leaf cards, thin sheets). The back is lit as its own front.");
+	// Draw Order: where a see-through material comes among the see-through meshes (MaterialData::order).
+	ImGui::BeginDisabled(!data.transparent && !data.additive);
+	changed |= ImGui::SliderInt("Draw Order", &data.order, -SeeThroughOrder::kLimit, SeeThroughOrder::kLimit, "%d", ImGuiSliderFlags_AlwaysClamp);
+	ImGui::EndDisabled();
+	ImGui::SetItemTooltip("Transparent and Additive materials only. A higher number is drawn later, so it lies over\nthe see-through things with a lower number. 0 = as always: Transparent ones (far to near), then Additive ones.\nFor the pieces of one effect: give a dark core a higher number than the glow it sits in.");
 
 	// ---- Toon overrides: only used when this material is toon-shaded ----
 	if (ImGui::TreeNode("Toon Overrides")) {
