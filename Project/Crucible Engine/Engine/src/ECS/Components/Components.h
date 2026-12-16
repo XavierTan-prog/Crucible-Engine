@@ -779,6 +779,15 @@ namespace Crucible
 		Alpha       // covers what is behind: smoke, dust, splashes. Sorted back to front.
 	};
 
+	/// A sub-emitter: a ParticleEmitter fed by the particles of the emitter on its PARENT entity,
+	/// instead of by its own place (see ParticleEmitter, "Sub-emitters").
+	enum class ParticleSubEmitter : std::uint8_t
+	{
+		Off,     // an ordinary emitter
+		Trail,   // every particle of the parent's emitter gives off this emitter's `rate` a second, where it is
+		Death    // this emitter's `burstCount` appear where each particle of the parent's emitter dies
+	};
+
 	/*************************************************************************
 	 \brief
 		A particle effect: sparks, fire, smoke, a splash... One component,
@@ -819,6 +828,22 @@ namespace Crucible
 		    lifetime that ends there).
 		  - worldSpace: true = once spawned, particles ignore the emitter's
 		    movement (a trail); false = they move with it.
+		Sub-emitters
+		  - subEmitter: Off = an ordinary emitter. Trail or Death = this
+		    emitter is fed by the particles of the emitter on its PARENT
+		    entity: its particles are born where those are, not where it is.
+		    Trail: each of the parent's particles gives off `rate` particles
+		    a second for as long as it lives (smoke behind a spark). Death:
+		    `burstCount` particles where each of the parent's particles dies
+		    (a firework's pop). Everything else is this emitter's own: its
+		    shape is placed around the parent's particle, and inheritVelocity
+		    is then the share of that PARTICLE's velocity. loop and duration
+		    are not used: it runs for as long as the parent can feed it, is
+		    switched off (playing) once the parent has finished and its last
+		    particle has gone, and on again when the parent plays again. A
+		    sub-emitter can itself have sub-emitters. With no emitter on the
+		    parent it does nothing. The sums: Graphics/Particles/
+		    ParticleSubEmit.h.
 		Each particle
 		  - lifetimeMin/Max (seconds), speedMin/Max (m/s): picked at random.
 		  - sizeMin/Max: starting width in metres; endSizeScale multiplies it
@@ -878,6 +903,7 @@ namespace Crucible
 		float         rate = 20.f;
 		int           burstCount = 0;
 		int           maxParticles = 500;
+		ParticleSubEmitter subEmitter = ParticleSubEmitter::Off;
 
 		ParticleShape shape = ParticleShape::Point;
 		float         shapeRadius = 0.25f;

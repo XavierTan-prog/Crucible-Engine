@@ -404,6 +404,85 @@ with its tail, a spark drawn as a streak.
   `turbulence`: there the wind is looked up a second time for each particle.
 - Scripts cannot set it yet; it is ticked on the emitter in the Editor.
 
+### Sub-emitters: particles that leave a trail, particles that pop
+
+A **sub-emitter** is a Particle Emitter that is fed by another emitter's
+particles instead of by its own place. Each spark can leave smoke behind it;
+each firework star can go off with a pop where it dies. It is an ordinary
+emitter on a **child entity** of the emitter that feeds it, with one setting
+changed: **`subEmitter`** (under `maxParticles`).
+
+| `subEmitter` | What the emitter does |
+|---|---|
+| `Off` | An ordinary emitter (the default). |
+| `Trail` | Every particle of the **parent entity's** emitter gives off this emitter's `rate` particles a second, where it is, for as long as it lives. |
+| `Death` | This emitter's `burstCount` particles appear where each particle of the parent's emitter dies. |
+
+To put smoke behind sparks:
+
+1. Make the sparks: an entity with a Particle Emitter.
+2. Add a **child** entity under it and give it a Particle Emitter of its own:
+   the smoke (its texture, colours, lifetime, size).
+3. On the child, set `subEmitter` to `Trail`.
+4. Set the child's `rate`. It now counts **for each spark**: 30 means every
+   spark gives off 30 puffs a second.
+5. Raise the child's `maxParticles`. It needs about sparks alive x `rate` x
+   the puffs' lifetime: 40 sparks x 30 a second x 1 second = 1200.
+
+For a pop instead, set `subEmitter` to `Death` and `burstCount` to how many
+particles each pop has. One parent can have several sub-emitters (a trail and
+a pop are two child entities).
+
+What is the sub-emitter's own, and what comes from the parent's particle:
+
+- Everything about the look and the motion is the sub-emitter's own: texture,
+  colours, sizes, lifetime, speed, gravity, drag, turbulence, the curves.
+- Its `shape` is placed **around the parent's particle**. Of the child
+  entity's own transform only the rotation and scale count (which way its
+  particles are thrown, how large its shape is): where the child entity
+  itself is makes no difference.
+- `inheritVelocity` is the share of the **parent particle's** velocity the new
+  particles start with: 0 = left behind where they were born (smoke), 1 =
+  carried on with the spark (a pop that keeps travelling).
+- `worldSpace` is normally left ticked. Unticked, the new particles belong to
+  the child entity's space and move with it.
+- **Not used** on a sub-emitter: `loop` and `duration` (see below);
+  `burstCount` on a `Trail`; `rate` on a `Death`.
+
+It runs with its parent:
+
+- `playing` has to be ticked, as on any emitter. `EffectLife` starts every
+  emitter of an effect, sub-emitters too.
+- It has no run of its own. It goes on for as long as the parent can feed it.
+  When the parent has finished **and** its last particle has gone, the
+  sub-emitter is switched off (`playing` unticks, as for a finished run), so
+  `IsAlive` turns false once its own last particles fade and `EffectLife`
+  removes the effect. When the parent plays again, it is switched back on.
+  One you stopped yourself stays stopped.
+- That switching happens in Play only. In the Editor's preview nothing is
+  ever switched, as with a finished run.
+
+More:
+
+- **Even at any frame rate.** A trail's particles are born along the path the
+  parent's particle took during the frame, each at its own moment, and a pop
+  is born where and when its particle died: a fast spark leaves an even line,
+  not a clump a frame, and each particle gives off the same number however
+  the game is running (its lifetime x `rate`, rounded down).
+- **A sub-emitter can have sub-emitters** of its own: a rocket's smoke whose
+  puffs pop. Up to 8 deep.
+- **Numbers multiply.** Every sub-particle is an ordinary particle.
+  `maxParticles` is still the most a sub-emitter can have alive; when it is
+  full, new ones are simply not born.
+- Only the **direct parent** feeds it. A sub-emitter under an entity with no
+  Particle Emitter does nothing (and is switched off in Play).
+- New particles take nothing else from the parent's particle: not its colour,
+  size or age.
+- A script's `Emit()` on a sub-emitter still comes from the emitter's own
+  place. Scripts cannot set `subEmitter` yet; it is set in the Editor.
+- The shape outline drawn in the Scene view is at the child entity, not at
+  the particles it is fed by.
+
 ### A hit on a shield
 
 `ShaderGraphs/ShieldHit` draws one hit on a round shield: a flash where it was
@@ -637,6 +716,7 @@ game's rules may depend on what an effect looks like.
 | The scene's depth for see-through materials | `SceneViewDepth` and `sceneDepthCopy` (`Assets/Shaders/Surface.slang`); `kSceneDepthBinding` (`RenderTypes.h`); the copy and the draw order: `ScenePass` (`Engine/src/Graphics/Passes`); which shaders ask: `MaterialShaders::ReadsSceneDepth` |
 | Particles over their life | `Engine/src/Graphics/Particles/ParticleCurves.h` (the lists of keys; `Tools/ParticleTests`), `ParticleSystem::Submit`, the Inspector's fields: `Editor/src/ImGui/CurveWidgets.{h,cpp}` (properties marked `MetaDataTypes::GRADIENT` / `CURVE`) |
 | Particle turbulence and inherited velocity | `Engine/src/Graphics/Particles/ParticleMotion.h` (the wind, the emitter's velocity; `Tools/ParticleTests`), `ParticleSystem::Simulate` and `Spawn` |
+| Sub-emitters | `ParticleEmitter::subEmitter` and `ParticleSubEmitter` (`Components.h`); when and where the sub-particles are born: `Engine/src/Graphics/Particles/ParticleSubEmit.h` (`Tools/ParticleTests`); who is fed by whom, the order, switching off and on: `ParticleSystem::Update`, `OrderSubEmitters`, `SpawnFromParent` (`ParticleSystem.cpp`) |
 | Particles turned the way they travel | `ParticleEmitter::alignToVelocity` (`Components.h`); which way: `ParticleMotion::TravelDirection` (`ParticleMotion.h`; `Tools/ParticleTests`), put into `GpuParticle::misc` by `ParticleSystem::Submit`; the turn, for each camera: `TravelAcrossPicture` and `CornerTurnedToTravel` in `Assets/Shaders/Particle.slang` |
 | Soft particles | `ParticleEmitter::softDistance` (`Components.h`), `ParticlePush::soft` (`RenderTypes.h`), `SoftParticleFade` in `Assets/Shaders/Particle.slang`; the copy: `ScenePass` |
 | A hit on a shield | `Assets/ShaderGraphs/ShieldHit.shadergraph`; `ShieldHit.Play` (`Assets/Scripts/VFX/ShieldHit.cs`); the dome: `MechProjectileShields.CountAbsorbed` > `MechPlayer.ShowDomeHit` (`MechSetAbilities.cs`) |

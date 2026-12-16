@@ -1,7 +1,7 @@
 /*************************************************************************
   \file       ParticleEmitterReflection.cpp
   \brief
-    RTTR registration for ParticleEmitter and its two enums.
+    RTTR registration for ParticleEmitter and its three enums.
   \details
     One RTTR_REGISTRATION block per .cpp - see SkyboxReflection.cpp for the
     rules. Property names are scene-file JSON keys: treat them as a file
@@ -37,6 +37,13 @@ RTTR_REGISTRATION
         rttr::value("Alpha",    ParticleBlend::Alpha)
     );
 
+    rttr::registration::enumeration<ParticleSubEmitter>("ParticleSubEmitter")
+    (
+        rttr::value("Off",   ParticleSubEmitter::Off),
+        rttr::value("Trail", ParticleSubEmitter::Trail),
+        rttr::value("Death", ParticleSubEmitter::Death)
+    );
+
     rttr::registration::class_<ParticleEmitter>("ParticleEmitter")
         .constructor<>()
         .property("playing",        &ParticleEmitter::playing)
@@ -45,6 +52,7 @@ RTTR_REGISTRATION
         .property("rate",           &ParticleEmitter::rate)
         .property("burstCount",     &ParticleEmitter::burstCount)
         .property("maxParticles",   &ParticleEmitter::maxParticles)
+        .property("subEmitter",     &ParticleEmitter::subEmitter)
         .property("shape",          &ParticleEmitter::shape)
         .property("shapeRadius",    &ParticleEmitter::shapeRadius)
         .property("boxExtents",     &ParticleEmitter::boxExtents)

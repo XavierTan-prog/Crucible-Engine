@@ -5,8 +5,10 @@
 * @date			16 December 2026
 *
 * @brief		Tests for what changes over a particle's life: the curves and colour gradients
-*				of Engine/src/Graphics/Particles/ParticleCurves.h; and for what moves it: the
-*				turbulence and inherited velocity of Engine/src/Graphics/Particles/ParticleMotion.h.
+*				of Engine/src/Graphics/Particles/ParticleCurves.h; for what moves it: the
+*				turbulence and inherited velocity of Engine/src/Graphics/Particles/ParticleMotion.h;
+*				and for sub-emitters: when and where the particles of an emitter fed by another's
+*				particles are born, Engine/src/Graphics/Particles/ParticleSubEmit.h.
 *
 * A small program of its own, because that code is one header that needs only glm:
 *
@@ -32,13 +34,18 @@
 * a frame are born spread over it, so that a flying emitter's particles are exactly where the
 * rate says they should be, evenly spaced, at 24, 30, 60 and 120 frames a second alike; and the
 * way a particle travels (for Align To Velocity) has length 1 at any speed, down to one that drag
-* has all but stopped, and is nothing only for a particle that is not moving at all.
+* has all but stopped, and is nothing only for a particle that is not moving at all. Sub-emitters:
+* a particle gives off exactly lifetime x rate trail particles over its life (rounded down), each
+* once, whatever the frame times and whether it is born or dies in the middle of a frame; each is
+* born where the particle was at the age k / rate and is told how long before the frame's end that
+* was; the burst at its death is where and when it died.
 *
 * All Content copyrighted 2026 DigiPen Institute of Technology Singapore.
 * All Rights Reserved
 */
 #include "Graphics/Particles/ParticleCurves.h"
 #include "Graphics/Particles/ParticleMotion.h"
+#include "Graphics/Particles/ParticleSubEmit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -715,6 +722,161 @@ namespace {
 		}
 	}
 
+	// One particle's whole life as ParticleSystem::Simulate steps it (age += dt; gone once its age
+	// reaches its lifetime), flying straight at `velocity` from `start`, born `firstAge` seconds
+	// before the end of its first frame. Checks every trail particle it gives off at `rate` and,
+	// when it dies, the place and moment of its death. Returns how many trail particles there were.
+	int LifeOfOne(const glm::vec3& start, const glm::vec3& velocity, float lifetime, float firstAge, float rate, const float* steps, int stepCount) {
+		namespace Sub = ParticleSubEmit;
+		float     age = firstAge;                       // as the particle system keeps it: a float, added to each frame
+		double    frameEnd = static_cast<double>(firstAge);   // seconds since the particle was born, at the end of the frame
+		glm::vec3 position = start + velocity * firstAge;
+		int       count = 0;
+		std::int64_t expected = 1;                      // the next k that has to come
+		bool      ok = true, placed = true, timed = true, dead = false;
+
+		const auto births = [&](const Sub::Source& source, float dt) {
+			const Sub::Births range = Sub::TrailBirths(source, rate);
+			for (std::int64_t k = range.first; k <= range.last; ++k) {
+				ok = ok && k == expected;               // each k once, in order, none left out
+				++expected; ++count;
+				const Sub::Birth birth = Sub::TrailBirth(source, rate, k);
+				const float      bornAt = static_cast<float>(static_cast<double>(k) / static_cast<double>(rate));   // the particle's age then
+				placed = placed && glm::distance(birth.position, start + velocity * bornAt) <= 2.0e-4f * (1.0f + glm::length(velocity));
+				timed  = timed && birth.earlier >= 0.0f && birth.earlier <= dt + 1.0e-5f
+				               && std::fabs((frameEnd - static_cast<double>(birth.earlier)) - static_cast<double>(bornAt)) < 1.0e-4;
+			}
+		};
+
+		// Its first frame: born in the middle of it.
+		births(Sub::Born(position, velocity, age), firstAge);
+		for (int frame = 0; frame < 100000 && !dead; ++frame) {
+			const float dt = steps[frame % stepCount];
+			const float ageBefore = age;
+			age += dt;
+			frameEnd += static_cast<double>(dt);
+			if (age >= lifetime) {
+				const Sub::Source source = Sub::Died(position, velocity, ageBefore, lifetime, dt);
+				births(source, dt);
+				const Sub::Birth last = Sub::DeathBirth(source);
+				CHECK(source.died && Close(source.ageTo, lifetime, 1.0e-5f));
+				CHECK(glm::distance(last.position, start + velocity * lifetime) <= 2.0e-4f * (1.0f + glm::length(velocity)));   // where it died, not where the frame ended
+				CHECK(last.earlier >= 0.0f && last.earlier <= dt + 1.0e-5f && std::fabs((frameEnd - static_cast<double>(last.earlier)) - static_cast<double>(lifetime)) < 1.0e-4);
+				dead = true;
+				break;
+			}
+			const glm::vec3 before = position;
+			position += velocity * dt;
+			births(Sub::Moved(before, position, velocity, ageBefore, age), dt);
+		}
+		CHECK(dead);
+		CHECK(ok);
+		CHECK(placed);
+		CHECK(timed);
+		return count;
+	}
+
+	void TestSubEmitters() {
+		std::printf("sub-emitters\n");
+		namespace Sub = ParticleSubEmit;
+		const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+
+		// What a particle did in a frame.
+		const Sub::Source moved = Sub::Moved(glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(3.0f, 0.0f, 0.0f), glm::vec3(20.0f, 0.0f, 0.0f), 0.5f, 0.6f);
+		CHECK(moved.from == glm::vec3(1.0f, 0.0f, 0.0f) && moved.to == glm::vec3(3.0f, 0.0f, 0.0f) && moved.velocity == glm::vec3(20.0f, 0.0f, 0.0f));
+		CHECK(moved.ageFrom == 0.5f && moved.ageTo == 0.6f && moved.left == 0.0f && !moved.died);
+		const Sub::Source born = Sub::Born(glm::vec3(0.0f, 4.0f, 0.0f), glm::vec3(0.0f, 10.0f, 0.0f), 0.01f);
+		CHECK(Close(born.from, glm::vec3(0.0f, 3.9f, 0.0f)) && born.to == glm::vec3(0.0f, 4.0f, 0.0f) && born.ageFrom == 0.0f && born.ageTo == 0.01f && !born.died);
+		const Sub::Source died = Sub::Died(glm::vec3(0.0f, 0.0f, 2.0f), glm::vec3(0.0f, 0.0f, 5.0f), 0.95f, 1.0f, 0.1f);   // half way through the frame
+		CHECK(died.died && Close(died.to, glm::vec3(0.0f, 0.0f, 2.25f)) && Close(died.ageTo, 1.0f) && Close(died.left, 0.05f));
+		CHECK(Close(Sub::DeathBirth(died).position, glm::vec3(0.0f, 0.0f, 2.25f)) && Close(Sub::DeathBirth(died).earlier, 0.05f));
+		// A particle that dies has lived its lifetime, to the last digit: a short-lived one dies in a
+		// frame that covers most of its life, where "its age before + what it lived of the frame"
+		// would round to something else, and a trail particle due at that very age could be lost.
+		bool exact = true;
+		for (int i = 0; i < 3000; ++i) {
+			const float lifetime  = RandRange(0.01f, 2.0f);
+			const float ageBefore = lifetime * RandRange(0.0f, 0.5f);
+			const Sub::Source gone = Sub::Died(glm::vec3(0.0f), glm::vec3(1.0f), ageBefore, lifetime, lifetime);
+			exact = exact && gone.ageTo == lifetime && gone.left >= 0.0f;
+		}
+		CHECK(exact);
+		// Its lifetime was already up (cut short from outside): it dies where it is, as the frame begins.
+		const Sub::Source late = Sub::Died(glm::vec3(7.0f), glm::vec3(1.0f), 2.0f, 1.0f, 0.1f);
+		CHECK(late.died && late.to == glm::vec3(7.0f) && Close(late.left, 0.1f));
+
+		// Which trail particles a stretch of life owes: those whose age k / rate is after its start
+		// and not after its end.
+		Sub::Births b = Sub::TrailBirths(Sub::Moved(glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(0.0f), 0.0f, 0.1f), 20.0f);     // ages 0.05 and 0.1
+		CHECK(b.first == 1 && b.last == 2);
+		b = Sub::TrailBirths(Sub::Moved(glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(0.0f), 0.25f, 0.5f), 4.0f);               // 0.25 belongs to the frame before; 0.5 to this one
+		CHECK(b.first == 2 && b.last == 2);
+		b = Sub::TrailBirths(Sub::Moved(glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(0.0f), 0.26f, 0.49f), 4.0f);              // none
+		CHECK(b.last < b.first);
+		b = Sub::TrailBirths(Sub::Moved(glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(0.0f), 0.3f, 0.3f), 1000.0f);             // a frame of no time
+		CHECK(b.last < b.first);
+		// A rate that is no rate: nothing. One beyond the fastest counts as the fastest.
+		for (const float rate : { 0.0f, -5.0f, nan, inf, -inf }) {
+			b = Sub::TrailBirths(Sub::Moved(glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(0.0f), 0.0f, 1.0f), rate);
+			CHECK(b.last < b.first);
+		}
+		CHECK(Sub::TrailRate(1.0e9f) == Sub::kFastestTrail && Sub::TrailRate(-1.0f) == 0.0f && Sub::TrailRate(nan) == 0.0f && Sub::TrailRate(50.0f) == 50.0f);
+		b = Sub::TrailBirths(Sub::Moved(glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(0.0f), 0.0f, 1.0f), 1.0e9f);
+		CHECK(b.first == 1 && b.last == static_cast<std::int64_t>(Sub::kFastestTrail));
+		// Ages that are not numbers: nothing (and no endless loop).
+		Sub::Source broken = moved; broken.ageTo = nan;
+		b = Sub::TrailBirths(broken, 100.0f);
+		CHECK(b.last < b.first);
+		broken = moved; broken.ageFrom = nan; broken.ageTo = inf;
+		b = Sub::TrailBirths(broken, 100.0f);
+		CHECK(b.last < b.first);
+		broken = moved; broken.ageFrom = nan;
+		b = Sub::TrailBirths(broken, 100.0f);
+		CHECK(b.last < b.first);
+
+		// Where and when: a quarter, a half and all of the way along the stretch.
+		const Sub::Source stretch = Sub::Moved(glm::vec3(0.0f), glm::vec3(8.0f, 0.0f, 0.0f), glm::vec3(80.0f, 0.0f, 0.0f), 1.0f, 1.1f);
+		Sub::Birth at = Sub::TrailBirth(stretch, 40.0f, 41);      // age 1.025
+		CHECK(Close(at.position, glm::vec3(2.0f, 0.0f, 0.0f), 1.0e-4f) && Close(at.earlier, 0.075f, 1.0e-5f));
+		at = Sub::TrailBirth(stretch, 40.0f, 42);                 // age 1.05
+		CHECK(Close(at.position, glm::vec3(4.0f, 0.0f, 0.0f), 1.0e-4f) && Close(at.earlier, 0.05f, 1.0e-5f));
+		at = Sub::TrailBirth(stretch, 40.0f, 44);                 // age 1.1: the frame's end
+		CHECK(Close(at.position, glm::vec3(8.0f, 0.0f, 0.0f), 1.0e-4f) && Close(at.earlier, 0.0f, 1.0e-5f));
+		// On a particle that died half way through the frame, the rest of the frame counts too.
+		at = Sub::TrailBirth(died, 40.0f, 39);                    // age 0.975, half way between 0.95 and its death at 1.0
+		CHECK(Close(at.position, glm::vec3(0.0f, 0.0f, 2.125f), 1.0e-4f) && Close(at.earlier, 0.075f, 1.0e-5f));
+
+		// A whole life, at steady frame rates and at awkward ones: exactly lifetime x rate (rounded
+		// down) trail particles, each k once and in order, each where the particle was at k / rate.
+		const float steady[4][1] = { { 1.0f / 24.0f }, { 1.0f / 30.0f }, { 1.0f / 60.0f }, { 1.0f / 120.0f } };
+		const float mixed[]   = { 1.0f / 60.0f, 1.0f / 24.0f, 0.0f, 1.0f / 144.0f, 0.1f, 1.0f / 500.0f };
+		const glm::vec3 start(2.0f, -1.0f, 5.0f), velocity(6.0f, 9.0f, -3.0f);
+		for (int r = 0; r < 4; ++r) {
+			CHECK(LifeOfOne(start, velocity, 0.8f, 0.0f, 37.0f, steady[r], 1) == 29);       // 0.8 x 37 = 29.6
+			CHECK(LifeOfOne(start, velocity, 0.8f, 0.007f, 37.0f, steady[r], 1) == 29);     // born in the middle of a frame
+			CHECK(LifeOfOne(start, velocity, 1.3f, 0.004f, 500.0f, steady[r], 1) == 649);   // several a frame; 1.3f is just under 1.3
+			CHECK(LifeOfOne(start, velocity, 2.0f, 0.0f, 0.7f, steady[r], 1) == 1);         // fewer than one a second
+			CHECK(LifeOfOne(start, velocity, 1.0f, 0.0f, 0.5f, steady[r], 1) == 0);         // its first would come after its death
+		}
+		CHECK(LifeOfOne(start, velocity, 0.8f, 0.003f, 37.0f, mixed, 6) == 29);
+		CHECK(LifeOfOne(start, velocity, 1.3f, 0.0f, 500.0f, mixed, 6) == 649);
+		CHECK(LifeOfOne(start, velocity, 0.05f, 0.049f, 2000.0f, mixed, 6) == 100);         // nearly its whole life in its first frame
+
+		// Any life, any rate, any frame times.
+		for (int i = 0; i < 400; ++i) {
+			float steps[5];
+			for (float& s : steps) { s = Rand01() < 0.15f ? 0.0f : RandRange(0.001f, 0.12f); }
+			if (steps[0] + steps[1] + steps[2] + steps[3] + steps[4] <= 0.0f) { steps[0] = 0.02f; }   // time has to pass
+			const float lifetime = RandRange(0.02f, 3.0f);
+			const float rate     = std::pow(10.0f, RandRange(-0.5f, 3.2f));
+			const float firstAge = std::min(RandRange(0.0f, 0.05f), lifetime * 0.9f);
+			const glm::vec3 from(RandRange(-20.0f, 20.0f), RandRange(-20.0f, 20.0f), RandRange(-20.0f, 20.0f));
+			const glm::vec3 way(RandRange(-15.0f, 15.0f), RandRange(-15.0f, 15.0f), RandRange(-15.0f, 15.0f));
+			const int count = LifeOfOne(from, way, lifetime, firstAge, rate, steps, 5);
+			CHECK(count == static_cast<int>(std::floor(static_cast<double>(lifetime) * static_cast<double>(Sub::TrailRate(rate)))));
+		}
+	}
+
 	void TestPlume() {
 		std::printf("a plume in the wind\n");
 		// Many plumes in different places, so that one place's wind does not decide the answer.
@@ -752,6 +914,7 @@ int main() {
 	TestPlume();
 	TestBirths();
 	TestTravelDirection();
+	TestSubEmitters();
 
 	std::printf("ParticleTests: %d checks, %d failed\n", g_checks, g_failed);
 	return g_failed == 0 ? 0 : 1;
