@@ -311,7 +311,11 @@ namespace Crucible {
           - axisRot: xyz = stretch vector (zero = camera-facing square;
                      otherwise the quad is stretched along it - sparks),
                      w = rotation in radians (billboards only)
-          - misc:    x = flipbook frame index
+          - misc:    x = flipbook frame index; yzw = the way the particle is
+                     travelling, in the world, length 1: the shader turns
+                     a camera-facing square so that the top of its texture
+                     leads that way (the emitter's alignToVelocity). Zero
+                     = not turned
      *************************************************************************/
     struct GpuParticle {
         glm::vec4 posSize{ 0.0f, 0.0f, 0.0f, 0.1f };

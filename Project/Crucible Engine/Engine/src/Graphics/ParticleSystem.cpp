@@ -25,6 +25,7 @@
 #include "ECS/Systems/ECSSystemManager.h"
 #include "Graphics/RenderSystem.h"
 #include "Graphics/Particles/ParticleCurves.h"
+#include "Graphics/Particles/ParticleMotion.h"
 #include "Resources/ResourceManager.h"
 
 namespace Crucible {
@@ -80,6 +81,7 @@ namespace Crucible {
         m_liveParticles = 0;
         m_lights.clear();
         const float dt = std::max(world.DeltaTime(), 0.0f);
+        m_clock += static_cast<double>(dt);   // runs whenever particles move: in Edit mode and while Paused too
         const bool  simulating = m_systems && m_systems->IsSimulationActive();   // Play, not Edit / Pause
 
         m_query->ForEach([&](Entity entity, const WorldTransform& worldTransform, const ParticleEmitter& settings) {
@@ -111,6 +113,13 @@ namespace Crucible {
                 state.burstDone  = false;              // Simulate fires the burst this frame (if playing)
                 state.wasPlaying = settings.playing;   // so Simulate does not see a second "start"
             }
+
+            // How fast the emitter itself is moving, for particles born this frame to inherit.
+            const glm::vec3 emitterPosition(worldTransform.matrix[3]);
+            state.velocity = state.hasLastPosition ? ParticleMotion::EmitterVelocity(state.lastPosition, emitterPosition, dt)
+                                                   : glm::vec3(0.0f);
+            state.lastPosition    = emitterPosition;
+            state.hasLastPosition = true;
 
             Simulate(state, settings, worldTransform.matrix, dt);
             if (request && request->emit > 0) {
@@ -199,7 +208,8 @@ namespace Crucible {
 
     }   // ParticleSystem::ConeFarRadius()
 
-    void ParticleSystem::Spawn(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, int count) {
+    void ParticleSystem::Spawn(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, int count,
+                               float firstBirth, float birthStep, float dt) {
 
         const int cap  = std::clamp(settings.maxParticles, 0, kMaxParticlesPerEmitter);
         const int room = cap - static_cast<int>(state.particles.size());
@@ -209,6 +219,15 @@ namespace Crucible {
         const glm::mat3 rotation  = RotationOf(matrix);
         const float     cosSpread = std::cos(glm::radians(std::clamp(settings.spreadDeg, 0.0f, 180.0f)));
         const float     spin      = glm::radians(std::max(settings.spinDeg, 0.0f));
+        // The share of the emitter's own velocity each particle starts with (world space only).
+        const glm::vec3 inherited = state.velocity * std::clamp(ParticleMotion::Safe(settings.inheritVelocity), 0.0f, 1.0f);
+        // Each particle is born at its own moment within the frame and brought up to the frame's
+        // end (ParticleMotion.h, "births spread over the frame"): from where the emitter was at
+        // that moment (world space), by its own velocity and by gravity as Simulate has it.
+        const ParticleMotion::FrameBirths births{ firstBirth, birthStep };
+        const glm::vec3 emitterVelocity = settings.worldSpace ? state.velocity : glm::vec3(0.0f);
+        glm::vec3       gravity(0.0f, -kGravity * settings.gravityScale, 0.0f);
+        if (!settings.worldSpace) { gravity = glm::transpose(rotation) * gravity; }
 
         for (int n = 0; n < count; ++n) {
 
@@ -282,7 +301,7 @@ namespace Crucible {
 
             if (settings.worldSpace) {
                 p.position = glm::vec3(matrix * glm::vec4(local, 1.0f));
-                p.velocity = rotation * dir * speed;
+                p.velocity = rotation * dir * speed + inherited;
             } else {
                 p.position = local;          // stays in the emitter's space; placed in the world on submit
                 p.velocity = dir * speed;
@@ -290,6 +309,8 @@ namespace Crucible {
 
             p.lifetime = std::max(RandRange(state.rng, settings.lifetimeMin, settings.lifetimeMax), 0.01f);
             p.size     = std::max(RandRange(state.rng, settings.sizeMin, settings.sizeMax), 0.0f);
+            p.age      = std::min(ParticleMotion::BringUpToDate(p.position, p.velocity, emitterVelocity, gravity,
+                                                                ParticleMotion::BornBeforeFrameEnd(births, n, dt)), p.lifetime);
             if (spin > 0.0f) {
                 p.rotation = Rand01(state.rng) * kTwoPi;
                 p.spin     = RandRange(state.rng, -spin, spin);
@@ -314,6 +335,11 @@ namespace Crucible {
         glm::vec3 gravity(0.0f, -kGravity * settings.gravityScale, 0.0f);
         if (!settings.worldSpace) { gravity = glm::transpose(RotationOf(matrix)) * gravity; }   // into the emitter's space
         const float damping = std::exp(-std::max(settings.drag, 0.0f) * dt);
+        // A swirling wind that carries each particle along where it is (ParticleMotion.h). It is
+        // added to how the particle moves, not to its own velocity, so drag does not wear it down
+        // and it cannot build up.
+        const ParticleMotion::Turbulence turbulence =
+            ParticleMotion::PrepareTurbulence(settings.turbulence, settings.turbulenceScale, settings.turbulenceSpeed, m_clock);
 
         for (size_t i = 0; i < state.particles.size();) {
             Particle& p = state.particles[i];
@@ -325,6 +351,7 @@ namespace Crucible {
             }
             p.velocity  = (p.velocity + gravity * dt) * damping;
             p.position += p.velocity * dt;
+            if (turbulence.on) { p.position += ParticleMotion::TurbulenceVelocity(turbulence, p.position) * dt; }
             p.rotation += p.spin * dt;
             ++i;
         }
@@ -342,10 +369,14 @@ namespace Crucible {
             state.burstDone = true;
         }
         if (settings.loop || state.time < duration) {
-            state.spawnDebt += std::max(settings.rate, 0.0f) * dt;
+            // What the rate owes for this frame's time is born spread over the frame, not all at
+            // its end: a fast emitter then leaves an even trail, not a bead a frame.
+            const float                       perFrame = std::max(settings.rate, 0.0f) * dt;
+            const ParticleMotion::FrameBirths births   = ParticleMotion::SpreadBirths(state.spawnDebt, perFrame);
+            state.spawnDebt += perFrame;
             const int owed = static_cast<int>(state.spawnDebt);
             state.spawnDebt -= static_cast<float>(owed);
-            Spawn(state, settings, matrix, owed);
+            Spawn(state, settings, matrix, owed, births.first, births.step, dt);
         }
         state.time += dt;
         if (settings.loop && state.time >= duration) {
@@ -368,6 +399,13 @@ namespace Crucible {
         const ParticleCurves::Curve    sizeOverLife   = ParticleCurves::PrepareCurve(settings.sizeOverLife);
         const float     brightness  = std::max(settings.brightness, 0.0f);
         const float     stretch     = std::max(settings.stretch, 0.0f);
+        // Align To Velocity: the shader turns each particle the way it travels, so it is told
+        // which way that is: the particle's own velocity plus what the wind adds, as Simulate
+        // moves it. (The wind is only looked up again for emitters that have this ticked.)
+        const bool                       aligned = settings.alignToVelocity;
+        const ParticleMotion::Turbulence wind    = aligned
+            ? ParticleMotion::PrepareTurbulence(settings.turbulence, settings.turbulenceScale, settings.turbulenceSpeed, m_clock)
+            : ParticleMotion::Turbulence{};
         const int       cols        = std::max(settings.flipbookCols, 1);
         const int       rows        = std::max(settings.flipbookRows, 1);
         const float     frames      = static_cast<float>(cols * rows);
@@ -388,6 +426,12 @@ namespace Crucible {
 
             glm::vec3 position = p.position;
             glm::vec3 velocity = p.velocity;
+            glm::vec3 heading(0.0f);   // the way it travels, in the world; zero = not turned
+            if (aligned) {
+                // Worked out where the particle is simulated (its position there is where the wind is read).
+                const glm::vec3 travel = p.velocity + ParticleMotion::TurbulenceVelocity(wind, p.position);
+                heading = ParticleMotion::TravelDirection(settings.worldSpace ? travel : basis * travel);
+            }
             if (!settings.worldSpace) {
                 position = glm::vec3(matrix * glm::vec4(position, 1.0f));
                 velocity = basis * velocity;
@@ -404,7 +448,7 @@ namespace Crucible {
             gpu.posSize = glm::vec4(position, size);
             gpu.color   = glm::vec4(colour * brightness, std::clamp(alpha, 0.0f, 1.0f));
             gpu.axisRot = glm::vec4(velocity * stretch, p.rotation);
-            gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), 0.0f, 0.0f, 0.0f);
+            gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), heading);
             m_gpuScratch.push_back(gpu);
 
             boundsMin = glm::min(boundsMin, position);

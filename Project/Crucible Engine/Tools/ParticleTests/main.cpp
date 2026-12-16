@@ -5,7 +5,8 @@
 * @date			16 December 2026
 *
 * @brief		Tests for what changes over a particle's life: the curves and colour gradients
-*				of Engine/src/Graphics/Particles/ParticleCurves.h.
+*				of Engine/src/Graphics/Particles/ParticleCurves.h; and for what moves it: the
+*				turbulence and inherited velocity of Engine/src/Graphics/Particles/ParticleMotion.h.
 *
 * A small program of its own, because that code is one header that needs only glm:
 *
@@ -21,10 +22,23 @@
 * random lists never give a number that is not a number, a value outside its keys' range or a
 * colour outside 0..1.
 *
+* And for the motion: the noise stays between -1 and 1 and its slope is the slope trying nearby
+* points gives; the turbulent wind has speed 1 on average and no favourite direction, changes
+* gently from place to place and from moment to moment, and neither gathers nor thins out (so
+* the particles it carries do not bunch up); strength 0 is no wind at all; a pattern that does
+* not drift is the same later; an emitter's velocity is its movement over the frame's time, and
+* nothing for no time or for a teleport; a plume of particles carried by the wind spreads wider
+* than one without it while its middle stays where it was; and the particles an emitter owes for
+* a frame are born spread over it, so that a flying emitter's particles are exactly where the
+* rate says they should be, evenly spaced, at 24, 30, 60 and 120 frames a second alike; and the
+* way a particle travels (for Align To Velocity) has length 1 at any speed, down to one that drag
+* has all but stopped, and is nothing only for a particle that is not moving at all.
+*
 * All Content copyrighted 2026 DigiPen Institute of Technology Singapore.
 * All Rights Reserved
 */
 #include "Graphics/Particles/ParticleCurves.h"
+#include "Graphics/Particles/ParticleMotion.h"
 
 #include <algorithm>
 #include <cmath>
@@ -35,6 +49,7 @@
 
 using namespace Crucible;
 using namespace Crucible::ParticleCurves;
+using namespace Crucible::ParticleMotion;
 
 namespace {
 
@@ -349,6 +364,379 @@ namespace {
 		CHECK(bad == 0);
 	}
 
+	// ------------------------------------------------------------------------------------------ //
+	//  What moves a particle (ParticleMotion.h)
+	// ------------------------------------------------------------------------------------------ //
+
+	glm::vec3 RandPoint(float reach) { return glm::vec3(RandRange(-reach, reach), RandRange(-reach, reach), RandRange(-reach, reach)); }
+
+	void TestNoise() {
+		std::printf("noise\n");
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+
+		// Between -1 and 1 everywhere, and using most of that.
+		float lowest = 1.0f, highest = -1.0f;
+		int   outside = 0;
+		for (int i = 0; i < 200000; ++i) {
+			const float n = Noise(RandPoint(300.0f));
+			lowest  = std::min(lowest, n);
+			highest = std::max(highest, n);
+			if (!(n >= -1.0f && n <= 1.0f)) { ++outside; }
+		}
+		CHECK(outside == 0);
+		CHECK(lowest < -0.6f && highest > 0.6f);
+
+		// The same point always gives the same number.
+		CHECK(Noise(glm::vec3(1.25f, -7.5f, 3.75f)) == Noise(glm::vec3(1.25f, -7.5f, 3.75f)));
+
+		// Its slope is the slope that trying nearby points gives.
+		int wrongSlopes = 0;
+		for (int i = 0; i < 20000; ++i) {
+			const glm::vec3 p = RandPoint(20.0f);
+			glm::vec3 slope;
+			Noise(p, slope);
+			const float e = 1.0e-3f;
+			const glm::vec3 tried((Noise(p + glm::vec3(e, 0.0f, 0.0f)) - Noise(p - glm::vec3(e, 0.0f, 0.0f))) / (2.0f * e),
+			                      (Noise(p + glm::vec3(0.0f, e, 0.0f)) - Noise(p - glm::vec3(0.0f, e, 0.0f))) / (2.0f * e),
+			                      (Noise(p + glm::vec3(0.0f, 0.0f, e)) - Noise(p - glm::vec3(0.0f, 0.0f, e))) / (2.0f * e));
+			if (glm::distance(slope, tried) > 0.02f) { ++wrongSlopes; }
+		}
+		CHECK(wrongSlopes == 0);
+
+		// Smooth: a small step changes it a little, across the grid's lines as anywhere else.
+		int jumps = 0;
+		for (int i = 0; i < 20000; ++i) {
+			const glm::vec3 p = RandPoint(50.0f);
+			if (std::fabs(Noise(p + RandPoint(1.0f) * 0.002f) - Noise(p)) > 0.02f) { ++jumps; }
+			const glm::vec3 onLine(std::floor(p.x), p.y, std::floor(p.z));   // on two of the grid's lines at once
+			if (std::fabs(Noise(onLine + glm::vec3(1.0e-4f)) - Noise(onLine - glm::vec3(1.0e-4f))) > 0.01f) { ++jumps; }
+		}
+		CHECK(jumps == 0);
+
+		// Numbers that are not numbers, and places far beyond any scene, still give a number.
+		glm::vec3 slope;
+		CHECK(std::isfinite(Noise(glm::vec3(nan, inf, -inf), slope)) && std::isfinite(slope.x + slope.y + slope.z));
+		CHECK(std::isfinite(Noise(glm::vec3(1.0e30f, -1.0e30f, 4.0e9f), slope)) && std::isfinite(slope.x + slope.y + slope.z));
+	}
+
+	void TestWind() {
+		std::printf("wind\n");
+
+		// Speed 1 on average, no favourite direction, never wildly fast.
+		const int   count = 400000;
+		double      squared = 0.0;
+		glm::dvec3  sum(0.0);
+		float       fastest = 0.0f;
+		for (int i = 0; i < count; ++i) {
+			const glm::vec3 wind = Flow(RandPoint(400.0f));
+			squared += static_cast<double>(glm::dot(wind, wind));
+			sum     += glm::dvec3(wind);
+			fastest  = std::max(fastest, glm::length(wind));
+		}
+		const double average = std::sqrt(squared / count);
+		CHECK(average > 0.97 && average < 1.03);
+		CHECK(std::fabs(sum.x / count) < 0.01 && std::fabs(sum.y / count) < 0.01 && std::fabs(sum.z / count) < 0.01);
+		CHECK(fastest < 3.5f);
+
+		// It neither gathers nor thins out: what flows into a small box flows out of it again.
+		// (Measured by trying nearby points. A plain noise wind fails this by a wide margin.)
+		const float e = 2.0e-3f;
+		float worstGathering = 0.0f, typicalChange = 0.0f;
+		const int boxes = 5000;
+		for (int i = 0; i < boxes; ++i) {
+			const glm::vec3 p = RandPoint(40.0f);
+			const float dx = (Flow(p + glm::vec3(e, 0.0f, 0.0f)).x - Flow(p - glm::vec3(e, 0.0f, 0.0f)).x) / (2.0f * e);
+			const float dy = (Flow(p + glm::vec3(0.0f, e, 0.0f)).y - Flow(p - glm::vec3(0.0f, e, 0.0f)).y) / (2.0f * e);
+			const float dz = (Flow(p + glm::vec3(0.0f, 0.0f, e)).z - Flow(p - glm::vec3(0.0f, 0.0f, e)).z) / (2.0f * e);
+			worstGathering = std::max(worstGathering, std::fabs(dx + dy + dz));
+			typicalChange += (std::fabs(dx) + std::fabs(dy) + std::fabs(dz)) / static_cast<float>(boxes);
+		}
+		CHECK(typicalChange > 1.0f);                       // the wind does change from place to place ...
+		CHECK(worstGathering < 0.05f * typicalChange);     // ... yet the three changes cancel out everywhere
+
+		// Gentle: neighbouring places have nearly the same wind.
+		int gusts = 0;
+		for (int i = 0; i < 20000; ++i) {
+			const glm::vec3 p = RandPoint(50.0f);
+			if (glm::distance(Flow(p + RandPoint(1.0f) * 0.002f), Flow(p)) > 0.05f) { ++gusts; }
+		}
+		CHECK(gusts == 0);
+	}
+
+	void TestTurbulence() {
+		std::printf("turbulence\n");
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const glm::vec3 place(3.7f, 1.2f, -8.4f);
+
+		// Off: no wind at all.
+		CHECK(!PrepareTurbulence(0.0f, 1.5f, 0.4f, 10.0).on);
+		CHECK(!PrepareTurbulence(-2.0f, 1.5f, 0.4f, 10.0).on);
+		CHECK(!PrepareTurbulence(nan, 1.5f, 0.4f, 10.0).on);
+		CHECK(TurbulenceVelocity(PrepareTurbulence(0.0f, 1.5f, 0.4f, 10.0), place) == glm::vec3(0.0f));
+		CHECK(TurbulenceVelocity(Turbulence{}, place) == glm::vec3(0.0f));
+
+		// The strength is its speed; the scale is the size of its swirls.
+		const Turbulence one = PrepareTurbulence(1.0f, 2.0f, 0.0f, 0.0), three = PrepareTurbulence(3.0f, 2.0f, 0.0f, 0.0);
+		CHECK(one.on && three.on);
+		CHECK(Close(TurbulenceVelocity(three, place), 3.0f * TurbulenceVelocity(one, place), 1.0e-4f));
+		CHECK(Close(TurbulenceVelocity(one, place), Flow(place * 0.5f), 1.0e-5f));
+		CHECK(glm::length(TurbulenceVelocity(one, place)) > 0.01f);
+
+		// Nonsense settings are made safe.
+		for (const float scale : { 0.0f, -3.0f, nan, 1.0e-9f }) {
+			const glm::vec3 wind = TurbulenceVelocity(PrepareTurbulence(1.0f, scale, 0.4f, 5.0), place);
+			CHECK(std::isfinite(wind.x) && std::isfinite(wind.y) && std::isfinite(wind.z));
+		}
+		for (const float speed : { -1.0f, nan }) {
+			CHECK(Close(TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, speed, 5.0), place), TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.0f, 5.0), place)));
+		}
+		CHECK(Close(TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.4f, -5.0), place), TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.4f, 0.0), place)));
+
+		// A pattern that does not drift is the same later.
+		CHECK(TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.0f, 0.0), place) == TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.0f, 90.0), place));
+
+		// One that drifts changes: a little from one frame to the next, a lot after a few seconds.
+		int   sudden = 0, unchanged = 0;
+		for (int i = 0; i < 2000; ++i) {
+			const glm::vec3 p = RandPoint(30.0f);
+			const double    when = static_cast<double>(RandRange(0.0f, 600.0f));
+			const glm::vec3 now   = TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.4f, when), p);
+			const glm::vec3 next  = TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.4f, when + 1.0 / 60.0), p);
+			const glm::vec3 later = TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.4f, when + 6.0), p);
+			if (glm::distance(now, next) > 0.1f) { ++sudden; }
+			if (glm::distance(now, later) < 0.05f) { ++unchanged; }
+		}
+		CHECK(sudden == 0);
+		CHECK(unchanged < 40);   // a few places happen to have the same wind again; nearly all do not
+
+		// Ten hours in, it is as gentle from frame to frame as at the start.
+		int suddenLate = 0;
+		for (int i = 0; i < 2000; ++i) {
+			const glm::vec3 p = RandPoint(30.0f);
+			const double    when = 36000.0 + static_cast<double>(RandRange(0.0f, 60.0f));
+			const glm::vec3 now  = TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.4f, when), p);
+			const glm::vec3 next = TurbulenceVelocity(PrepareTurbulence(1.0f, 1.5f, 0.4f, when + 1.0 / 60.0), p);
+			if (!(glm::distance(now, next) <= 0.1f)) { ++suddenLate; }
+		}
+		CHECK(suddenLate <= 1);   // the pattern starts over once in a long while: at most one of these lands on that frame
+	}
+
+	void TestEmitterVelocity() {
+		std::printf("emitter velocity\n");
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+
+		// The movement over the frame's time.
+		CHECK(Close(EmitterVelocity(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 0.5f), glm::vec3(2.0f, 0.0f, 0.0f)));
+		CHECK(Close(EmitterVelocity(glm::vec3(1.0f, 2.0f, 3.0f), glm::vec3(1.0f, 2.3f, 2.9f), 1.0f / 60.0f), glm::vec3(0.0f, 18.0f, -6.0f), 1.0e-3f));
+		CHECK(EmitterVelocity(glm::vec3(5.0f), glm::vec3(5.0f), 1.0f / 60.0f) == glm::vec3(0.0f));
+
+		// No time has passed (a frame of no length): no velocity, and no division by nothing.
+		CHECK(EmitterVelocity(glm::vec3(0.0f), glm::vec3(1.0f), 0.0f) == glm::vec3(0.0f));
+		CHECK(EmitterVelocity(glm::vec3(0.0f), glm::vec3(1.0f), -0.1f) == glm::vec3(0.0f));
+		CHECK(EmitterVelocity(glm::vec3(0.0f), glm::vec3(1.0f), nan) == glm::vec3(0.0f));
+
+		// A teleport (a respawn across the map in one frame) is not a movement ...
+		CHECK(EmitterVelocity(glm::vec3(0.0f), glm::vec3(100.0f, 0.0f, 0.0f), 1.0f / 60.0f) == glm::vec3(0.0f));
+		// ... but a fast projectile is: 240 metres a second.
+		CHECK(Close(EmitterVelocity(glm::vec3(0.0f), glm::vec3(4.0f, 0.0f, 0.0f), 1.0f / 60.0f), glm::vec3(240.0f, 0.0f, 0.0f), 1.0e-2f));
+
+		// A broken position gives none.
+		CHECK(EmitterVelocity(glm::vec3(nan), glm::vec3(1.0f), 1.0f / 60.0f) == glm::vec3(0.0f));
+		CHECK(EmitterVelocity(glm::vec3(0.0f), glm::vec3(nan, 0.0f, 0.0f), 1.0f / 60.0f) == glm::vec3(0.0f));
+	}
+
+	// Smoke rising from a point for six seconds, moved the way ParticleSystem::Simulate moves it
+	// (its own velocity, then the wind where it is). Gives how wide the plume ends up (the usual
+	// distance of a particle from the line straight up) and how high its particles are on average.
+	void Plume(const glm::vec3& emitter, float strength, float& width, float& height) {
+		struct Mote { glm::vec3 position, velocity; float age, life; };
+		std::vector<Mote> motes;
+		const float dt = 1.0f / 60.0f;
+		double      clock = 0.0;
+		for (int frame = 0; frame < 360; ++frame) {
+			clock += static_cast<double>(dt);
+			const Turbulence turbulence = PrepareTurbulence(strength, 1.5f, 0.4f, clock);
+			for (size_t i = 0; i < motes.size();) {
+				Mote& m = motes[i];
+				m.age += dt;
+				if (m.age >= m.life) { m = motes.back(); motes.pop_back(); continue; }
+				m.position += m.velocity * dt;
+				if (turbulence.on) { m.position += TurbulenceVelocity(turbulence, m.position) * dt; }
+				++i;
+			}
+			motes.push_back(Mote{ emitter, glm::vec3(RandRange(-0.1f, 0.1f), RandRange(1.1f, 1.5f), RandRange(-0.1f, 0.1f)), 0.0f, 3.0f });
+		}
+		double across = 0.0, up = 0.0;
+		for (const Mote& m : motes) {
+			const glm::vec3 from = m.position - emitter;
+			across += static_cast<double>(from.x * from.x + from.z * from.z);
+			up     += static_cast<double>(from.y);
+		}
+		width  = static_cast<float>(std::sqrt(across / static_cast<double>(motes.size())));
+		height = static_cast<float>(up / static_cast<double>(motes.size()));
+	}
+
+	void TestBirths() {
+		std::printf("births spread over the frame\n");
+
+		// Four particles owed for the frame, none carried over: born at each quarter of it.
+		const FrameBirths four = SpreadBirths(0.0f, 4.0f);
+		CHECK(Close(BornBeforeFrameEnd(four, 0, 1.0f), 0.75f) && Close(BornBeforeFrameEnd(four, 1, 1.0f), 0.5f));
+		CHECK(Close(BornBeforeFrameEnd(four, 2, 1.0f), 0.25f) && Close(BornBeforeFrameEnd(four, 3, 1.0f), 0.0f));
+		// Half a particle already owed: the first comes that much sooner.
+		const FrameBirths carried = SpreadBirths(0.5f, 2.0f);
+		CHECK(Close(BornBeforeFrameEnd(carried, 0, 1.0f), 0.75f) && Close(BornBeforeFrameEnd(carried, 1, 1.0f), 0.25f));
+		// A slow emitter, one particle every few frames: it is born part-way through its frame too.
+		CHECK(Close(BornBeforeFrameEnd(SpreadBirths(0.9f, 0.25f), 0, 1.0f / 60.0f), 0.6f / 60.0f, 1.0e-6f));
+		// In seconds: the same moments of a shorter frame.
+		CHECK(Close(BornBeforeFrameEnd(four, 0, 1.0f / 60.0f), 0.75f / 60.0f, 1.0e-6f));
+
+		// Nothing owed, a frame of no length, or no spreading asked for (a burst, Emit): born as the frame ends.
+		CHECK(BornBeforeFrameEnd(SpreadBirths(0.3f, 0.0f), 0, 1.0f / 60.0f) == 0.0f);
+		CHECK(BornBeforeFrameEnd(four, 0, 0.0f) == 0.0f);
+		CHECK(BornBeforeFrameEnd(FrameBirths{}, 5, 1.0f / 60.0f) == 0.0f);
+		// Never before the frame began, whatever the numbers.
+		for (int i = 0; i < 2000; ++i) {
+			const float dt = RandRange(0.0f, 0.2f);
+			const float before = BornBeforeFrameEnd(SpreadBirths(RandRange(-1.0f, 2.0f), RandRange(-1.0f, 50.0f)), static_cast<int>(Next() % 60u), dt);
+			CHECK(before >= 0.0f && before <= dt);
+		}
+
+		// Brought up to the frame's end. Born at the end: nothing to do.
+		glm::vec3 position(1.0f, 2.0f, 3.0f), velocity(0.0f, 2.0f, 0.0f);
+		CHECK(BringUpToDate(position, velocity, glm::vec3(9.0f), glm::vec3(0.0f, -9.81f, 0.0f), 0.0f) == 0.0f);
+		CHECK(Close(position, glm::vec3(1.0f, 2.0f, 3.0f)) && Close(velocity, glm::vec3(0.0f, 2.0f, 0.0f)));
+		// An emitter that stands still: the particle has flown for the time since.
+		CHECK(Close(BringUpToDate(position, velocity, glm::vec3(0.0f), glm::vec3(0.0f), 0.5f), 0.5f));
+		CHECK(Close(position, glm::vec3(1.0f, 3.0f, 3.0f)));
+		// A moving emitter, a particle with no speed of its own: it is where the emitter was then.
+		position = glm::vec3(10.0f, 0.0f, 0.0f); velocity = glm::vec3(0.0f);
+		BringUpToDate(position, velocity, glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(0.0f), 0.25f);
+		CHECK(Close(position, glm::vec3(7.5f, 0.0f, 0.0f)));
+		// ... and one thrown along with the emitter's whole velocity is still with it.
+		position = glm::vec3(10.0f, 0.0f, 0.0f); velocity = glm::vec3(10.0f, 0.0f, 0.0f);
+		BringUpToDate(position, velocity, glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(0.0f), 0.25f);
+		CHECK(Close(position, glm::vec3(10.0f, 0.0f, 0.0f)));
+		// Gravity has pulled on it for that time.
+		position = glm::vec3(0.0f); velocity = glm::vec3(0.0f);
+		BringUpToDate(position, velocity, glm::vec3(0.0f), glm::vec3(0.0f, -10.0f, 0.0f), 0.1f);
+		CHECK(Close(velocity, glm::vec3(0.0f, -1.0f, 0.0f)) && Close(position, glm::vec3(0.0f, -0.1f, 0.0f)));
+
+		// The point of it all: an emitter flying along at 8 m/s, giving off 36.75 particles a
+		// second that rise at 3 m/s, for two seconds. Whatever the frame rate, particle k must be
+		// where one born at exactly k / rate seconds would be - and so evenly spaced, no beads.
+		const float     rate = 36.75f, seconds = 2.0f;
+		const glm::vec3 flight(8.0f, 0.0f, 0.0f), rise(0.0f, 3.0f, 0.0f);
+		for (const int framesASecond : { 30, 60, 120, 24 }) {
+			struct Mote { glm::vec3 position, velocity; float age; };
+			std::vector<Mote> motes;
+			glm::vec3 emitter(0.0f), last(0.0f);
+			float     debt = 0.0f;
+			const int frames = static_cast<int>(seconds * static_cast<float>(framesASecond));
+			const float dt = 1.0f / static_cast<float>(framesASecond);
+			for (int frame = 0; frame < frames; ++frame) {
+				emitter = flight * (static_cast<float>(frame + 1) * dt);
+				const glm::vec3 emitterVelocity = EmitterVelocity(last, emitter, dt);
+				last = emitter;
+				for (Mote& m : motes) { m.position += m.velocity * dt; m.age += dt; }   // as ParticleSystem::Simulate: move, then spawn
+				const float perFrame = rate * dt;
+				const FrameBirths births = SpreadBirths(debt, perFrame);
+				debt += perFrame;
+				const int owed = static_cast<int>(debt);
+				debt -= static_cast<float>(owed);
+				for (int n = 0; n < owed; ++n) {
+					Mote m{ emitter, rise, 0.0f };
+					m.age = BringUpToDate(m.position, m.velocity, emitterVelocity, glm::vec3(0.0f), BornBeforeFrameEnd(births, n, dt));
+					motes.push_back(m);
+				}
+			}
+			CHECK(motes.size() == 73u);   // 36.75 a second for two seconds
+			float worst = 0.0f, worstAge = 0.0f, widestGap = 0.0f, narrowestGap = 1.0e9f;
+			for (size_t k = 0; k < motes.size(); ++k) {
+				const float born = static_cast<float>(k + 1) / rate;   // the moment the rate says
+				worst    = std::max(worst, glm::distance(motes[k].position, flight * born + rise * (seconds - born)));
+				worstAge = std::max(worstAge, std::fabs(motes[k].age - (seconds - born)));
+				if (k > 0) {
+					const float gap = motes[k].position.x - motes[k - 1].position.x;
+					widestGap = std::max(widestGap, gap); narrowestGap = std::min(narrowestGap, gap);
+				}
+			}
+			CHECK(worst < 2.0e-3f);          // within 2 mm of where each should be
+			CHECK(worstAge < 1.0e-3f);
+			CHECK(widestGap < 1.02f * (8.0f / rate) && narrowestGap > 0.98f * (8.0f / rate));   // evenly spaced along the flight
+		}
+	}
+
+	void TestTravelDirection() {
+		std::printf("the way a particle travels\n");
+
+		// Along an axis, and at a slant: the same way, length 1.
+		CHECK(Close(TravelDirection(glm::vec3(0.0f, 3.0f, 0.0f)), glm::vec3(0.0f, 1.0f, 0.0f)));
+		CHECK(Close(TravelDirection(glm::vec3(-7.0f, 0.0f, 0.0f)), glm::vec3(-1.0f, 0.0f, 0.0f)));
+		CHECK(Close(TravelDirection(glm::vec3(3.0f, 0.0f, -4.0f)), glm::vec3(0.6f, 0.0f, -0.8f)));
+		// Its own velocity and the wind together: straight up at 1 m/s in a 1 m/s side wind goes up at 45 degrees.
+		CHECK(Close(TravelDirection(glm::vec3(0.0f, 1.0f, 0.0f) + glm::vec3(1.0f, 0.0f, 0.0f)), glm::vec3(0.70710678f, 0.70710678f, 0.0f)));
+
+		// Not moving, or not a number: no direction (the shader then does not turn it).
+		CHECK(TravelDirection(glm::vec3(0.0f)) == glm::vec3(0.0f));
+		const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+		CHECK(TravelDirection(glm::vec3(nan, 1.0f, 0.0f)) == glm::vec3(0.0f));
+		CHECK(TravelDirection(glm::vec3(1.0f, 0.0f, nan)) == glm::vec3(0.0f));
+		CHECK(TravelDirection(glm::vec3(0.0f, inf, 0.0f)) == glm::vec3(0.0f));
+		CHECK(TravelDirection(glm::vec3(-inf, inf, 1.0f)) == glm::vec3(0.0f));
+
+		// Drag slows a particle for ever without stopping it: it keeps its direction all the way
+		// down, and at speeds whose square a float cannot hold (very slow, very fast).
+		const glm::vec3 way = glm::normalize(glm::vec3(0.3f, -0.9f, 0.5f));
+		for (const float speed : { 1.0e-25f, 1.0e-20f, 1.0e-12f, 1.0e-6f, 1.0f, 1.0e6f, 1.0e20f, 1.0e30f }) {
+			CHECK(Close(TravelDirection(way * speed), way, 1.0e-5f));
+		}
+		// A particle shot straight up turns over at the top, and only there.
+		glm::vec3 velocity(0.0f, 2.0f, 0.0f);
+		bool up = true, clean = true;
+		for (int i = 0; i < 600; ++i) {
+			velocity.y -= 9.81f / 240.0f;
+			const glm::vec3 d = TravelDirection(velocity);
+			const bool nowUp = d.y > 0.0f;
+			clean = clean && Close(glm::length(d), 1.0f) && d.x == 0.0f && d.z == 0.0f && !(nowUp && !up);   // never back up once it is falling
+			up = nowUp;
+		}
+		CHECK(clean && !up);
+
+		// Any movement at all: length 1, and the same way as the movement.
+		for (int i = 0; i < 4000; ++i) {
+			const float     size   = std::pow(10.0f, RandRange(-20.0f, 20.0f));
+			const glm::vec3 travel = glm::vec3(RandRange(-1.0f, 1.0f), RandRange(-1.0f, 1.0f), RandRange(-1.0f, 1.0f)) * size;
+			const glm::vec3 d      = TravelDirection(travel);
+			if (travel == glm::vec3(0.0f)) { CHECK(d == glm::vec3(0.0f)); continue; }
+			CHECK(std::fabs(glm::length(d) - 1.0f) < 1.0e-5f);
+			CHECK(glm::distance(d, glm::normalize(travel / size)) < 1.0e-4f);
+		}
+	}
+
+	void TestPlume() {
+		std::printf("a plume in the wind\n");
+		// Many plumes in different places, so that one place's wind does not decide the answer.
+		const int plumes = 40;
+		float calmWidth = 0.0f, calmHeight = 0.0f, windyWidth = 0.0f, windyHeight = 0.0f;
+		bool  allNumbers = true;
+		for (int i = 0; i < plumes; ++i) {
+			const glm::vec3 emitter = RandPoint(200.0f);
+			float width = 0.0f, height = 0.0f;
+			Plume(emitter, 0.0f, width, height);
+			calmWidth += width / plumes; calmHeight += height / plumes;
+			Plume(emitter, 0.8f, width, height);
+			windyWidth += width / plumes; windyHeight += height / plumes;
+			allNumbers = allNumbers && std::isfinite(width) && std::isfinite(height);
+		}
+		CHECK(allNumbers);
+		CHECK(calmWidth < 0.25f);                              // without wind: a thin column
+		CHECK(windyWidth > 3.0f * calmWidth);                  // the wind spreads it well out ...
+		CHECK(windyWidth < 3.0f);                              // ... about as far as its speed and the time allow, no further
+		CHECK(std::fabs(windyHeight - calmHeight) < 0.15f * calmHeight);   // and it has no favourite direction: no higher, no lower
+	}
+
 }   // namespace
 
 int main() {
@@ -357,6 +745,13 @@ int main() {
 	TestGradient();
 	TestEditing();
 	TestMany();
+	TestNoise();
+	TestWind();
+	TestTurbulence();
+	TestEmitterVelocity();
+	TestPlume();
+	TestBirths();
+	TestTravelDirection();
 
 	std::printf("ParticleTests: %d checks, %d failed\n", g_checks, g_failed);
 	return g_failed == 0 ? 0 : 1;

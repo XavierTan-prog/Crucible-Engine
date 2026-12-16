@@ -827,8 +827,25 @@ namespace Crucible
 		  - drag: how fast it loses speed (1/s).
 		  - spinDeg: random spin up to +- this many degrees per second
 		    (also gives each particle a random starting angle).
+		  - alignToVelocity: each particle is turned so that the TOP of its
+		    texture points the way it is travelling, as each camera sees
+		    it. It still faces the camera, at its full size: for textures
+		    with a front (an arrow, a shard, a leaf, a comet). The way it
+		    travels is its own velocity plus what the turbulence adds.
+		    spinDeg is not used while this is on. A particle that is not
+		    moving has no direction and is drawn as if this were off.
 		  - stretch: 0 = square; above 0 the quad is stretched along its
 		    motion by this many seconds of travel (sparks, rain).
+		  - turbulence: a swirling wind that carries the particles about,
+		    so they wander and smoke billows. Metres a second, typically;
+		    0 = none. turbulenceScale is how large its swirls are (metres),
+		    turbulenceSpeed how fast the pattern itself changes (swirl
+		    sizes a second; 0 = it stands still). The sums are in
+		    Graphics/Particles/ParticleMotion.h.
+		  - inheritVelocity: 0..1, the share of the emitter's own velocity
+		    a new particle is given: 0 = left standing where it was born,
+		    1 = thrown along with a moving emitter. World Space only (in
+		    the emitter's own space particles move with it already).
 		Look
 		  - colourStart/End + alphaStart/End: blended over its life.
 		  - brightness: multiplies the colour. Above 1 it glows (bloom).
@@ -880,7 +897,12 @@ namespace Crucible
 		float         gravityScale = 0.f;
 		float         drag = 0.f;
 		float         spinDeg = 0.f;
+		bool          alignToVelocity = false;
 		float         stretch = 0.f;
+		float         turbulence = 0.f;
+		float         turbulenceScale = 1.5f;
+		float         turbulenceSpeed = 0.4f;
+		float         inheritVelocity = 0.f;
 
 		Math::vec3    colourStart{ 1.f, 1.f, 1.f };
 		Math::vec3    colourEnd{ 1.f, 1.f, 1.f };

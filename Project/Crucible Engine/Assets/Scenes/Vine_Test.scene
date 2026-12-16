@@ -281,9 +281,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 3.8042662143707275,
-                        "y": 0.46119439601898193,
-                        "z": -1.8690921068191528
+                        "x": 3.2921347618103027,
+                        "y": 0.4611944258213043,
+                        "z": -1.7631001472473145
                     },
                     "rotation": {
                         "x": 0.0,
@@ -311,6 +311,71 @@
                     "meshAsset": 3578055278504480029,
                     "materialAsset": 0
                 },
+                "ParticleEmitter": {
+                    "playing": true,
+                    "loop": true,
+                    "duration": 2.0,
+                    "rate": 60.0,
+                    "burstCount": 0,
+                    "maxParticles": 500,
+                    "shape": "Point",
+                    "shapeRadius": 0.25,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.800000011920929,
+                    "lifetimeMax": 1.5,
+                    "speedMin": 1.0,
+                    "speedMax": 2.0,
+                    "sizeMin": 0.10000000149011612,
+                    "sizeMax": 0.20000000298023224,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [],
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [],
+                    "brightness": 1.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 1
+                },
                 "EntityName": {
                     "name": "Cube"
                 },
@@ -337,10 +402,10 @@
                         "y": 1.0,
                         "z": 0.0
                     },
-                    "lifetime": 3.0,
-                    "minStep": 0.019999999552965164,
+                    "lifetime": 0.7570000290870667,
+                    "minStep": 0.03799999877810478,
                     "smoothing": 3,
-                    "tailWidth": 1.0,
+                    "tailWidth": 0.0,
                     "uvLength": 0.0,
                     "colour": {
                         "x": 1.0,
@@ -583,9 +648,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 1.8225351572036743,
+                        "x": 1.77780282497406,
                         "y": 0.0,
-                        "z": 0.3911241292953491
+                        "z": -0.4133837819099426
                     },
                     "rotation": {
                         "x": 0.0,
@@ -957,6 +1022,100 @@
             }
         },
         {
+            "id": "9BB140EB7D8F4001",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -2.5231523513793945,
+                        "y": 0.0,
+                        "z": 4.4157209396362305
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": true,
+                    "loop": true,
+                    "duration": 2.0,
+                    "rate": 20.0,
+                    "burstCount": 0,
+                    "maxParticles": 500,
+                    "shape": "Point",
+                    "shapeRadius": 0.25,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 35.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 1.2000000476837158,
+                    "lifetimeMax": 1.5,
+                    "speedMin": 0.5,
+                    "speedMax": 1.0,
+                    "sizeMin": 0.10000000149011612,
+                    "sizeMax": 0.20000000298023224,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [],
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.5,
+                    "alignToVelocity": true,
+                    "stretch": 0.0,
+                    "turbulence": 0.8410000205039978,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 0.3383703827857971,
+                        "y": 1.0,
+                        "z": 0.09777778387069702
+                    },
+                    "colourEnd": {
+                        "x": 0.01250369194895029,
+                        "y": 0.9377777576446533,
+                        "z": 0.7280489206314087
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [],
+                    "brightness": 1.0,
+                    "blend": "Additive",
+                    "textureAsset": 127941976002286019,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "Empty"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "A09F783604E8D8AD",
             "parent": "D82EFAD01547D1FF",
             "siblingIndex": 0,
@@ -1131,6 +1290,100 @@
                     "isRoot": true,
                     "prefabHash": 10919304761427980502,
                     "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "D3FFA0EB77DE8001",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -2.10329532623291,
+                        "y": 0.13207155466079712,
+                        "z": 2.8589069843292236
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": true,
+                    "loop": true,
+                    "duration": 2.0,
+                    "rate": 60.0,
+                    "burstCount": 0,
+                    "maxParticles": 500,
+                    "shape": "Point",
+                    "shapeRadius": 0.25,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 2.5,
+                    "lifetimeMax": 3.5,
+                    "speedMin": 1.0,
+                    "speedMax": 1.5,
+                    "sizeMin": 0.10000000149011612,
+                    "sizeMax": 0.20000000298023224,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [],
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 1.0329999923706055,
+                    "turbulenceScale": 4.035999774932861,
+                    "turbulenceSpeed": 0.44600000977516174,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [],
+                    "brightness": 1.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "Empty"
                 },
                 "EntityTag": {
                     "tag": "Untagged"

@@ -160,6 +160,11 @@ namespace Crucible {
             bool                  burstDone = false;
             bool                  wasPlaying = false;
             std::uint32_t         rng = 1;
+            // Where the emitter was last frame and how fast it is moving (world space), for the
+            // velocity new particles inherit (ParticleEmitter::inheritVelocity).
+            glm::vec3             lastPosition{ 0.0f };
+            glm::vec3             velocity{ 0.0f };
+            bool                  hasLastPosition = false;
         };
 
         struct LightCandidate { LightData light; float score = 0.0f; };
@@ -174,7 +179,10 @@ namespace Crucible {
         using EmitterQuery = Query<const WorldTransform, const ParticleEmitter>;
 
         void Simulate(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, float dt);
-        void Spawn(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, int count);
+        // firstBirth, birthStep, dt: when within the frame each of the `count` is born
+        // (ParticleMotion::FrameBirths). The defaults: all together, as the frame ends.
+        void Spawn(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, int count,
+                   float firstBirth = 1.0f, float birthStep = 0.0f, float dt = 0.0f);
         // sceneHidden: the emitter has the SceneHidden tag (editor: not drawn in the Scene view).
         void Submit(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, bool sceneHidden);
 
@@ -192,6 +200,7 @@ namespace Crucible {
         Request& RequestFor(Entity entity);
         std::uint64_t               m_frame = 0;
         std::uint32_t               m_liveParticles = 0;
+        double                      m_clock = 0.0;      // seconds particles have been moving: what the turbulence's pattern drifts by
     };
 
 }   // NAMESPACE CRUCIBLE

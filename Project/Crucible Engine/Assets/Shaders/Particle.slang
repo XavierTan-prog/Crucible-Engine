@@ -13,7 +13,7 @@ struct GpuParticle {
     float4 posSize;    // xyz = world position, w = width in metres
     float4 color;      // rgb = linear colour (may exceed 1), a = opacity
     float4 axisRot;    // xyz = stretch vector (velocity * stretch; zero = plain billboard), w = rotation (radians)
-    float4 misc;       // x = flipbook frame index
+    float4 misc;       // x = flipbook frame index, yzw = the way it travels (world, length 1; zero = not turned that way)
 };
 
 // Per draw (one emitter's batch). Must match Crucible::ParticlePush.
@@ -49,6 +49,42 @@ float SoftParticleFade(float sceneDepth, float ownDepth, float distance) {
 }
 // ---- end of soft particles --------------------------------------------------------------------
 
+// ---- Turned the way it travels ----------------------------------------------------------------
+// The emitter's Align To Velocity: a particle stays a square that faces the camera, but is turned
+// so that the top of its texture points the way it is travelling, as this view sees it.
+
+// The way a particle moves across the picture, as a direction of length 1: x = to the camera's
+// right, y = up. `place` is where the particle is and `travel` the way it is going, both as the
+// camera sees them (view space: x right, y up, the camera looks down -z). With perspective the
+// place counts too: a particle coming towards the camera off to one side slides outwards across
+// the picture although it is not moving sideways at all. An orthographic view sees only the
+// sideways part. One coming straight at the camera, or going straight away, moves nowhere across
+// the picture: it is left upright, (0, 1).
+float2 TravelAcrossPicture(float3 place, float3 travel, bool orthographic) {
+    float2 across = orthographic ? travel.xy : travel.xy * -place.z + place.xy * travel.z;
+    float  whole  = orthographic ? dot(travel, travel) : dot(travel, travel) * dot(place, place);
+    float  sq     = dot(across, across);
+    if (!(sq > 1e-8 * whole)) { return float2(0.0, 1.0); }
+    return across * rsqrt(sq);
+}
+
+// A corner of the square (-1..1 each way; y = 1 is the top of the texture) turned so that its top
+// leads along `heading` (length 1; x right, y up). Turned, never mirrored; (0, 1) changes nothing.
+float2 TurnedToHeading(float2 corner, float2 heading) {
+    return corner.x * float2(heading.y, -heading.x) + corner.y * heading;
+}
+
+// Where in the world a corner of such a particle is. `centre` is the particle, `half` half its
+// width, `travel` the way it is going in the world (any length but zero), `view` the view matrix:
+// its first two rows are the camera's right and up in the world.
+float3 CornerTurnedToTravel(float3 centre, float half, float2 corner, float3 travel, float4x4 view, bool orthographic) {
+    float3 place = mul(view, float4(centre, 1.0)).xyz;
+    float3 seen  = mul(view, float4(travel, 0.0)).xyz;
+    float2 r     = TurnedToHeading(corner, TravelAcrossPicture(place, seen, orthographic));
+    return centre + (view[0].xyz * r.x + view[1].xyz * r.y) * half;
+}
+// ---- end of turned the way it travels ---------------------------------------------------------
+
 struct VSOutput {
     float4 pos : SV_Position;
     float4 color;
@@ -83,6 +119,10 @@ VSOutput particleVert(uint vertexID : SV_VulkanVertexID) {
         float  sideSq = dot(side, side);
         side = sideSq > 1e-8 ? side * rsqrt(sideSq) : float3(1.0, 0.0, 0.0);
         world = p.posSize.xyz + side * (c.x * half) + along * (c.y * (half + len * 0.5));
+    } else if (dot(p.misc.yzw, p.misc.yzw) > 0.25) {
+        // Align To Velocity: a plain billboard, turned so that the top of its texture leads the
+        // way the particle travels across this view's picture (its own rotation is not used).
+        world = CornerTurnedToTravel(p.posSize.xyz, half, c, p.misc.yzw, frame.view, frame.proj[3][3] > 0.5);
     } else {
         // Plain billboard. The view matrix's first two rows are the camera's right and up axes in
         // world space.

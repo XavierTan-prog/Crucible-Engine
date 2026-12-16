@@ -320,6 +320,90 @@ Worth knowing:
   lower.
 - Scripts cannot set these yet; they are set on the emitter in the Editor.
 
+### Particles that wander, and particles thrown along
+
+Four more fields on the Particle Emitter, after `stretch`:
+
+| Field | What it does |
+|---|---|
+| `turbulence` | a swirling wind that carries the particles about, in metres a second (its usual speed). 0 = none |
+| `turbulenceScale` | how large the wind's swirls are, in metres (1.5) |
+| `turbulenceSpeed` | how fast the pattern of swirls itself changes, in swirl sizes a second (0.4). 0 = it stands still |
+| `inheritVelocity` | 0 to 1: the share of the emitter's own movement a new particle is given |
+
+**Turbulence** is what makes smoke billow and embers flutter instead of every
+particle flying dead straight.
+
+- Start low: 0.3 to 0.8 for smoke and steam, 1 to 3 for fire, sparks and
+  magic. It is a speed, so compare it with the particles' own (`speedMin` to
+  `speedMax`): above that, the wind decides where they go.
+- `turbulenceScale` well above the particles' size gives wide, lazy bends;
+  near their size gives a nervous flutter.
+- With `turbulenceSpeed` at 0 every particle born at one spot takes the same
+  path (a frozen river). Leave it above 0 unless that is the look wanted.
+- The wind carries a particle without changing its own velocity, so `drag`
+  does not wear it down, and a stretched particle (`stretch`) still points
+  along its own velocity, not along the wind.
+- It has no favourite direction: it spreads an effect out, it does not blow it
+  away. And it swirls without gathering anywhere, so particles do not bunch up.
+- Emitters near each other are in the same wind, as real smoke would be.
+- It costs a little for every particle of the emitter every frame. Leave it at
+  0 on effects that do not need it.
+
+**Inherit Velocity** is for an emitter that is itself moving: a thruster, a
+projectile, a weapon in a swing. At 0 each particle is left standing where it
+was born, which draws a long tail behind the emitter. At 1 it is thrown along
+with the emitter's full speed, as a spark off a moving blade would be. It works
+for World Space emitters (with World Space unticked the particles move with
+the emitter already), and a teleport does not count as movement.
+
+**Even trails and streams, at any frame rate.** Nothing to set: the particles
+an emitter's `rate` owes for a frame are born spread over that frame, each
+where the emitter was at its own moment and already moved on for the time
+since. So a fast projectile leaves an even trail instead of one bead a frame,
+and a fast stream comes out smooth instead of in bands. A `burstCount` burst
+and particles a script asks for with `Emit` are still born together.
+
+**Pause** does not stop particles: they keep running while the game is Paused,
+as they always have (trails, beams and Effect Age do hold still).
+
+### Particles that point the way they travel
+
+Tick **`alignToVelocity`** on a Particle Emitter (it is just under `spinDeg`)
+and each particle is turned so that the **top of its texture** points the way
+the particle is moving. It is still a square that faces the camera, at its full
+size: only its turn changes, and it goes on changing as the particle's path
+bends. It is for textures that have a front: an arrow, a shard, a leaf, a comet
+with its tail, a spark drawn as a streak.
+
+- **Draw the texture with its front at the top.** One drawn pointing to the
+  right has to be turned a quarter turn in the image file. In a flipbook, each
+  frame's front is at the top of its own cell.
+- The way a particle moves is its own velocity (its speed, gravity, drag and
+  any inherited velocity) **plus what `turbulence` adds**, so a leaf carried
+  by the wind points along the path it really takes.
+- It is worked out for each camera. The Scene view, the Game view and every
+  player's own screen each see the texture point along the path as it looks
+  from there. A particle coming straight at the camera, or going straight
+  away, moves nowhere across the screen and is drawn upright.
+- `spinDeg` is not used while this is ticked: the path decides the turn. A
+  particle that is not moving at all has no direction and is drawn as if the
+  box were unticked.
+- With World Space unticked, the direction is the particle's movement within
+  the emitter (turned with the emitter); the emitter's own movement does not
+  count.
+- **`stretch` or this?** `stretch` has always pointed a particle's long side
+  along its motion, and draws it longer the faster it goes: right for sparks
+  and rain. A stretched particle flying towards the camera is seen end on, so
+  it thins to nothing. `alignToVelocity` keeps the texture's own shape and
+  size whichever way it flies. With `stretch` above 0 the stretch decides how
+  the particle is drawn, and this tick adds nothing to it.
+- The soft round dot drawn when there is no texture looks the same whichever
+  way it is turned.
+- It costs nothing to speak of, except on an emitter that also has
+  `turbulence`: there the wind is looked up a second time for each particle.
+- Scripts cannot set it yet; it is ticked on the emitter in the Editor.
+
 ### A hit on a shield
 
 `ShaderGraphs/ShieldHit` draws one hit on a round shield: a flash where it was
@@ -552,6 +636,8 @@ game's rules may depend on what an effect looks like.
 | Turning a strip to each camera | `Renderer::SubmitFacingCamera` (`RenderSystem.h`), `kInstanceFacesCamera` (`RenderTypes.h`), `ModelFacingCamera` (`Assets/Shaders/ModelVertex.slang`) |
 | The scene's depth for see-through materials | `SceneViewDepth` and `sceneDepthCopy` (`Assets/Shaders/Surface.slang`); `kSceneDepthBinding` (`RenderTypes.h`); the copy and the draw order: `ScenePass` (`Engine/src/Graphics/Passes`); which shaders ask: `MaterialShaders::ReadsSceneDepth` |
 | Particles over their life | `Engine/src/Graphics/Particles/ParticleCurves.h` (the lists of keys; `Tools/ParticleTests`), `ParticleSystem::Submit`, the Inspector's fields: `Editor/src/ImGui/CurveWidgets.{h,cpp}` (properties marked `MetaDataTypes::GRADIENT` / `CURVE`) |
+| Particle turbulence and inherited velocity | `Engine/src/Graphics/Particles/ParticleMotion.h` (the wind, the emitter's velocity; `Tools/ParticleTests`), `ParticleSystem::Simulate` and `Spawn` |
+| Particles turned the way they travel | `ParticleEmitter::alignToVelocity` (`Components.h`); which way: `ParticleMotion::TravelDirection` (`ParticleMotion.h`; `Tools/ParticleTests`), put into `GpuParticle::misc` by `ParticleSystem::Submit`; the turn, for each camera: `TravelAcrossPicture` and `CornerTurnedToTravel` in `Assets/Shaders/Particle.slang` |
 | Soft particles | `ParticleEmitter::softDistance` (`Components.h`), `ParticlePush::soft` (`RenderTypes.h`), `SoftParticleFade` in `Assets/Shaders/Particle.slang`; the copy: `ScenePass` |
 | A hit on a shield | `Assets/ShaderGraphs/ShieldHit.shadergraph`; `ShieldHit.Play` (`Assets/Scripts/VFX/ShieldHit.cs`); the dome: `MechProjectileShields.CountAbsorbed` > `MechPlayer.ShowDomeHit` (`MechSetAbilities.cs`) |
 | A shot's streak | `Beam.Shoot` (C#), `BeamSystem::Shoot` and `BeamShotLook` (`Engine/src/Graphics/BeamSystem.h`, `Beams/BeamStrip.h`); the Sniper's: `Assets/Scripts/VFX/ShotBeam.cs`, called from `MechProjectile.Launch` |
