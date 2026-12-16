@@ -647,6 +647,90 @@ of the sphere every five seconds (the preview's age runs from 0 to 5 again and
 again, and with no script the hit counts as straight up): a quick way to tune
 the numbers.
 
+### A warning on the ground
+
+The golems' attack warnings are one graph, `Assets/ShaderGraphs/Telegraph`, on
+the three materials `Materials/VFX/Telegraph_Red`, `Telegraph_Orange` and
+`Telegraph_Violet` (Transparent and Unlit, so a warning is the same colour in
+sun and in shade). It draws, on a flat mesh lying on the ground:
+
+- a bright **rim** round the whole area that will be hit;
+- a **fill** that thins towards the middle, so what stands in it stays visible;
+- an **inner shape** that grows, with a bright front. **The hit lands as it
+  meets the rim.**
+
+The object tells the graph two things through its `MaterialParams` Custom:
+
+| Custom | Meaning |
+|---|---|
+| x | how far the wind-up has got, 0 to 1 |
+| y | the shape. 0 = a **lane**: the inner shape runs from the attacker's end to the far end. 1 = a **circle**: the inner circle grows from the middle |
+
+Its opacity is the `MaterialParams` Emissive Scale, as for any Transparent
+material.
+
+The material's parameters:
+
+| Parameter | Meaning |
+|---|---|
+| `colour` | the fill |
+| `lineColour`, `glow` | the rim and the front: the colour, and how many times brighter (above 1 it blooms) |
+| `rimWidth`, `frontWidth` | metres |
+| `softness` | metres over which every edge fades |
+| `fillEdge`, `fillCentre` | how solid the fill is at the rim and in the middle (0 to 1) |
+| `falloff` | how quickly it thins away from the rim (1 = evenly) |
+| `innerFill` | how much more solid the inner shape is |
+| `lineOpacity` | how solid the rim and the front are |
+
+The mesh. The graph measures in metres from the mesh's UVs and the object's
+scale, so the lines keep their width whatever the size of the warning. It
+needs a flat mesh whose UVs run 0 to 1 across its own x and z: the built-in
+**Cube** (its top face), **Plane** and **Disc** all do.
+
+- A lane's length is the object's own z. The attacker's end is the end its own
+  +Z points at, which is where `Quaternion.LookRotation(direction)` puts it
+  when the object sits at the lane's middle.
+- A circle is drawn 0.97 of the way out, because the built-in Disc has 16
+  straight sides: scale the disc to the diameter wanted divided by 0.97.
+
+From a script, each frame of the wind-up:
+
+```csharp
+MaterialParams look = warning.MaterialParams;          // the entity needs the component
+look.Custom = new Vector3(elapsed / windUpSeconds, 0f, 0f);   // 0 = a lane, 1 = a circle
+look.EmissiveScale = 1f;
+```
+
+`Enemy` does this for every golem (`EnemyWeapon.cs`, `telegraphShaped`, on by
+default; off gives the older warnings):
+
+- **Melee**: the strike box in front of the golem. The front reaches the far
+  end as the blow lands.
+- **A shot** (crossbow, axe): a thin lane to the point aimed at. The front
+  reaches the end as the shot leaves.
+- **The Spinner**: the path of its charge. The front reaches the end as it
+  sets off.
+- **The Cannon**: a lane up to a circle of the weapon's splash radius. The
+  lane goes as the shell leaves; the circle stays while the shell is in the
+  air and **closes as the shell lands**. An attack dropped before the shell
+  leaves takes the circle with it, and so does the golem's death.
+
+The edge bars ("Telegraph Edge 1..4") and the "Telegraph Fill" canvas in the
+golem prefabs are no longer shown; the graph draws the rim itself.
+
+Things to know:
+
+- All eight golem prefabs use `Telegraph_Red`. The three materials kept their
+  files and ids, so no prefab was changed. `Tools/set1_migration/
+  add_additive_vfx.py --apply` writes those three materials afresh as plain
+  ones: after a run of it they have to be made from the graph again.
+- **In a network game a client sees the lane without its inner shape.**
+  `NetEnemyView` sends the lane's place, size and turn, which the graph reads,
+  but not the Custom numbers; one more number (the wind-up's share) would do
+  it. The splash circle is not sent at all, as before.
+- A warning is a Transparent mesh: it is drawn before the Additive glows and
+  under every particle.
+
 ## For whoever spawns it
 
 ```csharp
@@ -888,6 +972,7 @@ game's rules may depend on what an effect looks like.
 | Particles over their life | `Engine/src/Graphics/Particles/ParticleCurves.h` (the lists of keys; `Tools/ParticleTests`), `ParticleSystem::Submit`, the Inspector's fields: `Editor/src/ImGui/CurveWidgets.{h,cpp}` (properties marked `MetaDataTypes::GRADIENT` / `CURVE`) |
 | Particle turbulence and inherited velocity | `Engine/src/Graphics/Particles/ParticleMotion.h` (the wind, the emitter's velocity; `Tools/ParticleTests`), `ParticleSystem::Simulate` and `Spawn` |
 | What a see-through material draws, and in which order | `MaterialData::unlit` and `order` (`RenderTypes.h`); the Unlit branch of `fragMain` (`Assets/Shaders/SurfaceTemplate.slang`, `kFlagUnlit`); the sequence: `Engine/src/Graphics/SeeThroughOrder.h` (`Tools/ScreenEffectsTests`), used by `ScenePass::DrawQueue`; the material file's `unlit` and `order` keys: `ResourceManager.cpp`; an example: `Assets/Materials/ExplosionCoreMat_Dark.mat` |
+| A warning on the ground | `Assets/ShaderGraphs/Telegraph.shadergraph`; `Assets/Materials/VFX/Telegraph_Red.mat`, `Telegraph_Orange.mat`, `Telegraph_Violet.mat`; `Enemy.UpdateShapedTelegraph`, `UpdateShapedSplash`, `ShellLeft` (`Assets/Scripts/Enemy/EnemyWeapon.cs`) |
 | The cannon's explosion | `MechProjectile.SpawnExplosion`, `FitExplosion` and `enemyShot` (`Assets/Scripts/Player/MechProjectile.cs`); the fields are set on `Assets/Prefabs/Player/Projectile Cannon.cprefab`; the enemy's copy: `Assets/Prefabs/VFX/Explosion_VFX_Enemy.cprefab`, `Assets/Materials/Explosion*Mat_Enemy.mat` |
 | The explosion (meshes and shaders) | `Assets/Prefabs/VFX/Explosion_VFX.cprefab`; `Assets/ShaderGraphs/ExplosionFire.shadergraph`, `ExplosionRing.shadergraph`; `Assets/Materials/ExplosionFireMat.mat`, `ExplosionCoreMat.mat`, `ExplosionRingMat.mat` |
 | Sub-emitters | `ParticleEmitter::subEmitter` and `ParticleSubEmitter` (`Components.h`); when and where the sub-particles are born: `Engine/src/Graphics/Particles/ParticleSubEmit.h` (`Tools/ParticleTests`); who is fed by whom, the order, switching off and on: `ParticleSystem::Update`, `OrderSubEmitters`, `SpawnFromParent` (`ParticleSystem.cpp`) |

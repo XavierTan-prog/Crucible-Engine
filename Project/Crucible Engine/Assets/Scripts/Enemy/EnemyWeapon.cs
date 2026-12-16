@@ -10,7 +10,8 @@ namespace Crucible.Scripts
     // seconds; at releaseFrame of the way through, melee hits whatever is in the box in
     // front (as the swing began, so a sidestep dodges it) and ranged fires a bolt at the
     // point it aimed at when it started (bolts never home). The cooldown starts with the
-    // attack. During the wind-up a lane on the ground warns the player.
+    // attack. During the wind-up a lane on the ground warns the player (UpdateShapedTelegraph: a
+    // rim, and an inner shape that reaches the far end as the hit lands).
     //
     // Melee contact timing: the body's MeleeSlash lunge lands at releaseFrame (0.6 of 0.7 s
     // = clip frame 15 of Fodder_MeleeSlash at speed 1.19). The equipped weapon has its own
@@ -62,6 +63,24 @@ namespace Crucible.Scripts
         public bool telegraphGlowGrows = false;      // false: the glow covers the whole lane from the start and only brightens (growing AND brightening reads as a solid box sliding out)
         bool glowFill;
         float glowNow;
+        // The warning drawn by its material's shader graph (Assets/ShaderGraphs/Telegraph: a bright rim,
+        // a fill that thins towards the middle, and an inner shape that grows until it meets the rim as
+        // the hit lands). The Telegraph box is then the WHOLE lane from the first frame, and its
+        // MaterialParams' Custom tells the graph how far the wind-up has got (x, 0..1) and which shape
+        // to draw (y: 0 a lane, whose inner shape runs from the golem's end; 1 a circle, whose inner
+        // circle grows from the middle - the splash disc). The edge bars and the fill canvas are not
+        // used. Needs a material made from that graph (Materials/VFX/Telegraph_*) and a MaterialParams
+        // on the Telegraph. Off = the older warnings (telegraphGlow and the fields above).
+        public bool telegraphShaped = true;
+        bool shaped;
+        // The splash circle closes as the shell LANDS, so it outlives the wind-up by the shell's flight.
+        bool splashShellOut;                 // the shell has left: the circle runs on to its landing
+        float splashProgress, splashFrom;    // how far the inner circle has got (0..1); where it was as the shell left
+        float splashLeftAt, splashFlight;    // Time.ElapsedTime as the shell left; the seconds it flies
+        Vector3 splashCentre;
+        float splashRadius;
+        const float SplashDiscFit = 0.97f;   // the graph draws its circle this far inside the 16-sided Disc
+        const float TelegraphFadeIn = 0.1f;  // seconds a warning takes to appear
         Entity fillCanvasEntity;
         UICanvas fillCanvas;
         UIImage fillImage;
@@ -142,6 +161,12 @@ namespace Crucible.Scripts
             }
             splashEntity = Entity.FindChild("Telegraph Splash");
             if (splashEntity != null && !splashEntity.HasComponent<MeshRenderer>()) splashEntity = null;
+            shaped = telegraphShaped && telegraphEntity != null && telegraphEntity.HasComponent<MaterialParams>();
+            if (shaped)
+            {
+                if (fillCanvas != null) fillCanvas.Enabled = false;
+                fillCanvas = null; fillImage = null;
+            }
             HideTelegraph();
         }
 
@@ -351,6 +376,7 @@ namespace Crucible.Scripts
                 MechProjectile.Fire(shot, equippedWeapon, Entity, direction, weaponDamageMultiplier,
                     speedMultiplier: projectileSpeedMultiplier, enemyTarget: attackTarget,
                     groundTarget: groundTargeted ? shotTarget : (Vector3?)null);
+            if (shaped && groundTargeted) ShellLeft((shotTarget - start).Length);
         }
 
         // The Cannon's committed impact point (see the top of this file): the ground straight below
@@ -422,6 +448,7 @@ namespace Crucible.Scripts
         void UpdateTelegraph()
         {
             if (telegraphEntity == null) return;
+            if (shaped) { UpdateShapedTelegraph(); return; }
             bool show = telegraph && attacking && !released && !IsDead;
             MeshRenderer renderer = telegraphEntity.MeshRenderer;
             bool solid = show && fillImage == null;   // the see-through fill replaces the box
@@ -471,6 +498,123 @@ namespace Crucible.Scripts
             fillImage.Color = new Color(fillColour.R, fillColour.G, fillColour.B, Math.Max(0f, Math.Min(1f, alpha)));
         }
 
+        // The warnings in the Telegraph graph's style (telegraphShaped). The lane is whole from the first
+        // frame: the strike box for melee, a thin line to the aim point for a shot, the charge's path for
+        // the Spinner. Its inner shape runs from the golem's end and reaches the far end as the hit lands
+        // or the shot leaves. A Cannon's ground shot also has its splash circle (UpdateShapedSplash): the
+        // lane then stops at the circle's rim, and goes when the shell leaves.
+        void UpdateShapedTelegraph()
+        {
+            bool windingUp = telegraph && attacking && !released && !IsDead;
+            UpdateShapedSplash(windingUp);
+            MeshRenderer renderer = telegraphEntity.MeshRenderer;
+            if (!windingUp)
+            {
+                if (renderer.Visible) renderer.Visible = false;
+                return;
+            }
+
+            float groundY = GroundAtFeet() + .06f;
+            Vector3 start = new Vector3(Position.X, groundY, Position.Z);
+            Vector3 end = previewSpinnerWindup ? start + chargeDirection * (chargeSpeed * chargeDuration)
+                : melee ? start + strikeFacing * weaponReach : new Vector3(aim.X, groundY, aim.Z);
+            Vector3 lane = end - start;
+            float length = lane.Length;
+            Vector3 direction = length > 0.01f ? lane * (1f / length) : strikeFacing;
+            if (SplashAimed) length -= equippedWeapon.SplashRadius;   // up to the circle's rim
+
+            bool show = length > 0.05f;   // a target inside its own splash circle: the circle alone
+            if (renderer.Visible != show) renderer.Visible = show;
+            if (!show) return;
+
+            telegraphEntity.Transform.WorldPosition = start + direction * (length * 0.5f);
+            telegraphEntity.Transform.WorldRotation = Quaternion.LookRotation(direction);
+            // Scale is local and most golem roots are half scale: express the warning in world metres.
+            Vector3 scale = Transform.Scale;
+            float width = previewSpinnerWindup ? 2f * contactRadius : melee ? meleeWidth : 0.55f;
+            telegraphEntity.Transform.Scale = new Vector3(width / Math.Max(.001f, Math.Abs(scale.X)),
+                telegraphThickness, length / Math.Max(.001f, Math.Abs(scale.Z)));
+
+            // How far the wind-up has got: the inner shape's front is that share of the way along.
+            float windup = previewSpinnerWindup ? spinnerWindup : ReleaseTime;
+            MaterialParams look = telegraphEntity.MaterialParams;
+            look.Custom = new Vector3(MechMath.Clamp01(age / Math.Max(0.01f, windup)), 0f, 0f);
+            look.EmissiveScale = MechMath.Clamp01(age / TelegraphFadeIn);   // a Transparent material's opacity
+        }
+
+        // A ground shot with a splash is being wound up: its circle is shown.
+        bool SplashAimed
+        {
+            get { return splashEntity != null && groundTargeted && equippedWeapon != null && equippedWeapon.SplashRadius > 0f; }
+        }
+
+        // The splash circle of a Cannon's ground shot, in the Telegraph graph's style: the whole circle
+        // from the first frame, with an inner circle that grows from the middle and meets the rim as the
+        // shell LANDS. That is the wind-up and then the shell's flight, so the circle stays while the
+        // shell is in the air, after the lane has gone. An attack dropped before the shell leaves takes
+        // the circle with it; so does the golem's death.
+        void UpdateShapedSplash(bool windingUp)
+        {
+            if (splashEntity == null) return;
+            bool aimed = windingUp && SplashAimed;
+            float opacity = 1f;
+            if (aimed)
+            {
+                // The share that has passed of the whole wait: the wind-up, then the flight.
+                splashShellOut = false;
+                splashCentre = aim;
+                splashRadius = equippedWeapon.SplashRadius;
+                splashProgress = age / Math.Max(0.01f, ReleaseTime + ShellFlightSeconds());
+                opacity = MechMath.Clamp01(age / TelegraphFadeIn);
+            }
+            else if (splashShellOut)
+            {
+                // The shell is on its way: from where the circle had got to, to closed as it lands.
+                float flown = (Time.ElapsedTime - splashLeftAt) / Math.Max(0.01f, splashFlight);
+                if (flown >= 1f || IsDead) splashShellOut = false;
+                else splashProgress = splashFrom + (1f - splashFrom) * flown;
+            }
+
+            bool show = aimed || splashShellOut;
+            MeshRenderer renderer = splashEntity.MeshRenderer;
+            if (renderer.Visible != show) renderer.Visible = show;
+            if (!show) return;
+
+            // The built-in Disc has 16 sides; the graph draws its circle a little inside them, so the
+            // disc is made that much larger and the circle drawn is the splash radius exactly.
+            Vector3 scale = Transform.Scale;
+            float diameter = splashRadius * 2f / SplashDiscFit;
+            splashEntity.Transform.WorldPosition = splashCentre + Vector3.Up * 0.04f;
+            splashEntity.Transform.WorldRotation = Quaternion.Identity;
+            splashEntity.Transform.Scale = new Vector3(diameter / Math.Max(.001f, Math.Abs(scale.X)), 1f,
+                                                       diameter / Math.Max(.001f, Math.Abs(scale.Z)));
+            if (!splashEntity.HasComponent<MaterialParams>()) return;
+            MaterialParams look = splashEntity.MaterialParams;
+            look.Custom = new Vector3(MechMath.Clamp01(splashProgress), 1f, 0f);   // y = 1: a circle
+            look.EmissiveScale = opacity;
+        }
+
+        // Seconds the shell of the shot being wound up will fly, from the muzzle to its committed point.
+        float ShellFlightSeconds()
+        {
+            if (equippedWeapon == null) return 0f;
+            Vector3 from = weaponMuzzle != null ? weaponMuzzle.Transform.WorldPosition
+                : Position + Vector3.Up * 0.5f + strikeFacing * 1.5f;
+            Vector3 to = aim + Vector3.Up * Math.Max(0f, equippedWeapon.ProjectileSize);
+            return (to - from).Length / Math.Max(0.01f, equippedWeapon.ProjectileSpeed * projectileSpeedMultiplier);
+        }
+
+        // FireBolt: a ground shot's shell has just left, with this far to fly. Its circle goes on from
+        // where it had got to and closes as the shell lands.
+        void ShellLeft(float metres)
+        {
+            if (!SplashAimed) return;
+            splashShellOut = true;
+            splashFrom = MechMath.Clamp01(splashProgress);
+            splashLeftAt = Time.ElapsedTime;
+            splashFlight = metres / Math.Max(0.01f, equippedWeapon.ProjectileSpeed * projectileSpeedMultiplier);
+        }
+
         // The outline: four thin bars round the WHOLE lane (near, far, left, right), there from the first
         // frame of the wind-up, so the area is readable at once; the box above fills it as the hit comes
         // and the hit lands as it reaches the far bar.
@@ -518,6 +662,10 @@ namespace Crucible.Scripts
             if (telegraphEntity != null && telegraphEntity.MeshRenderer.Visible) telegraphEntity.MeshRenderer.Visible = false;
             if (fillCanvas != null && fillCanvas.Enabled) fillCanvas.Enabled = false;
             ShowTelegraphEdges(false);
+            // The circle of a shell already in the air stays until the shell lands (UpdateShapedSplash),
+            // though the attack that fired it is over. Not past the golem's death.
+            if (IsDead) splashShellOut = false;
+            if (splashShellOut) return;
             if (splashEntity != null && splashEntity.MeshRenderer.Visible) splashEntity.MeshRenderer.Visible = false;
         }
 
