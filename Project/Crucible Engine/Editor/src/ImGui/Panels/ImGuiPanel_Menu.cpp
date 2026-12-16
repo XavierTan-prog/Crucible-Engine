@@ -19,6 +19,8 @@
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
 #include "ImGui/Panels/ImGuiPanel_Network.h"
+#include "ImGui/Panels/ImGuiPanel_Profiler.h"
+#include "ImGui/Panels/ImGuiPanel_InputActions.h"
 #include "ImGui/EditorTheme.h"
 #include "ImGui/Panels/ImGuiPanel_GameView.h"
 #include "ImGui/Panels/ImGuiPanel_FontImporter.h"
@@ -37,6 +39,8 @@
 #include <filesystem>
 
 #include "Core.h"
+#include "Input/InputActionIO.h"       // kGameInputActionsPath, for the Input menu
+#include "Input/InputActionSystem.h"   // InputActions::RemoveAllBindingOverrides
 #include "Scripting/ScriptRuntime.h"
 
 namespace {
@@ -243,6 +247,35 @@ void Crucible::Menu::Update(float) {
 			ImGui::EndMenu();
 		}
 
+		// ---------------- Input ----------------
+		// The game's controls (Assets/Config/Game.inputactions): the Input Actions window, and
+		// clearing this PC's rebinds before a test. Its own menu beside Scripts, like Network,
+		// so it is one click to find; it used to be View > Input Actions.
+		if (auto input = EditorManager::GetInstance().GetPanel<InputActionsPanel>(ImguiPanels::INPUTACTIONS))
+		{
+			if (ImGui::BeginMenu("Input"))
+			{
+				if (ImGui::MenuItem("Input Actions Window", nullptr, input->IsOpen())) {
+					// RequestClose, not SetOpen(false): unsaved edits get the window's own
+					// Save / Discard / Cancel prompt instead of disappearing with the window.
+					if (input->IsOpen()) { input->RequestClose(); } else { input->Show(); }
+				}
+				// The same as the window banner's Clear rebinds: back to the team's keys on this PC.
+				Core* core = EditorManager::GetInstance().GetCore();
+				std::size_t const rebinds = core ? core->GetUserSettings().input.bindingOverrides.size() : 0;
+				if (ImGui::MenuItem("Clear This PC's Rebinds", nullptr, false, rebinds > 0)) {
+					InputActions::RemoveAllBindingOverrides();
+					core->SaveUserSettings();
+					CRU_USER_INFO("[Input] cleared this PC's {} rebind(s): the game uses the keys in {}", rebinds, kGameInputActionsPath);
+				}
+				ImGui::SetItemTooltip("The player's rebinds from the options menu, saved in UserSettings.json.\n"
+				                      "Clearing them makes the game use the asset's own keys (handy before a test).");
+				ImGui::Separator();
+				ImGui::TextDisabled("%s, %d rebind(s) on this PC", kGameInputActionsPath, static_cast<int>(rebinds));
+				ImGui::EndMenu();
+			}
+		}
+
 		// ---------------- View ----------------
 		if (ImGui::BeginMenu("View"))
 		{
@@ -265,6 +298,11 @@ void Crucible::Menu::Update(float) {
 			if (auto network = EditorManager::GetInstance().GetPanel<NetworkPanel>(ImguiPanels::NETWORK)) {
 				if (ImGui::MenuItem("Network", nullptr, network->IsOpen())) {
 					if (network->IsOpen()) { network->SetOpen(false); } else { network->Show(); }
+				}
+			}
+			if (auto profiler = EditorManager::GetInstance().GetPanel<ProfilerPanel>(ImguiPanels::PROFILER)) {
+				if (ImGui::MenuItem("Profiler", nullptr, profiler->IsOpen())) {
+					if (profiler->IsOpen()) { profiler->SetOpen(false); } else { profiler->Show(); }
 				}
 			}
 			// The third argument is a bool* that MenuItem toggles for us (shows a tick).
@@ -389,11 +427,16 @@ void Crucible::Menu::Update(float) {
 		ImGui::OpenPopup("Unsaved Animator Controller");
 		m_openAnimatorQuitPopup = false;
 	}
+	if (m_openInputActionsQuitPopup) {
+		ImGui::OpenPopup("Unsaved Input Actions##Quit");
+		m_openInputActionsQuitPopup = false;
+	}
 
 	DrawOpenScenePopup();
 	DrawSaveAsPopup();
 	DrawUnsavedChangesPopup();
 	DrawAnimatorQuitPopup();
+	DrawInputActionsQuitPopup();
 	DrawProjectSettingsPopup();
 
 	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
@@ -468,10 +511,11 @@ void Crucible::Menu::RunAction(GuardedAction action, const std::filesystem::path
 	case GuardedAction::Open: m_scenes.RequestLoad(path); break;
 	case GuardedAction::Exit: {
 		// The scene is settled by now (saved, discarded, or never dirty). Unsaved Animator
-		// changes get their own prompt next; otherwise close straight away.
+		// changes get their own prompt next, then unsaved Input Actions (FinishQuit); otherwise
+		// close straight away.
 		auto animator = EditorManager::GetInstance().GetPanel<AnimatorPanel>(ImguiPanels::ANIMATOR);
 		if (animator && animator->IsUnsaved()) { m_animatorQuitError.clear(); m_openAnimatorQuitPopup = true; }
-		else QuitNow();
+		else FinishQuit();
 		break;
 	}
 	case GuardedAction::None: break;
@@ -617,7 +661,7 @@ void Crucible::Menu::DrawAnimatorQuitPopup()
 	{
 		ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
-		QuitNow();
+		FinishQuit();   // the Input Actions prompt next, if it has unsaved edits
 		return;
 	}
 
@@ -647,7 +691,7 @@ void Crucible::Menu::DrawAnimatorQuitPopup()
 		if (saved)
 		{
 			ImGui::CloseCurrentPopup();
-			QuitNow();
+			FinishQuit();   // the Input Actions prompt next, if it has unsaved edits
 		}
 		else
 		{
@@ -659,12 +703,76 @@ void Crucible::Menu::DrawAnimatorQuitPopup()
 	{
 		// Nothing to discard: the Editor is closing, so the edits simply aren't written.
 		ImGui::CloseCurrentPopup();
-		QuitNow();
+		FinishQuit();   // the Input Actions prompt next, if it has unsaved edits
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f)))
 	{
 		m_animatorQuitError.clear();
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndPopup();
+}
+
+// After the scene's and the Animator's prompts: the Input Actions window's unsaved edits get
+// the last prompt, or the Editor closes now. (Hugo, 11 December 2026)
+void Crucible::Menu::FinishQuit()
+{
+	auto input = EditorManager::GetInstance().GetPanel<InputActionsPanel>(ImguiPanels::INPUTACTIONS);
+	if (input && input->IsDirty()) { m_inputActionsQuitError.clear(); m_openInputActionsQuitPopup = true; }
+	else QuitNow();
+}
+
+// The third quit prompt, drawn by the Menu for the same reason as the Animator's (see the header).
+void Crucible::Menu::DrawInputActionsQuitPopup()
+{
+	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (!ImGui::BeginPopupModal("Unsaved Input Actions##Quit", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+
+	auto input = EditorManager::GetInstance().GetPanel<InputActionsPanel>(ImguiPanels::INPUTACTIONS);
+
+	// Saved some other way meanwhile (or the panel is gone): nothing left to ask, just close.
+	if (!input || !input->IsDirty())
+	{
+		ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+		QuitNow();
+		return;
+	}
+
+	ImGui::TextUnformatted("The Input Actions window has unsaved changes (Config/Game.inputactions).");
+	ImGui::TextUnformatted("Save before closing?");
+
+	// A failed save (e.g. two actions with one name) stays here with the reason, so the user can
+	// fix it, choose Don't Save, or Cancel - it never closes with the work lost.
+	if (!m_inputActionsQuitError.empty())
+		ImGui::TextColored(EditorTheme::GetPalette().warning, "%s", m_inputActionsQuitError.c_str());
+	ImGui::Separator();
+
+	if (ImGui::Button("Save", ImVec2(120.0f, 0.0f)))
+	{
+		if (input->SaveAsset())
+		{
+			ImGui::CloseCurrentPopup();
+			QuitNow();
+		}
+		else
+		{
+			m_inputActionsQuitError = input->LastMessage();
+		}
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Don't Save", ImVec2(120.0f, 0.0f)))
+	{
+		// The Editor is closing, so the edits simply aren't written.
+		ImGui::CloseCurrentPopup();
+		QuitNow();
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f)))
+	{
+		m_inputActionsQuitError.clear();
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::EndPopup();

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                StateGraphView: draws a state graph on a GraphCanvas - states
 *                as boxes, arrows between them - and turns mouse work into
@@ -29,6 +29,7 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       SetLiveState: outlines the state a playing enemy is in
 *
 **************************************************************************/
 #pragma once
@@ -78,6 +79,10 @@ namespace Crucible {
 
         void FrameAll(const StateGraph& graph);
 
+        // The state the enemy picked in the Editor is in during Play, outlined in
+        // green with "LIVE" above it (the panel sets it every frame; -1 = none).
+        void SetLiveState(int state) { m_liveState = state; }
+
         // Mid-gesture (moving states, drawing an arrow): wait before an undo step.
         bool IsBusy() const { return m_dragging || m_connectFrom >= 0 || m_draggingAny || m_connectAny; }
 
@@ -95,6 +100,7 @@ namespace Crucible {
         GraphCanvas                    m_canvas;
         std::vector<int>               m_states;              // selected states, the last one clicked at the back
         int                            m_transition  = -1;    // selected arrow, or -1
+        int                            m_liveState   = -1;    // SetLiveState
         bool                           m_dragging    = false;
         bool                           m_moved       = false;
         int                            m_connectFrom = -1;    // drawing an arrow from this state

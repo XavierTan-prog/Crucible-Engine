@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                BehaviorTreeView: draws one behaviour tree on a GraphCanvas
 *                and turns mouse work into edits - select, move, connect,
@@ -33,6 +33,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       SetLiveStatuses: outlines the nodes a playing enemy's
+*                tree is running, and how the others last finished
 *
 **************************************************************************/
 #pragma once
@@ -40,6 +42,7 @@
 // STL
 #include <memory>
 #include <string>
+#include <utility>      // std::move
 #include <vector>
 
 // Crucible editor
@@ -74,6 +77,12 @@ namespace Crucible {
 
         // The last refusal ("On Start can't have two children..."), for the toolbar.
         const std::string& Status() const { return m_status; }
+
+        // Play, an enemy selected: how each node of its tree is doing, one
+        // letter per node from ECSStateGraphSystem::NodeStatusesOf (R running,
+        // S / F last run succeeded / failed, - not run). The owner sets it
+        // every frame; "" = no live view.
+        void SetLiveStatuses(std::string statuses) { m_liveStatuses = std::move(statuses); }
 
     private:
 
@@ -125,6 +134,7 @@ namespace Crucible {
 
         std::vector<std::unique_ptr<BehaviorNode>> m_clipboard;   // Copy keeps copies here; Paste copies them again
         std::string                             m_status;
+        std::string                             m_liveStatuses;     // SetLiveStatuses
 
         // Add Node > Create new: the dialog, and the node waiting for its new
         // script to compile before it can be placed (at m_pendingPosition).

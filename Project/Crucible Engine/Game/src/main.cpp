@@ -5,6 +5,7 @@
 #include <exception>
 
 #include "Application/GameApp.h"
+#include "Diagnostics/CrashHandler.h"
 #include "Diagnostics/Logger.h"
 #include "Diagnostics/FatalError.h"
 #include "AssetPipe/AssetPaths.h"
@@ -61,7 +62,23 @@ int main()
     // the asset check's messages and destroyed AFTER the game - the engine's own shutdown
     // messages still reach the file. Without it the logger starts itself on the first
     // message and is never shut down.
-    Crucible::Debug::LogSession logSession{};
+    //
+    // The Release game logs Info and up only, with no console sink. Release builds have no
+    // console (/SUBSYSTEM:WINDOWS), so that sink formatted every line for nobody; and Trace and
+    // Debug lines are developer detail that costs time and fills the player's log. Debug builds
+    // keep everything, and the Editor is unchanged.
+    Crucible::Debug::LogConfig logConfig{};
+#ifdef NDEBUG
+    logConfig.minLevel    = Crucible::Debug::Level::Info;
+    logConfig.consoleSink = false;
+#endif
+    Crucible::Debug::LogSession logSession{ logConfig };
+
+    // Right after the log: a native crash from here on (an access violation, abort()...) leaves
+    // a minidump and a copy of the log in %LOCALAPPDATA%\<game name>\Crashes and tells the
+    // player, instead of the window just closing (Diagnostics/CrashHandler.h).
+    Crucible::Debug::InstallCrashHandler(Crucible::GameInfo::Name);
+
     if (userDataInAppData)
         CRU_INFO("Saving settings, the log and caches in '{}'", Crucible::PathToUtf8(Crucible::UserDataDirectory()));
     else

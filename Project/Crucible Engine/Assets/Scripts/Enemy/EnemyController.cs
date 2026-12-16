@@ -123,6 +123,7 @@ namespace Crucible.Scripts
         float distanceToTarget = float.PositiveInfinity;
         bool detected;
         float wanderAngle;
+        static bool warnedTargetWithoutHealth;   // shared by all enemies: see ResolveTarget
 
         // What it is doing, in Unity's words ("Approach", "In range", "Recover"...): for NavProbe and debugging.
         public string CurrentAction { get; private set; } = "Stopped";
@@ -224,6 +225,15 @@ namespace Crucible.Scripts
 
             target = next;
             targetHealth = target != null ? CombatHealth.Find(target) : null;
+            // A target with no CombatHealth can never be detected (SensePlayer needs one), so
+            // the enemy wanders forever with no hint why - e.g. a test scene's bare Player.
+            // Said once in total, not per enemy or per frame, so a horde doesn't flood the Console.
+            if (target != null && targetHealth == null && !warnedTargetWithoutHealth)
+            {
+                warnedTargetWithoutHealth = true;
+                Log.Warning("[Enemy] " + Entity.Name + ": target " + target.Name
+                    + " has no CombatHealth, so it can't be detected (add CombatHealth or MechPlayer to the player)");
+            }
             distanceToTarget = target != null ? Flat(target.Transform.WorldPosition - Position).Length : float.PositiveInfinity;
         }
 

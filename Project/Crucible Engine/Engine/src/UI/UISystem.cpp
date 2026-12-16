@@ -7,6 +7,7 @@
 #include "ECS/Components/Components.h"
 #include "ECS/Systems/EventBus/EventWriter.h"   // ctx.events.EmitEngine (SystemContext only forward-declares it)
 #include "Input/InputSystem.h"
+#include "Input/InputRebind.h"   // IsCapturingKeys: Escape belongs to a rebind while it listens
 #include "UI/UIEvents.h"
 #include "AssetPipe/Assetmanager.h"
 #include "Diagnostics/Logger.h"
@@ -639,7 +640,9 @@ namespace Crucible {
 		world.CreateQuery<const UICanvas>().ForEach([&](Entity, const UICanvas& canvas) {
 			if (canvas.toggleWithEscape && canvas.renderMode == UICanvas::RenderMode::ScreenSpace) { hasMenu = true; }
 		});
-		if (hasMenu && Input::IsPressed(KeyCode::Escape)) { open = !open; }
+		// Not while a rebind takes keys: there Escape cancels the rebind, and the game's own Esc
+		// handling (the UI/Pause action) skips it too, so a menu toggled here would get out of step.
+		if (hasMenu && Input::IsPressed(KeyCode::Escape) && !InputRebind::IsCapturingKeys()) { open = !open; }
 		g_menuOpen = open;
 
 		// Every menu canvas follows the menu (checked every frame: a scene loaded mid-Play brings its

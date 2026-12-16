@@ -5,7 +5,7 @@
 * \par:          Email: low.h@digipen.edu,
 *                Email: chunkwangxavier.tan@digipen.edu
 * \date          12 September 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                The logger's implementation: shared state behind one
 *                mutex, line formatting, the sinks and the listeners.
@@ -20,6 +20,7 @@
 * \history
 *    -v1.0       first version
 *    -v1.1       listeners and the CRU_USER_* messages (Xavier)
+*    -v1.2       LogCrash, for the crash handler (CrashHandler.h)
 *
 **************************************************************************/
 #include "Logger.h"
@@ -33,6 +34,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>   // LogCrash: sleep_for
 #include <vector>
 
 #ifdef _WIN32
@@ -424,6 +426,42 @@ namespace Crucible::Debug
 
         Shutdown();     // closes the log file cleanly before we go
         std::abort();
+    }
+
+    bool LogCrash(const std::string_view& message)
+    {
+        auto& state = State();
+        if (!state.initialised)
+        {
+            return false;   // no session, or already ended (CRU_FATAL shuts it down before abort)
+        }
+
+        // try_lock in a loop, not lock(): another thread may just be in the
+        // middle of a line, but a thread the crash stopped while it held the
+        // lock never lets go, and a plain lock() would hang the crash report.
+        std::unique_lock lock{ state.mutex, std::defer_lock };
+        const TimePoint giveUpAt = Clock::now() + std::chrono::milliseconds(500);
+        while (!lock.try_lock())
+        {
+            if (Clock::now() > giveUpAt)
+            {
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        // The same layout as every other line, minus the source location.
+        const std::string out = std::format("[{}] [+{:8.3f}s] [{}] {}",
+                                            LocalTimestamp(),
+                                            SecondsSince(state.startTick),
+                                            LevelName(Level::Fatal),
+                                            message);
+        for (auto& sink : state.sinks)
+        {
+            sink->Write(out);
+            sink->Flush();  // every sink, so the Info lines still buffered before this one go out too
+        }
+        return true;
     }
 
     // -------------------------------------------------------------- Session
