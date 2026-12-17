@@ -31,6 +31,8 @@
 #include "Diagnostics/Logger.h"
 #include "AssetPipe/Assetmanager.h"      // data assets: .asset files by guid
 #include "Reflection/Serialization.h"     // data assets: DataAssetFile from JSON
+#include "Input/InputActionIO.h"     // BindingIdToString, for a missing InputActionReference
+#include "Input/InputActionSystem.h" // GetPathById: does an InputActionReference's action exist?
 #include <cstdint>
 #include <cmath>
 #include <algorithm>
@@ -880,6 +882,8 @@ namespace Crucible
 						value.type = ScriptFieldType::Enum;
 						value.componentType = FullClassName(enumClass); // its names: GetEnumValues
 					}
+					else if (IsScriptCoreClass(fieldType, "InputActionReference"))
+						value.type = ScriptFieldType::InputAction;
 					else if (const char* component = ScriptCoreComponentType(fieldType))
 					{
 						value.type = ScriptFieldType::Component;
@@ -990,6 +994,7 @@ namespace Crucible
 				case ScriptFieldType::Material:
 				case ScriptFieldType::Model:
 				case ScriptFieldType::DataAsset: // ScriptableObject keeps its guid in `assetId` too
+				case ScriptFieldType::InputAction: // its `assetId` holds the action's id
 				{
 					MonoObject* asset = nullptr;
 					mono_field_get_value(owner.Get(), entry.field, &asset);
@@ -1175,6 +1180,25 @@ namespace Crucible
 							CRU_USER_WARN("[Script] Field '{}': {}; it will be null", value.name, failure);
 					}
 					mono_field_set_value(owner.Get(), field, asset.Get());
+					break;
+				}
+				case ScriptFieldType::InputAction:
+				{
+					// Action id -> new managed InputActionReference; unassigned -> null. A deleted
+					// action still gets the object (unlike a deleted asset): the script then reads
+					// an invalid action, which is never pressed and says which id in the log, and
+					// the Inspector keeps showing "(missing)" so someone can pick a new one.
+					GcRoot reference;
+					if (value.assetId != 0)
+					{
+						if (InputActions::GetAsset() && InputActions::GetPathById(value.assetId).empty())
+							CRU_USER_WARN("[Script] Field '{}' points to an input action (id {}) that is not in "
+							              "Game.inputactions any more; it will never be pressed",
+							              value.name, BindingIdToString(value.assetId));
+						reference = GcRoot(NewManagedAsset(
+						    domain, mono_class_from_mono_type(mono_field_get_type(field)), value.assetId));
+					}
+					mono_field_set_value(owner.Get(), field, reference.Get());
 					break;
 				}
 				}

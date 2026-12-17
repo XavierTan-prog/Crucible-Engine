@@ -29,6 +29,8 @@
 #include "Scripting/ScriptRuntime.h"   // Create Data Asset: the ScriptableObject classes
 #include "Reflection/Serialization.h"  // Create Data Asset: writes a DataAssetFile
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
+#include "ImGui/Panels/ImGuiPanel_InputActions.h"
+#include "Input/InputActionIO.h"   // kGameInputActionsPath
 #include "Json/JsonWrapper.h"
 #include "Scene/SceneManager.h"
 #include "Prefabs/PrefabAuthoring.h"
@@ -120,6 +122,7 @@ namespace {
 		case AssetType::ShaderGraph: return IM_COL32(170, 100, 200, 255);   // a shader, like the Shader type
 		case AssetType::EditorTheme: return IM_COL32(237, 130, 51, 255);    // the editor's ember accent
 		case AssetType::DataAsset:   return IM_COL32(220, 95, 150, 255);    // data assets (ScriptableObject)
+		case AssetType::InputActions: return IM_COL32(90, 170, 220, 255);   // the game's controls
 		default:                  return IM_COL32(90, 90, 95, 255);
 		}
 	}
@@ -1423,6 +1426,16 @@ void Crucible::AssetBrowser::OpenItem(Item const& item) {
 			CRU_USER_ERROR("Could not load theme '{}': {}", item.name, error);
 		return;
 	}
+	case AssetType::InputActions:
+		// The game has one controls file (Config/Game.inputactions), and the window edits that one.
+		if (item.virtualPath != kGameInputActionsPath) {
+			CRU_USER_WARN("'{}': the game only reads {}, so the Input Actions window edits that file",
+			              item.virtualPath, kGameInputActionsPath);
+			return;
+		}
+		if (auto input = EditorManager::GetInstance().GetPanel<InputActionsPanel>(ImguiPanels::INPUTACTIONS))
+			input->Show();
+		return;
 	case AssetType::Texture:
 		// An image: its import settings, compile, and the BC format comparison.
 		if (auto textures = EditorManager::GetInstance().GetPanel<TextureImporter>(ImguiPanels::TEXTUREIMPORTER))

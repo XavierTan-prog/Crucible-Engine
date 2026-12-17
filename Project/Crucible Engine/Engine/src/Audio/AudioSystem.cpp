@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          1 October 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Audio::Init, Shutdown and Update: starting FMOD and its
 *                buses, stopping it in reverse order, and the
@@ -18,6 +18,8 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       Update warns once when every voice is in use, so a sound
+*                cut off by voice stealing can be explained from the log
 *
 **************************************************************************/
 #include "AudioSystem.h"
@@ -49,6 +51,11 @@ namespace {
     // Only the loudest few dozen are actually mixed; the rest are counted but
     // silent, which is why this can be generous.
     constexpr int kMaxVoices = 512;
+
+    // The voice-cap warning may be given again once the count is back under
+    // this. Lower than the cap on purpose: a count hovering at 511-512 would
+    // otherwise warn, clear and warn again every other frame.
+    constexpr int kVoiceCapRearm = kMaxVoices - kMaxVoices / 8;
 
 }   // ANONYMOUS NAMESPACE
 
@@ -209,7 +216,8 @@ namespace Crucible {
             m_comInitialised = false;
         }
 
-        m_initialised = false;
+        m_initialised    = false;
+        m_warnedVoiceCap = false;   // a restarted FMOD starts with every voice free
 
     }   // Audio::Impl::ReleaseAll()
 
@@ -218,6 +226,11 @@ namespace Crucible {
         FMOD's once-a-frame tick: applies this frame's changes, recomputes 3D
         panning, and hands finished voices back. Skip it and moving 3D sounds
         stay where they started, and finished voices are never reclaimed.
+        \details
+        Also the one place that says when every voice is in use. Check stays
+        quiet about each stolen voice (one line per steal would bury the log
+        in a gunfight), so without this a sound cut off by stealing leaves no
+        trace at all. One warning per "episode" is enough to explain it.
     */
     void Audio::Update() {
 
@@ -225,6 +238,21 @@ namespace Crucible {
         if (!impl.m_initialised) return;
 
         Impl::Check(impl.m_system->update(), "Audio::Update: System::update");
+
+        // After update(), so voices that finished this frame are already
+        // handed back and not counted. The count includes the silent
+        // ("virtual") voices: those are the ones kMaxVoices limits.
+        int playing = 0;
+        if (!Impl::Check(impl.m_system->getChannelsPlaying(&playing, nullptr), "Audio::Update: System::getChannelsPlaying")) return;
+
+        if (playing >= kMaxVoices && !impl.m_warnedVoiceCap) {
+            CRU_WARN("Audio: all {} voices are in use - each new sound now cuts off the quietest one. "
+                     "Look for a source that plays far more sounds than it needs to", kMaxVoices);
+            impl.m_warnedVoiceCap = true;
+        }
+        else if (playing < kVoiceCapRearm) {
+            impl.m_warnedVoiceCap = false;
+        }
 
     }   // Audio::Update()
 

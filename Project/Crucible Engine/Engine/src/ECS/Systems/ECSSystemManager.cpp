@@ -47,6 +47,8 @@
 *                in the system's access scope; inboxes cleared on Shutdown /
 *                ResetSimulationSystems; activation shown in LogSchedule;
 *                a removed component's queued changes are forgotten
+*    -v1.9       (Hugo) RunSystem times each system for the profiler
+*                (Diagnostics/Profiler.h): one row per system
 *
 **************************************************************************/
 
@@ -61,6 +63,7 @@
 #include "EventBus/EventBuses.h"
 
 #include <Diagnostics/Logger.h>
+#include <Diagnostics/Profiler.h>
 
 namespace Crucible
 {
@@ -316,6 +319,10 @@ namespace Crucible
 		if (!m_simulationActive && m_schedule.descs[index].simulationOnly) return;   // simulation off (Edit/Paused)
 
 		slot.failedThisFrame = false;
+
+		// The profiler's row for this system: times everything below, activations
+		// included, and still records if the system throws.
+		const Debug::ProfileScope profile(Debug::Profiler::SystemSlot(index, m_schedule.names[index].c_str()));
 
 		try
 		{

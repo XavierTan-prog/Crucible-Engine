@@ -17,8 +17,8 @@
 *        pc.MoveSpeed = 10f;                  // sprint
 *        SetEnabled<PlayerController>(false); // a cutscene: the mech stops
 *
-*    The KEYS are not here: they are the player's settings, shared by every
-*    scene and saved between launches - see InputSettings.
+*    The KEYS are not here: they are Input Actions (Player/Move, Player/Jump
+*    in Assets/Config/Game.inputactions), which the player can rebind.
 *
 *    C++ side: Engine/src/Scripting/Bindings/PlayerControllerBindings.cpp.
 *
@@ -27,7 +27,7 @@ using System.Runtime.CompilerServices;
 
 namespace Crucible
 {
-    /// <summary>The built-in mech controls: move speed, jump height, facing. Keys: InputSettings.</summary>
+    /// <summary>The built-in mech controls: move speed, jump height, facing. Keys: Input Actions.</summary>
     public sealed class PlayerController
     {
         private readonly EntityIdentity entity;

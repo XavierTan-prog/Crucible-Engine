@@ -29,7 +29,8 @@ namespace Crucible
 	 \brief  C# field types that can be shown in the Inspector and saved
 	         in scenes (bool, int, float, double, string, Crucible.Entity,
 	         Crucible.Prefab, Crucible.AudioClip, Crucible.Texture,
-	         Crucible.Font, Crucible.Material, Crucible.Model, and the
+	         Crucible.Font, Crucible.Material, Crucible.Model,
+	         Crucible.InputActionReference, and the
 	         component wrappers in kScriptComponentTypes).
 	 *********************************************************************/
 	enum class ScriptFieldType
@@ -51,9 +52,11 @@ namespace Crucible
 		DataAsset, // a data asset (public PartData weapon;): a field whose class derives from
 		           // Crucible.ScriptableObject. Saved as the .asset file's guid (assetId); componentType
 		           // holds the field's C# class ("Namespace.Class") so the picker only offers matching files
-		Enum       // an int-based C# enum (public MechPartKind kind;): saved as its number (integer);
+		Enum,      // an int-based C# enum (public MechPartKind kind;): saved as its number (integer);
 		           // componentType holds the enum's class ("Namespace.Enum") for the Inspector's list
 		           // of names (ScriptRuntime::GetEnumValues)
+		InputAction // a Crucible.InputActionReference: one action of Game.inputactions, saved
+		            // as the ACTION's id (InputAction::id) in assetId, so renames keep it
 	};
 
 	/*********************************************************************
@@ -100,7 +103,8 @@ namespace Crucible
 		std::string componentType; // Component: which one, e.g. "Transform" (see kScriptComponentTypes);
 		                           // DataAsset: the field's class, e.g. "Crucible.Scripts.PartData";
 		                           // Enum: the enum's class, e.g. "Crucible.Scripts.MechPartKind"
-		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model / DataAsset: the asset guid (from its .meta); 0 = none
+		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model / DataAsset: the asset guid (from its .meta);
+		                           // InputAction: the action's id in Game.inputactions; 0 = none
 		bool operator==(const ScriptFieldValue&) const = default;
 	};
 

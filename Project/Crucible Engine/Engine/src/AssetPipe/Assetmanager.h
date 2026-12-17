@@ -86,6 +86,8 @@ namespace Crucible {
                             // kept in Assets/Editor/Themes, which Cook never copies into Resources.
         DataAsset,          // .asset: a data asset (Unity's ScriptableObject) - a C# class deriving from
                             // Crucible.ScriptableObject plus its saved public fields (Scripting/ScriptTypes.h)
+        InputActions,       // .inputactions: the game's controls (Input/InputActionTypes.h). The game reads
+                            // Config/Game.inputactions at start, so Cook ships it (Tools/Cook/Cook.cpp).
 
         Count
     };

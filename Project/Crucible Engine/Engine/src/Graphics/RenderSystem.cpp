@@ -224,9 +224,12 @@ namespace Crucible {
         m_environment = m_defaultEnvironment;
 
         // Age/clear debug lines, and tell DebugDraw whether anything will show them next frame -
-        // when nothing does, every DebugDraw call becomes a cheap early-out.
+        // when nothing does, every DebugDraw call becomes a cheap early-out. A view that is
+        // switched off (SetViewportActive(false): its tab is hidden) draws nothing, so its
+        // debugDraw flag must not count: otherwise the nav grid and collider gizmos were still
+        // built every frame for a Scene view nobody could see (about 7 ms a frame in Play).
         bool debugVisible = m_viewportSet.All().empty() && m_debugInWindow;
-        for (const auto& [id, vp] : m_viewportSet.All()) { debugVisible = debugVisible || vp.debugDraw; }
+        for (const auto& [id, vp] : m_viewportSet.All()) { debugVisible = debugVisible || (vp.debugDraw && vp.active); }
         DebugDraw::EndFrame(dt, debugVisible);
 
         // Lets objects that have stopped moving settle back into the spatial index's tree.

@@ -362,7 +362,7 @@ namespace Crucible.Scripts.NetGameplay
             body = CharacterController;
             actionMap = new ActionMap()
                 .Bind(NetActions.Dash, KeyCode.LeftShift).Bind(NetActions.Dash, KeyCode.GamepadB)
-                .Bind(NetActions.LegsAbility, InputSettings.JumpKey).Bind(NetActions.LegsAbility, InputSettings.JumpButton)
+                .Bind(NetActions.LegsAbility, JumpKey("Keyboard&Mouse")).Bind(NetActions.LegsAbility, JumpKey("Gamepad"))
                 .Bind(NetActions.Reload, KeyCode.R)
                 .Bind(NetActions.HeadAbility, KeyCode.Tab).Bind(NetActions.TorsoAbility, KeyCode.LeftControl)
                 .Bind(NetActions.AttackLeft, KeyCode.MouseLeft).Bind(NetActions.AttackRight, KeyCode.MouseRight)
@@ -1311,15 +1311,31 @@ namespace Crucible.Scripts.NetGameplay
             if (!legsAudio.IsPlaying) legsAudio.Play();
         }
 
+        // Player/Move and Player/Jump of Game.inputactions, found by id rather than by name so a
+        // rename in the Input Actions window keeps them (the ids are in that window). The player's
+        // rebinds from the options menu apply too. (Hugo Low Ren Hao, 13 December 2026: these
+        // replace the old InputSettings.ForwardKey .. JumpButton, which are gone.)
+        const ulong kMoveActionId = 0x901ced9da446afedUL;   // Player/Move
+        const ulong kJumpActionId = 0x2872ef31b2029acbUL;   // Player/Jump
+        static InputAction moveAction;
+
+        // Walk input: keys and left stick together, as Player/Move binds them (W/A/S/D and the
+        // stick). The stick is not added again here, or it would count twice.
         static Vector2 ReadMove()
         {
-            float x = 0f, y = 0f;
-            if (Input.IsDown(InputSettings.RightKey)) x += 1f;
-            if (Input.IsDown(InputSettings.LeftKey)) x -= 1f;
-            if (Input.IsDown(InputSettings.ForwardKey)) y += 1f;
-            if (Input.IsDown(InputSettings.BackKey)) y -= 1f;
-            Vector2 stick = Input.GamepadLeftStick;
-            return MechMath.ClampLength(new Vector2(x + stick.X, y + stick.Y), 1f);
+            if (moveAction == null) moveAction = InputActions.FindActionById(kMoveActionId);
+            return MechMath.ClampLength(moveAction.ReadVector2(), 1f);
+        }
+
+        // Player/Jump's key in one control scheme ("Keyboard&Mouse": Space, "Gamepad": A), with
+        // the player's rebind. The network ActionMap binds raw keys, so it takes the key itself;
+        // a rebind made after this player spawned applies from the next spawn. Unknown if none.
+        static KeyCode JumpKey(string scheme)
+        {
+            foreach (InputBinding binding in InputActions.FindActionById(kJumpActionId).Bindings)
+                if (binding.ControlScheme == scheme && !binding.IsComposite && !binding.IsAnalog)
+                    return binding.GetKey();
+            return KeyCode.Unknown;
         }
 
         // ---------------------------------------------------------------------------- //

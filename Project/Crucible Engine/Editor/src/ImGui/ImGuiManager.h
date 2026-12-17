@@ -46,7 +46,9 @@ enum class ImguiPanels
 	STATEGRAPH,		// floating window: edit a .stategraph (View > State Graph, or double-click one in the Asset Browser)
 	PACKAGEGAME,	// floating window: File > Package Game... builds and zips the game (Packaging/PackageJob)
 	SHADERGRAPH,	// floating window: edit a .shadergraph (View > Shader Graph, or double-click one in the Asset Browser)
-	DATAASSET		// floating window: edit a .asset data asset (double-click one in the Asset Browser)
+	DATAASSET,		// floating window: edit a .asset data asset (double-click one in the Asset Browser)
+	PROFILER,		// floating window: live frame times per phase and per system (View > Profiler, Diagnostics/Profiler.h)
+	INPUTACTIONS	// floating window: edit the game's controls, Config/Game.inputactions (Input > Input Actions Window)
 };
 
 namespace Crucible {

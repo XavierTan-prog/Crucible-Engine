@@ -5,7 +5,7 @@
 * \par:          Email: low.h@digipen.edu,
 *                Email: chunkwangxavier.tan@digipen.edu
 * \date          12 September 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                The engine's logger: the CRU_TRACE to CRU_FATAL macros,
 *                LogSession, and the functions behind them.
@@ -25,6 +25,7 @@
 * \history
 *    -v1.0       first version
 *    -v1.1       listeners and the CRU_USER_* messages (Xavier)
+*    -v1.2       LogCrash, for the crash handler (CrashHandler.h)
 *
 **************************************************************************/
 #pragma once
@@ -148,6 +149,14 @@ namespace Crucible::Debug
     [[noreturn]] ENGINE_API void FatalExit(const std::string_view& reason,
                                            const char* file,
                                            int line);
+
+    // For the crash handler (CrashHandler.h) only: writes `message` as a Fatal
+    // line and flushes every sink, so the lines buffered before it reach the
+    // file too. Unlike CRU_FATAL it gives up after half a second instead of
+    // waiting for the logger's lock: the crash may have stopped the thread
+    // that held it. Skips the listeners (the editor's Console panel), which
+    // are not safe to call in a crashed program. False if nothing was written.
+    ENGINE_API bool LogCrash(const std::string_view& message);
 
     // RAII wrapper: construct one in main() and the session is started and
     // ended for you. The destructor runs on EVERY way out of the scope -

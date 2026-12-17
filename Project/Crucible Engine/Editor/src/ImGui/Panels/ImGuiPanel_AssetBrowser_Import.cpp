@@ -83,6 +83,7 @@ namespace {
 		case AssetType::ShaderGraph:        return { "ShaderGraphs" };
 		case AssetType::EditorTheme:        return { "Editor/Themes" };
 		case AssetType::DataAsset:          return { "Data" };
+		case AssetType::InputActions:       return { "Config" };
 		default:                            return {};
 		}
 	}
