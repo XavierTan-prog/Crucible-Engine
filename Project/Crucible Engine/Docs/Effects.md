@@ -741,6 +741,37 @@ Things to know:
   mesh for a frame): use 0, or at least 0.05.
 - A layer on the top entity itself is ignored by `EffectLife`: layers go on children.
 
+### Watching an effect outside Play: the Effect Preview window
+
+**View > Effect Preview** opens a small window that plays the selected effect in the Scene view
+without pressing Play. Select an effect in the scene (an entity with `EffectLife`, or anything
+under one), then:
+
+| | |
+|---|---|
+| **Play** | plays the effect from its start: meshes at their Effect Age, particles started, each `EffectLayer` child at its Start Delay and for its Length. |
+| **Restart** | back to the start. If the preview is paused it stays paused, waiting on the first moment. |
+| **Pause / Resume** | holds everything still on the current moment, particles included. |
+| **Stop** | ends the preview: meshes back as they were (age 0), particles gone. |
+| **Loop** | starts over at the end; unticked, it holds on the last moment. |
+| The time bar | shows where the effect is, and can be dragged to **any moment, back as well as forward**. To step through an effect by hand: Pause (or just drag the bar while nothing is playing) and drag. |
+
+Things to know:
+
+- Particles are simulated, not recorded: dragging **back** starts the effect over and runs it on
+  to that moment, every frame of the drag. On an effect with very many particles that can stutter;
+  particles of a layer that had already ended by that moment are not shown; and a backward drag
+  gives a fresh roll of the particles' random numbers.
+- It works on an effect that is **in the scene**: drag the prefab in first. Nothing in the scene
+  is changed and nothing is saved by previewing.
+- The length shown is `EffectLife`'s Seconds, or with Seconds 0 an estimate from the layers and
+  the particles' lifetimes.
+- A layer's **sound, shake and flash are not previewed**: they need the game running.
+- A delay or length changed in the Inspector is taken up by the next Play / Restart.
+- A mesh that is a Model with several parts is not hidden before its layer starts in the preview
+  (it is in the game); its age is right.
+- Outside Play only. In Play, the effect's own scripts run it.
+
 ### A heavy blow on the ground
 
 When the mace lands, the ground answers: a **burst** (a shock ring running out along the ground,
@@ -1452,6 +1483,7 @@ Three things are more than a call:
 | The Particle nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp`; graphs are compiled for particles in `Editor/src/Shaders/ShaderHotReloadLayer.h` |
 | Particles that are meshes | `ParticleEmitter::meshAsset`, `meshScale` (`Components.h`); each particle's turn: `Engine/src/Graphics/Particles/ParticleMesh.h` (`Tools/ParticleTests`); sent in `ParticleSystem::Submit` (`ParticleDrawDesc::mesh`); drawn by `ParticlePass::Record` with `particleMeshVert` / `particleMeshFrag` in `Assets/Shaders/Particle.slang`; the example: `Assets/Prefabs/VFX/MeshParticles_Demo.cprefab` |
 | Playing and reusing an effect | `Assets/Scripts/VFX/Effect.cs` (`Effect.Play`, `Stop`, `Release`); `EffectLife.cs` (`Replay`, and its end goes through `Effect.Release`); `Prefab.Id` (`ManagedScripts/Runtime/Prefab.cs`) |
+| The Effect Preview window | `Editor/src/ImGui/Panels/ImGuiPanel_EffectPreview.{h,cpp}` (the timing); `Engine/src/Graphics/EffectPreview.{h,cpp}` (the table), read in `RenderExtractSystem.cpp` (a mesh's age, hidden) and `ParticleSystem.cpp` (play, hold, start over, run on) |
 | What combat code calls | `Assets/Scripts/VFX/CombatVfx.cs`; the warnings' ground: `Assets/Scripts/VFX/WarningGround.cs` |
 | An effect's timeline | `Assets/Scripts/VFX/EffectLayer.cs`; `EffectLife.cs` arms the layers (`Visit`, `AnyPending`); `MechPlayer.ShakeCamera` (`Assets/Scripts/Player/MechGroundImpact.cs`); the example: `Assets/Prefabs/VFX/EffectTimeline_Demo.cprefab` |
 | A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |

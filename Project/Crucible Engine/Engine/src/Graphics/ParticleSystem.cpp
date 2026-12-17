@@ -25,6 +25,7 @@
 #include "ECS/HierarchyTransformSystem.h"
 #include "ECS/Systems/ECSSystemManager.h"
 #include "Graphics/RenderSystem.h"
+#include "Graphics/EffectPreview.h"
 #include "Graphics/Particles/ParticleCurves.h"
 #include "Graphics/Particles/ParticleMesh.h"
 #include "Graphics/Particles/ParticleMotion.h"
@@ -101,9 +102,17 @@ namespace Crucible {
         if (!m_subs.empty()) { OrderSubEmitters(); }
 
         // One emitter's frame. sub: it is a sub-emitter (null for an ordinary emitter).
-        const auto updateEmitter = [&](Entity entity, const WorldTransform& worldTransform, const ParticleEmitter& settings, const Sub* sub) {
+        const auto updateEmitter = [&](Entity entity, const WorldTransform& worldTransform, const ParticleEmitter& asSet, const Sub* sub) {
 
             if (!worldTransform.valid) { return; }
+
+            // The Editor's Effect Preview (EffectPreview.h) may play an emitter that is not set
+            // playing, hold it still, start it over or run it on: outside Play, where no script can.
+            const EffectPreview::Item* preview = EffectPreview::Find(entity);
+            if (preview && !preview->drivesParticles) { preview = nullptr; }
+            ParticleEmitter previewed;
+            if (preview) { previewed = asSet; previewed.playing = preview->playing; }
+            const ParticleEmitter& settings = preview ? previewed : asSet;
 
             // Find (or start) this entity's pool. A reused slot with a new generation is a
             // different entity: start clean.
@@ -130,6 +139,14 @@ namespace Crucible {
                 state.burstDone  = false;              // Simulate fires the burst this frame (if playing)
                 state.wasPlaying = settings.playing;   // so Simulate does not see a second "start"
             }
+            if (preview && preview->restart) {
+                state.particles.clear();               // a preview starts from nothing
+                state.time       = 0.0f;
+                state.spawnDebt  = 0.0f;
+                state.burstDone  = false;
+                state.wasPlaying = settings.playing;
+            }
+            const float step = (preview && preview->hold) ? 0.0f : dt;
 
             // How fast the emitter itself is moving, for particles born this frame to inherit.
             const glm::vec3 emitterPosition(worldTransform.matrix[3]);
@@ -144,7 +161,16 @@ namespace Crucible {
             const bool     feeds  = FeedsASubEmitter(entity);   // and this one feeds another
 
             state.sources.clear();
-            const std::size_t old = Simulate(state, settings, worldTransform.matrix, dt, feeds, parent ? &parent->sources : nullptr);
+            const std::size_t old = Simulate(state, settings, worldTransform.matrix, step, feeds, parent ? &parent->sources : nullptr);
+            // A preview's jump forward: the same simulation, run on in small steps.
+            if (preview && preview->advance > 0.0f) {
+                float left = std::min(preview->advance, EffectPreview::kMostAdvance);
+                while (left > 0.0f) {
+                    const float slice = std::min(left, 1.0f / 30.0f);
+                    Simulate(state, settings, worldTransform.matrix, slice, false, nullptr);
+                    left -= slice;
+                }
+            }
             if (request && request->emit > 0) {
                 Spawn(state, settings, worldTransform.matrix, request->emit);   // playing or not; maxParticles still applies
             }
