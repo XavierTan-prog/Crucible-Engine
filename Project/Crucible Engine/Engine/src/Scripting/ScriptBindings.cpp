@@ -30,6 +30,7 @@ namespace Crucible::ScriptBindings
 		RegisterParticleBindings();
 		RegisterUIBindings();
 		RegisterEnableBindings();
+		RegisterDataAssetBindings();
 		RegisterColliderBindings();
 		RegisterMeshRendererBindings();
 		RegisterPlayerControllerBindings();

@@ -30,7 +30,7 @@
 *    swapped out it is unparented and lands at the mech's feet, keeping its
 *    ammo and cooldowns (Unity: Unequip -> SetParent(null) and it drops).
 *
-*    partId must be an id from MechPartCatalogue (MechLoadout.cs).
+*    partId must be the Id of a PartData asset (Assets/Data/Parts).
 *
 *    v1.1  Model children, upright on the ground, drop at the mech's feet;
 *          F no longer swaps (Unity: 1 / 2).
@@ -95,7 +95,7 @@ namespace Crucible.Scripts
         // stats, and a rolled part keeps its roll through every swap. Untick for exact balance.
         public bool rollLootStats = true;
 
-        public MechPartDef Def { get; private set; }
+        public PartData Def { get; private set; }
         public MechWeapon Weapon { get; private set; }     // weapons only
         public bool IsMounted { get; private set; }
 
@@ -105,7 +105,7 @@ namespace Crucible.Scripts
 
         public override void OnCreate()
         {
-            Def = MechPartCatalogue.Find(partId);
+            Def = PartData.Find(partId);
             Entity parent = Transform.Parent;
             bool startsMounted = parent != null && parent.Name.StartsWith("Mount ");
             if (rollLootStats && !startsMounted && Def != null) Def = MechPartStatRoll.Create(Def, MechPartStatRoll.NewSeed());
@@ -226,7 +226,7 @@ namespace Crucible.Scripts
         /// A swap without a mount entity (legs): this pickup takes the dropped part's identity
         /// (and its live weapon state, if any) while its model stays the same.
         /// </summary>
-        public void BecomePart(MechPartDef def, MechWeapon weapon)
+        public void BecomePart(PartData def, MechWeapon weapon)
         {
             if (def == null) return;
             Def = def;

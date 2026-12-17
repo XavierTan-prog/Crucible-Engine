@@ -1,0 +1,48 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "TentacleMechanic",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.WeaponMechanic",
+            "name": "DisplayName",
+            "type": "String",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "Tentacles",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.TentacleMechanic",
+            "name": "Width",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 1.25,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.TentacleMechanic",
+            "name": "ReachPastTarget",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.5,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        }
+    ]
+}

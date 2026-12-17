@@ -157,5 +157,18 @@ enum class MetaDataTypes {
 					rttr::metadata(MetaDataTypes::LOAD_ONLY, true)
 				)
 	*/
-	LOAD_ONLY
+	LOAD_ONLY,
+
+	/*!
+	* @brief    A list (sequential container) property that is not written to files
+	*			while it is empty, so a member most objects never use adds nothing to
+	*			their saved JSON (ScriptFieldValue::elements). Reading a file without the
+	*			key leaves the list empty, as for any missing key.
+	*
+	* @usage	.property("elements", &ScriptFieldValue::elements)
+	*			(
+	*				rttr::metadata(MetaDataTypes::OMIT_IF_EMPTY, true)
+	*			)
+	*/
+	OMIT_IF_EMPTY
 };

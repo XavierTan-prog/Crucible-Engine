@@ -164,7 +164,7 @@ namespace Crucible.Scripts
 
         // Equip (legs): the mech's legs take the look of the part just picked up, and the pickup left on
         // the ground takes the look of the legs it has become.
-        void SwapLegsModel(MechPartDef picked, MechPart pickup)
+        void SwapLegsModel(PartData picked, MechPart pickup)
         {
             if (picked == null) return;
             bool wantBall = picked.Id == "big_ball_legs";
@@ -222,7 +222,7 @@ namespace Crucible.Scripts
                 pendingHead = spawned; pendingHeadFrames = 0;
                 return own;
             }
-            if (part.Def == null) part.BecomePart(MechPartCatalogue.Find(part.partId), null);   // spawned this frame: its OnCreate may not have run
+            if (part.Def == null) part.BecomePart(PartData.Find(part.partId), null);   // spawned this frame: its OnCreate may not have run
             if (own != null) own.Entity.SetActive(false);
             return part;
         }
@@ -261,7 +261,7 @@ namespace Crucible.Scripts
         }
 
         // 1 sword, 2 mace, 3 throwing axe (the Weapon parameter of the AC_ controllers); 0 = no body move.
-        static int BodyWeaponKind(MechPartDef def)
+        static int BodyWeaponKind(PartData def)
         {
             switch (def != null ? def.Id : "")
             {
@@ -542,8 +542,8 @@ namespace Crucible.Scripts
                 else ranged = Math.Max(ranged, weapon.Def.Range);
             }
             float reach = melee * Math.Max(1f, spinMeleeRadiusScale);
-            if (ranged > 0f) reach = Math.Max(reach, Math.Min(ranged, spinRangedRadiusGolems * MechPartDef.MetresPerGolem));
-            return reach > 0f ? reach : MechPartDef.MetresPerGolem;   // no weapons at all: one golem length
+            if (ranged > 0f) reach = Math.Max(reach, Math.Min(ranged, spinRangedRadiusGolems * PartData.MetresPerGolem));
+            return reach > 0f ? reach : PartData.MetresPerGolem;   // no weapons at all: one golem length
         }
 
         float SpinDamagePerSecond()

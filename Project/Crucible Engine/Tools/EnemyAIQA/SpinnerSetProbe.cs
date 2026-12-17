@@ -109,13 +109,13 @@ namespace Crucible.Scripts
             {
                 case 0:   // the loadout the menu set gives
                 {
-                    MechPartDef t = mech.EquippedPart(MechSocket.Torso), h = mech.EquippedPart(MechSocket.Head), l = mech.EquippedPart(MechSocket.Legs);
+                    PartData t = mech.EquippedPart(MechSocket.Torso), h = mech.EquippedPart(MechSocket.Head), l = mech.EquippedPart(MechSocket.Legs);
                     Check(t != null && t.Id == "spinner_torso" && h != null && h.Id == "shield_head" && l != null && l.Id == "big_ball_legs",
                         "menu set equipped: " + (t != null ? t.Id : "-") + ", " + (h != null ? h.Id : "-") + ", " + (l != null ? l.Id : "-"));
                     MechAbility torso = Ability(MechSocket.Torso), dome = Ability(MechSocket.Head), ball = Ability(MechSocket.Legs);
-                    Check(torso == null && dome != null && dome.Kind == MechAbilityKind.Dome && ball != null && ball.Kind == MechAbilityKind.SpeedBoost,
-                        "abilities: Dome (Tab), SpeedBoost (Space), none on the Spinner torso yet");
-                    Check(Near(mech.Health.Maximum, 150f + 30f + 50f), "health = torso 150 + head 30 + legs 50 (sword 0): " + mech.Health.Maximum);
+                    Check(torso != null && torso.Kind == MechAbilityKind.Spin && dome != null && dome.Kind == MechAbilityKind.Dome && ball != null && ball.Kind == MechAbilityKind.SpeedBoost,
+                        "abilities: Spin (Ctrl), Dome (Tab), SpeedBoost (Space)");
+                    Check(Near(mech.Health.Maximum, (150f + 30f + 50f) * GameBalance.Current.PlayerHealthMultiplier), "health = (torso 150 + head 30 + legs 50, sword 0) x the balance multiplier: " + mech.Health.Maximum);
                     mech.Transform.WorldPosition = new Vector3(-30f, 2f, -46f);
                     Next();
                     break;
@@ -179,7 +179,8 @@ namespace Crucible.Scripts
                         Vector3 me = mech.Transform.WorldPosition;
                         Entity look = Entity.Find("Shield Dome");
                         Check(mech.DomeRaised && MechProjectileShields.Count == 1 && MechProjectileShields.Inside(me), "Tab: the dome is up around the mech (r " + mech.DomeRadius + " m)");
-                        Check(Near(mech.DomeRadius, 12f), "dome radius 12 m");
+                        float radius = PartData.Find("shield_head").AbilityPower;   // Data/Parts/Shield Head.asset
+                        Check(Near(mech.DomeRadius, radius), "dome radius " + radius + " m (the Shield Head's power)");
                         Check(look != null && Near(look.Transform.Scale.X, mech.DomeRadius * 2f, 0.01f), "dome look spawned, " + (look != null ? look.Transform.Scale.X.ToString("0.0") : "-") + " m across");
                         Vector3 c = mech.DomeCentre; Vector3 p;
                         Check(MechProjectileShields.Blocks(c + new Vector3(30f, 1f, 0f), c + new Vector3(0f, 1f, 0f), out p) && Near((p - c).Length, mech.DomeRadius, 0.01f),

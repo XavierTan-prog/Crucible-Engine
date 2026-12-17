@@ -26,22 +26,26 @@ namespace Crucible.Scripts
     // thing it hits - the ground, a wall, or the target if it steps into the path - and the
     // splash is centred on that actual impact point.
     //
-    // Armed prefabs use the player's MechPartCatalogue. The enemy owns its attack
-    // timing and aim. Older prefabs can still use their original damage and Bolt.
+    // The weapon is a PartData (the same asset the player picks up), named by the enemy's
+    // EnemyData: its damage, range and projectile come from there, times the
+    // EnemyData's multipliers, and it fires through the shared WeaponShots, so a weapon's
+    // mechanics (shotgun pellets, a salvo, a mortar arc) work for enemies too. The enemy
+    // owns its attack timing, aim and melee box. The fields marked [NonSerialized] below are
+    // filled from the EnemyData at spawn (Enemy.ApplyData) and are not edited on the prefab.
     public sealed partial class Enemy
     {
-        public bool melee = true;                 // true: hits a box in front; false: fires boltPrefab
-        public float damage = 12.5f;              // melee damage (a bolt's damage is on the bolt prefab)
-        public float cooldown = 1.05f;            // seconds from one attack's start to the next
-        public float fireDuration = 0.7f;         // length of one attack
-        public float releaseFrame = 0.6f;         // 0..1: when in the attack the hit lands / the bolt flies
-        public float facingAngle = 70f;           // degrees either side of straight ahead it can attack
-        public float verticalReach = 2.5f;        // melee only: metres above or below it can hit
-        public float weaponReach = 3.85f;         // melee: depth of the hit box; ranged: how far a shot does damage
-        public float meleeWidth = 5f;             // the melee hit box (Unity's meleeSize x and y)
-        public float meleeHeight = 3.5f;
+        [NonSerialized] public bool melee = true;                 // true: hits a box in front; false: fires boltPrefab
+        [NonSerialized] public float damage = 12.5f;              // melee damage (a bolt's damage is on the bolt prefab)
+        [NonSerialized] public float cooldown = 1.05f;            // seconds from one attack's start to the next
+        [NonSerialized] public float fireDuration = 0.7f;         // length of one attack
+        [NonSerialized] public float releaseFrame = 0.6f;         // 0..1: when in the attack the hit lands / the bolt flies
+        [NonSerialized] public float facingAngle = 70f;           // degrees either side of straight ahead it can attack
+        [NonSerialized] public float verticalReach = 2.5f;        // melee only: metres above or below it can hit
+        [NonSerialized] public float weaponReach = 3.85f;         // melee: depth of the hit box; ranged: how far a shot does damage
+        [NonSerialized] public float meleeWidth = 5f;             // the melee hit box (Unity's meleeSize x and y)
+        [NonSerialized] public float meleeHeight = 3.5f;
         public bool respectAttackRangeAtRelease = true;   // melee: re-check range at the hit, so backing off dodges
-        public float aimSpreadDegrees = 0f;       // ranged: random cone round the aim point
+        [NonSerialized] public float aimSpreadDegrees = 0f;       // ranged: random cone round the aim point
         public float telegraphOutlineWidth = 0.1f;   // metres: the outline of the whole strike lane, there from the first frame
         public Prefab fireVfx;                       // a one-burst particle prefab spawned at "Weapon Muzzle" when a shot leaves
         readonly Entity[] telegraphEdges = new Entity[4];
@@ -66,15 +70,15 @@ namespace Crucible.Scripts
         UICanvas fillCanvas;
         UIImage fillImage;
         Color fillColour = Color.White;
-        public Prefab boltPrefab;                 // shared MechProjectile or a legacy Bolt
+        [NonSerialized] public Prefab boltPrefab;                 // shared MechProjectile or a legacy Bolt
         public bool telegraph = true;             // the orange warning lane during the wind-up
-        public string equippedWeaponId = "";
-        public float weaponDamageMultiplier = 1f;
-        public float projectileSpeedMultiplier = 1f;
-        public int spawnCost = 1;
-        public float weaponContactSeconds = 0f;   // melee: seconds into the weapon's Fire clip where it connects (0 = swing at attack start)
-        public float minimumAttackDistance = 0f;  // ranged: never fires closer than this (the weapon's own safe distance)
-        public bool groundTargetSplash = false;   // splash weapons: aim at the ground at the target's feet (Heavy Cannon)
+        [NonSerialized] public string equippedWeaponId = "";
+        [NonSerialized] public float weaponDamageMultiplier = 1f;
+        [NonSerialized] public float projectileSpeedMultiplier = 1f;
+        [NonSerialized] public int spawnCost = 1;
+        [NonSerialized] public float weaponContactSeconds = 0f;   // melee: seconds into the weapon's Fire clip where it connects (0 = swing at attack start)
+        [NonSerialized] public float minimumAttackDistance = 0f;  // ranged: never fires closer than this (the weapon's own safe distance)
+        [NonSerialized] public bool groundTargetSplash = false;   // splash weapons: aim at the ground at the target's feet (Heavy Cannon)
         public float groundImpactOffset = -1f;    // metres in front of the feet, toward the shooter; < 0 = just clear the target's capsule
         public float groundProbeDepth = 8f;       // metres below the target's centre to look for ground
 
@@ -85,7 +89,9 @@ namespace Crucible.Scripts
         Vector3 aim, strikeFacing;                // where the bolt goes; which way the swing faces
         Entity telegraphEntity, splashEntity;
         Entity weaponMuzzle;
-        MechPartDef equippedWeapon;
+        PartData equippedWeapon;
+        MechWeapon weaponState;                   // the weapon as the shared shot code sees it (enemies never run out)
+        public PartData EquippedWeapon { get { return equippedWeapon; } }
         bool invalidWeapon;
         float telegraphThickness = 0.02f;
 
@@ -108,10 +114,18 @@ namespace Crucible.Scripts
         {
             if (!string.IsNullOrEmpty(equippedWeaponId))
             {
-                equippedWeapon = MechPartCatalogue.Find(equippedWeaponId);
-                invalidWeapon = equippedWeapon == null || !equippedWeapon.IsWeapon || equippedWeapon.Attack == MechAttackType.Special;
+                equippedWeapon = PartData.Find(equippedWeaponId);
+                // A special weapon (shield, tentacles...) or a mechanic needing a mech body (hook) can't be used.
+                invalidWeapon = equippedWeapon == null || !equippedWeapon.IsWeapon || equippedWeapon.Attack == MechAttackType.Special
+                    || !WeaponMechanic.Usable(equippedWeapon, this);
                 if (invalidWeapon) Log.Warning("[Enemy] " + Entity.Name + ": invalid equipped weapon " + equippedWeaponId);
-                else melee = equippedWeapon.Attack == MechAttackType.Melee;
+                else
+                {
+                    melee = equippedWeapon.Attack == MechAttackType.Melee;
+                    weaponState = new MechWeapon(equippedWeapon);
+                    // A shot reaches as far as the weapon's range; a melee box is the enemy's own.
+                    if (!melee && equippedWeapon.Range > 0f) weaponReach = equippedWeapon.Range;
+                }
             }
             weaponMuzzle = eliteMuzzle ?? Entity.FindChild("Weapon Muzzle");
             telegraphEntity = Entity.FindChild("Telegraph");
@@ -318,11 +332,15 @@ namespace Crucible.Scripts
             if (Math.Abs(across) > meleeWidth * 0.5f || Math.Abs(offset.Y) > meleeHeight * 0.5f) return;
 
             float amount = equippedWeapon != null ? equippedWeapon.Damage * weaponDamageMultiplier : damage;
+            float before = attackTarget.CurrentHealth;
             if (!attackTarget.ApplyDamage(amount)) return;
+            if (weaponState != null)   // a lifesteal weapon heals the enemy too
+                foreach (WeaponMechanic mechanic in WeaponMechanic.Of(equippedWeapon))
+                    mechanic.OnDamageDealt(this, weaponState, Math.Max(0f, before - Math.Max(0f, attackTarget.CurrentHealth)));
             // Unity's CombatFeedback: a melee hit that lands on the mech stops the golem that landed
             // it as well (bolts don't). The mech decides, since its hit stop settings are its own.
-            MechPlayer player = attackTarget as MechPlayer;
-            if (player != null) player.ConfirmHurtBy(Entity);
+            IHurtFeedback hurt = attackTarget as IHurtFeedback;   // the mech (CombatContracts.cs)
+            if (hurt != null) hurt.ConfirmHurtBy(Entity);
         }
 
         void FireBolt()
@@ -346,11 +364,16 @@ namespace Crucible.Scripts
             if (direction.Length < 0.5f) direction = strikeFacing;
 
             // LookRotation points the bolt's Transform.Forward along direction; Bolt flies that way.
-            Entity shot = boltPrefab.Instantiate(start, Quaternion.LookRotation(direction));
-            if (equippedWeapon != null)
-                MechProjectile.Fire(shot, equippedWeapon, Entity, direction, weaponDamageMultiplier,
-                    speedMultiplier: projectileSpeedMultiplier, enemyTarget: attackTarget,
+            if (weaponState != null)
+            {
+                // The shared shot code: the weapon's mechanics decide how many and how they spread.
+                WeaponShots.Fire(this, weaponState, boltPrefab, start, direction, shotTarget, WeaponMechanic.ShotsFor(weaponState),
+                    weaponDamageMultiplier, random, speedMultiplier: projectileSpeedMultiplier, enemyTarget: attackTarget,
                     groundTarget: groundTargeted ? shotTarget : (Vector3?)null);
+                return;
+            }
+            // Unarmed with a bolt: a legacy Bolt prefab carries its own damage.
+            boltPrefab.Instantiate(start, Quaternion.LookRotation(direction));
         }
 
         // The Cannon's committed impact point (see the top of this file): the ground straight below

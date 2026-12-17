@@ -121,7 +121,7 @@ namespace Crucible.Scripts
                     Check(false, name + " pickup loads");
                     continue;
                 }
-                MechPartDef def = part.Def;
+                PartData def = part.Def;
                 MechSocket socket = def.Kind == MechPartKind.Arm ? MechSocket.ArmL : MechSocket.ShoulderL;
                 Check(player.Equip(part, socket) && player.EquippedPart(socket) == def && part.IsMounted,
                     def.Id + " pickup equips and swaps (" + socket + ")");
@@ -134,15 +134,15 @@ namespace Crucible.Scripts
 
                 PutPlayer(arena);
                 float distance = def.Attack == MechAttackType.Melee ? 1.4f : 9f;
-                if (def.Mechanic == MechWeaponMechanic.RockRing) distance = def.Range - .45f;
+                if (def.Mechanic is RockRingMechanic) distance = def.Range - .45f;
                 float secondDistance = def.Piercing ? distance + 3f : distance;
-                float side = def.Piercing ? 0f : def.Mechanic == MechWeaponMechanic.Tesla ? 2f :
+                float side = def.Piercing ? 0f : def.Mechanic is ChainLightningMechanic ? 2f :
                     def.SplashRadius > 2f && def.Attack == MechAttackType.Splash ? 2.5f : 5f;
                 PutTargets(distance, secondDistance, side);
                 yield return .12f;
                 Select(front);
                 player.Health.Refill();
-                if (def.Mechanic == MechWeaponMechanic.Scythe) player.Health.ApplyDamage(60f);
+                if (def.Mechanic is LifestealMechanic) player.Health.ApplyDamage(60f);
                 float health = player.Health.Current;
                 var weapon = part.Weapon;
                 int reserve = weapon.RemainingAmmo;
@@ -154,15 +154,15 @@ namespace Crucible.Scripts
                 yield return .06f;
                 if (weapon.UsesAmmo)
                 {
-                    int cost = def.Mechanic == MechWeaponMechanic.Katyusha ? loaded : 1;
+                    int cost = def.Mechanic is SalvoMechanic ? loaded : 1;
                     Check(weapon.RemainingAmmo == reserve - cost && weapon.AmmoText.Contains(" / "), def.Id + " ammo and HUD value");
-                    if (def.Magazine == 1 || def.Mechanic == MechWeaponMechanic.Katyusha)
+                    if (def.Magazine == 1 || def.Mechanic is SalvoMechanic)
                         Check(weapon.IsReloading(now) && !weapon.IsReloading(now + def.Reload + .01f), def.Id + " automatic reload window");
                     else
                         Check(weapon.TryReload(now) && weapon.IsReloading(now), def.Id + " manual reload window");
                 }
 
-                if (def.Mechanic == MechWeaponMechanic.Shield)
+                if (def.Mechanic is ShieldMechanic)
                 {
                     Check(!player.Health.ApplyDamage(25f) && player.Health.Current == health, "shield blocks an incoming hit");
                     yield return .65f;
@@ -170,19 +170,19 @@ namespace Crucible.Scripts
                 }
                 else
                 {
-                    yield return def.Mechanic == MechWeaponMechanic.Hook ? .52f :
-                        def.Mechanic == MechWeaponMechanic.RockRing ? .85f :
-                        def.Mechanic == MechWeaponMechanic.Mortar ? 1.15f : .58f;
+                    yield return def.Mechanic is HookMechanic ? .52f :
+                        def.Mechanic is RockRingMechanic ? .85f :
+                        def.Mechanic is ArcMechanic ? 1.15f : .58f;
                     Check(frontDamage > 0f, def.Id + " damages real Zoo runtime target (" + frontDamage.ToString("F1") + ")");
                     if (def.Piercing)
                         Check(behindDamage > 0f && frontHits == 1, "large crossbow pierces and only hits the first target once");
-                    if (def.Mechanic == MechWeaponMechanic.Tesla)
+                    if (def.Mechanic is ChainLightningMechanic)
                         Check(behindDamage > 0f, "Tesla chains to a second target");
-                    if (def.Mechanic == MechWeaponMechanic.Scythe)
+                    if (def.Mechanic is LifestealMechanic)
                         Check(Math.Abs(player.Health.Current - health - def.Damage * .1f) < .1f, "Scythe heals 10% of the damage applied to CombatHealth (its rolled " + def.Damage.ToString("F1") + ")");
-                    if (def.Mechanic == MechWeaponMechanic.PunchyArm)
+                    if (def.Mechanic is PunchComboMechanic)
                         Check(frontHits == 3, "Punchy Arm lands three timed hits (" + frontHits + ")");
-                    if (def.Mechanic == MechWeaponMechanic.Hook)
+                    if (def.Mechanic is HookMechanic)
                         Check((player.Transform.WorldPosition - arena).Length > 1f, "Hook pulls the character toward its hit");
                     if (def.Attack == MechAttackType.Splash && def.SplashRadius > 2f)
                         Check(behindDamage > 0f, def.Id + " blast damages a nearby target");

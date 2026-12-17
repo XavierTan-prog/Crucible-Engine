@@ -142,7 +142,7 @@ namespace Crucible.Scripts
         }
 
         /// <summary>The icon of a part's ability: the ability's own, else the part's slot icon.</summary>
-        public Texture AbilityIconFor(MechPartDef def)
+        public Texture AbilityIconFor(PartData def)
         {
             if (def == null) return null;
             Texture icon = null;
@@ -328,7 +328,8 @@ namespace Crucible.Scripts
                 pod.Root.SetActive(pod.Weapon != null);
                 if (pod.Name != null) pod.Name.Text = pod.Weapon != null ? pod.Weapon.Name : "EMPTY";
                 if (pod.Key != null) pod.Key.Text = MechWeapon.KeyLabelFor(socket);
-                SetIcon(pod, pod.Weapon != null ? WeaponIcon(pod.Weapon.Def.Id) : null);
+                // The part's own Icon (PartData), else the HUD's icon for that id.
+                SetIcon(pod, pod.Weapon == null ? null : pod.Weapon.Def.Icon ?? WeaponIcon(pod.Weapon.Def.Id));
                 pods.Add(pod);
             }
             for (int i = 0; i < MechLoadout.AbilitySockets.Length; i++)
