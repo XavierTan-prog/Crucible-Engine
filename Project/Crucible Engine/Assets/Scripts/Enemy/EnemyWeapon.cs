@@ -359,7 +359,7 @@ namespace Crucible.Scripts
             // A ground shot flies at the point one shell radius above the committed ground point, so
             // the shell's sphere touches the ground right there instead of grazing it short.
             Vector3 shotTarget = groundTargeted && equippedWeapon != null
-                ? aim + Vector3.Up * Math.Max(0f, equippedWeapon.ProjectileSize) : aim;
+                ? aim + Vector3.Up * Math.Max(0f, equippedWeapon.ShotSize) : aim;
             Vector3 direction = (shotTarget - start).Normalized;
             if (direction.Length < 0.5f) direction = strikeFacing;
 
@@ -391,7 +391,7 @@ namespace Crucible.Scripts
             {
                 capsuleRadius = victim.CharacterController.Radius;
             }
-            float shell = equippedWeapon != null ? Math.Max(0f, equippedWeapon.ProjectileSize) : 0.3f;
+            float shell = equippedWeapon != null ? Math.Max(0f, equippedWeapon.ShotSize) : 0.3f;
             float offset = groundImpactOffset >= 0f ? groundImpactOffset : capsuleRadius + shell + 0.15f;
 
             Vector3 toShooter = Flat(Position - centre);

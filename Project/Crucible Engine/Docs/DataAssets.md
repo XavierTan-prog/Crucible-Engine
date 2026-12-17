@@ -67,16 +67,22 @@ public PartData[] Loot;              // a list of data assets
 | Asset | Folder | Class | Holds |
 |---|---|---|---|
 | Parts (all 31: weapons, heads, torsos, legs) | `Data/Parts` | `PartData` | Stats, icon, pickup prefab, mechanic slots, ability. |
-| Weapon mechanics | `Data/Mechanics` | `ShotgunMechanic`, `HookMechanic`, ... | The numbers for what a weapon does beyond its stats (pellets, pull speed, chain range). |
+| Weapon mechanics | `Data/Mechanics` | `HookMechanic`, `SalvoMechanic`, ... | The numbers for what a weapon does beyond its stats and its Bullet (pull speed, chain range). |
 | Enemy types | `Data/Enemies` | `EnemyData` | Health, senses, walking speed, ranges, attack pace and timing, weapon (a `PartData`) and multipliers, drops, spawn cost. |
 | Balance | `Data/Game Balance.asset` | `GameBalance` | `PlayerHealthMultiplier`. |
 
 ### Weapons: composition
 
 A part has two mechanic slots (`Mechanic`, `ExtraMechanic`). Each points at a mechanic asset, a
-C# class with its own numbers and behaviour (`Assets/Scripts/Weapons/Mechanics.cs`). A shotgun
-part points at `Shotgun.asset`. A shotgun that also heals would put `Lifesteal.asset` in the
-second slot; no new code. New behaviour = a new mechanic class plus one asset of it.
+C# class with its own numbers and behaviour (`Assets/Scripts/Weapons/Mechanics.cs`). The hook
+part points at `Hook.asset`. A weapon that also heals would put `Lifesteal.asset` in the second
+slot; no new code. New behaviour = a new mechanic class plus one asset of it.
+
+A ranged weapon's shot itself is its `Bullet` (below): how fast and how big, how many bullets, in
+what layout, piercing, spin. Mechanics only add what the Bullet doesn't cover:
+- how much ammo an attack uses (the Salvo: every loaded round);
+- what a hit sets off (the Hook's pull);
+- special attacks, melee follow-ups, lifesteal, shields.
 
 The player and enemies both fire through `WeaponShots.Fire` and talk to mechanics through
 `IWeaponUser`, so neither references the other. Enemies can't use mechanics that need a mech
@@ -128,7 +134,7 @@ ordinary straight shot.
 - **Events:** On Fire / On Hit / On Expire / Every N seconds, each doing one of:
   - Play Sound;
   - Spawn Effect;
-  - Splash (radius, damage x the part's);
+  - Splash (the weapon's own Splash Damage within its Splash Radius, set off here);
   - Fire Child.
 - **Pattern:** how the weapon fires it over time, as steps:
   - Fire, Fire Child, Wait;
@@ -157,9 +163,15 @@ Drag to turn the view and scroll to zoom; Pause, Restart and Speed are under it.
 `Data/Bullets/Preview Stage.asset` (class `BulletPreviewStage`, optional): the figures' models, the
 distance, a strafing enemy, or the enemy firing at the player.
 
-**Real weapons.** Every ranged weapon fires a Bullet asset in `Assets/Data/Bullets/Weapons`. The part
-still decides damage, splash, piercing, fire rate, ammo and range; the Bullet decides how the shot
-looks and flies.
+**Real weapons.** Every ranged weapon fires a Bullet asset in `Assets/Data/Bullets/Weapons`.
+- **The part** decides the numbers players see, which pickups roll: Damage (per bullet), Splash
+  Damage and Radius, fire rate, ammo, magazine, reload and range.
+- **The Bullet** decides everything about the shot: speed, size, piercing, spin, how many bullets,
+  the layout, the pattern, homing and events.
+
+The part has no Projectile Speed, Projectile Size or Piercing any more, and the projectile prefab no
+spin. A weapon without a Bullet fires `Bullet.Default` (a plain 25 m/s bullet). The swap card shows
+the per-bullet damage times the bullets an attack fires (the shotgun: "25 x 6").
 
 - **Started as exactly their classic shot:** Blaster, Cannon, Crossbow Arm (small crossbow), Fishing
   Line, Metal Blades, Minigun, Sniper (large crossbow), Throwing Axe and Hook. Each uses the part's
@@ -167,13 +179,14 @@ looks and flies.
   touches something.
 - **Shotgun:** 6 pellets in a random 16 degree cone. The part's Damage is per pellet now (25; it
   was 150 split six ways), and it has no Shotgun mechanic.
-- **Katyusha:** a pattern of 10 rockets, 0.08 s apart. Each launches 60 degrees up (Up Angle), with
-  some random spread, then homes in on the target after 0.3 s. It keeps its Salvo mechanic, so an
-  attack still uses the whole 10-round magazine.
+- **Katyusha:** one rocket per loaded round, 0.08 s apart. The pattern's Repeat has Times From
+  Ammo, so a rolled 9-round magazine fires 9. Each rocket launches 60 degrees up (Up Angle), with
+  some random spread, then homes in on the target after 0.3 s. Its Salvo mechanic makes an attack
+  use every loaded round.
 - **Mortar:** Lob To Target, an arc that lands on the aim point (40 m/s across the ground, gravity
   25, the old arc's numbers). It has no Arc mechanic.
 
-The Shotgun and Arc Shot mechanic assets in `Assets/Data/Mechanics` are no longer used by any part.
+The Sniper's piercing and the axe's 720 degree/s spin are in their Bullets.
 
 The player's Throwing Axe still throws its boomerang (MechAxeBoomerang); enemies throwing axes fire
 its Bullet. The enemy Cannon's committed ground shot works on the Bullet path too.

@@ -26,7 +26,7 @@ namespace Crucible.Scripts
         {
             var bullet = new Bullet { Main = new BulletSpec { Speed = 5f, Size = 0.1f, Lifetime = lifetime } };
             return new PartData { Id = "QA pool", Name = "QA pool", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
-                                  Damage = 1f, RangeGolems = 10f, ProjectileSpeed = 5f, ProjectileSize = .1f, Bullet = bullet };
+                                  Damage = 1f, RangeGolems = 10f, Bullet = bullet };
         }
 
         // Fires `count` bullets straight up into the sky from high above the Zoo; returns the milliseconds it took.

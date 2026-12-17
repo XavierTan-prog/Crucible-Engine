@@ -60,7 +60,7 @@ namespace Crucible.Scripts
     {
         PlaySound,
         SpawnEffect,
-        Splash,       // damages every target within Radius
+        Splash,       // the weapon's splash (its Splash Damage within its Splash Radius) here
         FireChild     // fires a volley of a child bullet from here
     }
 
@@ -87,8 +87,6 @@ namespace Crucible.Scripts
         public BulletAction Do;
         [ShowIf("Do", BulletAction.PlaySound)] public AudioClip Sound;
         [ShowIf("Do", BulletAction.SpawnEffect)] public Prefab Effect;
-        [ShowIf("Do", BulletAction.Splash)] [Min(0f)] [Tooltip("Splash radius, metres")] public float Radius = 3f;
-        [ShowIf("Do", BulletAction.Splash)] [Min(0f)] [Tooltip("Splash damage, x the weapon's Damage")] public float Damage = 0.5f;
         [ShowIf("Do", BulletAction.FireChild)] [PickFrom("Children")] public string Child = "";
     }
 
@@ -101,6 +99,7 @@ namespace Crucible.Scripts
         [ShowIf("Do", PatternStepKind.Turn, PatternStepKind.AimRandom)] [Tooltip("Degrees about up; negative = the other way")] public float Degrees = 15f;
         [ShowIf("Do", PatternStepKind.Turn)] [Min(0f)] [Tooltip("Over this many seconds (0 = at once); the pattern goes on meanwhile")] public float OverSeconds;
         [ShowIf("Do", PatternStepKind.Repeat)] [Min(0)] [Tooltip("Times (0 = until Max Seconds)")] public int Times = 3;
+        [ShowIf("Do", PatternStepKind.Repeat)] [Tooltip("Once per round the attack used instead (a salvo: as many as were loaded)")] public bool TimesFromAmmo;
         [ShowIf("Do", PatternStepKind.PlaySound)] public AudioClip Sound;
     }
 
@@ -174,6 +173,9 @@ namespace Crucible.Scripts
 
     public sealed class Bullet : ScriptableObject
     {
+        /// <summary>What a weapon without a Bullet fires: one plain bullet (BulletSpec's defaults).</summary>
+        public static readonly Bullet Default = new Bullet();
+
         [Flatten] public BulletSpec Main = new BulletSpec();
 
         [Header("Children")]
@@ -186,6 +188,21 @@ namespace Crucible.Scripts
             foreach (ChildBullet child in Children)
                 if (child != null && child.Bullet != null && string.Equals(child.Name, name, StringComparison.OrdinalIgnoreCase)) return child.Bullet;
             return null;
+        }
+
+        /// <summary>
+        /// How many bullets one attack fires (its pattern run through, or one volley), counting only
+        /// the main firing (not children fired by events). rounds: the ammo the attack uses, for a
+        /// Repeat with Times From Ammo. For the swap card ("25 x 6").
+        /// </summary>
+        public int BulletsPerAttack(int rounds)
+        {
+            if (Main == null) return 0;
+            var run = new FiringRun(this, Main, 1, rounds);
+            var spawns = new System.Collections.Generic.List<BulletSpawn>();
+            const float dt = 1f / 30f;
+            for (int i = 0; i < 2000 && !run.Finished; i++) run.Update(dt, Vector3.Zero, new Vector3(0f, 0f, 1f), null, spawns);
+            return spawns.Count;
         }
 
         // The Data Asset window's live preview (BulletPreview.cs).

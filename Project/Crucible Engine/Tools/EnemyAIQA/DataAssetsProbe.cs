@@ -81,9 +81,19 @@ namespace Crucible.Scripts
                 if (!Same(p.FireRate, o.FireRate)) wrong.Add("FireRate");
                 if (!Same(p.Reload, o.Reload)) wrong.Add("Reload");
                 if (!Same(p.RangeGolems, o.RangeGolems)) wrong.Add("RangeGolems");
-                if (!Same(p.ProjectileSpeed, o.ProjectileSpeed)) wrong.Add("ProjectileSpeed");
-                if (!Same(p.ProjectileSize, o.ProjectileSize)) wrong.Add("ProjectileSize");
-                if (p.Piercing != o.Piercing) wrong.Add("Piercing");
+                // The shot's speed, size and piercing are its Bullet now (Data/Bullets/Weapons). The katyusha's
+                // rockets fly slower on purpose (45 m/s, so they can turn onto the target after climbing).
+                if (o.ProjectileSpeed > 0f)
+                {
+                    BulletSpec shot = p.Bullet != null ? p.Bullet.Main : null;
+                    if (shot == null) wrong.Add("Bullet (none)");
+                    else
+                    {
+                        if (!Same(shot.Speed, o.Id == "katyusha" ? 45f : o.ProjectileSpeed)) wrong.Add("Bullet Speed");
+                        if (!Same(shot.Size, o.ProjectileSize)) wrong.Add("Bullet Size");
+                        if (shot.Piercing != o.Piercing) wrong.Add("Bullet Piercing");
+                    }
+                }
                 if (!Same(p.MeleeWidth, o.MeleeWidth)) wrong.Add("MeleeWidth");
                 if (p.Ability != o.Ability) wrong.Add("Ability");
                 if (!Same(p.AbilityCooldown, o.AbilityCooldown)) wrong.Add("AbilityCooldown");
@@ -115,7 +125,8 @@ namespace Crucible.Scripts
                   && shotgunPart.Bullet.Main.Layout == VolleyLayout.Random && Same(shotgunPart.Bullet.Main.Spread, 16f),
                   "Shotgun: 6 pellets in a 16 degree cone (its Bullet), 25 damage each");
             var salvo = WeaponMechanic.Find<SalvoMechanic>(PartData.Find("katyusha"));
-            Check(salvo != null && Same(salvo.FanDegrees, 8f) && Same(salvo.Spacing, .3f), "Salvo: 8 degree fan, 0.3 m grid");
+            Check(salvo != null && PartData.Find("katyusha").Bullet.BulletsPerAttack(10) == 10,
+                  "Salvo: the katyusha's attack is the loaded rockets (its Bullet fires one per round: 10 of 10)");
             var hook = WeaponMechanic.Find<HookMechanic>(PartData.Find("hook"));
             Check(hook != null && Same(hook.PullSeconds, 2f) && Same(hook.MaxPullSpeed, 24f) && Same(hook.StopDistance, 2f), "Hook: 2 s pull, 24 m/s, stops 2 m short");
             var shield = WeaponMechanic.Find<ShieldMechanic>(PartData.Find("shield"));

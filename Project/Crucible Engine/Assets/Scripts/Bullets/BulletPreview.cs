@@ -244,7 +244,8 @@ namespace Crucible.Scripts
                     marks.Add(new Mark { At = f.Position, Life = 0.3f, Radius = 0.3f, Grow = 1.5f, Colour = new Color(1f, 1f, 1f, 1f) });
                     break;
                 case BulletAction.Splash:
-                    marks.Add(new Mark { At = f.Position, Life = 0.35f, Radius = Math.Max(0.1f, ev.Radius), Grow = 0f,
+                    // The weapon's splash radius isn't known here (the part decides it): a 3 m ring stands in.
+                    marks.Add(new Mark { At = f.Position, Life = 0.35f, Radius = 3f, Grow = 0f,
                                          Colour = new Color(f.Spec.Tint.R * .5f, f.Spec.Tint.G * .5f, f.Spec.Tint.B * .5f, 1f) });
                     break;
                 case BulletAction.FireChild:

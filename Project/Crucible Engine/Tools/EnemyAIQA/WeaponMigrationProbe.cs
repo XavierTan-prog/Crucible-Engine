@@ -1,20 +1,40 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 
 namespace Crucible.Scripts
 {
-    // Run: Run.ps1 -Probe WeaponMigrationProbe -Label WeaponMigration -TimeoutSeconds 300
-    // The real weapons that now fire a Bullet asset (PartData.Bullet, Assets/Data/Bullets/Weapons)
-    // behave as they did with the classic projectile: each is fired both ways (a copy of the part
-    // without its Bullet = the classic path) at the same targets, and the results must match -
-    // hits, damage, splash on a target beside, when the hit lands, the range limit, and the enemy
-    // Cannon's committed ground shot bursting at its point.
+    // Run: Run.ps1 -Probe WeaponMigrationProbe -Label WeaponMigration -TimeoutSeconds 400
+    // Every ranged weapon fires its Bullet asset (Assets/Data/Bullets/Weapons) exactly as the classic
+    // projectile did. The classic path is gone; the numbers below are what it gave, recorded by this
+    // probe when it still fired both ways (same targets, distances and timing):
+    //   hits and damage on a target ahead, splash on one beside it, when the hit lands, nothing past
+    //   the range, the enemy Cannon's ground shot, the shotgun's pellets, the salvo's rockets, the
+    //   mortar's lob and the hook's pull.
     public sealed class WeaponMigrationProbe : EntityScript, IWeaponUser
     {
         public Prefab Projectile;   // Prefabs/Player/Projectile Bolt (WeaponMigrationProbe.fields.json)
 
-        static readonly string[] Moved = { "blaster", "cannon", "small_crossbow", "fishing_line", "metal_blades", "minigun", "large_crossbow", "throwing_axe" };
+        struct Expected
+        {
+            public string Id;
+            public float Distance, Damage, Beside, HitAt;
+            public int Hits;
+            public Expected(string id, float distance, float damage, int hits, float beside, float hitAt)
+            { Id = id; Distance = distance; Damage = damage; Hits = hits; Beside = beside; HitAt = hitAt; }
+        }
+
+        // What the classic projectile did (this probe, both ways, before the classic path was removed).
+        static readonly Expected[] Classic =
+        {
+            new Expected("blaster", 18f, 35f, 1, 0f, .183f),
+            new Expected("cannon", 18f, 320f, 2, 120f, .183f),
+            new Expected("small_crossbow", 18f, 70f, 1, 0f, .116f),
+            new Expected("fishing_line", 16.8f, 10f, 1, 0f, .150f),
+            new Expected("metal_blades", 18f, 90f, 2, 0f, .283f),
+            new Expected("minigun", 10.8f, 9f, 1, 0f, .133f),
+            new Expected("large_crossbow", 18f, 180f, 1, 0f, .117f),
+            new Expected("throwing_axe", 18f, 50f, 1, 0f, .183f),
+        };
 
         int failures, checks;
         float wait;
@@ -22,10 +42,8 @@ namespace Crucible.Scripts
         IEnumerator<float> steps;
         Entity front, side;
         CombatHealth frontHealth;
-        float frontDamage, sideDamage, firstHit;
-        int frontHits;
-        float fireTime, lastHit;
-        int hookPulls;
+        float frontDamage, sideDamage, firstHit, lastHit, fireTime;
+        int frontHits, hookPulls;
         BulletVolleys volleys;
         readonly Random random = new Random(3);
 
@@ -56,15 +74,6 @@ namespace Crucible.Scripts
             Log.Info("[MigrateQA] " + (ok ? "PASS " : "FAIL ") + text);
         }
 
-        static PartData Copy(PartData source, bool withBullet)
-        {
-            var copy = new PartData();
-            foreach (FieldInfo f in typeof(PartData).GetFields(BindingFlags.Instance | BindingFlags.Public))
-                f.SetValue(copy, f.GetValue(source));
-            if (!withBullet) copy.Bullet = null;
-            return copy;
-        }
-
         struct Result { public float Front, Side, FirstHit, LastHit; public int Hits; }
 
         // Fires the part once from the probe at `front` placed `distance` ahead (side 2.5 m beside it) and
@@ -77,22 +86,22 @@ namespace Crucible.Scripts
             side.Transform.WorldPosition = origin + new Vector3(2.5f, 1.5f, distance);
             yield return 0.1f;
             frontDamage = sideDamage = 0f;
-            frontHits = 0;
-            firstHit = -1f;
-            lastHit = -1f;
-            hookPulls = 0;
+            frontHits = hookPulls = 0;
+            firstHit = lastHit = -1f;
             float health = frontHealth.CurrentHealth;
             Vector3 muzzle = origin + Vector3.Up * 1.5f;
             Vector3 aim = front.Transform.WorldPosition + Vector3.Up * .25f;
+            var weapon = new MechWeapon(part);
             fireTime = Time.ElapsedTime;
             if (enemy)
             {
                 Vector3 ground = front.Transform.WorldPosition - Vector3.Up * 0.3f;
-                WeaponShots.Fire(this, new MechWeapon(part), Projectile, muzzle, (ground - muzzle).Normalized, ground, WeaponMechanic.ShotsFor(new MechWeapon(part)), 1f, random,
+                WeaponShots.Fire(this, weapon, Projectile, muzzle, (ground - muzzle).Normalized, ground, WeaponMechanic.ShotsFor(weapon), 1f, random,
                                  enemyTarget: frontHealth, groundTarget: ground);
             }
-            else WeaponShots.Fire(this, new MechWeapon(part), Projectile, muzzle, (aim - muzzle).Normalized, aim, WeaponMechanic.ShotsFor(new MechWeapon(part)), 1f, random);
-            yield return part.Bullet != null && part.Bullet.Main.UsePattern ? 3.5f : Math.Min(2.5f, distance / Math.Max(1f, part.ProjectileSpeed) + 1.2f);
+            else WeaponShots.Fire(this, weapon, Projectile, muzzle, (aim - muzzle).Normalized, aim, WeaponMechanic.ShotsFor(weapon), 1f, random);
+            float speed = part.Bullet != null ? Math.Max(1f, part.Bullet.Main.Speed) : 25f;
+            yield return part.Bullet != null && part.Bullet.Main.UsePattern ? 3.5f : Math.Min(2.5f, distance / speed + 1.2f);
             into[0] = new Result { Front = enemy ? health - frontHealth.CurrentHealth : frontDamage, Side = sideDamage, Hits = frontHits, FirstHit = firstHit, LastHit = lastHit };
         }
 
@@ -110,124 +119,65 @@ namespace Crucible.Scripts
             MechCombatTargets.Register(side, (d, from) => { sideDamage += d; }, .25f);
             Entity.Transform.WorldPosition = new Vector3(0f, 60f, 0f);   // high up, away from the Zoo
             Entity.Transform.WorldRotation = Quaternion.LookRotation(new Vector3(0f, 0f, 1f), Vector3.Up);
+            var result = new Result[1];
 
-            foreach (string id in Moved)
+            foreach (Expected e in Classic)
             {
-                PartData part = PartData.FindQuiet(id);
-                Check(part != null && part.Bullet != null && part.Bullet.Main != null, id + ": the part fires a Bullet asset");
+                PartData part = PartData.FindQuiet(e.Id);
+                Check(part != null && part.Bullet != null && part.Bullet.Main != null && part.Bullet.Main.Count == 1 && !part.Bullet.Main.UsePattern,
+                      e.Id + ": fires its Bullet, one shot an attack");
                 if (part == null || part.Bullet == null) continue;
-                BulletSpec b = part.Bullet.Main;
-                Check(Math.Abs(b.Speed - part.ProjectileSpeed) < 1e-4f && Math.Abs(b.Size - part.ProjectileSize) < 1e-4f && b.Count == 1
-                      && !b.UsePattern && !b.UseMovement && !b.UseHoming && !b.UseEvents && b.Range == 0f && b.DamageMultiplier == 1f,
-                      id + ": its Bullet is the part's own shot (speed, size, one bullet, the weapon's range)");
-
-                var classic = new Result[1];
-                var bullet = new Result[1];
-                float distance = Math.Min(part.Range * 0.6f, 18f);
-                var run = Fire(Copy(part, false), distance, false, classic);
+                var run = Fire(part, e.Distance, false, result);
                 while (run.MoveNext()) yield return run.Current;
-                run = Fire(Copy(part, true), distance, false, bullet);
+                Log.Info("[MigrateQA] NOTE " + e.Id + ": " + result[0].Front + " in " + result[0].Hits + " (beside " + result[0].Side + ", at " + result[0].FirstHit.ToString("0.000") + " s)");
+                Check(result[0].Hits == e.Hits && Math.Abs(result[0].Front - e.Damage) < 1e-3f,
+                      e.Id + ": the classic shot's hits and damage (" + result[0].Front + " in " + result[0].Hits + ", was " + e.Damage + " in " + e.Hits + ")");
+                Check(Math.Abs(result[0].Side - e.Beside) < 1e-3f, e.Id + ": the same splash beside (" + result[0].Side + ", was " + e.Beside + ")");
+                Check(Math.Abs(result[0].FirstHit - e.HitAt) <= 0.05f, e.Id + ": the hit lands when it did (" + result[0].FirstHit.ToString("0.000") + ", was " + e.HitAt.ToString("0.000") + " s)");
+                run = Fire(part, part.Range + 2.5f, false, result);
                 while (run.MoveNext()) yield return run.Current;
-                Log.Info("[MigrateQA] NOTE " + id + " at " + distance.ToString("0.0") + " m: classic " + classic[0].Front + " in " + classic[0].Hits
-                         + " (beside " + classic[0].Side + ", at " + classic[0].FirstHit.ToString("0.000") + " s); bullet " + bullet[0].Front + " in "
-                         + bullet[0].Hits + " (beside " + bullet[0].Side + ", at " + bullet[0].FirstHit.ToString("0.000") + " s)");
-                Check(classic[0].Hits > 0 && bullet[0].Hits == classic[0].Hits && Math.Abs(bullet[0].Front - classic[0].Front) < 1e-3f,
-                      id + ": the same hits and damage on the target (" + bullet[0].Front + " vs " + classic[0].Front + ")");
-                Check(Math.Abs(bullet[0].Side - classic[0].Side) < 1e-3f, id + ": the same splash on the target beside (" + bullet[0].Side + " vs " + classic[0].Side + ")");
-                Check(Math.Abs(bullet[0].FirstHit - classic[0].FirstHit) <= 0.05f, id + ": the hit lands at the same moment");
-
-                // Out of range: neither reaches a target just past the weapon's range.
-                run = Fire(Copy(part, false), part.Range + 2.5f, false, classic);
-                while (run.MoveNext()) yield return run.Current;
-                run = Fire(Copy(part, true), part.Range + 2.5f, false, bullet);
-                while (run.MoveNext()) yield return run.Current;
-                Check(classic[0].Hits == 0 && bullet[0].Hits == 0, id + ": a target past the range isn't hit either way");
+                Check(result[0].Hits == 0, e.Id + ": a target past the range isn't hit");
             }
 
-            // The enemy Cannon's committed ground shot: flies to the ground point under the target and
-            // bursts there (splash on the target), both ways.
-            PartData cannon = PartData.FindQuiet("cannon");
-            if (cannon != null)
-            {
-                var classic = new Result[1];
-                var bullet = new Result[1];
-                var run = Fire(Copy(cannon, false), 12f, true, classic);
-                while (run.MoveNext()) yield return run.Current;
-                run = Fire(Copy(cannon, true), 12f, true, bullet);
-                while (run.MoveNext()) yield return run.Current;
-                Check(classic[0].Front > 0f && Math.Abs(bullet[0].Front - classic[0].Front) < 1e-3f,
-                      "enemy Cannon ground shot: the same damage either way (" + bullet[0].Front + " vs " + classic[0].Front + ")");
-            }
+            // The enemy Cannon's committed ground shot: 320, as the classic shell.
+            var ground = Fire(PartData.FindQuiet("cannon"), 12f, true, result);
+            while (ground.MoveNext()) yield return ground.Current;
+            Check(Math.Abs(result[0].Front - 320f) < 1e-3f, "enemy Cannon ground shot: 320 damage, as before (" + result[0].Front + ")");
 
-            // ---- The four that had mechanics. The classic part is rebuilt as it was (old damage, old mechanic).
-            var classicResult = new Result[1];
-            var bulletResult = new Result[1];
-
-            // Shotgun: 6 pellets, 25 each (it was 150 split 6 ways).
+            // Shotgun: 6 pellets of 25 (it was 150 split 6 ways): 150 at 4 m.
             PartData shotgun = PartData.FindQuiet("shotgun");
-            if (shotgun != null)
-            {
-                PartData old = Copy(shotgun, false);
-                old.Damage = 150f;
-                old.Mechanic = ScriptableObject.Load<ShotgunMechanic>("Data/Mechanics/Shotgun.asset");
-                var run = Fire(old, 4f, false, classicResult);
-                while (run.MoveNext()) yield return run.Current;
-                run = Fire(Copy(shotgun, true), 4f, false, bulletResult);
-                while (run.MoveNext()) yield return run.Current;
-                Log.Info("[MigrateQA] NOTE shotgun at 4 m: classic " + classicResult[0].Front + " in " + classicResult[0].Hits + "; bullet " + bulletResult[0].Front + " in " + bulletResult[0].Hits);
-                Check(shotgun.Damage == 25f && shotgun.Mechanic == null && shotgun.Bullet != null && shotgun.Bullet.Main.Count == 6,
-                      "shotgun: the part deals 25 a pellet, its Bullet fires 6");
-                Check(bulletResult[0].Hits == 6 && classicResult[0].Hits == 6 && Math.Abs(bulletResult[0].Front - classicResult[0].Front) < 1e-3f,
-                      "shotgun: 6 pellets hit at 4 m for the same 150 either way (" + bulletResult[0].Front + " vs " + classicResult[0].Front + ")");
-            }
+            Check(shotgun.Damage == 25f && shotgun.Mechanic == null && shotgun.Bullet.Main.Count == 6, "shotgun: 25 a pellet, 6 pellets, no mechanic");
+            var pellets = Fire(shotgun, 4f, false, result);
+            while (pellets.MoveNext()) yield return pellets.Current;
+            Check(result[0].Hits == 6 && Math.Abs(result[0].Front - 150f) < 1e-3f, "shotgun: 6 pellets hit at 4 m for 150, as before (" + result[0].Front + ")");
 
-            // Katyusha: 10 rockets, one after another, launched upward, homing onto the target.
+            // Katyusha: one rocket per loaded round, launched upward, homing in.
             PartData katyusha = PartData.FindQuiet("katyusha");
-            if (katyusha != null)
-            {
-                var run = Fire(Copy(katyusha, true), 25f, false, bulletResult);
-                while (run.MoveNext()) yield return run.Current;
-                float direct = katyusha.Damage + katyusha.SplashDamage;   // a rocket that lands: its hit plus its splash
-                Log.Info("[MigrateQA] NOTE katyusha at 25 m: " + bulletResult[0].Front + " in " + bulletResult[0].Hits + " hits, from "
-                         + bulletResult[0].FirstHit.ToString("0.00") + " to " + bulletResult[0].LastHit.ToString("0.00") + " s");
-                Check(Math.Abs(bulletResult[0].Front - 10f * direct) < 1e-3f, "katyusha: all 10 rockets land on the target (" + bulletResult[0].Front + " of " + 10f * direct + ")");
-                Check(bulletResult[0].FirstHit > 25f / katyusha.Bullet.Main.Speed + 0.1f, "katyusha: they arrive later than a straight shot would (they go up first)");
-                Check(bulletResult[0].LastHit - bulletResult[0].FirstHit > 0.5f, "katyusha: one after another, not all at once");
-                Check(WeaponMechanic.AmmoFor(new MechWeapon(katyusha), WeaponMechanic.ShotsFor(new MechWeapon(katyusha))) == 10,
-                      "katyusha: an attack still uses the whole 10-round magazine (Salvo mechanic)");
-            }
+            var salvo = Fire(katyusha, 25f, false, result);
+            while (salvo.MoveNext()) yield return salvo.Current;
+            float rocket = katyusha.Damage + katyusha.SplashDamage;
+            Check(Math.Abs(result[0].Front - 10f * rocket) < 1e-3f, "katyusha: all 10 rockets land (" + result[0].Front + " of " + 10f * rocket + ")");
+            Check(result[0].FirstHit > 25f / katyusha.Bullet.Main.Speed + 0.1f && result[0].LastHit - result[0].FirstHit > 0.5f,
+                  "katyusha: they climb first and land one after another");
+            Check(katyusha.Bullet.BulletsPerAttack(7) == 7, "katyusha: 7 loaded rounds fire 7 rockets (one per round)");
 
-            // Mortar: a lob that lands on the aim point, as the old arc did.
-            PartData mortar = PartData.FindQuiet("mortar");
-            if (mortar != null)
-            {
-                PartData old = Copy(mortar, false);
-                old.Mechanic = ScriptableObject.Load<ArcMechanic>("Data/Mechanics/Arc Shot.asset");
-                var run = Fire(old, 30f, false, classicResult);
-                while (run.MoveNext()) yield return run.Current;
-                run = Fire(Copy(mortar, true), 30f, false, bulletResult);
-                while (run.MoveNext()) yield return run.Current;
-                Log.Info("[MigrateQA] NOTE mortar at 30 m: classic " + classicResult[0].Front + " at " + classicResult[0].FirstHit.ToString("0.000")
-                         + " s; bullet " + bulletResult[0].Front + " at " + bulletResult[0].FirstHit.ToString("0.000") + " s");
-                Check(mortar.Mechanic == null && mortar.Bullet != null && mortar.Bullet.Main.LobToTarget, "mortar: its Bullet lobs (no Arc mechanic)");
-                Check(classicResult[0].Front > 0f && Math.Abs(bulletResult[0].Front - classicResult[0].Front) < 1e-3f,
-                      "mortar: the same damage on the target (" + bulletResult[0].Front + " vs " + classicResult[0].Front + ")");
-                Check(Math.Abs(bulletResult[0].FirstHit - classicResult[0].FirstHit) <= 0.05f, "mortar: it lands at the same moment");
-            }
+            // Mortar: lands on the aim point at the classic arc's moment, 200 damage.
+            var lob = Fire(PartData.FindQuiet("mortar"), 30f, false, result);
+            while (lob.MoveNext()) yield return lob.Current;
+            Check(Math.Abs(result[0].Front - 200f) < 1e-3f && Math.Abs(result[0].FirstHit - .733f) <= 0.05f,
+                  "mortar: 200 at 0.733 s, as the old arc (" + result[0].Front + " at " + result[0].FirstHit.ToString("0.000") + " s)");
 
-            // Hook: the pull starts when it hits (the Hook mechanic runs on the Bullet's contact).
-            PartData hook = PartData.FindQuiet("hook");
-            if (hook != null)
-            {
-                var run = Fire(Copy(hook, false), 15f, false, classicResult);
-                while (run.MoveNext()) yield return run.Current;
-                int classicPulls = hookPulls;
-                run = Fire(Copy(hook, true), 15f, false, bulletResult);
-                while (run.MoveNext()) yield return run.Current;
-                Check(hook.Bullet != null && WeaponMechanic.Find<HookMechanic>(hook) != null, "hook: fires its Bullet and keeps the Hook mechanic");
-                Check(classicPulls == 1 && hookPulls == 1 && Math.Abs(bulletResult[0].Front - classicResult[0].Front) < 1e-3f,
-                      "hook: one pull started on contact, the same damage, either way (pulls " + hookPulls + " / " + classicPulls + ")");
-            }
+            // Hook: one pull started on contact, 30 damage.
+            var hook = Fire(PartData.FindQuiet("hook"), 15f, false, result);
+            while (hook.MoveNext()) yield return hook.Current;
+            Check(hookPulls == 1 && Math.Abs(result[0].Front - 30f) < 1e-3f, "hook: the pull starts on contact, 30 damage (pulls " + hookPulls + ")");
+
+            // A part with no Bullet still fires: the plain default bullet.
+            PartData bare = PartData.FindQuiet("blaster").Copy();
+            bare.Bullet = null;
+            var plain = Fire(bare, 10f, false, result);
+            while (plain.MoveNext()) yield return plain.Current;
+            Check(result[0].Hits == 1 && Math.Abs(result[0].Front - bare.Damage) < 1e-3f, "a weapon without a Bullet fires the plain default one");
         }
 
         // ---- IWeaponUser: just enough for projectile weapons

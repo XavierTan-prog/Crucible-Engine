@@ -16,7 +16,7 @@
 *
 *        Projectile Bolt   Script: MechProjectile   (no collider of its own)
 *        '- Visual         MeshRenderer: the model (CrossbowBolt / ThrowingAxe /
-*                          a sphere for the cannon); spun by spinDegreesPerSecond
+*                          a sphere for the cannon); spun by its Bullet's Spin
 *
 *    MechPlayer spawns it at the weapon's muzzle and calls Launch. Each frame
 *    it raycasts the step ahead (raycasts ignore triggers, so pickup zones do
@@ -41,7 +41,6 @@ namespace Crucible.Scripts
 {
     public sealed class MechProjectile : EntityScript
     {
-        public float spinDegreesPerSecond = 0f;   // Unity's angularVelocity.x on the visual (the axe: 720)
         public float targetRadius = 0.9f;         // how close to a target's centre counts as a hit
 
         PartData definition;
@@ -50,19 +49,18 @@ namespace Crucible.Scripts
         Action<Entity, Vector3> onContact;
         MechPart hitSoundPart;    // the player's part that fired this (its hit sound), or null
         int hitSoundAttack;       // and which of its attacks, so a shotgun / piercing bolt plays it once
-        Vector3 direction, arcVelocity;
-        float speed, radius, remaining, arcTime, damageScale;
+        Vector3 direction;
+        float radius, remaining, damageScale;
         bool groundShot;
         bool shieldable;          // an enemy's shot: a Shield head's dome stops it (MechProjectileShields)
-        const float ArcGravity = 25f;
         Dictionary<ulong, float> pierced;   // piercing: who it went through, and when
         RaycastHit[] piercingHits;
         bool live;
         Transform visual;
         Vector3 visualScale;      // the visual's own scale (Size Over Life scales it; a reused projectile starts from it again)
         bool visualScaleKnown;
-        // A Bullet asset's bullet (Bullets/Bullet.cs): it flies by the bullet's rules (BulletFlight)
-        // and runs its events. Null for an ordinary weapon shot.
+        // The Bullet it flies by (Bullets/Bullet.cs: the one it was fired with, else its part's, else
+        // Bullet.Default): its rules move it (BulletFlight) and it runs its events.
         BulletFlight flight;
         float[] everyTimers;      // its Every events' clocks
         Prefab selfPrefab;        // what its child bullets are made of when they have no Visual
@@ -83,7 +81,6 @@ namespace Crucible.Scripts
             public float DamageScale, SpeedMultiplier;
             public CombatHealth EnemyTarget;
             public Action<Entity, Vector3> OnContact;
-            public Vector3? ArcTarget;
             public Vector3? GroundTarget;
             public MechPart HitSoundPart;
             public int HitSoundAttack;
@@ -105,7 +102,7 @@ namespace Crucible.Scripts
 
         public static void Fire(Entity shot, PartData definition, Entity shooter, Vector3 shotDirection, float damageScale,
                                 float speedMultiplier = 1f, CombatHealth enemyTarget = null,
-                                Action<Entity, Vector3> onContact = null, Vector3? arcTarget = null,
+                                Action<Entity, Vector3> onContact = null,
                                 Vector3? groundTarget = null, MechPart hitSoundPart = null, int hitSoundAttack = 0,
                                 Bullet bullet = null, BulletSpec spec = null, float bulletSpeed = 0f, Prefab self = null, int generation = 0,
                                 Func<Vector3?> aimTarget = null)
@@ -114,7 +111,7 @@ namespace Crucible.Scripts
             var launch = new PendingLaunch
             {
                 Definition = definition, Owner = shooter, Direction = shotDirection, DamageScale = damageScale,
-                SpeedMultiplier = speedMultiplier, EnemyTarget = enemyTarget, OnContact = onContact, ArcTarget = arcTarget,
+                SpeedMultiplier = speedMultiplier, EnemyTarget = enemyTarget, OnContact = onContact,
                 GroundTarget = enemyTarget != null ? groundTarget : null,
                 HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack,
                 Asset = bullet, Spec = spec ?? (bullet != null ? bullet.Main : null), BulletSpeed = bulletSpeed, Self = self, Generation = generation,
@@ -155,17 +152,16 @@ namespace Crucible.Scripts
             shieldable = enemyTarget != null || owner == null || !owner.IsAlive || owner.GetComponent<MechPlayer>() == null;
             damageScale = Math.Max(0f, launch.DamageScale);
             direction = launch.Direction.Normalized;
-            speed = Math.Max(0.01f, definition.ProjectileSpeed * launch.SpeedMultiplier);
-            radius = Math.Max(0.01f, definition.ProjectileSize);
             remaining = definition.Range;
             groundShot = launch.GroundTarget.HasValue;
             if (groundShot) remaining = Math.Min(remaining, (launch.GroundTarget.Value - Transform.WorldPosition).Length + 0.05f);
-            arcTime = 0f;
-            BulletSpec spec = launch.Spec;
-            bool piercing = definition.Piercing || (spec != null && spec.Piercing);
+            // What it flies by: the Bullet it was fired with, else its part's, else the plain default.
+            Bullet asset = launch.Asset ?? (launch.Spec == null ? definition.Bullet : null) ?? (launch.Spec == null ? Bullet.Default : null);
+            BulletSpec spec = launch.Spec ?? (asset != null && asset.Main != null ? asset.Main : Bullet.Default.Main);
+            bool piercing = spec.Piercing;
             pierced = piercing ? new Dictionary<ulong, float>() : null;
             piercingHits = piercing ? new RaycastHit[64] : null;
-            rehitSeconds = spec != null && spec.Piercing ? Math.Max(0f, spec.RehitSeconds) : 0f;
+            rehitSeconds = piercing ? Math.Max(0f, spec.RehitSeconds) : 0f;
             baseDamageScale = damageScale;
             flight = null;
             everyTimers = null;
@@ -173,24 +169,15 @@ namespace Crucible.Scripts
             selfPrefab = launch.Self;
             generation = launch.Generation;
             aimTarget = launch.AimTarget;
-            if (spec != null)
-            {
-                // A Bullet asset's bullet: its own speed, size, damage share and flight.
-                damageScale *= Math.Max(0f, spec.DamageMultiplier);
-                radius = Math.Max(0.01f, spec.Size);
-                float launchSpeed = launch.BulletSpeed > 0f ? launch.BulletSpeed : spec.Speed * launch.SpeedMultiplier;
-                flight = new BulletFlight(launch.Asset, spec, Transform.WorldPosition, direction, launchSpeed, definition.Range, TargetPoint());
-                direction = flight.Direction;
-                if (spec.UseEvents && spec.Events != null) everyTimers = new float[spec.Events.Length];
-                // A ground shot flies no farther than its committed point and bursts there (below).
-                if (groundShot) flight.MaxRange = flight.MaxRange > 0f ? Math.Min(flight.MaxRange, remaining) : remaining;
-            }
-            else if (launch.ArcTarget.HasValue)
-            {
-                Vector3 offset = launch.ArcTarget.Value - Transform.WorldPosition;
-                arcTime = Math.Max(0.55f, MechMath.Flat(offset).Length / speed);
-                arcVelocity = offset * (1f / arcTime) + Vector3.Up * (0.5f * ArcGravity * arcTime);
-            }
+            // The bullet's own speed, size, damage share and flight.
+            damageScale *= Math.Max(0f, spec.DamageMultiplier);
+            radius = Math.Max(0.01f, spec.Size);
+            float launchSpeed = launch.BulletSpeed > 0f ? launch.BulletSpeed : spec.Speed * launch.SpeedMultiplier;
+            flight = new BulletFlight(asset, spec, Transform.WorldPosition, direction, launchSpeed, definition.Range, TargetPoint());
+            direction = flight.Direction;
+            if (spec.UseEvents && spec.Events != null) everyTimers = new float[spec.Events.Length];
+            // A ground shot flies no farther than its committed point and bursts there (below).
+            if (groundShot) flight.MaxRange = flight.MaxRange > 0f ? Math.Min(flight.MaxRange, remaining) : remaining;
             live = MechMath.SqrLength(direction) > 0f;
             if (live) Transform.WorldRotation = Quaternion.LookRotation(direction, Vector3.Up);
             Entity child = Entity.FindChild("Visual");
@@ -207,11 +194,10 @@ namespace Crucible.Scripts
         public override void OnUpdate(float deltaTime)
         {
             if (!live || deltaTime <= 0f) return;
-            float spin = spinDegreesPerSecond + (flight != null ? flight.Spec.Spin : 0f);
+            float spin = flight.Spec.Spin;   // degrees a second the visual tumbles (the axe: 720)
             if (visual != null && spin != 0f)
                 visual.Rotation = visual.Rotation * Quaternion.AngleAxis(spin * deltaTime, new Vector3(1f, 0f, 0f));
 
-            if (flight != null)
             {
                 // The bullet's rules move it; the step between there and here is swept for hits, and a
                 // bullet barely moving (hanging in the air) touches what is around it.
@@ -250,39 +236,6 @@ namespace Crucible.Scripts
                         DoEvent(ev, Transform.WorldPosition);
                     }
                 if (live && !flying) Finish();
-                return;
-            }
-
-            if (arcTime > 0f)
-            {
-                float time = Math.Min(deltaTime, arcTime);
-                Vector3 displacement = arcVelocity * time - Vector3.Up * (0.5f * ArcGravity * time * time);
-                arcVelocity -= Vector3.Up * (ArcGravity * time);
-                arcTime -= time;
-                float length = displacement.Length;
-                if (length > 0.0001f)
-                {
-                    direction = displacement * (1f / length);
-                    Transform.WorldRotation = Quaternion.LookRotation(direction, Vector3.Up);
-                    Advance(length);
-                }
-                if (live && arcTime <= 0f)
-                {
-                    Impact(null, Transform.WorldPosition);
-                    Finish();
-                }
-                return;
-            }
-
-            float step = Math.Min(speed * deltaTime, remaining);
-            Advance(step);
-            remaining -= step;
-            if (live && remaining <= 0f)
-            {
-                // A ground shot that reached its committed point without touching anything (no
-                // ground there): it bursts where the warning was shown.
-                if (groundShot) Impact(null, Transform.WorldPosition);
-                Finish();
             }
         }
 
@@ -560,7 +513,8 @@ namespace Crucible.Scripts
                     if (ev.Effect != null) ev.Effect.Instantiate(at, Quaternion.LookRotation(direction, Vector3.Up));
                     break;
                 case BulletAction.Splash:
-                    SplashAt(at, ev.Radius, definition.Damage * ev.Damage * baseDamageScale);
+                    // The weapon's own splash (its Splash Damage within its Splash Radius), set off here.
+                    SplashAt(at, definition.SplashRadius, definition.SplashDamage * baseDamageScale);
                     break;
                 case BulletAction.FireChild:
                     FireChild(ev.Child, at);

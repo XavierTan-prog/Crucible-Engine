@@ -311,6 +311,20 @@
          "entityId": 0,
          "assetId": 0,
          "componentType": ""
+        },
+        {
+         "declaringType": "Crucible.Scripts.PatternStep",
+         "name": "TimesFromAmmo",
+         "type": "Bool",
+         "boolean": true,
+         "integer": 0,
+         "single": 0,
+         "real": 0,
+         "text": "",
+         "stringIsNull": false,
+         "entityId": 0,
+         "assetId": 0,
+         "componentType": ""
         }
        ]
       },

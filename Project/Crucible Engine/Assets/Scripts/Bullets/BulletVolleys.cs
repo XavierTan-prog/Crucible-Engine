@@ -50,12 +50,13 @@ namespace Crucible.Scripts
         public bool Start(PartData part, Prefab projectile, float damageScale, Func<Vector3> muzzle, Func<Vector3> forward,
                           Func<Vector3?> target, CombatHealth enemyTarget = null, float speedMultiplier = 1f,
                           MechPart hitSoundPart = null, int hitSoundAttack = 0, Vector3? groundTarget = null,
-                          Action<Entity, Vector3> onContact = null)
+                          Action<Entity, Vector3> onContact = null, int rounds = 1)
         {
-            if (part == null || part.Bullet == null || part.Bullet.Main == null || muzzle == null || forward == null) return false;
+            if (part == null || muzzle == null || forward == null) return false;
+            Bullet bullet = part.Bullet != null && part.Bullet.Main != null ? part.Bullet : Bullet.Default;
             var r = new Running
             {
-                Run = new FiringRun(part.Bullet, part.Bullet.Main, ++seed), Part = part, Projectile = projectile,
+                Run = new FiringRun(bullet, bullet.Main, ++seed, rounds), Part = part, Projectile = projectile,
                 DamageScale = damageScale, SpeedMultiplier = speedMultiplier <= 0f ? 1f : speedMultiplier,
                 Muzzle = muzzle, Forward = forward, Target = target, EnemyTarget = enemyTarget,
                 HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack, GroundTarget = groundTarget, OnContact = onContact

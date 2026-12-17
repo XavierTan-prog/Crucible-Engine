@@ -71,16 +71,13 @@ namespace Crucible.Scripts
 
         // ---- Shots (projectile weapons) -----------------------------------------------
 
-        /// <summary>Projectiles per attack (shotgun pellets, a salvo's rockets).</summary>
+        // How the shot flies, how many bullets and in what layout is the part's Bullet (Bullet.cs);
+        // mechanics only add to it: how much ammo an attack uses, and what a hit sets off.
+
+        /// <summary>Shots one attack counts for its ammo (a salvo: every loaded rocket).</summary>
         public virtual int ShotCount(MechWeapon weapon) { return 1; }
         /// <summary>Rounds one attack uses up.</summary>
         public virtual int AmmoCost(MechWeapon weapon, int shots) { return 1; }
-        /// <summary>One projectile's damage when an attack fires several.</summary>
-        public virtual float DamagePerShot(float damage, int shots) { return damage; }
-        /// <summary>Moves / turns projectile i of count away from the aimed line (frame looks along it).</summary>
-        public virtual void ShapeShot(int index, int count, Quaternion frame, Random random, ref Vector3 start, ref Vector3 heading) {}
-        /// <summary>A point the projectile arcs onto instead of flying straight (mortar), or null.</summary>
-        public virtual Vector3? ArcTarget(PartData part, Vector3 muzzle, Vector3 aimPoint) { return null; }
         /// <summary>A projectile of this weapon touched something (a hook catching).</summary>
         public virtual void OnShotContact(IWeaponUser user, MechWeapon weapon, Entity hit, Vector3 point) {}
 
@@ -157,45 +154,22 @@ namespace Crucible.Scripts
     public static class WeaponShots
     {
         /// <summary>
-        /// Spawns \`count\` projectiles of the weapon from muzzle along direction. damageScale
-        /// multiplies the part's damage (the wielder's buffs, an enemy's multiplier). Returns
-        /// false if none could be spawned.
+        /// Fires the weapon's Bullet (PartData.Bullet; a part without one fires Bullet.Default) from
+        /// muzzle toward aimPoint: one volley, or its pattern over time (BulletVolleys). damageScale
+        /// multiplies the part's damage (the wielder's buffs, an enemy's multiplier). shots: the
+        /// mechanics' ShotsFor - the rounds the attack uses (a Repeat with Times From Ammo fires that
+        /// many). random is not used any more (kept for the callers). False if it could not fire.
         /// </summary>
         public static bool Fire(IWeaponUser user, MechWeapon weapon, Prefab projectile, Vector3 muzzle, Vector3 direction,
-                                Vector3 aimPoint, int count, float damageScale, Random random,
+                                Vector3 aimPoint, int shots, float damageScale, Random random,
                                 float speedMultiplier = 1f, CombatHealth enemyTarget = null, Vector3? groundTarget = null,
                                 MechPart hitSoundPart = null, int hitSoundAttack = 0)
         {
-            PartData part = weapon.Def;
-            if (part != null && part.Bullet != null && user.Volleys != null)
-                return FireBullet(user, weapon, part, projectile, muzzle, direction, aimPoint, damageScale, speedMultiplier,
-                                   enemyTarget, groundTarget, hitSoundPart, hitSoundAttack);
-            Quaternion frame = Quaternion.LookRotation(direction, Vector3.Up);
-            float damage = damageScale;
-            Vector3? arc = null;
-            Action<Entity, Vector3> contact = null;
-            foreach (WeaponMechanic mechanic in WeaponMechanic.Of(part))
-            {
-                damage = mechanic.DamagePerShot(damage, count);
-                if (arc == null) arc = mechanic.ArcTarget(part, muzzle, aimPoint);
-                WeaponMechanic m = mechanic;
-                contact += (hit, point) => m.OnShotContact(user, weapon, hit, point);
-            }
-
-            bool spawned = false;
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 start = muzzle, heading = direction;
-                foreach (WeaponMechanic mechanic in WeaponMechanic.Of(part))
-                    mechanic.ShapeShot(i, count, frame, random, ref start, ref heading);
-                Entity shot = ProjectilePool.Spawn(projectile, start, Quaternion.LookRotation(heading, Vector3.Up));   // reused if one is idle
-                if (shot == null) continue;
-                MechProjectile.Fire(shot, part, user.Entity, heading, damage, speedMultiplier: speedMultiplier,
-                    onContact: contact, arcTarget: arc, enemyTarget: enemyTarget, groundTarget: groundTarget,
-                    hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack);
-                spawned = true;
-            }
-            return spawned;
+            PartData part = weapon != null ? weapon.Def : null;
+            if (part == null || projectile == null || user == null || user.Volleys == null) return false;
+            int rounds = WeaponMechanic.AmmoFor(weapon, shots);
+            return FireBullet(user, weapon, part, projectile, muzzle, direction, aimPoint, damageScale, speedMultiplier,
+                              enemyTarget, groundTarget, hitSoundPart, hitSoundAttack, rounds);
         }
 
         // The part's Bullet, started on the wielder's volleys. A pattern keeps firing for a while, so
@@ -206,7 +180,7 @@ namespace Crucible.Scripts
         // groundTarget: an enemy's committed ground shot (the Heavy Cannon), as in the classic path.
         static bool FireBullet(IWeaponUser user, MechWeapon weapon, PartData part, Prefab projectile, Vector3 muzzle, Vector3 direction,
                                 Vector3 aimPoint, float damageScale, float speedMultiplier, CombatHealth enemyTarget,
-                                Vector3? groundTarget, MechPart hitSoundPart, int hitSoundAttack)
+                                Vector3? groundTarget, MechPart hitSoundPart, int hitSoundAttack, int rounds)
         {
             Vector3 origin = user.AttackOrigin;
             Vector3 facing = user.AttackFacing;
@@ -236,7 +210,7 @@ namespace Crucible.Scripts
             return user.Volleys.Start(part, projectile, damageScale,
                 () => user.AttackOrigin + ToWorld(muzzleLocal, user.AttackFacing),
                 () => ToWorld(aimLocal, user.AttackFacing).Normalized,
-                target, enemyTarget, speedMultiplier, hitSoundPart, hitSoundAttack, groundTarget, contact);
+                target, enemyTarget, speedMultiplier, hitSoundPart, hitSoundAttack, groundTarget, contact, rounds);
         }
 
         static Vector3 ToLocal(Vector3 v, Vector3 facing)

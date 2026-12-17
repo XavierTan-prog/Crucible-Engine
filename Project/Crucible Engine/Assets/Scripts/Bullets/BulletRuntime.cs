@@ -260,11 +260,14 @@ namespace Crucible.Scripts
 
         public bool Finished { get; private set; }
 
-        public FiringRun(Bullet asset, BulletSpec spec, int seed)
+        readonly int rounds;   // the ammo the attack used (a Repeat with Times From Ammo)
+
+        public FiringRun(Bullet asset, BulletSpec spec, int seed, int rounds = 1)
         {
             Asset = asset;
             Spec = spec;
             random = new Random(seed);
+            this.rounds = Math.Max(1, rounds);
         }
 
         /// <summary>Runs dt seconds from `origin` (the muzzle) facing `forward`; `target` is the aim point (or null).</summary>
@@ -330,7 +333,7 @@ namespace Crucible.Scripts
                         break;
                     case PatternStepKind.Repeat:
                         loopStart.Add(step);
-                        loopLeft.Add(s.Times <= 0 ? -1 : s.Times);
+                        loopLeft.Add(s.TimesFromAmmo ? rounds : s.Times <= 0 ? -1 : s.Times);
                         break;
                     case PatternStepKind.EndRepeat:
                         if (loopStart.Count == 0) break;

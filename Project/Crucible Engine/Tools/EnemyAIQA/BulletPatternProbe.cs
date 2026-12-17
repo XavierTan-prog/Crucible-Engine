@@ -185,7 +185,7 @@ namespace Crucible.Scripts
         PartData Weapon(Bullet bullet)
         {
             return new PartData { Id = "QA bullet", Name = "QA bullet", Kind = MechPartKind.Arm, Attack = MechAttackType.Projectile,
-                                  Damage = 5f, RangeGolems = 40f / PartData.MetresPerGolem, ProjectileSpeed = 30f, ProjectileSize = .2f, Bullet = bullet };
+                                  Damage = 5f, RangeGolems = 40f / PartData.MetresPerGolem, Bullet = bullet };
         }
 
         void FireAt(Bullet bullet, float distance)

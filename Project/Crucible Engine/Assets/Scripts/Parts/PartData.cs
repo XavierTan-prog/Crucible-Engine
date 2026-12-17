@@ -55,9 +55,7 @@ namespace Crucible.Scripts
         public float FireRate = 1f;         // attacks per second
         public float Reload;                // seconds
         public float RangeGolems;           // golem lengths (x MetresPerGolem)
-        public float ProjectileSpeed;       // m/s
-        public float ProjectileSize;        // sphere radius of the shot, m
-        public bool Piercing;
+        // How the shot flies - its speed, size, piercing and spin - is its Bullet (below).
         public float MeleeWidth;            // greybox swing box width in metres; 0 = the mech's own melee box
 
         // ---- Mechanics: what the weapon does beyond the shared stats (Weapons/WeaponMechanic.cs).
@@ -85,6 +83,12 @@ namespace Crucible.Scripts
 
         /// <summary>A separate copy (not the shared asset), for a loot roll to change.</summary>
         public PartData Copy() { return (PartData)MemberwiseClone(); }
+
+        /// <summary>The radius of this weapon's shot: its Bullet's Size (a plain bullet's without one).</summary>
+        public float ShotSize
+        {
+            get { return Bullet != null && Bullet.Main != null ? Bullet.Main.Size : Bullet.Default.Main.Size; }
+        }
 
         public bool IsWeapon { get { return Attack != MechAttackType.None; } }
         public const float MetresPerGolem = 4f;
