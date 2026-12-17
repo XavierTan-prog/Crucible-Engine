@@ -97,6 +97,8 @@ namespace Crucible {
 		// view, flashes its tile and brings the browser to the front. The Inspector's prefab bar
 		// (Select) and its asset fields (click one) use it. The Inspector keeps what it shows.
 		void Reveal(std::string const& virtualPath);
+		/// Opens a script (.cs, a virtual path in Assets) in VS Code - what double-clicking it here does.
+		void OpenScript(std::string const& virtualPath);
 
 	private:
 		bool IsRefreshAllowed() const;

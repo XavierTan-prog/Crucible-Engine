@@ -13,7 +13,9 @@ RTTR_REGISTRATION {
         rttr::value("Material", ScriptFieldType::Material), rttr::value("Model", ScriptFieldType::Model),
         rttr::value("Component", ScriptFieldType::Component),
         rttr::value("DataAsset", ScriptFieldType::DataAsset), rttr::value("Enum", ScriptFieldType::Enum),
-        rttr::value("InputAction", ScriptFieldType::InputAction));  // its id is in assetId
+        rttr::value("InputAction", ScriptFieldType::InputAction),  // its id is in assetId
+        rttr::value("List", ScriptFieldType::List), rttr::value("Struct", ScriptFieldType::Struct));
+    // The names above must match kScriptFieldTypeNames (ScriptTypes.h), in the enum's order.
     rttr::registration::class_<ScriptFieldValue>("ScriptFieldValue")
         .constructor<>()
         .property("declaringType", &ScriptFieldValue::declaringType)
@@ -23,7 +25,9 @@ RTTR_REGISTRATION {
         .property("text", &ScriptFieldValue::text).property("stringIsNull", &ScriptFieldValue::stringIsNull)
         .property("entityId", &ScriptFieldValue::entityId)  // missing in older scenes - stays 0
         .property("assetId", &ScriptFieldValue::assetId)
-        .property("componentType", &ScriptFieldValue::componentType);  // missing in older scenes - stays ""
+        .property("componentType", &ScriptFieldValue::componentType)  // missing in older scenes - stays ""
+        .property("elements", &ScriptFieldValue::elements)(            // List items / Struct fields
+            rttr::metadata(MetaDataTypes::OMIT_IF_EMPTY, true));        // not written for other fields
 
     // A data asset file (.asset): { "namespace", "class", "fields" } - ScriptTypes.h DataAssetFile.
     rttr::registration::class_<DataAssetFile>("DataAssetFile")

@@ -461,6 +461,10 @@ void Crucible::AssetBrowser::Refresh() {
 	QueueModelCompiles();
 }
 
+void Crucible::AssetBrowser::OpenScript(std::string const& virtualPath) {
+	OpenInVSCode(AbsolutePathOf(virtualPath));
+}
+
 void Crucible::AssetBrowser::Reveal(std::string const& virtualPath) {
 	if (virtualPath.empty()) return;
 	NavigateTo(ParentOf(virtualPath));   // applied after drawing; also clears the search

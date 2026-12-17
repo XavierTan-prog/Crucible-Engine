@@ -23,10 +23,12 @@ namespace Crucible::ScriptFieldWidgets {
 	/// that is not one of the names (an old save) shows as the number. True when `value` changed.
 	bool EnumField(char const* label, std::int32_t& value, std::string const& enumClass);
 
-	/// One field's editor, for every type that can be saved outside a scene (all but Entity and
-	/// Component, which are drawn disabled with a note). `label` is shown; the ImGui ID comes from
-	/// the field's name. True when the value changed (never to a non-finite number).
-	bool DrawValue(ScriptFieldValue& field, std::string const& label);
+	/// One field's editor, for every field type: lists (add / remove / reorder), [Serializable]
+	/// groups (a fold-out; Vector2 / Vector3 / Color on one row) and, inside them, the same
+	/// widgets again. Entity and Component references need a scene: with allowSceneRefs false
+	/// (a data asset) they are drawn disabled with a note. `label` is shown; the ImGui ID comes
+	/// from the field's name. True when the value changed (never to a non-finite number).
+	bool DrawValue(ScriptFieldValue& field, std::string const& label, bool allowSceneRefs = false);
 
 	/// The class saved in a .asset file ("Namespace.Class"), or "" if it can't be read. Cached by
 	/// file time, so it is cheap to call every frame.

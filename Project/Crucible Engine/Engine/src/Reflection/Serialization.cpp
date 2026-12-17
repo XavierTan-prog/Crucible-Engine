@@ -234,6 +234,12 @@ namespace {
             if (!value)
                 continue;   // unreadable property, skip rather than write junk
 
+            // MetaDataTypes::OMIT_IF_EMPTY: an empty list is left out of the file.
+            if (const variant omit = prop.get_metadata(MetaDataTypes::OMIT_IF_EMPTY);
+                omit.is_valid() && omit.to_bool() && value.is_sequential_container() &&
+                value.create_sequential_view().get_size() == 0)
+                continue;
+
             const std::string name = prop.get_name().to_string();
 
             Value member;

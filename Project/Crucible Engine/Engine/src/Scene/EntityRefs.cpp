@@ -57,21 +57,26 @@ namespace Crucible::EntityRefs {
             return true;
         }
 
+        // One script field, and the items / fields inside a List or Struct: entity fields and
+        // component fields (public Transform t;) both keep the target in entityId.
+        bool RemapField(ScriptFieldValue& field, const Map& map)
+        {
+            bool changed = false;
+            if (field.type == ScriptFieldType::Entity || field.type == ScriptFieldType::Component)
+                changed |= Apply(field.entityId, map);
+            for (ScriptFieldValue& inner : field.elements)
+                changed |= RemapField(inner, map);
+            return changed;
+        }
+
     }   // namespace
 
     bool Remap(ScriptComponent& component, const Map& map)
     {
         bool changed = false;
         for (ScriptEntry& script : component.scripts)
-        {
             for (ScriptFieldValue& field : script.fields)
-            {
-                // Entity fields and component fields (public Transform t;) both keep the
-                // target in entityId.
-                if (field.type == ScriptFieldType::Entity || field.type == ScriptFieldType::Component)
-                    changed |= Apply(field.entityId, map);
-            }
-        }
+                changed |= RemapField(field, map);
         return changed;
     }
 

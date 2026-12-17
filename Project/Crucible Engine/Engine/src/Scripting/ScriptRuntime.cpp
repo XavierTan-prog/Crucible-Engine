@@ -837,10 +837,138 @@ namespace Crucible
 		}
 
 		/*********************************************************************
+		 \brief  Lists and structs nest; this bounds how deep (a class holding a
+		         field of its own type would otherwise go on forever).
+		 *********************************************************************/
+		constexpr int MaxFieldDepth = 6;
+
+		/*********************************************************************
+		 \brief  true for a [Serializable] class or struct whose public fields the
+		         Inspector can show as a group (ScriptFieldType::Struct), and for
+		         ScriptCore's Vector2 / Vector3 / Color. Not for scripts, data
+		         assets, generics, abstract classes or classes with no public
+		         no-argument constructor (they could not be made).
+		 *********************************************************************/
+		MonoClass* SerializableClassOf(MonoType* type)
+		{
+			if (!type || mono_type_is_byref(type))
+				return nullptr;
+			const int kind = mono_type_get_type(type);
+			if (kind != MONO_TYPE_CLASS && kind != MONO_TYPE_VALUETYPE)
+				return nullptr;
+			MonoClass* klass = mono_class_from_mono_type(type);
+			if (!klass || mono_class_is_enum(klass))
+				return nullptr;
+			const char* owner = mono_image_get_name(mono_class_get_image(klass));
+			if (owner && std::strcmp(owner, "Crucible.ScriptCore") == 0 &&
+			    std::strcmp(mono_class_get_namespace(klass), "Crucible") == 0)
+			{
+				const char* name = mono_class_get_name(klass);
+				if (std::strcmp(name, "Vector2") == 0 || std::strcmp(name, "Vector3") == 0 || std::strcmp(name, "Color") == 0)
+					return klass;   // engine value types edited field by field (X, Y, Z / R, G, B, A)
+			}
+			const auto flags = mono_class_get_flags(klass);
+			if (!(flags & MONO_TYPE_ATTR_SERIALIZABLE) || (flags & MONO_TYPE_ATTR_ABSTRACT) ||
+			    HasGenericParameters(mono_class_get_image(klass), mono_class_get_type_token(klass), false))
+				return nullptr;
+			const char* image = mono_image_get_name(mono_class_get_image(klass));
+			if (!image || std::strcmp(image, "mscorlib") == 0 || std::strcmp(image, "Crucible.ScriptCore") == 0)
+				return nullptr;   // framework and engine types are not field groups
+			if (IsDataAssetClass(klass))
+				return nullptr;
+			for (auto* current = klass; current; current = mono_class_get_parent(current))
+				if (std::strcmp(mono_class_get_name(current), "EntityScript") == 0 &&
+				    std::strcmp(mono_class_get_namespace(current), "Crucible") == 0)
+					return nullptr;
+			if (!mono_class_is_valuetype(klass) && !DefaultConstructor(klass))
+				return nullptr;
+			return klass;
+		}
+
+		/*********************************************************************
+		 \brief  Sets value.type (and componentType) for a C# type the Inspector
+		         can show. false for any other type. A List's componentType is
+		         its element's tag (ScriptElementTag); lists of lists are not
+		         supported.
+		 *********************************************************************/
+		bool DescribeType(MonoType* fieldType, ScriptFieldValue& value)
+		{
+			value.componentType.clear();
+			if (IsScriptCoreClass(fieldType, "Entity"))
+				value.type = ScriptFieldType::Entity;
+			else if (IsScriptCoreClass(fieldType, "Prefab"))
+				value.type = ScriptFieldType::Prefab;
+			else if (IsScriptCoreClass(fieldType, "AudioClip"))
+				value.type = ScriptFieldType::AudioClip;
+			else if (IsScriptCoreClass(fieldType, "Texture"))
+				value.type = ScriptFieldType::Texture;
+			else if (IsScriptCoreClass(fieldType, "Font"))
+				value.type = ScriptFieldType::Font;
+			else if (IsScriptCoreClass(fieldType, "Material"))
+				value.type = ScriptFieldType::Material;
+			else if (IsScriptCoreClass(fieldType, "Model"))
+				value.type = ScriptFieldType::Model;
+			else if (MonoClass* dataClass = DataAssetClassOf(fieldType))
+			{
+				value.type = ScriptFieldType::DataAsset;
+				value.componentType = FullClassName(dataClass); // which data assets the picker offers
+			}
+			else if (MonoClass* enumClass = IntEnumClassOf(fieldType))
+			{
+				value.type = ScriptFieldType::Enum;
+				value.componentType = FullClassName(enumClass); // its names: GetEnumValues
+			}
+			else if (IsScriptCoreClass(fieldType, "InputActionReference"))
+				value.type = ScriptFieldType::InputAction;
+			else if (const char* component = ScriptCoreComponentType(fieldType))
+			{
+				value.type = ScriptFieldType::Component;
+				value.componentType = component;
+			}
+			else if (fieldType && !mono_type_is_byref(fieldType) && mono_type_get_type(fieldType) == MONO_TYPE_SZARRAY)
+			{
+				MonoClass* elementClass = mono_class_get_element_class(mono_class_from_mono_type(fieldType));
+				ScriptFieldValue element;
+				if (!elementClass || !DescribeType(mono_class_get_type(elementClass), element) ||
+				    element.type == ScriptFieldType::List)
+					return false;
+				value.type = ScriptFieldType::List;
+				value.componentType = ScriptElementTag(element.type, element.componentType);
+			}
+			else if (MonoClass* group = SerializableClassOf(fieldType))
+			{
+				value.type = ScriptFieldType::Struct;
+				value.componentType = FullClassName(group);
+			}
+			else switch (ManagedKind(fieldType))
+			{
+			case ValueKind::Boolean:
+				value.type = ScriptFieldType::Boolean;
+				break;
+			case ValueKind::Int32:
+				value.type = ScriptFieldType::Int32;
+				break;
+			case ValueKind::Single:
+				value.type = ScriptFieldType::Single;
+				break;
+			case ValueKind::Double:
+				value.type = ScriptFieldType::Double;
+				break;
+			case ValueKind::String:
+				value.type = ScriptFieldType::String;
+				break;
+			default:
+				return false;
+			}
+			return true;
+		}
+
+		/*********************************************************************
 		 \brief  Lists the fields the Inspector can show: public, non-static, not
-		         readonly/const, not [NonSerialized], of type bool/int/float/double/
-		         string/Crucible.Entity/Prefab/AudioClip/Texture/Font/Material/Model
-		         or a component wrapper (kScriptComponentTypes). Includes fields
+		         readonly/const, not [NonSerialized], of a type DescribeType knows
+		         (bool/int/float/double/string, entity and component references,
+		         asset references, data assets, enums, input actions, arrays of
+		         those, and [Serializable] classes and structs). Includes fields
 		         inherited from base classes.
 		 *********************************************************************/
 		std::vector<InspectableField> InspectableFields(MonoClass* type)
@@ -857,58 +985,8 @@ namespace Crucible
 					             MONO_FIELD_ATTR_LITERAL | MONO_FIELD_ATTR_NOT_SERIALIZED))
 						continue;
 					ScriptFieldValue value;
-					MonoType* fieldType = mono_field_get_type(field);
-					if (IsScriptCoreClass(fieldType, "Entity"))
-						value.type = ScriptFieldType::Entity;
-					else if (IsScriptCoreClass(fieldType, "Prefab"))
-						value.type = ScriptFieldType::Prefab;
-					else if (IsScriptCoreClass(fieldType, "AudioClip"))
-						value.type = ScriptFieldType::AudioClip;
-					else if (IsScriptCoreClass(fieldType, "Texture"))
-						value.type = ScriptFieldType::Texture;
-					else if (IsScriptCoreClass(fieldType, "Font"))
-						value.type = ScriptFieldType::Font;
-					else if (IsScriptCoreClass(fieldType, "Material"))
-						value.type = ScriptFieldType::Material;
-					else if (IsScriptCoreClass(fieldType, "Model"))
-						value.type = ScriptFieldType::Model;
-					else if (MonoClass* dataClass = DataAssetClassOf(fieldType))
-					{
-						value.type = ScriptFieldType::DataAsset;
-						value.componentType = FullClassName(dataClass); // which data assets the picker offers
-					}
-					else if (MonoClass* enumClass = IntEnumClassOf(fieldType))
-					{
-						value.type = ScriptFieldType::Enum;
-						value.componentType = FullClassName(enumClass); // its names: GetEnumValues
-					}
-					else if (IsScriptCoreClass(fieldType, "InputActionReference"))
-						value.type = ScriptFieldType::InputAction;
-					else if (const char* component = ScriptCoreComponentType(fieldType))
-					{
-						value.type = ScriptFieldType::Component;
-						value.componentType = component;
-					}
-					else switch (ManagedKind(fieldType))
-					{
-					case ValueKind::Boolean:
-						value.type = ScriptFieldType::Boolean;
-						break;
-					case ValueKind::Int32:
-						value.type = ScriptFieldType::Int32;
-						break;
-					case ValueKind::Single:
-						value.type = ScriptFieldType::Single;
-						break;
-					case ValueKind::Double:
-						value.type = ScriptFieldType::Double;
-						break;
-					case ValueKind::String:
-						value.type = ScriptFieldType::String;
-						break;
-					default:
+					if (!DescribeType(mono_field_get_type(field), value))
 						continue;
-					}
 					const std::string space = mono_class_get_namespace(owner);
 					value.declaringType = (space.empty() ? "" : space + ".") + mono_class_get_name(owner);
 					value.name = mono_field_get_name(field);
@@ -919,108 +997,474 @@ namespace Crucible
 		}
 
 		/*********************************************************************
-		 \brief  Reads the current value of every inspectable field from a C# object.
+		 \brief  Where one value lives: a field of an object, or one element of
+		         an array. Reading and writing go through it, so a list's items
+		         use the same code as a script's fields.
 		 *********************************************************************/
-		bool ReadFields(MonoObject* object, MonoClass* type, std::vector<ScriptFieldValue>& fields,
-		                std::string& error)
+		struct ValueSlot
+		{
+			MonoObject* owner = nullptr;      // a field of this object...
+			MonoClassField* field = nullptr;
+			MonoArray* array = nullptr;       // ...or this array's element
+			uintptr_t index = 0;
+			MonoType* type = nullptr;         // the C# type stored there
+
+			void* ElementAddress() const
+			{
+				const int size = mono_array_element_size(mono_object_get_class(reinterpret_cast<MonoObject*>(array)));
+				return mono_array_addr_with_size(array, size, index);
+			}
+			// Copies a value-type (bool, int, float, double) out of the slot.
+			void GetRaw(void* out, size_t size) const
+			{
+				if (array)
+					std::memcpy(out, ElementAddress(), size);
+				else
+					mono_field_get_value(owner, field, out);
+			}
+			void SetRaw(const void* data, size_t size) const
+			{
+				if (array)
+					std::memcpy(ElementAddress(), data, size);
+				else
+					mono_field_set_value(owner, field, const_cast<void*>(data));
+			}
+			MonoObject* GetReference() const
+			{
+				if (array)
+					return mono_array_get(array, MonoObject*, index);
+				MonoObject* value = nullptr;
+				mono_field_get_value(owner, field, &value);
+				return value;
+			}
+			void SetReference(MonoObject* value) const
+			{
+				if (array)
+					mono_array_setref(array, index, value);
+				else
+					mono_field_set_value(owner, field, value);
+			}
+		};
+
+		std::string Join(const std::string& path, const std::string& name)
+		{
+			return path.empty() ? name : path + (name.empty() || name[0] == '[' ? "" : ".") + name;
+		}
+
+		bool ReadFieldsDeep(MonoDomain* domain, MonoObject* object, MonoClass* type, std::vector<ScriptFieldValue>& fields,
+		                    int depth, const std::string& path, std::string& error);
+
+		/*********************************************************************
+		 \brief  Reads the value in a slot into \`value\` (whose type DescribeType
+		         has set).
+		 *********************************************************************/
+		bool ReadValue(MonoDomain* domain, const ValueSlot& slot, ScriptFieldValue& value, int depth,
+		               const std::string& path, std::string& error)
+		{
+			switch (value.type)
+			{
+			case ScriptFieldType::Boolean:
+			{
+				uint8_t flag = 0;
+				slot.GetRaw(&flag, sizeof(flag));
+				value.boolean = flag != 0;
+				break;
+			}
+			case ScriptFieldType::Int32:
+			case ScriptFieldType::Enum: // an int underneath
+				slot.GetRaw(&value.integer, sizeof(value.integer));
+				break;
+			case ScriptFieldType::Single:
+				slot.GetRaw(&value.single, sizeof(value.single));
+				break;
+			case ScriptFieldType::Double:
+				slot.GetRaw(&value.real, sizeof(value.real));
+				break;
+			case ScriptFieldType::String:
+			{
+				GcRoot text(slot.GetReference());
+				value.stringIsNull = !text.Get();
+				if (text.Get() && !FromManagedString(reinterpret_cast<MonoString*>(text.Get()), value.text))
+				{
+					error = "Public field contains invalid UTF-16: " + path;
+					return false;
+				}
+				break;
+			}
+			case ScriptFieldType::Entity:
+			{
+				// Shown as the target's scene id. An entity with no id (spawned
+				// during Play) or a destroyed one reads as 0 ("None").
+				GcRoot target(slot.GetReference());
+				Entity entity;
+				value.entityId = target.Get() && ReadEntityIdentity(target.Get(), entity)
+				                     ? ScriptBindings::EntityContext::SceneIdOf(entity)
+				                     : 0;
+				break;
+			}
+			case ScriptFieldType::Component:
+			{
+				// Shown as the owning entity's scene id, like an Entity field.
+				GcRoot component(slot.GetReference());
+				Entity entity;
+				value.entityId = component.Get() && ReadComponentOwner(component.Get(), entity)
+				                     ? ScriptBindings::EntityContext::SceneIdOf(entity)
+				                     : 0;
+				break;
+			}
+			case ScriptFieldType::Prefab:
+			case ScriptFieldType::AudioClip:
+			case ScriptFieldType::Texture:
+			case ScriptFieldType::Font:
+			case ScriptFieldType::Material:
+			case ScriptFieldType::Model:
+			case ScriptFieldType::DataAsset:   // ScriptableObject keeps its guid in `assetId` too
+			case ScriptFieldType::InputAction: // its `assetId` holds the action's id
+			{
+				GcRoot asset(slot.GetReference());
+				value.assetId = asset.Get() ? ReadAssetId(asset.Get()) : 0;
+				break;
+			}
+			case ScriptFieldType::List:
+			{
+				value.elements.clear();
+				GcRoot array(slot.GetReference());   // null array = an empty list
+				if (!array.Get() || depth >= MaxFieldDepth)
+					break;
+				auto* items = reinterpret_cast<MonoArray*>(array.Get());
+				MonoClass* elementClass = mono_class_get_element_class(mono_object_get_class(array.Get()));
+				ScriptFieldValue schema;
+				if (!DescribeType(mono_class_get_type(elementClass), schema))
+					break;
+				for (uintptr_t i = 0; i < mono_array_length(items); ++i)
+				{
+					ScriptFieldValue item = schema;
+					ValueSlot element;
+					element.array = items;
+					element.index = i;
+					element.type = mono_class_get_type(elementClass);
+					if (!ReadValue(domain, element, item, depth + 1, path + "[" + std::to_string(i) + "]", error))
+						return false;
+					value.elements.push_back(std::move(item));
+				}
+				break;
+			}
+			case ScriptFieldType::Struct:
+			{
+				value.elements.clear();
+				MonoClass* klass = mono_class_from_mono_type(slot.type);
+				if (!klass || depth >= MaxFieldDepth)
+					break;
+				GcRoot group;
+				if (mono_class_is_valuetype(klass))   // a copy, boxed, to read its fields like an object's
+					group = GcRoot(slot.array ? mono_value_box(domain, klass, slot.ElementAddress())
+					                          : mono_field_get_value_object(domain, slot.field, slot.owner));
+				else
+					group = GcRoot(slot.GetReference());   // null class = its fields at their defaults
+				if (group.Get() && !ReadFieldsDeep(domain, group.Get(), klass, value.elements, depth + 1, path, error))
+					return false;
+				break;
+			}
+			}
+			return true;
+		}
+
+		bool ReadFieldsDeep(MonoDomain* domain, MonoObject* object, MonoClass* type, std::vector<ScriptFieldValue>& fields,
+		                    int depth, const std::string& path, std::string& error)
 		{
 			GcRoot owner(object);
 			std::vector<ScriptFieldValue> result;
 			for (auto entry : InspectableFields(type))
 			{
-				auto& value = entry.value;
-				switch (value.type)
-				{
-				case ScriptFieldType::Boolean:
-				{
-					uint8_t flag = 0;
-					mono_field_get_value(owner.Get(), entry.field, &flag);
-					value.boolean = flag != 0;
-					break;
-				}
-				case ScriptFieldType::Int32:
-				case ScriptFieldType::Enum: // an int underneath
-					mono_field_get_value(owner.Get(), entry.field, &value.integer);
-					break;
-				case ScriptFieldType::Single:
-					mono_field_get_value(owner.Get(), entry.field, &value.single);
-					break;
-				case ScriptFieldType::Double:
-					mono_field_get_value(owner.Get(), entry.field, &value.real);
-					break;
-				case ScriptFieldType::String:
-				{
-					MonoString* text = nullptr;
-					mono_field_get_value(owner.Get(), entry.field, &text);
-					GcRoot stringRoot(reinterpret_cast<MonoObject*>(text));
-					value.stringIsNull = !text;
-					if (text &&
-					    !FromManagedString(reinterpret_cast<MonoString*>(stringRoot.Get()), value.text))
-					{
-						error = "Public field contains invalid UTF-16: " + value.name;
-						return false;
-					}
-					break;
-				}
-				case ScriptFieldType::Entity:
-				{
-					// Shown as the target's scene id. An entity with no id (spawned
-					// during Play) or a destroyed one reads as 0 ("None").
-					MonoObject* target = nullptr;
-					mono_field_get_value(owner.Get(), entry.field, &target);
-					GcRoot targetRoot(target);
-					Entity entity;
-					value.entityId = targetRoot.Get() && ReadEntityIdentity(targetRoot.Get(), entity)
-					                     ? ScriptBindings::EntityContext::SceneIdOf(entity)
-					                     : 0;
-					break;
-				}
-				case ScriptFieldType::Component:
-				{
-					// Shown as the owning entity's scene id, like an Entity field.
-					MonoObject* component = nullptr;
-					mono_field_get_value(owner.Get(), entry.field, &component);
-					GcRoot componentRoot(component);
-					Entity entity;
-					value.entityId = componentRoot.Get() && ReadComponentOwner(componentRoot.Get(), entity)
-					                     ? ScriptBindings::EntityContext::SceneIdOf(entity)
-					                     : 0;
-					break;
-				}
-				case ScriptFieldType::Prefab:
-				case ScriptFieldType::AudioClip:
-				case ScriptFieldType::Texture:
-				case ScriptFieldType::Font:
-				case ScriptFieldType::Material:
-				case ScriptFieldType::Model:
-				case ScriptFieldType::DataAsset: // ScriptableObject keeps its guid in `assetId` too
-				case ScriptFieldType::InputAction: // its `assetId` holds the action's id
-				{
-					MonoObject* asset = nullptr;
-					mono_field_get_value(owner.Get(), entry.field, &asset);
-					GcRoot assetRoot(asset);
-					value.assetId = assetRoot.Get() ? ReadAssetId(assetRoot.Get()) : 0;
-					break;
-				}
-				}
-				result.push_back(std::move(value));
+				ValueSlot slot;
+				slot.owner = owner.Get();
+				slot.field = entry.field;
+				slot.type = mono_field_get_type(entry.field);
+				if (!ReadValue(domain, slot, entry.value, depth, Join(path, entry.value.name), error))
+					return false;
+				result.push_back(std::move(entry.value));
 			}
 			fields = std::move(result);
 			return true;
 		}
 
+		/*********************************************************************
+		 \brief  Reads the current value of every inspectable field from a C# object.
+		 *********************************************************************/
+		bool ReadFields(MonoObject* object, MonoClass* type, std::vector<ScriptFieldValue>& fields,
+		                std::string& error)
+		{
+			return ReadFieldsDeep(mono_object_get_domain(object), object, type, fields, 0, "", error);
+		}
+
 		MonoObject* LoadDataAsset(MonoDomain* domain, MonoClass* wanted, uint64_t assetId, std::string& failure);
 
 		/*********************************************************************
-		 \brief  Writes saved field values into a C# object. All values are validated
-		         first (finite numbers, valid UTF-8); if any is invalid nothing is
-		         written. Values for fields that no longer exist are skipped.
+		 \brief  Checks saved values before anything is written: finite numbers,
+		         valid UTF-8, all the way into lists and structs.
 		 *********************************************************************/
-		bool WriteFields(MonoDomain* domain, MonoObject* object, MonoClass* type,
-		                 const std::vector<ScriptFieldValue>& fields, std::string& error)
+		bool ValidateValue(const ScriptFieldValue& value, const std::string& path, std::string& error, int depth = 0)
+		{
+			if ((value.type == ScriptFieldType::Single && !std::isfinite(value.single)) ||
+			    (value.type == ScriptFieldType::Double && !std::isfinite(value.real)))
+			{
+				error = "Public field requires a finite number: " + path;
+				return false;
+			}
+			if (value.type == ScriptFieldType::String && !value.stringIsNull)
+			{
+				std::wstring wide;
+				if (!ToUtf16(value.text, wide))
+				{
+					error = "Public field is not valid UTF-8: " + path;
+					return false;
+				}
+			}
+			if ((value.type == ScriptFieldType::List || value.type == ScriptFieldType::Struct) && depth < MaxFieldDepth)
+				for (std::size_t i = 0; i < value.elements.size(); ++i)
+				{
+					const auto& item = value.elements[i];
+					const std::string at = value.type == ScriptFieldType::List ? path + "[" + std::to_string(i) + "]"
+					                                                           : Join(path, item.name);
+					if (!ValidateValue(item, at, error, depth + 1))
+						return false;
+				}
+			return true;
+		}
+
+		bool WriteFieldsDeep(MonoDomain* domain, MonoObject* object, MonoClass* type,
+		                     const std::vector<ScriptFieldValue>& fields, int depth, const std::string& path,
+		                     std::string& error);
+
+		/*********************************************************************
+		 \brief  Writes one saved value into a slot (a field or an array element).
+		         References that cannot be resolved (a missing entity or asset)
+		         become null with a warning: a bad reference never stops a script.
+		 *********************************************************************/
+		bool WriteValue(MonoDomain* domain, const ValueSlot& slot, const ScriptFieldValue& value, int depth,
+		                const std::string& path, std::string& error)
+		{
+			MonoClass* klass = mono_class_from_mono_type(slot.type);
+			switch (value.type)
+			{
+			case ScriptFieldType::Boolean:
+			{
+				uint8_t flag = value.boolean ? 1 : 0;
+				slot.SetRaw(&flag, sizeof(flag));
+				break;
+			}
+			case ScriptFieldType::Int32:
+			case ScriptFieldType::Enum: // any int is stored, as C# allows; the Inspector offers the names
+				slot.SetRaw(&value.integer, sizeof(value.integer));
+				break;
+			case ScriptFieldType::Single:
+				slot.SetRaw(&value.single, sizeof(value.single));
+				break;
+			case ScriptFieldType::Double:
+				slot.SetRaw(&value.real, sizeof(value.real));
+				break;
+			case ScriptFieldType::String:
+			{
+				std::wstring wide;
+				ToUtf16(value.text, wide);
+				GcRoot text(value.stringIsNull
+				                ? nullptr
+				                : reinterpret_cast<MonoObject*>(mono_string_new_utf16(
+				                      domain, reinterpret_cast<const mono_unichar2*>(wide.data()),
+				                      static_cast<int32_t>(wide.size()))));
+				slot.SetReference(text.Get());
+				break;
+			}
+			case ScriptFieldType::Entity:
+			{
+				// Scene id -> live entity -> new managed Entity. Unassigned or
+				// missing targets become null, so scripts can test `!= null`.
+				Entity entity;
+				GcRoot target;
+				if (value.entityId != 0)
+				{
+					if (ScriptBindings::EntityContext::FromSceneId(value.entityId, entity))
+						target = GcRoot(NewManagedEntity(domain, klass, entity));
+					else
+						CRU_USER_WARN("[Script] Field '{}' points to an entity that is not in this scene; it will be null",
+						              path);
+				}
+				slot.SetReference(target.Get());
+				break;
+			}
+			case ScriptFieldType::Component:
+			{
+				// Scene id -> live entity -> its wrapper (Entity.GetComponentOfType).
+				Entity entity;
+				GcRoot component;
+				if (value.entityId != 0)
+				{
+					if (!ScriptBindings::EntityContext::FromSceneId(value.entityId, entity))
+						CRU_USER_WARN("[Script] Field '{}' points to an entity that is not in this scene; it will be null",
+						              path);
+					else
+					{
+						std::string failure;
+						if (!NewManagedComponent(domain, klass, entity, component, failure))
+							CRU_USER_WARN("[Script] Field '{}': {}; it will be null", path, failure);
+						else if (!component.Get())
+							CRU_USER_WARN("[Script] Field '{}' points to an entity with no {}; it will be null", path,
+							              value.componentType);
+					}
+				}
+				slot.SetReference(component.Get());
+				break;
+			}
+			case ScriptFieldType::Prefab:
+			case ScriptFieldType::AudioClip:
+			case ScriptFieldType::Texture:
+			case ScriptFieldType::Font:
+			case ScriptFieldType::Material:
+			case ScriptFieldType::Model:
+			{
+				// Asset guid -> new managed Prefab / AudioClip / Texture / Font / Material / Model;
+				// unassigned or missing -> null.
+				namespace Ctx = ScriptBindings::EntityContext;
+				const bool exists = value.type == ScriptFieldType::Prefab    ? Ctx::IsPrefabAsset(value.assetId)
+				                    : value.type == ScriptFieldType::AudioClip ? Ctx::IsAudioAsset(value.assetId)
+				                    : value.type == ScriptFieldType::Texture   ? Ctx::IsTextureAsset(value.assetId)
+				                    : value.type == ScriptFieldType::Material  ? Ctx::IsMaterialAsset(value.assetId)
+				                    : value.type == ScriptFieldType::Model     ? Ctx::IsModelAsset(value.assetId)
+				                                                               : Ctx::IsFontAsset(value.assetId);
+				const char* kind = value.type == ScriptFieldType::Prefab      ? "a prefab"
+				                   : value.type == ScriptFieldType::AudioClip ? "an audio clip"
+				                   : value.type == ScriptFieldType::Texture   ? "a texture"
+				                   : value.type == ScriptFieldType::Material  ? "a material"
+				                   : value.type == ScriptFieldType::Model     ? "a model"
+				                                                              : "a font";
+				GcRoot asset;
+				if (value.assetId != 0)
+				{
+					if (exists)
+						asset = GcRoot(NewManagedAsset(domain, klass, value.assetId));
+					else
+						CRU_USER_WARN("[Script] Field '{}' points to {} that no longer exists; it will be null", path, kind);
+				}
+				slot.SetReference(asset.Get());
+				break;
+			}
+			case ScriptFieldType::DataAsset:
+			{
+				// Asset guid -> the one shared object for that .asset file (LoadDataAsset);
+				// unassigned, missing or the wrong class -> null, with a warning.
+				GcRoot asset;
+				if (value.assetId != 0)
+				{
+					std::string failure;
+					if (MonoObject* loaded = LoadDataAsset(domain, klass, value.assetId, failure))
+						asset = GcRoot(loaded);
+					else
+						CRU_USER_WARN("[Script] Field '{}': {}; it will be null", path, failure);
+				}
+				slot.SetReference(asset.Get());
+				break;
+			}
+			case ScriptFieldType::InputAction:
+			{
+				// Action id -> new managed InputActionReference; unassigned -> null. A deleted
+				// action still gets the object (unlike a deleted asset): the script then reads
+				// an invalid action, which is never pressed and says which id in the log, and
+				// the Inspector keeps showing "(missing)" so someone can pick a new one.
+				GcRoot reference;
+				if (value.assetId != 0)
+				{
+					if (InputActions::GetAsset() && InputActions::GetPathById(value.assetId).empty())
+						CRU_USER_WARN("[Script] Field '{}' points to an input action (id {}) that is not in "
+						              "Game.inputactions any more; it will never be pressed",
+						              path, BindingIdToString(value.assetId));
+					reference = GcRoot(NewManagedAsset(domain, klass, value.assetId));
+				}
+				slot.SetReference(reference.Get());
+				break;
+			}
+			case ScriptFieldType::List:
+			{
+				// A new array of the saved items. An item whose saved type no longer matches the
+				// element type (the C# changed) keeps the element's default.
+				if (depth >= MaxFieldDepth)
+					break;
+				MonoClass* elementClass = mono_class_get_element_class(klass);
+				ScriptFieldValue schema;
+				if (!elementClass || !DescribeType(mono_class_get_type(elementClass), schema))
+					break;
+				GcRoot array(reinterpret_cast<MonoObject*>(mono_array_new(domain, elementClass, value.elements.size())));
+				if (!array.Get())
+				{
+					error = "Could not create the array for " + path;
+					return false;
+				}
+				for (std::size_t i = 0; i < value.elements.size(); ++i)
+				{
+					const ScriptFieldValue& item = value.elements[i];
+					if (item.type != schema.type || item.componentType != schema.componentType)
+						continue;
+					ValueSlot element;
+					element.array = reinterpret_cast<MonoArray*>(array.Get());
+					element.index = i;
+					element.type = mono_class_get_type(elementClass);
+					if (!WriteValue(domain, element, item, depth + 1, path + "[" + std::to_string(i) + "]", error))
+						return false;
+				}
+				slot.SetReference(array.Get());
+				break;
+			}
+			case ScriptFieldType::Struct:
+			{
+				// The saved fields written into the group: a struct starts from zero (C# has no
+				// field initializers for structs); a class keeps the object the field already
+				// holds (its initializers), or gets a new one.
+				if (!klass || depth >= MaxFieldDepth)
+					break;
+				if (mono_class_is_valuetype(klass))
+				{
+					GcRoot box(mono_object_new(domain, klass));
+					if (!box.Get() || !WriteFieldsDeep(domain, box.Get(), klass, value.elements, depth + 1, path, error))
+						return false;
+					if (slot.array)
+						mono_value_copy(slot.ElementAddress(), mono_object_unbox(box.Get()), klass);
+					else
+						mono_field_set_value(slot.owner, slot.field, mono_object_unbox(box.Get()));
+					break;
+				}
+				GcRoot group(slot.array ? nullptr : slot.GetReference());
+				if (!group.Get())
+				{
+					MonoMethod* constructor = DefaultConstructor(klass);
+					group = GcRoot(mono_object_new(domain, klass));
+					if (!group.Get() || !constructor)
+					{
+						error = "Could not create a " + FullClassName(klass) + " for " + path;
+						return false;
+					}
+					ManagedCallScope scope;
+					MonoObject* exception = nullptr;
+					mono_runtime_invoke(constructor, group.Get(), nullptr, &exception);
+					if (exception)
+					{
+						error = FullClassName(klass) + " constructor threw: " + ManagedException(exception);
+						return false;
+					}
+				}
+				if (!WriteFieldsDeep(domain, group.Get(), klass, value.elements, depth + 1, path, error))
+					return false;
+				slot.SetReference(group.Get());
+				break;
+			}
+			}
+			return true;
+		}
+
+		bool WriteFieldsDeep(MonoDomain* domain, MonoObject* object, MonoClass* type,
+		                     const std::vector<ScriptFieldValue>& fields, int depth, const std::string& path,
+		                     std::string& error)
 		{
 			const auto schema = InspectableFields(type);
-			std::vector<std::pair<MonoClassField*, const ScriptFieldValue*>> writes;
+			std::vector<std::pair<const InspectableField*, const ScriptFieldValue*>> writes;
 			// Validate the entire batch first. Obsolete/renamed/type-changed overrides
 			// remain serialized but cannot write a different field after recompilation.
 			for (const auto& value : fields)
@@ -1032,178 +1476,32 @@ namespace Crucible
 				                                });
 				if (found == schema.end())
 					continue;
-				if ((value.type == ScriptFieldType::Single && !std::isfinite(value.single)) ||
-				    (value.type == ScriptFieldType::Double && !std::isfinite(value.real)))
-				{
-					error = "Public field requires a finite number: " + value.name;
+				if (!ValidateValue(value, Join(path, value.name), error))
 					return false;
-				}
-				if (value.type == ScriptFieldType::String && !value.stringIsNull)
-				{
-					std::wstring wide;
-					if (!ToUtf16(value.text, wide))
-					{
-						error = "Public field is not valid UTF-8: " + value.name;
-						return false;
-					}
-				}
-				writes.emplace_back(found->field, &value);
+				writes.emplace_back(&*found, &value);
 			}
 			GcRoot owner(object);
-			for (const auto& [field, input] : writes)
+			for (const auto& [entry, input] : writes)
 			{
-				auto value = *input;
-				switch (value.type)
-				{
-				case ScriptFieldType::Boolean:
-				{
-					uint8_t flag = value.boolean ? 1 : 0;
-					mono_field_set_value(owner.Get(), field, &flag);
-					break;
-				}
-				case ScriptFieldType::Int32:
-				case ScriptFieldType::Enum: // any int is stored, as C# allows; the Inspector offers the names
-					mono_field_set_value(owner.Get(), field, &value.integer);
-					break;
-				case ScriptFieldType::Single:
-					mono_field_set_value(owner.Get(), field, &value.single);
-					break;
-				case ScriptFieldType::Double:
-					mono_field_set_value(owner.Get(), field, &value.real);
-					break;
-				case ScriptFieldType::String:
-				{
-					std::wstring wide;
-					ToUtf16(value.text, wide);
-					GcRoot text(value.stringIsNull
-					                ? nullptr
-					                : reinterpret_cast<MonoObject*>(mono_string_new_utf16(
-					                      domain, reinterpret_cast<const mono_unichar2*>(wide.data()),
-					                      static_cast<int32_t>(wide.size()))));
-					mono_field_set_value(owner.Get(), field, text.Get());
-					break;
-				}
-				case ScriptFieldType::Entity:
-				{
-					// Scene id -> live entity -> new managed Entity. Unassigned or
-					// missing targets become null, so scripts can test `!= null`.
-					Entity entity;
-					GcRoot target;
-					if (value.entityId != 0)
-					{
-						if (ScriptBindings::EntityContext::FromSceneId(value.entityId, entity))
-							target = GcRoot(NewManagedEntity(
-							    domain, mono_class_from_mono_type(mono_field_get_type(field)), entity));
-						else
-							CRU_USER_WARN("[Script] Field '{}' points to an entity that is not in this scene; it "
-							              "will be null",
-							              value.name);
-					}
-					mono_field_set_value(owner.Get(), field, target.Get());
-					break;
-				}
-				case ScriptFieldType::Component:
-				{
-					// Scene id -> live entity -> its wrapper (Entity.GetComponentOfType).
-					// Unassigned, missing entity or missing component -> null, with a
-					// warning; a bad reference never stops the script from starting.
-					Entity entity;
-					GcRoot component;
-					if (value.entityId != 0)
-					{
-						if (!ScriptBindings::EntityContext::FromSceneId(value.entityId, entity))
-							CRU_USER_WARN("[Script] Field '{}' points to an entity that is not in this scene; it "
-							              "will be null",
-							              value.name);
-						else
-						{
-							std::string failure;
-							if (!NewManagedComponent(domain, mono_class_from_mono_type(mono_field_get_type(field)),
-							                         entity, component, failure))
-								CRU_USER_WARN("[Script] Field '{}': {}; it will be null", value.name, failure);
-							else if (!component.Get())
-								CRU_USER_WARN("[Script] Field '{}' points to an entity with no {}; it will be null",
-								              value.name, value.componentType);
-						}
-					}
-					mono_field_set_value(owner.Get(), field, component.Get());
-					break;
-				}
-				case ScriptFieldType::Prefab:
-				case ScriptFieldType::AudioClip:
-				case ScriptFieldType::Texture:
-				case ScriptFieldType::Font:
-				case ScriptFieldType::Material:
-				case ScriptFieldType::Model:
-				{
-					// Asset guid -> new managed Prefab / AudioClip / Texture / Font / Material / Model;
-					// unassigned or missing -> null.
-					namespace Ctx = ScriptBindings::EntityContext;
-					const bool exists = value.type == ScriptFieldType::Prefab    ? Ctx::IsPrefabAsset(value.assetId)
-					                    : value.type == ScriptFieldType::AudioClip ? Ctx::IsAudioAsset(value.assetId)
-					                    : value.type == ScriptFieldType::Texture   ? Ctx::IsTextureAsset(value.assetId)
-					                    : value.type == ScriptFieldType::Material  ? Ctx::IsMaterialAsset(value.assetId)
-					                    : value.type == ScriptFieldType::Model     ? Ctx::IsModelAsset(value.assetId)
-					                                                               : Ctx::IsFontAsset(value.assetId);
-					const char* kind = value.type == ScriptFieldType::Prefab      ? "a prefab"
-					                   : value.type == ScriptFieldType::AudioClip ? "an audio clip"
-					                   : value.type == ScriptFieldType::Texture   ? "a texture"
-					                   : value.type == ScriptFieldType::Material  ? "a material"
-					                   : value.type == ScriptFieldType::Model     ? "a model"
-					                                                              : "a font";
-					GcRoot asset;
-					if (value.assetId != 0)
-					{
-						if (exists)
-							asset = GcRoot(NewManagedAsset(
-							    domain, mono_class_from_mono_type(mono_field_get_type(field)), value.assetId));
-						else
-							CRU_USER_WARN("[Script] Field '{}' points to {} that no longer exists; it will be null",
-							              value.name, kind);
-					}
-					mono_field_set_value(owner.Get(), field, asset.Get());
-					break;
-				}
-				case ScriptFieldType::DataAsset:
-				{
-					// Asset guid -> the one shared object for that .asset file (LoadDataAsset);
-					// unassigned, missing or the wrong class -> null, with a warning.
-					GcRoot asset;
-					if (value.assetId != 0)
-					{
-						std::string failure;
-						MonoObject* loaded = LoadDataAsset(
-						    domain, mono_class_from_mono_type(mono_field_get_type(field)), value.assetId, failure);
-						if (loaded)
-							asset = GcRoot(loaded);
-						else
-							CRU_USER_WARN("[Script] Field '{}': {}; it will be null", value.name, failure);
-					}
-					mono_field_set_value(owner.Get(), field, asset.Get());
-					break;
-				}
-				case ScriptFieldType::InputAction:
-				{
-					// Action id -> new managed InputActionReference; unassigned -> null. A deleted
-					// action still gets the object (unlike a deleted asset): the script then reads
-					// an invalid action, which is never pressed and says which id in the log, and
-					// the Inspector keeps showing "(missing)" so someone can pick a new one.
-					GcRoot reference;
-					if (value.assetId != 0)
-					{
-						if (InputActions::GetAsset() && InputActions::GetPathById(value.assetId).empty())
-							CRU_USER_WARN("[Script] Field '{}' points to an input action (id {}) that is not in "
-							              "Game.inputactions any more; it will never be pressed",
-							              value.name, BindingIdToString(value.assetId));
-						reference = GcRoot(NewManagedAsset(
-						    domain, mono_class_from_mono_type(mono_field_get_type(field)), value.assetId));
-					}
-					mono_field_set_value(owner.Get(), field, reference.Get());
-					break;
-				}
-				}
+				ValueSlot slot;
+				slot.owner = owner.Get();
+				slot.field = entry->field;
+				slot.type = mono_field_get_type(entry->field);
+				if (!WriteValue(domain, slot, *input, depth, Join(path, input->name), error))
+					return false;
 			}
 			return true;
+		}
+
+		/*********************************************************************
+		 \brief  Writes saved field values into a C# object. All values are validated
+		         first (finite numbers, valid UTF-8); if any is invalid nothing is
+		         written. Values for fields that no longer exist are skipped.
+		 *********************************************************************/
+		bool WriteFields(MonoDomain* domain, MonoObject* object, MonoClass* type,
+		                 const std::vector<ScriptFieldValue>& fields, std::string& error)
+		{
+			return WriteFieldsDeep(domain, object, type, fields, 0, "", error);
 		}
 
 		// ======================================================================
@@ -2962,6 +3260,53 @@ namespace Crucible
 	                                              const std::string& name, std::vector<ScriptFieldValue>& fields)
 	{
 		return FieldDefaults(assembly, nameSpace, name, "ScriptableObject", fields);
+	}
+
+	bool ScriptRuntime::GetElementDefault(ScriptAssemblyHandle assembly, const std::string& tag, ScriptFieldValue& element)
+	{
+		element = ScriptFieldValue{};
+		if (!ParseScriptElementTag(tag, element.type, element.componentType))
+			return m_impl->Fail("Not a field type: " + tag);
+		if (element.type != ScriptFieldType::Struct)
+			return true;
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		ScriptAssemblyHandle core;
+		LoadAssembly("Managed/Crucible.ScriptCore.dll", core);
+		const auto dot = element.componentType.rfind('.');
+		const std::string nameSpace = dot == std::string::npos ? std::string() : element.componentType.substr(0, dot);
+		const std::string name = dot == std::string::npos ? element.componentType : element.componentType.substr(dot + 1);
+		MonoClass* klass = nullptr;
+		for (ScriptAssemblyHandle handle : {assembly, core})
+			if (auto* loaded = handle ? data.GetAssembly(handle) : nullptr)
+				if ((klass = mono_class_from_name(loaded->image, nameSpace.c_str(), name.c_str())) != nullptr)
+					break;
+		if (!klass)
+			return data.Fail("No class called " + element.componentType);
+		GcRoot object(mono_object_new(data.Domain(), klass));
+		if (!object.Get())
+			return data.Fail("Could not create a " + element.componentType);
+		if (!mono_class_is_valuetype(klass))
+		{
+			MonoMethod* constructor = DefaultConstructor(klass);
+			if (!constructor)
+				return data.Fail(element.componentType + " needs a public no-argument constructor");
+			ManagedCallScope scope;
+			MonoObject* exception = nullptr;
+			mono_runtime_invoke(constructor, object.Get(), nullptr, &exception);
+			if (exception)
+				return data.Fail(element.componentType + " constructor threw: " + ManagedException(exception));
+		}
+		std::string failure;
+		if (!ReadFields(object.Get(), klass, element.elements, failure))
+			return data.Fail(failure);
+		return true;
+#else
+		(void)assembly;
+		return false;
+#endif
 	}
 
 	bool ScriptRuntime::IsSameOrSubclass(ScriptAssemblyHandle assembly, const std::string& fullName,

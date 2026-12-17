@@ -360,6 +360,14 @@ namespace Crucible
 		bool IsSameOrSubclass(ScriptAssemblyHandle assembly, const std::string& fullName, const std::string& baseFullName);
 
 		/*********************************************************************
+		 \brief  A new value of a List's element type (`tag` = the List's
+		         componentType, see ScriptElementTag), for the Inspector's "+".
+		         A Struct gets its fields at their C# defaults (a new object of
+		         its class, read); any other type is empty / zero.
+		 *********************************************************************/
+		bool GetElementDefault(ScriptAssemblyHandle assembly, const std::string& tag, ScriptFieldValue& element);
+
+		/*********************************************************************
 		 \brief  Same as the overload above, but also writes the saved
 		         Inspector field values into the object before OnCreate().
 		 \param  deferOnCreate  true to skip OnCreate here; call

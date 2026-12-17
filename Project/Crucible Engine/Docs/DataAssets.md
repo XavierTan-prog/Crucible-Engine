@@ -16,8 +16,34 @@ C# scripts. This is Unity's ScriptableObject, ported.
 
 Fields follow the same rules as an EntityScript's Inspector fields: bool, int, float, double,
 string, `Prefab`, `AudioClip`, `Texture`, `Font`, `Material`, `Model`, **enums** (shown as a
-drop-down) and other data assets. Entity and component references can't be saved in a data asset
-(there is no scene). A field missing from the file keeps its C# initializer value.
+drop-down), other data assets, `Vector2` / `Vector3` / `Color`, **arrays** of any of these, and
+**`[Serializable]` classes and structs** (a group of fields; arrays of them too). Entity and
+component references can't be saved in a data asset (there is no scene). A field missing from the
+file keeps its C# initializer value.
+
+### Lists and groups (scripts and data assets alike)
+
+```csharp
+[Serializable]                       // needed: marks the class as a group of saved fields
+public class PatternStep
+{
+    public StepKind Kind;            // enums, numbers, strings, references...
+    public float Seconds = 0.5f;     // initializers are the defaults for new items
+    public int[] Counts;             // lists inside groups work too
+    public Vector3 Offset;
+}
+
+public PatternStep[] Steps;          // a list of groups: "Steps (3)  [+]" in the Inspector
+public float[] Speeds;               // a list of numbers
+public PartData[] Loot;              // a list of data assets
+```
+
+- **Use arrays** (`T[]`); `List<T>` is not saved. Lists of lists are not supported (put the inner
+  list in a group).
+- **The Inspector:** a list folds open; **+** adds an item (a copy of the last one; for an empty
+  list, the group's C# defaults), **x** removes one, the arrows reorder. A group folds open to show
+  its fields; an item's header shows its first text field ("Shoot", "Wait"...) when it has one.
+- **Saved files** only gain the items of fields that have them, so existing scenes don't change.
 
 ## Rules
 
