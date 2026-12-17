@@ -59,7 +59,8 @@ namespace Crucible.Scripts
         RaycastHit[] piercingHits;
         bool live;
         Transform visual;
-        Vector3 visualScale;
+        Vector3 visualScale;      // the visual's own scale (Size Over Life scales it; a reused projectile starts from it again)
+        bool visualScaleKnown;
         // A Bullet asset's bullet (Bullets/Bullet.cs): it flies by the bullet's rules (BulletFlight)
         // and runs its events. Null for an ordinary weapon shot.
         BulletFlight flight;
@@ -69,6 +70,7 @@ namespace Crucible.Scripts
         bool endedOnHit;
         float baseDamageScale;
         float rehitSeconds;       // piercing: hits the same target again after this long (0 = once)
+        Func<Vector3?> aimTarget; // the shooter's target (its aim point or locked enemy): what a Bullet homes on and lobs at
         const int MaxGenerations = 4;
         static readonly Random childRandom = new Random();
 
@@ -90,6 +92,7 @@ namespace Crucible.Scripts
             public float BulletSpeed;
             public Prefab Self;
             public int Generation;
+            public Func<Vector3?> AimTarget;
         }
 
         static readonly Dictionary<ulong, PendingLaunch> pending = new Dictionary<ulong, PendingLaunch>();
@@ -104,7 +107,8 @@ namespace Crucible.Scripts
                                 float speedMultiplier = 1f, CombatHealth enemyTarget = null,
                                 Action<Entity, Vector3> onContact = null, Vector3? arcTarget = null,
                                 Vector3? groundTarget = null, MechPart hitSoundPart = null, int hitSoundAttack = 0,
-                                Bullet bullet = null, BulletSpec spec = null, float bulletSpeed = 0f, Prefab self = null, int generation = 0)
+                                Bullet bullet = null, BulletSpec spec = null, float bulletSpeed = 0f, Prefab self = null, int generation = 0,
+                                Func<Vector3?> aimTarget = null)
         {
             if (shot == null) return;
             var launch = new PendingLaunch
@@ -113,7 +117,8 @@ namespace Crucible.Scripts
                 SpeedMultiplier = speedMultiplier, EnemyTarget = enemyTarget, OnContact = onContact, ArcTarget = arcTarget,
                 GroundTarget = enemyTarget != null ? groundTarget : null,
                 HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack,
-                Asset = bullet, Spec = spec ?? (bullet != null ? bullet.Main : null), BulletSpeed = bulletSpeed, Self = self, Generation = generation
+                Asset = bullet, Spec = spec ?? (bullet != null ? bullet.Main : null), BulletSpeed = bulletSpeed, Self = self, Generation = generation,
+                AimTarget = aimTarget
             };
             MechProjectile ready = shot.GetComponent<MechProjectile>();
             if (ready != null) ready.Launch(launch);
@@ -167,6 +172,7 @@ namespace Crucible.Scripts
             endedOnHit = false;
             selfPrefab = launch.Self;
             generation = launch.Generation;
+            aimTarget = launch.AimTarget;
             if (spec != null)
             {
                 // A Bullet asset's bullet: its own speed, size, damage share and flight.
@@ -176,7 +182,8 @@ namespace Crucible.Scripts
                 flight = new BulletFlight(launch.Asset, spec, Transform.WorldPosition, direction, launchSpeed, definition.Range, TargetPoint());
                 direction = flight.Direction;
                 if (spec.UseEvents && spec.Events != null) everyTimers = new float[spec.Events.Length];
-                groundShot = false;
+                // A ground shot flies no farther than its committed point and bursts there (below).
+                if (groundShot) flight.MaxRange = flight.MaxRange > 0f ? Math.Min(flight.MaxRange, remaining) : remaining;
             }
             else if (launch.ArcTarget.HasValue)
             {
@@ -188,8 +195,12 @@ namespace Crucible.Scripts
             if (live) Transform.WorldRotation = Quaternion.LookRotation(direction, Vector3.Up);
             Entity child = Entity.FindChild("Visual");
             visual = child != null ? child.Transform : null;
-            if (visual != null) visualScale = visual.Scale;
-            if (!live) { Destroy(Entity); return; }
+            if (visual != null)
+            {
+                if (!visualScaleKnown) { visualScale = visual.Scale; visualScaleKnown = true; }
+                else visual.Scale = visualScale;
+            }
+            if (!live) { Retire(); return; }
             RunEvents(BulletTrigger.OnFire, Transform.WorldPosition);
         }
 
@@ -218,6 +229,16 @@ namespace Crucible.Scripts
                     Advance(length);
                 }
                 if (live && length < radius * 0.5f) TouchAround();
+                if (live && !flying && (groundShot || flight.Landed))
+                {
+                    // An enemy's committed ground shot that reached its point without touching anything:
+                    // it bursts where the warning was shown (as the classic path).
+                    Impact(null, Transform.WorldPosition);
+                    RunEvents(BulletTrigger.OnHit, Transform.WorldPosition);
+                    endedOnHit = true;
+                    Finish();
+                    return;
+                }
                 if (live && everyTimers != null)
                     for (int e = 0; e < everyTimers.Length; e++)
                     {
@@ -493,6 +514,8 @@ namespace Crucible.Scripts
         // nearest target ahead of it.
         Vector3? TargetPoint()
         {
+            Vector3? shooters = aimTarget != null ? aimTarget() : null;
+            if (shooters.HasValue) return shooters;
             if (enemyTarget != null)
                 return enemyTarget.IsDead || enemyTarget.Entity == null || !enemyTarget.Entity.IsActive
                     ? (Vector3?)null : EnemyAimCentre(enemyTarget.Entity);
@@ -583,10 +606,10 @@ namespace Crucible.Scripts
             {
                 Prefab prefab = s.Spec.Visual ?? selfPrefab;
                 if (prefab == null) continue;
-                Entity shot = prefab.Instantiate(s.Position, Quaternion.LookRotation(s.Direction, Vector3.Up));
-                Fire(shot, definition, owner, s.Direction, baseDamageScale, enemyTarget: enemyTarget,
+                Entity shot = ProjectilePool.Spawn(prefab, s.Position, Quaternion.LookRotation(s.Direction, Vector3.Up));   // reused if one is idle
+                Fire(shot, definition, owner, s.Direction, baseDamageScale, enemyTarget: enemyTarget, onContact: onContact,
                      hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack,
-                     bullet: s.Asset, spec: s.Spec, bulletSpeed: s.Speed, self: prefab, generation: generation + 1);
+                     bullet: s.Asset, spec: s.Spec, bulletSpeed: s.Speed, self: prefab, generation: generation + 1, aimTarget: aimTarget);
             }
         }
 
@@ -595,7 +618,22 @@ namespace Crucible.Scripts
             if (!live) return;
             live = false;
             if (!endedOnHit) RunEvents(BulletTrigger.OnExpire, Transform.WorldPosition);
-            Destroy(Entity);
+            Retire();
+        }
+
+        // Back to the pool to be fired again (ProjectilePool.cs), or destroyed if it isn't the pool's.
+        // What it held on to is dropped either way.
+        void Retire()
+        {
+            live = false;
+            owner = null;
+            enemyTarget = null;
+            onContact = null;
+            aimTarget = null;
+            flight = null;
+            hitSoundPart = null;
+            pierced = null;
+            if (!ProjectilePool.Release(Entity)) Destroy(Entity);
         }
     }
 }

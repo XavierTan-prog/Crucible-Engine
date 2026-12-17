@@ -123,8 +123,8 @@ namespace Crucible.Scripts
             string cannonDiff = Differences(realCannon.Def.Base ?? realCannon.Def, testCannon.Def.Base ?? testCannon.Def);
             Check(axeDiff == "", "Pattern Axe has the Throwing Axe's stats " + axeDiff);
             Check(cannonDiff == "", "Pattern Cannon has the Cannon's stats " + cannonDiff);
-            Check(testAxe.Def.Bullet != null && realAxe.Def.Bullet == null, "only the test axe fires a Bullet asset (" + (testAxe.Def.Bullet != null ? testAxe.Def.Bullet.AssetName : "none") + ")");
-            Check(testCannon.Def.Bullet != null && realCannon.Def.Bullet == null, "only the test cannon fires a Bullet asset");
+            Check(testAxe.Def.Bullet != null && testAxe.Def.Bullet != realAxe.Def.Bullet, "the test axe fires its own Bullet asset (" + (testAxe.Def.Bullet != null ? testAxe.Def.Bullet.AssetName : "none") + ")");
+            Check(testCannon.Def.Bullet != null && testCannon.Def.Bullet != realCannon.Def.Bullet, "the test cannon fires its own Bullet asset");
             Check(testAxe.Def.Pickup != null && testCannon.Def.Pickup != null && testAxe.Def.Pickup != realAxe.Def.Pickup
                   && testCannon.Def.Pickup != realCannon.Def.Pickup, "each test weapon drops as its own pickup");
 

@@ -48,6 +48,8 @@ namespace Crucible {
 	private:
 		bool Load(std::string const& virtualPath);   // reads the file; false (m_error) if it can't
 		bool Save();                                   // writes m_file; false (m_error) if it can't
+		void Undo();                                   // Ctrl+Z: the fields as they were before the last edit
+		void Redo();                                   // Ctrl+Y / Ctrl+Shift+Z
 		void RefreshSchema();                          // the class's fields and defaults, from the scripts
 		void DrawFields();
 
@@ -64,6 +66,13 @@ namespace Crucible {
 		std::string                    m_path;          // the open file; "" = none
 		DataAssetFile                  m_file;          // what Save writes
 		bool                           m_dirty = false;
+		// Undo / Redo (as the Input Actions window): a copy of the fields per edit. A drag or typing
+		// changes them over many frames while its widget is active: one step for all of it.
+		std::vector<ScriptFieldValue>              m_savedFields;   // as on disk: the * when they differ
+		std::vector<std::vector<ScriptFieldValue>> m_undo;
+		std::vector<std::vector<ScriptFieldValue>> m_redo;
+		bool                                       m_editing = false;
+		bool                                       m_jumped = false;   // Undo / Redo / Load changed the fields: not an edit
 		std::string                    m_error;         // why the file or class can't be shown
 		std::vector<ScriptFieldValue>  m_schema;        // the class's fields with their C# defaults
 		std::string                    m_schemaError;

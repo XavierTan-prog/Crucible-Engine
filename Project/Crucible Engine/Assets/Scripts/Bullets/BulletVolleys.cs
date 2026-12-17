@@ -27,6 +27,8 @@ namespace Crucible.Scripts
             public CombatHealth EnemyTarget;
             public MechPart HitSoundPart;
             public int HitSoundAttack;
+            public Vector3? GroundTarget;
+            public Action<Entity, Vector3> OnContact;
         }
 
         readonly List<Running> running = new List<Running>();
@@ -42,11 +44,13 @@ namespace Crucible.Scripts
 
         /// <summary>
         /// Fires part.Bullet. muzzle / forward / target are asked again every frame, so a pattern
-        /// follows the shooter. enemyTarget: an enemy's shot (what it hits and homes on).
+        /// follows the shooter. enemyTarget: an enemy's shot (what it hits and homes on). groundTarget:
+        /// an enemy's committed ground point (its bullets fly no farther and burst there).
         /// </summary>
         public bool Start(PartData part, Prefab projectile, float damageScale, Func<Vector3> muzzle, Func<Vector3> forward,
                           Func<Vector3?> target, CombatHealth enemyTarget = null, float speedMultiplier = 1f,
-                          MechPart hitSoundPart = null, int hitSoundAttack = 0)
+                          MechPart hitSoundPart = null, int hitSoundAttack = 0, Vector3? groundTarget = null,
+                          Action<Entity, Vector3> onContact = null)
         {
             if (part == null || part.Bullet == null || part.Bullet.Main == null || muzzle == null || forward == null) return false;
             var r = new Running
@@ -54,7 +58,7 @@ namespace Crucible.Scripts
                 Run = new FiringRun(part.Bullet, part.Bullet.Main, ++seed), Part = part, Projectile = projectile,
                 DamageScale = damageScale, SpeedMultiplier = speedMultiplier <= 0f ? 1f : speedMultiplier,
                 Muzzle = muzzle, Forward = forward, Target = target, EnemyTarget = enemyTarget,
-                HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack
+                HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack, GroundTarget = groundTarget, OnContact = onContact
             };
             running.Add(r);
             Step(r, 0f);   // the first volley leaves now, not next frame
@@ -89,10 +93,11 @@ namespace Crucible.Scripts
             {
                 Prefab prefab = s.Spec.Visual ?? r.Projectile;
                 if (prefab == null) continue;
-                Entity shot = prefab.Instantiate(s.Position, Quaternion.LookRotation(s.Direction, Vector3.Up));
+                Entity shot = ProjectilePool.Spawn(prefab, s.Position, Quaternion.LookRotation(s.Direction, Vector3.Up));   // reused if one is idle
                 MechProjectile.Fire(shot, r.Part, owner, s.Direction, r.DamageScale, speedMultiplier: r.SpeedMultiplier,
-                    enemyTarget: r.EnemyTarget, hitSoundPart: r.HitSoundPart, hitSoundAttack: r.HitSoundAttack,
-                    bullet: s.Asset, spec: s.Spec, bulletSpeed: s.Speed * r.SpeedMultiplier, self: r.Projectile);
+                    enemyTarget: r.EnemyTarget, groundTarget: r.GroundTarget, onContact: r.OnContact,
+                    hitSoundPart: r.HitSoundPart, hitSoundAttack: r.HitSoundAttack,
+                    bullet: s.Asset, spec: s.Spec, bulletSpeed: s.Speed * r.SpeedMultiplier, self: r.Projectile, aimTarget: r.Target);
             }
         }
     }

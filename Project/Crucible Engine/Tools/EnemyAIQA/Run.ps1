@@ -63,7 +63,7 @@ if ($Probe -eq "PlaytestFixesProbe") {
     $fixture += ',{"id":"AB3485F80CDEA131","components":{"EntityName":{"name":"QA slope"},"Transform":{"positions":{"x":-85,"y":0.4,"z":-20},"rotation":{"x":0.130526,"y":0,"z":0,"w":0.991445},"scale":{"x":1,"y":1,"z":1}},"Collider":{"type":"Box","size":{"x":10,"y":2,"z":10},"layer":"NonMoving","isTrigger":false}}}'
     $fixture += ',{"id":"AB3485F80CDEA133","components":{"EntityName":{"name":"QA low wall"},"Transform":{"positions":{"x":-120,"y":-30,"z":-120},"scale":{"x":1,"y":1,"z":1}},"Collider":{"type":"Box","size":{"x":8,"y":1.4,"z":0.6},"layer":"NonMoving","isTrigger":false}}}'
 }
-if ($Probe -eq "ZooPatternWeaponsProbe") {
+if ($Probe -eq "ZooPatternWeaponsProbe" -or $Probe -eq "WeaponMigrationProbe") {
     # Two targets, registered by the probe and placed in front of the player.
     foreach ($letter in @('A','B')) {
         $target = [ordered]@{

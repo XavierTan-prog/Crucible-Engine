@@ -168,8 +168,8 @@ namespace Crucible.Scripts
         {
             PartData part = weapon.Def;
             if (part != null && part.Bullet != null && user.Volleys != null)
-                return FireBullet(user, part, projectile, muzzle, direction, aimPoint, damageScale, speedMultiplier,
-                                   enemyTarget, hitSoundPart, hitSoundAttack);
+                return FireBullet(user, weapon, part, projectile, muzzle, direction, aimPoint, damageScale, speedMultiplier,
+                                   enemyTarget, groundTarget, hitSoundPart, hitSoundAttack);
             Quaternion frame = Quaternion.LookRotation(direction, Vector3.Up);
             float damage = damageScale;
             Vector3? arc = null;
@@ -188,7 +188,7 @@ namespace Crucible.Scripts
                 Vector3 start = muzzle, heading = direction;
                 foreach (WeaponMechanic mechanic in WeaponMechanic.Of(part))
                     mechanic.ShapeShot(i, count, frame, random, ref start, ref heading);
-                Entity shot = projectile.Instantiate(start, Quaternion.LookRotation(heading, Vector3.Up));
+                Entity shot = ProjectilePool.Spawn(projectile, start, Quaternion.LookRotation(heading, Vector3.Up));   // reused if one is idle
                 if (shot == null) continue;
                 MechProjectile.Fire(shot, part, user.Entity, heading, damage, speedMultiplier: speedMultiplier,
                     onContact: contact, arcTarget: arc, enemyTarget: enemyTarget, groundTarget: groundTarget,
@@ -200,11 +200,13 @@ namespace Crucible.Scripts
 
         // The part's Bullet, started on the wielder's volleys. A pattern keeps firing for a while, so
         // its muzzle and aim ride along with the wielder: both are kept in the wielder's own frame
-        // (right, up, facing) and turned with it. It aims at the target it was fired at (the enemy's
-        // victim, or the target nearest the player's aim point) while that lives.
-        static bool FireBullet(IWeaponUser user, PartData part, Prefab projectile, Vector3 muzzle, Vector3 direction,
+        // (right, up, facing) and turned with it. It aims where the classic shot would (the aim point),
+        // following the target while it lives: the enemy's victim, or the player's locked-on target
+        // (the aim point is then exactly its aim position - no snapping to targets near the crosshair).
+        // groundTarget: an enemy's committed ground shot (the Heavy Cannon), as in the classic path.
+        static bool FireBullet(IWeaponUser user, MechWeapon weapon, PartData part, Prefab projectile, Vector3 muzzle, Vector3 direction,
                                 Vector3 aimPoint, float damageScale, float speedMultiplier, CombatHealth enemyTarget,
-                                MechPart hitSoundPart, int hitSoundAttack)
+                                Vector3? groundTarget, MechPart hitSoundPart, int hitSoundAttack)
         {
             Vector3 origin = user.AttackOrigin;
             Vector3 facing = user.AttackFacing;
@@ -220,14 +222,21 @@ namespace Crucible.Scripts
             }
             else
             {
-                MechCombatTargets.Target locked = user.FindWeaponTarget(aimPoint, 4f, null, null);
+                MechCombatTargets.Target locked = user.FindWeaponTarget(aimPoint, 0.05f, null, null);
                 target = () => locked != null && locked.Entity != null && locked.Entity.IsAlive && locked.Entity.IsActive
                     ? locked.AimPosition : (Vector3?)aimPoint;
+            }
+            // The mechanics' hit effects (the Hook's pull) still run when a Bullet touches something.
+            Action<Entity, Vector3> contact = null;
+            foreach (WeaponMechanic mechanic in WeaponMechanic.Of(part))
+            {
+                WeaponMechanic m = mechanic;
+                contact += (hit, point) => m.OnShotContact(user, weapon, hit, point);
             }
             return user.Volleys.Start(part, projectile, damageScale,
                 () => user.AttackOrigin + ToWorld(muzzleLocal, user.AttackFacing),
                 () => ToWorld(aimLocal, user.AttackFacing).Normalized,
-                target, enemyTarget, speedMultiplier, hitSoundPart, hitSoundAttack);
+                target, enemyTarget, speedMultiplier, hitSoundPart, hitSoundAttack, groundTarget, contact);
         }
 
         static Vector3 ToLocal(Vector3 v, Vector3 facing)

@@ -312,6 +312,20 @@
         },
         {
             "declaringType": "Crucible.Scripts.PartData",
+            "name": "Bullet",
+            "type": "DataAsset",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 7850222514316777928,
+            "componentType": "Crucible.Scripts.Bullet"
+        },
+        {
+            "declaringType": "Crucible.Scripts.PartData",
             "name": "Ability",
             "type": "Enum",
             "boolean": false,

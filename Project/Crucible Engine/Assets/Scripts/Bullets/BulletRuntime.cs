@@ -69,6 +69,7 @@ namespace Crucible.Scripts
                         break;
                 }
                 yaw += Jitter(random, spec.AngleJitter);
+                pitch += spec.UpAngle;
                 Vector3 dir = Tilt(Quaternion.AngleAxis(yaw, Vector3.Up) * forward, pitch);
                 if (spec.Layout == VolleyLayout.Ring && spec.RingRadius > 0f) at += dir * spec.RingRadius;
                 float speed = spec.Speed + i * spec.SpeedStep + Jitter(random, spec.SpeedJitter);
@@ -98,9 +99,13 @@ namespace Crucible.Scripts
         public float CurrentSize;
         public float Age;                 // seconds in flight
         public float Travelled;           // metres flown
-        public readonly float MaxRange;   // metres; 0 = none
+        public float MaxRange;            // metres flown before it ends; 0 = none (the last step stops exactly there)
         public bool Caught;               // ended back at its shooter (ReturnToShooter)
+        public bool Landed;               // a lob that reached its landing point (LobToTarget)
         float fall;                       // m/s downward from gravity
+        Vector3 lobVelocity;              // LobToTarget: the arc's velocity
+        float lobTime;                    // ... and when it lands (0 = not a lob)
+        const float DefaultLobGravity = 25f;
 
         public BulletFlight(Bullet asset, BulletSpec spec, Vector3 position, Vector3 direction, float speed, float weaponRange, Vector3? target)
         {
@@ -112,6 +117,20 @@ namespace Crucible.Scripts
             CurrentSpeed = BaseSpeed;
             CurrentSize = spec.Size;
             MaxRange = spec.Range > 0f ? spec.Range : Math.Max(0f, weaponRange);
+            // A lob: the velocity that lands on the aim point (no farther than the range across the
+            // ground) - Speed across the ground, at least 0.55 s in the air, as the classic mortar.
+            if (spec.LobToTarget)
+            {
+                Vector3 aim = target ?? position + Direction * Math.Max(1f, MaxRange > 0f ? MaxRange : 10f);
+                Vector3 offset = aim - position;
+                var flat = new Vector3(offset.X, 0f, offset.Z);
+                if (MaxRange > 0f && flat.Length > MaxRange) flat = flat.Normalized * MaxRange;
+                float gravity = spec.Gravity > 0f ? spec.Gravity : DefaultLobGravity;
+                lobTime = Math.Max(0.55f, flat.Length / Math.Max(0.1f, BaseSpeed));
+                lobVelocity = (flat + Vector3.Up * offset.Y) * (1f / lobTime) + Vector3.Up * (0.5f * gravity * lobTime);
+                Direction = lobVelocity.Normalized;
+                return;
+            }
             // Homing: turn part of the way toward the target as it spawns.
             if (spec.UseHoming && spec.FaceTargetAtSpawn > 0f && target.HasValue)
             {
@@ -125,6 +144,20 @@ namespace Crucible.Scripts
         {
             BulletSpec s = Spec;
             Age += dt;
+            if (lobTime > 0f)
+            {
+                // The arc: straight maths, landing exactly at lobTime.
+                float t = Math.Min(dt, lobTime - (Age - dt));
+                float gravity = s.Gravity > 0f ? s.Gravity : DefaultLobGravity;
+                Vector3 move = lobVelocity * t - Vector3.Up * (0.5f * gravity * t * t);
+                lobVelocity = lobVelocity - Vector3.Up * (gravity * t);
+                Position = Position + move;
+                Travelled += move.Length;
+                if (lobVelocity.Length > 1e-4f) Direction = lobVelocity.Normalized;
+                CurrentSpeed = lobVelocity.Length;
+                if (Age >= lobTime) { Landed = true; return false; }
+                return true;
+            }
             if (Age >= s.Lifetime) return false;
             bool moving = s.UseMovement;
             float speedFactor = moving && s.SpeedOverLife != null ? s.SpeedOverLife.Evaluate(Age, s.Lifetime) : 1f;
@@ -164,9 +197,19 @@ namespace Crucible.Scripts
                 fall += s.Gravity * dt;
                 step = step - Vector3.Up * (fall * dt);
             }
+            bool ranged = !(moving && s.ReturnToShooter) && MaxRange > 0f;
+            float length = step.Length;
+            if (ranged && Travelled + length >= MaxRange)
+            {
+                // The last step stops exactly at the range, like the classic projectile.
+                float left = Math.Max(0f, MaxRange - Travelled);
+                if (length > 1e-6f) step = step * (left / length);
+                Position = Position + step;
+                Travelled = MaxRange;
+                return false;
+            }
             Position = Position + step;
-            Travelled += step.Length;
-            if (!returning && !(moving && s.ReturnToShooter) && MaxRange > 0f && Travelled >= MaxRange) return false;
+            Travelled += length;
             return true;
         }
 

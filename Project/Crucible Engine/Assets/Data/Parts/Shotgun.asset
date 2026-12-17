@@ -120,7 +120,7 @@
             "type": "Float",
             "boolean": false,
             "integer": 0,
-            "single": 150.0,
+            "single": 25.0,
             "real": 0.0,
             "text": "",
             "stringIsNull": false,
@@ -293,7 +293,7 @@
             "text": "",
             "stringIsNull": false,
             "entityId": 0,
-            "assetId": 157941778507418684,
+            "assetId": 0,
             "componentType": "Crucible.Scripts.WeaponMechanic"
         },
         {
@@ -309,6 +309,20 @@
             "entityId": 0,
             "assetId": 0,
             "componentType": "Crucible.Scripts.WeaponMechanic"
+        },
+        {
+            "declaringType": "Crucible.Scripts.PartData",
+            "name": "Bullet",
+            "type": "DataAsset",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 8134508722256422996,
+            "componentType": "Crucible.Scripts.Bullet"
         },
         {
             "declaringType": "Crucible.Scripts.PartData",

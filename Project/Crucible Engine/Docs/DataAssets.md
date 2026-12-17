@@ -157,6 +157,45 @@ Drag to turn the view and scroll to zoom; Pause, Restart and Speed are under it.
 `Data/Bullets/Preview Stage.asset` (class `BulletPreviewStage`, optional): the figures' models, the
 distance, a strafing enemy, or the enemy firing at the player.
 
+**Real weapons.** Every ranged weapon fires a Bullet asset in `Assets/Data/Bullets/Weapons`. The part
+still decides damage, splash, piercing, fire rate, ammo and range; the Bullet decides how the shot
+looks and flies.
+
+- **Started as exactly their classic shot:** Blaster, Cannon, Crossbow Arm (small crossbow), Fishing
+  Line, Metal Blades, Minigun, Sniper (large crossbow), Throwing Axe and Hook. Each uses the part's
+  speed and size and one bullet. The Hook keeps its Hook mechanic, whose pull runs when the bullet
+  touches something.
+- **Shotgun:** 6 pellets in a random 16 degree cone. The part's Damage is per pellet now (25; it
+  was 150 split six ways), and it has no Shotgun mechanic.
+- **Katyusha:** a pattern of 10 rockets, 0.08 s apart. Each launches 60 degrees up (Up Angle), with
+  some random spread, then homes in on the target after 0.3 s. It keeps its Salvo mechanic, so an
+  attack still uses the whole 10-round magazine.
+- **Mortar:** Lob To Target, an arc that lands on the aim point (40 m/s across the ground, gravity
+  25, the old arc's numbers). It has no Arc mechanic.
+
+The Shotgun and Arc Shot mechanic assets in `Assets/Data/Mechanics` are no longer used by any part.
+
+The player's Throwing Axe still throws its boomerang (MechAxeBoomerang); enemies throwing axes fire
+its Bullet. The enemy Cannon's committed ground shot works on the Bullet path too.
+
+`Tools/EnemyAIQA/WeaponMigrationProbe.cs` fires each weapon the old way and through its Bullet and
+compares the results:
+- hits, damage, splash, timing, the range limit and the ground shot;
+- the shotgun's total;
+- the rockets all landing, after rising first;
+- the mortar landing at the same moment;
+- the hook's pull.
+
+**Pooling.** Projectiles are reused instead of spawned and destroyed for every shot
+(`Assets/Scripts/Bullets/ProjectilePool.cs`):
+- a finished projectile is switched off and kept, up to 256 per prefab;
+- the next shot of that prefab switches one back on.
+
+A new projectile costs about 0.27 ms plus its script starting up the next frame; a reused one about
+0.03 ms (Debug build). This covers weapon shots, Bullet volleys and child bullets. Nothing changes for
+how they fly or hit (`ProjectilePoolProbe`; the migration probe passes with projectiles reused
+across every weapon). A scene change destroys the idle copies, and the pool simply makes new ones.
+
 The examples are Spiral, Triple Burst, Ring Waves, Cluster Shell, Homing Pair, Weaver and Sparkler.
 The Zoo's test weapons are Pattern Axe (a boomerang) and Pattern Cannon (pickups in the Zoo only,
 assets in `Assets/Data/Zoo`). Both are checked by `Tools/EnemyAIQA/BulletPatternProbe.cs` and

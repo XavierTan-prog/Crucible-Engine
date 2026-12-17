@@ -257,6 +257,10 @@ bool Crucible::DataAssetPanel::Load(std::string const& virtualPath) {
 	m_path = virtualPath;
 	m_file = DataAssetFile{};
 	m_dirty = false;
+	m_undo.clear();   // another file (or Revert): a new history
+	m_redo.clear();
+	m_editing = false;
+	m_jumped = true;
 	m_error.clear();
 	m_schema.clear();
 	m_schemaError.clear();
@@ -267,8 +271,25 @@ bool Crucible::DataAssetPanel::Load(std::string const& virtualPath) {
 		m_error = "Not a valid data asset: it needs \"namespace\", \"class\" and \"fields\".";
 		return false;
 	}
+	m_savedFields = m_file.fields;
 	RefreshSchema();
 	return true;
+}
+
+void Crucible::DataAssetPanel::Undo() {
+	if (m_undo.empty()) return;
+	m_redo.push_back(std::move(m_file.fields));
+	m_file.fields = std::move(m_undo.back());
+	m_undo.pop_back();
+	m_jumped = true;
+}
+
+void Crucible::DataAssetPanel::Redo() {
+	if (m_redo.empty()) return;
+	m_undo.push_back(std::move(m_file.fields));
+	m_file.fields = std::move(m_redo.back());
+	m_redo.pop_back();
+	m_jumped = true;
 }
 
 void Crucible::DataAssetPanel::RefreshSchema() {
@@ -296,6 +317,7 @@ bool Crucible::DataAssetPanel::Save() {
 	}
 	m_core.GetScriptRuntime().ClearDataAssets();   // the next Play (or Load) reads the new values
 	m_dirty = false;
+	m_savedFields = m_file.fields;
 	m_error.clear();
 	CRU_USER_INFO("[Data Asset] Saved {}", m_path);
 	return true;
@@ -361,13 +383,29 @@ void Crucible::DataAssetPanel::Update(float dt) {
 	ImGui::SameLine();
 	ImGui::TextDisabled("(%s)", m_file.className.empty() ? "?" : m_file.className.c_str());
 
-	// Ctrl+S while this window (or its fields / preview) has focus saves the asset, not the scene.
+	// The fields before this frame's widgets: if they change, that is one undo step (below).
+	std::vector<ScriptFieldValue> const before = m_file.fields;
+
+	// While this window (or its fields / preview) has focus: Ctrl+S saves the asset, not the scene;
+	// Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z undo and redo its edits (as the graph and Input Actions windows).
 	bool const saveKey = ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S);
+	if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z)) Undo();
+	if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) Redo();
 	ImGui::BeginDisabled(!m_dirty);
 	if (ImGui::Button("Save") || (saveKey && m_dirty)) Save();
 	ImGui::SameLine();
 	if (ImGui::Button("Revert")) Load(m_path);
 	ImGui::EndDisabled();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(m_undo.empty());
+	if (ImGui::Button("Undo")) Undo();
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Ctrl+Z");
+	ImGui::SameLine();
+	ImGui::BeginDisabled(m_redo.empty());
+	if (ImGui::Button("Redo")) Redo();
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Ctrl+Y or Ctrl+Shift+Z");
 	if (m_core.IsInPlaySession()) {
 		ImGui::SameLine();
 		ImGui::TextDisabled("Saved changes apply from the next Play");
@@ -391,6 +429,24 @@ void Crucible::DataAssetPanel::Update(float dt) {
 		}
 		else DrawFields();
 	}
+
+	// One undo step per edit; a drag or typing over many frames is one step (only its first frame pushes).
+	if (m_jumped) {
+		m_jumped = false;
+	}
+	else if (m_file.fields != before) {
+		if (!m_editing) {
+			constexpr std::size_t kMaxUndo = 100;
+			m_undo.push_back(before);
+			if (m_undo.size() > kMaxUndo) m_undo.erase(m_undo.begin());
+			m_redo.clear();
+		}
+		m_editing = ImGui::IsAnyItemActive();
+	}
+	else if (!ImGui::IsAnyItemActive()) {
+		m_editing = false;
+	}
+	m_dirty = m_file.fields != m_savedFields;   // undoing back to the file clears the *
 
 	// Another file was double-clicked while this one has unsaved edits.
 	if (!m_pendingOpen.empty()) ImGui::OpenPopup("Unsaved data asset");

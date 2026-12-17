@@ -70,6 +70,33 @@ namespace {
 	}
 }
 
+// ---- maximise a docked panel (Unity: double-click a tab, or Shift+Space) ----
+namespace {
+	// The panel filling the editor's dock area ("" = none), where it was docked, and a panel
+	// waiting to go back to its dock spot next frame.
+	std::string g_maximized;
+	ImGuiID g_restoreDock = 0;
+	std::string g_restoring;
+	ImGuiID g_restoringDock = 0;
+	bool g_focusMaximized = false;
+	ImRect g_dockArea;        // the dock space's rectangle this frame
+	ImGuiID g_dockspaceId = 0;
+
+	// Maximise `name` (docked, currently in dock node `dock`), or restore it if it is the maximised one.
+	void ToggleMaximized(std::string const& name, ImGuiID dock) {
+		if (g_maximized == name) {
+			g_restoring = name;
+			g_restoringDock = g_restoreDock;
+			g_maximized.clear();
+			return;
+		}
+		if (!g_maximized.empty()) { g_restoring = g_maximized; g_restoringDock = g_restoreDock; }   // one at a time
+		g_maximized = name;
+		g_restoreDock = dock;
+		g_focusMaximized = true;
+	}
+}
+
 // ---- dock layout (begin) ----
 namespace {
 
@@ -285,8 +312,21 @@ void Crucible::ImGuiManager::Update(float dt) {
 	}
 
 	ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_PassthruCentralNode);
+	g_dockspaceId = dockspace_id;
+	g_dockArea = ImRect(ImGui::GetWindowPos(), ImVec2(ImGui::GetWindowPos().x + ImGui::GetWindowSize().x,
+	                                                  ImGui::GetWindowPos().y + ImGui::GetWindowSize().y));
 
 	ImGui::End();
+
+	// A maximised panel covers the dock area below the play toolbar (which stays usable).
+	ImRect maximizedArea = g_dockArea;
+	if (auto playPause = EditorManager::GetInstance().GetPanel<EditorPanel>(ImguiPanels::PLAYPAUSE)) {
+		ImGuiWindow* bar = ImGui::FindWindowByName(playPause->m_panelName.c_str());
+		if (bar && bar->WasActive && bar->Rect().Max.y < maximizedArea.GetCenter().y)
+			maximizedArea.Min.y = std::max(maximizedArea.Min.y, bar->Rect().Max.y);
+	}
+	std::string toggleName;   // a double-click this frame asked to maximise / restore this panel
+	ImGuiID toggleDock = 0;
 
 
 	for (auto& currentPanel : EditorManager::GetInstance().m_panels)
@@ -305,8 +345,65 @@ void Crucible::ImGuiManager::Update(float dt) {
 			currentPanel.second->m_rightClick = false;
 		}
 
+		// Maximised: a floating window over the dock area (taken out of its dock node; it goes back
+		// to the same node on restore). Restoring: docked again where it was.
+		std::string const& name = currentPanel.second->m_panelName;
+		bool const maximized = !g_maximized.empty() && name == g_maximized;
+		if (maximized) {
+			ImGui::SetNextWindowDockID(0, ImGuiCond_Always);
+			ImGui::SetNextWindowPos(maximizedArea.Min, ImGuiCond_Always);
+			ImGui::SetNextWindowSize(maximizedArea.GetSize(), ImGuiCond_Always);
+			ImGui::SetNextWindowCollapsed(false, ImGuiCond_Always);   // a title double-click restores, never collapses
+			if (g_focusMaximized) { ImGui::SetNextWindowFocus(); g_focusMaximized = false; }
+		}
+		else if (!g_restoring.empty() && name == g_restoring) {
+			ImGuiID dock = g_restoringDock;
+			if (!dock || !ImGui::DockBuilderGetNode(dock)) {   // its node went away when it left: the main area
+				ImGuiDockNode* central = ImGui::DockBuilderGetCentralNode(g_dockspaceId);
+				dock = central ? central->ID : g_dockspaceId;
+			}
+			ImGui::SetNextWindowDockID(dock, ImGuiCond_Always);
+			g_restoring.clear();
+		}
+
 		currentPanel.second->Update(dt);
+
+		// Double-click a docked panel's tab to maximise it, or the maximised panel's title to restore.
+		if (toggleName.empty() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+			ImGuiWindow* window = ImGui::FindWindowByName(name.c_str());
+			if (window && window->WasActive) {
+				ImVec2 const mouse = ImGui::GetIO().MousePos;
+				bool const onTab = window->DockIsActive && window->DC.DockTabItemRect.Contains(mouse);
+				bool const onTitle = maximized && !window->DockIsActive && window->TitleBarRect().Contains(mouse);
+				if ((onTab || onTitle) && currentPanel.first != ImguiPanels::MENU && currentPanel.first != ImguiPanels::PLAYPAUSE) {
+					toggleName = name;
+					toggleDock = window->DockId;
+				}
+			}
+		}
 	}
+
+	// Shift+Space: maximise / restore the panel that has focus (not in Play, not while typing).
+	if (toggleName.empty()) {
+		ImGuiIO const& io = ImGui::GetIO();
+		Core* core = EditorManager::GetInstance().GetCore();
+		bool const playing = core && core->GetPlayState() == PlayState::Playing;
+		if (!playing && !io.WantTextInput && io.KeyShift && !io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Space, false)) {
+			for (auto& panel : EditorManager::GetInstance().m_panels) {
+				if (panel.first == ImguiPanels::MENU || panel.first == ImguiPanels::PLAYPAUSE) continue;
+				ImGuiWindow* window = ImGui::FindWindowByName(panel.second->m_panelName.c_str());
+				if (!window || !window->WasActive || !GImGui->NavWindow) continue;
+				bool const isFocused = GImGui->NavWindow == window || GImGui->NavWindow->RootWindow == window;
+				if (!isFocused) continue;
+				if (window->DockIsActive || panel.second->m_panelName == g_maximized) {
+					toggleName = panel.second->m_panelName;
+					toggleDock = window->DockId;
+				}
+				break;
+			}
+		}
+	}
+	if (!toggleName.empty()) ToggleMaximized(toggleName, toggleDock);
 
 	// Whether the cursor was locked at the end of last frame's editor update, i.e. before this
 	// frame's systems ran (see the release-key rule below).

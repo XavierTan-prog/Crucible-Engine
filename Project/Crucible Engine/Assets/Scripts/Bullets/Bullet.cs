@@ -120,6 +120,7 @@ namespace Crucible.Scripts
         [Min(0.05f)] [Tooltip("Seconds before it ends by itself")] public float Lifetime = 3f;
         [Min(0f)] [Tooltip("Metres before it ends (0 = the weapon's range)")] public float Range;
         [Tooltip("Metres per second squared pulling it down (0 = flies straight)")] public float Gravity;
+        [Tooltip("Lobs it in an arc that lands right on the aim point (a mortar): Speed is its speed across the ground, Gravity pulls it (25 if 0); it bursts where it lands")] public bool LobToTarget;
 
         [Header("Volley")]
         [Stepper(1, 5)] [Min(1)] [Tooltip("Bullets per volley")] public int Count = 1;
@@ -128,6 +129,7 @@ namespace Crucible.Scripts
         [ShowIf("Layout", VolleyLayout.Ring)] [Min(0f)] [Tooltip("Bullets start this far out")] public float RingRadius;
         [ShowIf("Layout", VolleyLayout.Line)] [Min(0f)] [Tooltip("Metres between bullets")] public float Spacing = 0.6f;
         public BulletAim Aim = BulletAim.AtTarget;
+        [Tooltip("Tilts every bullet up by this many degrees as it leaves (rockets launched skyward, then homing)")] public float UpAngle;
         [Tooltip("Each next bullet of the volley is this many m/s faster")] public float SpeedStep;
         [Min(0f)] [Tooltip("Random degrees added to each bullet (+/-)")] public float AngleJitter;
         [Min(0f)] [Tooltip("Random m/s added to each bullet (+/-)")] public float SpeedJitter;
