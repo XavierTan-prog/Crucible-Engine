@@ -132,7 +132,7 @@ namespace Crucible.Scripts
         public void ShowDomeHit(Vector3 point)
         {
             if (!domeUp || domeVisual == null || !domeVisual.IsAlive) return;
-            ShieldHit.Play(shieldHitPrefab, domeVisual, point);
+            CombatVfx.ShieldBlocked(shieldHitPrefab, domeVisual, point);
         }
 
         // Death (or a respawn): every running effect stops, the dome with it.

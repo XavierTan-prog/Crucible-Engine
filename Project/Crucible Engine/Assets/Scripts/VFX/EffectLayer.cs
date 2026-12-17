@@ -103,7 +103,7 @@ namespace Crucible.Scripts
             Show(Entity, true, true);
             Vector3 here = Entity.Transform.WorldPosition;
             if (sound != null) Audio.PlayClipAtPoint(sound, here, Math.Max(0f, soundVolume));
-            if (shake > 0f && shakeSeconds > 0f && CameraWithin(here, shakeWithin)) MechPlayer.ShakeCamera(shake, shakeSeconds);
+            if (shake > 0f && shakeSeconds > 0f && CameraWithin(here, shakeWithin)) CombatVfx.ShakeCamera(shake, shakeSeconds);
             if (flash > 0f && flashSeconds > 0f && CameraWithin(here, flashWithin))
                 ScreenEffects.Flash(ScreenEffect.Tint(flashColour, Math.Min(1f, flash)), flashSeconds);
         }

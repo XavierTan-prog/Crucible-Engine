@@ -25,7 +25,7 @@ namespace Crucible.Scripts
             MechPart part = mountedParts[(int)weapon.Socket];
             if (part == null || (part.impactVfx == null && part.impactMark == null)) return;
             Vector3 centre = GroundImpactCentre(origin, forward, meleeCenterZ, extension, unityScale);
-            GroundImpact.Play(part.impactVfx, part.impactMark, centre, GroundImpactRadius(meleeSizeX, unityScale, groundImpactSize), Entity);
+            CombatVfx.HeavyBlowLanded(part.impactVfx, part.impactMark, centre, GroundImpactRadius(meleeSizeX, unityScale, groundImpactSize), Entity);
         }
 
         /// <summary>

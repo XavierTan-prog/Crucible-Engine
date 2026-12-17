@@ -1405,6 +1405,42 @@ Each machine keeps its own age and seed for its own copy. They are not sent,
 so two players can see different cracks in the same dissolve. Nothing in the
 game's rules may depend on what an effect looks like.
 
+## If the combat scripts change: what to connect again
+
+The effects themselves (prefabs, materials, graphs, the scripts in `Assets/Scripts/VFX`) do not
+depend on how combat is written. What does is the handful of places where combat code says that
+something happened. All of them go through one class, **`CombatVfx`** (`Assets/Scripts/VFX/CombatVfx.cs`);
+a new weapon, bullet or enemy system only has to make the same calls.
+
+| When this happens in combat | Call | What to pass | Where it is called today |
+|---|---|---|---|
+| A shot leaves, for a weapon that draws a streak (the Sniper) | `CombatVfx.ShotFired(from, direction, range, enemyShot, shooter)` | where it starts, its direction, how far it can fly, whether an enemy fired it | `MechProjectile.Launch` |
+| An explosive shot lands | `CombatVfx.BlastLanded(playerBurst, enemyBurst, point, radius, fit, enemyShot, groundSnap, self)` | the two explosion prefabs (`Explosion_VFX`, `Explosion_VFX_Enemy`), the impact point, the damage radius, 1, who fired, 1.5 | `MechProjectile.SpawnExplosion` |
+| A heavy melee blow lands (the mace) | `CombatVfx.HeavyBlowLanded(burst, mark, point, radius, self)` | `GroundImpact_Burst`, `GroundImpact_Mark`, the middle of the hit area, half its width | `MechPlayer.PlayGroundImpact` (`MechGroundImpact.cs`) |
+| A shield stops a shot | `CombatVfx.ShieldBlocked(ripple, shield, point)` | the ripple prefab, the shield's sphere, where it was hit | `MechPlayer.ShowDomeHit` (`MechSetAbilities.cs`) |
+| A melee swing begins / ends | `CombatVfx.SwingTrail(weapon, true / false)` | the weapon's entity (its Trail is on a child) | `MechPlayer.SetTrail` (`MechBodyAnimation.cs`) |
+| Anything should shake the camera | `CombatVfx.ShakeCamera(strength, seconds)` | | `EffectLayer` |
+| A weapon fires (the muzzle flash) | no call: a Prefab field on the weapon, spawned at its muzzle | `MuzzleFlash_Blaster / _Sniper / _Cannon` (and `_Enemy`); the muzzle's own +Y must point out of the barrel | `MechPart.PlayAttack`, `EnemyWeapon.SpawnFireVfx` |
+
+Three things are more than a call:
+
+- **The camera shake** is the mech player's own (`MechPlayer.StartShake`). A new player or camera
+  script takes it over by setting `CombatVfx.CameraShaker = (strength, seconds) => ...` once.
+- **The attack warnings** last for the whole wind-up and are driven every frame, so they live with
+  the enemy's weapon code (`EnemyWeapon.UpdateShapedTelegraph`, `UpdateShapedSplash`). The part
+  that is hard to write again is not there any more: **`WarningGround.LayLane` and `LaySplash`**
+  (`Assets/Scripts/VFX/WarningGround.cs`) give the box that lies on the ground under an attack. A
+  new enemy system needs, each frame of a wind-up: a Cube with a `Telegraph_*` material and a
+  MaterialParams, placed in that box (position `box.Centre`, rotation
+  `Quaternion.LookRotation(box.Along, box.Up)`, scale width x `box.Widen`, `box.Thickness`,
+  `box.Run`), with `Custom.x` = how far through the wind-up (0 to 1) and `Custom.y` = 0 for a lane,
+  1 for a circle. "A warning on the ground" above has the details.
+- **Gameplay that was fixed alongside the effects** lives in the combat scripts and is not an
+  effect: melee hits and trails timed on a clock that stands still during a hit stop, the mace's
+  combo timeline (`MechMaceCombo.cs`), the Spinner's contact damage (`MechSpinContacts.cs`). A
+  rewrite that drops `MechBodyAnimation.cs` drops these; the two helper files have no engine calls
+  and can be kept.
+
 ## Where the code is
 
 | What | Where |
@@ -1416,6 +1452,7 @@ game's rules may depend on what an effect looks like.
 | The Particle nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp`; graphs are compiled for particles in `Editor/src/Shaders/ShaderHotReloadLayer.h` |
 | Particles that are meshes | `ParticleEmitter::meshAsset`, `meshScale` (`Components.h`); each particle's turn: `Engine/src/Graphics/Particles/ParticleMesh.h` (`Tools/ParticleTests`); sent in `ParticleSystem::Submit` (`ParticleDrawDesc::mesh`); drawn by `ParticlePass::Record` with `particleMeshVert` / `particleMeshFrag` in `Assets/Shaders/Particle.slang`; the example: `Assets/Prefabs/VFX/MeshParticles_Demo.cprefab` |
 | Playing and reusing an effect | `Assets/Scripts/VFX/Effect.cs` (`Effect.Play`, `Stop`, `Release`); `EffectLife.cs` (`Replay`, and its end goes through `Effect.Release`); `Prefab.Id` (`ManagedScripts/Runtime/Prefab.cs`) |
+| What combat code calls | `Assets/Scripts/VFX/CombatVfx.cs`; the warnings' ground: `Assets/Scripts/VFX/WarningGround.cs` |
 | An effect's timeline | `Assets/Scripts/VFX/EffectLayer.cs`; `EffectLife.cs` arms the layers (`Visit`, `AnyPending`); `MechPlayer.ShakeCamera` (`Assets/Scripts/Player/MechGroundImpact.cs`); the example: `Assets/Prefabs/VFX/EffectTimeline_Demo.cprefab` |
 | A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
