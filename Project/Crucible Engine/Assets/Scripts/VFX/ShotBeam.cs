@@ -5,7 +5,7 @@
 * \brief         The streak a weapon's shot leaves in the air: the Sniper's.
 *
 * \details
-*    A weapon whose MechPartDef has ShotBeam set (MechLoadout.cs: the Sniper,
+*    A weapon whose PartData has ShotBeam set (Data/Parts: the Sniper,
 *    "large_crossbow") draws a streak along its shot the moment it fires:
 *    from where the shot starts to where its flight would end (its range, or
 *    the first piece of the level in the way). Blue when the player fired

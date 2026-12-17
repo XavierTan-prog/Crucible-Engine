@@ -424,6 +424,12 @@ namespace Crucible.Scripts
                 WeaponShots.Fire(this, weaponState, boltPrefab, start, direction, shotTarget, WeaponMechanic.ShotsFor(weaponState),
                     weaponDamageMultiplier, random, speedMultiplier: projectileSpeedMultiplier, enemyTarget: attackTarget,
                     groundTarget: groundTargeted ? shotTarget : (Vector3?)null);
+            }
+            else
+            {
+                // Unarmed with a bolt: a legacy Bolt prefab carries its own damage.
+                boltPrefab.Instantiate(start, Quaternion.LookRotation(direction));
+            }
             if (shaped && groundTargeted) ShellLeft((shotTarget - start).Length);
         }
 
