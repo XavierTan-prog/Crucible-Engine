@@ -51,7 +51,7 @@ namespace Crucible.Scripts
         public float explosionGroundSnap = 1.5f;  // metres: ground this close under the impact takes the burst, so its ring lies on it (0 = never)
         public float explosionFit = 1f;           // the burst's fire reaches this share of the weapon's splash radius (1 = all of it; 0 = the size the effect was made)
 
-        MechPartDef definition;
+        PartData definition;
         Entity owner;
         CombatHealth enemyTarget;
         Action<Entity, Vector3> onContact;
@@ -71,7 +71,7 @@ namespace Crucible.Scripts
         // Prefab scripts may run OnCreate after the firing script returns.
         sealed class PendingLaunch
         {
-            public MechPartDef Definition;
+            public PartData Definition;
             public Entity Owner;
             public Vector3 Direction;
             public float DamageScale, SpeedMultiplier;
@@ -91,7 +91,7 @@ namespace Crucible.Scripts
             Fire(shot, source.Def, shooter, shotDirection, damageScale);
         }
 
-        public static void Fire(Entity shot, MechPartDef definition, Entity shooter, Vector3 shotDirection, float damageScale,
+        public static void Fire(Entity shot, PartData definition, Entity shooter, Vector3 shotDirection, float damageScale,
                                 float speedMultiplier = 1f, CombatHealth enemyTarget = null,
                                 Action<Entity, Vector3> onContact = null, Vector3? arcTarget = null,
                                 Vector3? groundTarget = null, MechPart hitSoundPart = null, int hitSoundAttack = 0)
@@ -340,7 +340,7 @@ namespace Crucible.Scripts
         {
             if (enemyTarget == null) return MechCombatTargets.Owning(entity)?.Entity;
             CombatHealth health = CombatHealth.Find(entity);
-            return health != null && !(health is Enemy) && !health.IsDead ? health.Entity : null;
+            return health != null && !(health is IEnemyTeam) && !health.IsDead ? health.Entity : null;
         }
 
         void Impact(Entity hitEntity, Vector3 point)

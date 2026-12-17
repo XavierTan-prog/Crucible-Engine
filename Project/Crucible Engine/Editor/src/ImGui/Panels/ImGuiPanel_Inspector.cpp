@@ -46,13 +46,17 @@
 #include "Network/NetContent.h"                    // the registered serializers, for the networking policy table
 #include "Network/NetworkAuthoringInspector.h"     // NetworkObjectAuthoring's table (Networking Phase 14.3)
 #include "../EditorWidgets.h"
+#include "ImGui/ScriptFieldWidgets.h"              // data asset fields, shared with the Data Asset window
+#include "Reflection/Serialization.h"              // reading a .asset's class (DataAssetFile)
 #include "misc/cpp/imgui_stdlib.h"   // ImGui::InputText(std::string*)
+#include <map>
 
 #include <algorithm>
 #include <memory>
 #include <utility>
 #include <cstdint>
 #include <cstdio>
+#include <cctype>       // std::isalnum, ScriptFileFor
 #include <cstring>      // std::memcpy, EntityRefField
 #include <cmath>
 #include <string>
@@ -67,6 +71,66 @@ namespace {
 	// One script's section header: its file name.
 	std::string ScriptHeader(const Crucible::ScriptEntry& script) {
 		return script.className.empty() ? "Missing C# script" : script.className + ".cs";
+	}
+
+	// The .cs file (a virtual path in Assets) that defines a script class: "<Class>.cs" if there is
+	// one, else the first script that declares the class (so a partial class like Enemy opens its
+	// main file). "" when none is found. Cached per class; a file that has gone is looked up again.
+	std::string ScriptFileFor(std::string const& className) {
+		static std::map<std::string, std::string> cache;
+		Crucible::Core* core = Crucible::EditorManager::GetInstance().GetCore();
+		if (!core || className.empty()) return {};
+		Crucible::AssetManager& assets = core->GetAssets();
+		if (auto found = cache.find(className); found != cache.end() && !found->second.empty() && assets.Find(found->second))
+			return found->second;
+		std::vector<Crucible::AssetEntry const*> scripts;
+		for (Crucible::AssetEntry const& entry : assets.GetAll())
+			if (entry.type == Crucible::AssetType::Script && !entry.compiled) scripts.push_back(&entry);
+		std::sort(scripts.begin(), scripts.end(), [](auto const* a, auto const* b) { return a->virtualPath < b->virtualPath; });
+		std::string file;
+		for (Crucible::AssetEntry const* entry : scripts)
+			if (std::filesystem::path(entry->virtualPath).stem().string() == className) { file = entry->virtualPath; break; }
+		if (file.empty()) {
+			std::string const needle = "class " + className;
+			for (Crucible::AssetEntry const* entry : scripts) {
+				std::string text;
+				if (!assets.ReadText(entry->virtualPath, text)) continue;
+				for (std::size_t at = text.find(needle); at != std::string::npos && file.empty(); at = text.find(needle, at + 1)) {
+					char const after = at + needle.size() < text.size() ? text[at + needle.size()] : ' ';
+					if (!std::isalnum(static_cast<unsigned char>(after)) && after != '_') file = entry->virtualPath;
+				}
+				if (!file.empty()) break;
+			}
+		}
+		return cache[className] = file;
+	}
+
+	// Unity's "Script" row at the top of a script component: its .cs file, read-only. A click
+	// shows it in the Asset Browser, a double-click opens it in VS Code.
+	void ScriptFileRow(const Crucible::ScriptEntry& script) {
+		std::string const file = ScriptFileFor(script.className);
+		ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive));
+		ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.0f, 0.5f));
+		std::string const shown = file.empty() ? script.className + ".cs (not found in Assets)"
+		                                       : std::filesystem::path(file).filename().string();
+		ImGui::BeginDisabled(file.empty());
+		ImGui::Button((shown + "##ScriptFile").c_str(), ImVec2(ImGui::CalcItemWidth(), 0.0f));
+		bool const hovered = ImGui::IsItemHovered();
+		bool const clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
+		bool const opened = hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+		ImGui::EndDisabled();
+		ImGui::PopStyleVar();
+		ImGui::PopStyleColor(3);
+		ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+		ImGui::TextUnformatted("Script");
+		if (file.empty()) return;
+		if (hovered) ImGui::SetTooltip("%s\nDouble-click to open it in VS Code; click to show it in the Asset Browser", file.c_str());
+		auto browser = Crucible::EditorManager::GetInstance().GetPanel<Crucible::AssetBrowser>(ImguiPanels::ASSETBROWSER);
+		if (!browser) return;
+		if (opened) browser->OpenScript(file);
+		else if (clicked) browser->Reveal(file);
 	}
 
 	// A C# member name as an Inspector label: "maxWalkableSlope" -> "Max Walkable Slope", "_x" -> " X".
@@ -766,6 +830,314 @@ namespace {
 		return changed;
 	}
 
+}
+
+// ---------------------------------------------------------------------------- script field widgets
+// See ImGui/ScriptFieldWidgets.h. Shared by DrawScriptFields and the Data Asset window.
+
+std::string Crucible::ScriptFieldWidgets::MemberLabel(std::string const& name) { return ScriptMemberLabel(name); }
+
+std::string Crucible::ScriptFieldWidgets::ClassOfDataAsset(std::string const& virtualPath) {
+	// Read once per file version: the picker asks for every .asset every frame it is open.
+	struct Cached { std::filesystem::file_time_type time{}; std::string className; };
+	static std::map<std::string, Cached> cache;
+	Crucible::Core* core = Crucible::EditorManager::GetInstance().GetCore();
+	if (!core) return {};
+	Crucible::AssetEntry const* entry = core->GetAssets().Find(virtualPath);
+	if (!entry || entry->type != Crucible::AssetType::DataAsset) return {};
+	std::error_code ec;
+	auto const time = std::filesystem::last_write_time(entry->absolutePath, ec);
+	auto found = cache.find(virtualPath);
+	if (found != cache.end() && !ec && found->second.time == time) return found->second.className;
+	std::string text;
+	Crucible::DataAssetFile file;
+	std::string className;
+	if (core->GetAssets().ReadText(virtualPath, text) && Crucible::Reflection::FromJson(text, file) && !file.className.empty())
+		className = (file.nameSpace.empty() ? "" : file.nameSpace + ".") + file.className;
+	cache[virtualPath] = { time, className };
+	return className;
+}
+
+bool Crucible::ScriptFieldWidgets::DataAssetRefField(char const* label, std::uint64_t& id, std::string const& className) {
+	Crucible::Core* core = Crucible::EditorManager::GetInstance().GetCore();
+	if (!core) { ImGui::TextDisabled("%s: (no Core)", label); return false; }
+	Crucible::AssetManager& assets = core->GetAssets();
+	bool const anyClass = className.empty() || className == "Crucible.ScriptableObject";
+	// Short class name for messages: "Crucible.Scripts.PartData" -> "PartData".
+	std::string const shortClass = anyClass ? std::string("data asset") : className.substr(className.rfind('.') + 1);
+	// A file of the field's class or of a class deriving from it (asked once per class pair).
+	static std::map<std::pair<std::string, std::string>, std::pair<std::uint64_t, bool>> derived;
+	Crucible::ScriptRuntime* runtime = core->GetScriptRuntime().IsRunning() ? &core->GetScriptRuntime() : nullptr;
+	auto const accepts = [&](Crucible::AssetEntry const& entry) {
+		if (entry.type != Crucible::AssetType::DataAsset) return false;
+		if (anyClass) return true;
+		std::string const fileClass = ClassOfDataAsset(entry.virtualPath);
+		if (fileClass == className) return true;
+		if (fileClass.empty() || !runtime) return false;
+		auto& known = derived[{ fileClass, className }];
+		if (known.first != runtime->ReloadCount() + 1) {
+			Crucible::ScriptAssemblyHandle assembly;
+			known.second = runtime->LoadAssembly(ProjectScriptAssembly, assembly) && runtime->IsSameOrSubclass(assembly, fileClass, className);
+			known.first = runtime->ReloadCount() + 1;   // +1: 0 means "not asked yet"
+		}
+		return known.second;
+	};
+
+	std::string text;
+	if (id == 0) text = "None";
+	else if (Crucible::AssetEntry const* entry = assets.FindByGuid(xresource::instance_guid{ id }))
+		text = std::filesystem::path(entry->virtualPath).stem().string();
+	else text = "Missing " + shortClass;
+
+	bool changed = false;
+	ImGui::PushID(label);
+	float const spacing    = ImGui::GetStyle().ItemInnerSpacing.x;
+	float const clearWidth = ImGui::GetFrameHeight();
+	ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - clearWidth - spacing);
+	bool const open = ImGui::BeginCombo("##pick", text.c_str());
+	if (!open && ImGui::IsItemHovered())
+		ImGui::SetTooltip("Click for the list of %s files, or drag one here from the Asset Browser.\nRight-click: Show in Asset Browser", shortClass.c_str());
+	if (!open && ImGui::BeginDragDropTarget()) {
+		if (ImGuiPayload const* payload = ImGui::AcceptDragDropPayload(Crucible::EditorWidgets::kAssetPayload)) {
+			std::string const virtualPath = static_cast<char const*>(payload->Data);
+			Crucible::AssetEntry const* entry = assets.Find(virtualPath);
+			if (!entry) CRU_USER_WARN("[Inspector] {}: '{}' has no asset id yet - refresh the Asset Browser", label, virtualPath);
+			else if (!accepts(*entry)) CRU_USER_WARN("[Inspector] {}: '{}' is not a {}", label, virtualPath, shortClass);
+			else if (entry->guid.m_Value != id) { id = entry->guid.m_Value; changed = true; }
+		}
+		ImGui::EndDragDropTarget();
+	}
+	if (!open) AssetFieldContextMenu(id);
+	if (open) {
+		if (ImGui::Selectable("None", id == 0) && id != 0) { id = 0; changed = true; }
+		std::vector<Crucible::AssetEntry const*> options;
+		for (Crucible::AssetEntry const& entry : assets.GetAll())
+			if (accepts(entry)) options.push_back(&entry);
+		std::sort(options.begin(), options.end(), [](auto const* a, auto const* b) { return a->virtualPath < b->virtualPath; });
+		for (Crucible::AssetEntry const* entry : options) {
+			ImGui::PushID(reinterpret_cast<void const*>(static_cast<std::uintptr_t>(entry->guid.m_Value)));
+			bool const selected = entry->guid.m_Value == id;
+			std::string const name = std::filesystem::path(entry->virtualPath).stem().string();
+			if (ImGui::Selectable(name.c_str(), selected) && !selected) { id = entry->guid.m_Value; changed = true; }
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", entry->virtualPath.c_str());
+			if (selected) ImGui::SetItemDefaultFocus();
+			ImGui::PopID();
+		}
+		if (options.empty()) ImGui::TextDisabled("No %s files yet (Asset Browser > right-click > Create Data Asset)", shortClass.c_str());
+		ImGui::EndCombo();
+	}
+	ImGui::SameLine(0.0f, spacing);
+	if (ImGui::Button("X", ImVec2(clearWidth, 0.0f)) && id != 0) { id = 0; changed = true; }
+	if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear");
+	ImGui::SameLine(0.0f, spacing);
+	ImGui::TextUnformatted(label);
+	ImGui::PopID();
+	return changed;
+}
+
+bool Crucible::ScriptFieldWidgets::EnumField(char const* label, std::int32_t& value, std::string const& enumClass) {
+	// The names, read from the compiled scripts once per enum and again after a reload.
+	struct Cached { std::uint64_t reload = ~0ull; std::vector<std::pair<std::string, std::int32_t>> values; };
+	static std::map<std::string, Cached> cache;
+	Crucible::Core* core = Crucible::EditorManager::GetInstance().GetCore();
+	Crucible::ScriptRuntime* runtime = core && core->GetScriptRuntime().IsRunning() ? &core->GetScriptRuntime() : nullptr;
+	Cached& entry = cache[enumClass];
+	if (runtime && entry.reload != runtime->ReloadCount()) {
+		entry.reload = runtime->ReloadCount();
+		Crucible::ScriptAssemblyHandle assembly;
+		if (!runtime->LoadAssembly(ProjectScriptAssembly, assembly) || !runtime->GetEnumValues(assembly, enumClass, entry.values))
+			entry.values.clear();
+	}
+	if (entry.values.empty()) return ImGui::InputScalar(label, ImGuiDataType_S32, &value);   // no names: edit the number
+	std::string current = std::to_string(value);
+	for (auto const& [name, number] : entry.values) if (number == value) { current = MemberLabel(name); break; }
+	bool changed = false;
+	if (ImGui::BeginCombo(label, current.c_str())) {
+		for (auto const& [name, number] : entry.values) {
+			bool const selected = number == value;
+			if (ImGui::Selectable(MemberLabel(name).c_str(), selected) && !selected) { value = number; changed = true; }
+			if (selected) ImGui::SetItemDefaultFocus();
+		}
+		ImGui::EndCombo();
+	}
+	return changed;
+}
+
+namespace {
+	// A new item for a List: a copy of its last item (Unity's way), or for an empty list a fresh
+	// value of the element type (a Struct's fields at their C# defaults, from the scripts).
+	bool NewListItem(Crucible::ScriptFieldValue const& list, Crucible::ScriptFieldValue& item) {
+		if (!list.elements.empty()) { item = list.elements.back(); return true; }
+		Crucible::Core* core = Crucible::EditorManager::GetInstance().GetCore();
+		Crucible::ScriptRuntime* runtime = core && core->GetScriptRuntime().IsRunning() ? &core->GetScriptRuntime() : nullptr;
+		Crucible::ScriptAssemblyHandle assembly;
+		if (runtime && runtime->LoadAssembly(ProjectScriptAssembly, assembly) && runtime->GetElementDefault(assembly, list.componentType, item))
+			return true;
+		// No scripts (or not a known type): a bare value of the tagged type.
+		item = Crucible::ScriptFieldValue{};
+		return Crucible::ParseScriptElementTag(list.componentType, item.type, item.componentType) &&
+		       item.type != Crucible::ScriptFieldType::Struct;
+	}
+
+	// A struct's field by name, or null.
+	Crucible::ScriptFieldValue* Member(Crucible::ScriptFieldValue& group, char const* name) {
+		for (auto& inner : group.elements) if (inner.name == name) return &inner;
+		return nullptr;
+	}
+
+	// Vector2 / Vector3 / Color: one row (XYZ boxes, or a colour picker) instead of a group.
+	bool DrawCompactStruct(Crucible::ScriptFieldValue& field, std::string const& id, bool& drawn) {
+		drawn = false;
+		using Crucible::ScriptFieldType;
+		if (field.componentType == "Crucible.Color") {
+			auto *r = Member(field, "R"), *g = Member(field, "G"), *b = Member(field, "B"), *a = Member(field, "A");
+			if (!r || !g || !b || !a) return false;
+			float colour[4] = { r->single, g->single, b->single, a->single };
+			drawn = true;
+			if (!ImGui::ColorEdit4(id.c_str(), colour, ImGuiColorEditFlags_Float)) return false;
+			r->single = colour[0]; g->single = colour[1]; b->single = colour[2]; a->single = colour[3];
+			return true;
+		}
+		bool const three = field.componentType == "Crucible.Vector3";
+		if (!three && field.componentType != "Crucible.Vector2") return false;
+		auto *x = Member(field, "X"), *y = Member(field, "Y"), *z = three ? Member(field, "Z") : nullptr;
+		if (!x || !y || (three && !z)) return false;
+		float v[3] = { x->single, y->single, z ? z->single : 0.0f };
+		drawn = true;
+		bool const changed = three ? ImGui::InputFloat3(id.c_str(), v, "%.4g") : ImGui::InputFloat2(id.c_str(), v, "%.4g");
+		if (!changed || !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2])) return false;
+		x->single = v[0]; y->single = v[1]; if (z) z->single = v[2];
+		return true;
+	}
+
+	// A one-line hint for a struct item's header: its first non-empty text field ("Shoot", "Wait"...).
+	std::string StructHint(Crucible::ScriptFieldValue const& group) {
+		for (auto const& inner : group.elements)
+			if (inner.type == Crucible::ScriptFieldType::String && !inner.text.empty()) return inner.text;
+		return {};
+	}
+}
+
+bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::string const& label, bool allowSceneRefs) {
+	std::string const id = label + "###" + field.name;
+	bool edited = false;
+	switch (field.type) {
+	case ScriptFieldType::Boolean: edited = ImGui::Checkbox(id.c_str(), &field.boolean); break;
+	case ScriptFieldType::Int32:   edited = ImGui::InputScalar(id.c_str(), ImGuiDataType_S32, &field.integer); break;
+	case ScriptFieldType::Enum:    edited = EnumField(id.c_str(), field.integer, field.componentType); break;
+	case ScriptFieldType::Single:  edited = ImGui::InputFloat(id.c_str(), &field.single, 0, 0, "%.6g"); break;
+	case ScriptFieldType::Double:  edited = ImGui::InputDouble(id.c_str(), &field.real, 0, 0, "%.12g"); break;
+	case ScriptFieldType::String:
+		edited = ImGui::InputText(id.c_str(), &field.text);
+		if (edited) field.stringIsNull = false;
+		break;
+	case ScriptFieldType::Entity:
+	case ScriptFieldType::Component:
+		if (!allowSceneRefs) { ImGui::TextDisabled("%s: scene references can't be saved in a data asset", label.c_str()); break; }
+		ImGui::PushID(field.name.c_str());
+		edited = EntityRefField(label.c_str(), field.entityId,
+		                        field.type == ScriptFieldType::Component ? field.componentType.c_str() : nullptr);
+		ImGui::PopID();
+		break;
+	case ScriptFieldType::Prefab:
+	case ScriptFieldType::AudioClip:
+	case ScriptFieldType::Texture:
+	case ScriptFieldType::Font:
+	case ScriptFieldType::Material:
+	case ScriptFieldType::Model:
+		ImGui::PushID(field.name.c_str());
+		edited = AssetRefField(label.c_str(), field.assetId, field.type);
+		ImGui::PopID();
+		break;
+	case ScriptFieldType::DataAsset:
+		ImGui::PushID(field.name.c_str());
+		edited = DataAssetRefField(label.c_str(), field.assetId, field.componentType);
+		ImGui::PopID();
+		break;
+	case ScriptFieldType::InputAction:   // an action of Game.inputactions, by id (not a scene reference)
+		ImGui::PushID(field.name.c_str());
+		edited = InputActionRefField(label.c_str(), field.assetId);
+		ImGui::PopID();
+		break;
+	case ScriptFieldType::Struct: {
+		// Vector2 / Vector3 / Color on one row; any other [Serializable] group as a fold-out.
+		bool drawn = false;
+		edited = DrawCompactStruct(field, id, drawn);
+		if (drawn) break;
+		ImGui::PushID(id.c_str());
+		if (field.elements.empty()) {   // a class field holding null: offer to make one
+			ImGui::TextDisabled("%s: none", label.c_str());
+			ImGui::SameLine();
+			ScriptFieldValue empty, made;   // an empty list of this class: NewListItem makes a default one
+			empty.type = ScriptFieldType::List;
+			empty.componentType = ScriptElementTag(ScriptFieldType::Struct, field.componentType);
+			if (ImGui::SmallButton("Create") && NewListItem(empty, made)) {
+				field.elements = std::move(made.elements);
+				edited = true;
+			}
+			ImGui::PopID();
+			break;
+		}
+		if (ImGui::TreeNodeEx("##group", ImGuiTreeNodeFlags_SpanAvailWidth, "%s", label.c_str())) {
+			for (auto& inner : field.elements) {
+				ImGui::PushID(inner.name.c_str());
+				edited |= DrawValue(inner, MemberLabel(inner.name), allowSceneRefs);
+				ImGui::PopID();
+			}
+			ImGui::TreePop();
+		}
+		ImGui::PopID();
+		break;
+	}
+	case ScriptFieldType::List: {
+		// "Steps (3)  [+]": a fold-out of the items, each with remove / move up / move down.
+		ImGui::PushID(id.c_str());
+		std::string const title = label + " (" + std::to_string(field.elements.size()) + ")";
+		bool const open = ImGui::TreeNodeEx("##list", ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_AllowOverlap,
+		                                    "%s", title.c_str());
+		ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
+		if (ImGui::SmallButton("+")) {
+			ScriptFieldValue item;
+			if (NewListItem(field, item)) { field.elements.push_back(std::move(item)); edited = true; }
+		}
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add an item (a copy of the last one)");
+		if (open) {
+			std::ptrdiff_t remove = -1, moveUp = -1, moveDown = -1;
+			for (std::size_t i = 0; i < field.elements.size(); ++i) {
+				ImGui::PushID(static_cast<int>(i));
+				ScriptFieldValue& item = field.elements[i];
+				if (ImGui::SmallButton("x")) remove = static_cast<std::ptrdiff_t>(i);
+				if (ImGui::IsItemHovered()) ImGui::SetTooltip("Remove");
+				ImGui::SameLine();
+				ImGui::BeginDisabled(i == 0);
+				if (ImGui::ArrowButton("##up", ImGuiDir_Up)) moveUp = static_cast<std::ptrdiff_t>(i);
+				ImGui::EndDisabled();
+				ImGui::SameLine();
+				ImGui::BeginDisabled(i + 1 == field.elements.size());
+				if (ImGui::ArrowButton("##down", ImGuiDir_Down)) moveDown = static_cast<std::ptrdiff_t>(i);
+				ImGui::EndDisabled();
+				ImGui::SameLine();
+				std::string itemLabel = "[" + std::to_string(i) + "]";
+				if (item.type == ScriptFieldType::Struct) {
+					std::string const hint = StructHint(item);
+					if (!hint.empty()) itemLabel += " " + hint;
+				}
+				edited |= DrawValue(item, itemLabel, allowSceneRefs);
+				ImGui::PopID();
+			}
+			if (field.elements.empty()) ImGui::TextDisabled("Empty - press + to add an item");
+			if (remove >= 0) { field.elements.erase(field.elements.begin() + remove); edited = true; }
+			else if (moveUp > 0) { std::swap(field.elements[moveUp], field.elements[moveUp - 1]); edited = true; }
+			else if (moveDown >= 0) { std::swap(field.elements[moveDown], field.elements[moveDown + 1]); edited = true; }
+			ImGui::TreePop();
+		}
+		ImGui::PopID();
+		break;
+	}
+	}
+	if (edited && ((field.type == ScriptFieldType::Single && !std::isfinite(field.single)) ||
+	               (field.type == ScriptFieldType::Double && !std::isfinite(field.real)))) edited = false;
+	return edited;
 }
 
 std::size_t Crucible::Inspector::SaveUnsavedMaterials() {
@@ -2409,8 +2781,9 @@ bool Crucible::Inspector::DrawScripts(Entity entity, std::function<void()>& defe
         if (open) {
             if (script.className.empty()) {
                 ImGui::TextDisabled("Remove this script (right-click its header) and attach one through Add Component.");
-            } else if (DrawScriptFields(script, slot)) {
-                changed = true; NoteEdit("Edit " + header);
+            } else {
+                ScriptFileRow(script);   // Unity's "Script" row: double-click opens the .cs
+                if (DrawScriptFields(script, slot)) { changed = true; NoteEdit("Edit " + header); }
             }
         }
         ImGui::PopID();
@@ -2493,6 +2866,7 @@ bool Crucible::Inspector::DrawScriptFields(ScriptEntry& script, std::size_t slot
         switch (field.type) {
         case ScriptFieldType::Boolean: edited = ImGui::Checkbox(label.c_str(), &field.boolean); break;
         case ScriptFieldType::Int32: edited = ImGui::InputScalar(label.c_str(), ImGuiDataType_S32, &field.integer); break;
+        case ScriptFieldType::Enum: edited = ScriptFieldWidgets::EnumField(label.c_str(), field.integer, field.componentType); break;
         case ScriptFieldType::Single: edited = ImGui::InputFloat(label.c_str(), &field.single, 0, 0, "%.6g"); break;
         case ScriptFieldType::Double: edited = ImGui::InputDouble(label.c_str(), &field.real, 0, 0, "%.12g"); break;
         case ScriptFieldType::String:
@@ -2518,9 +2892,23 @@ bool Crucible::Inspector::DrawScriptFields(ScriptEntry& script, std::size_t slot
             edited = AssetRefField(shown.c_str(), field.assetId, field.type);
             break;
         }
+        case ScriptFieldType::DataAsset: {
+            // A ScriptableObject field: the .asset files of the field's class (ScriptFieldWidgets.h).
+            const std::string shown = label.substr(0, label.find("###"));
+            edited = ScriptFieldWidgets::DataAssetRefField(shown.c_str(), field.assetId, field.componentType);
+            break;
+        }
         case ScriptFieldType::InputAction: {
             const std::string shown = label.substr(0, label.find("###"));
             edited = InputActionRefField(shown.c_str(), field.assetId);
+            break;
+        }
+        case ScriptFieldType::List:
+        case ScriptFieldType::Struct: {
+            // Arrays and [Serializable] groups: the shared widgets (ScriptFieldWidgets.h), with
+            // entity / component references allowed, as this is a scene object.
+            const std::string shown = label.substr(0, label.find("###"));
+            edited = ScriptFieldWidgets::DrawValue(field, shown, true);
             break;
         }
         }

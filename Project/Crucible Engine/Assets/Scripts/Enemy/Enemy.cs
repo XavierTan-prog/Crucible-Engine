@@ -35,6 +35,11 @@ namespace Crucible.Scripts
     //   "Telegraph Splash" - optional: a cube the same way, at a splash weapon's committed impact point
     public sealed partial class Enemy : CombatHealth
     {
+        // This enemy type's stats (Assets/Data/Enemies): health, senses, speed, ranges, weapon,
+        // drops and spawn cost. Copied in at spawn (EnemyStats.cs); the fields they fill are not
+        // shown on the prefab. The prefab keeps what is about this model: the fields below.
+        public EnemyData data;
+
         // Hit flash (EnemyCombatFeedback).
         public bool hitFlash = true;
         public float hitFlashDuration = 0.08f;
@@ -66,11 +71,11 @@ namespace Crucible.Scripts
         public float toppleTwistSeconds = 0.25f;
 
         // Part drop (EnemyPartDrop): a chance to spawn a loose part when it dies.
-        public Prefab dropPrefab;
-        public float dropChancePercent = 25f;
+        [NonSerialized] public Prefab dropPrefab;
+        [NonSerialized] public float dropChancePercent = 25f;
         // A second, rarer drop (the Dome head). Rolled first; when it drops, the usual part does not.
-        public Prefab rareDropPrefab;
-        public float rareDropChancePercent = 0f;
+        [NonSerialized] public Prefab rareDropPrefab;
+        [NonSerialized] public float rareDropChancePercent = 0f;
         public float dropSpawnHeight = 1f;
         public float dropPopVelocity = 3f;    // small upward pop so the drop reads as an event; 0 = just falls
         public AudioClip dropSound;           // plays in 3D where the part spawns (empty = silent)
@@ -94,6 +99,7 @@ namespace Crucible.Scripts
 
         public override void OnCreate()
         {
+            ApplyData();                      // EnemyData.cs values in first (maximum health, ranges, weapon...)
             base.OnCreate();                  // full health first: CombatHealth's Awake
             All.Add(this);
 
@@ -133,6 +139,7 @@ namespace Crucible.Scripts
 
         public override void OnUpdate(float deltaTime)
         {
+            ChooseTarget();                   // EnemyStats.cs: a suggested target, or the nearest player
             if (!useHordeCoordination || (PressureTarget != null && EnemyHordeCoordinator.Active == null)) ClearPressure();
             if (meleeHost != null && (!useHordeCoordination || meleeHost != EnemyHordeCoordinator.Active)) ReleaseMeleeAttack();
             if (!useRangedPositioning && HasRangedPosition) ranged.Clear();

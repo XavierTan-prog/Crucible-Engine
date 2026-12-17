@@ -6,13 +6,14 @@
 * \par:          Email: low.h@digipen.edu
 * \date          8 November 2026
 * \version       1.2
-* \brief         The part catalogue (Unity's Assets/PartCatalogue PartData
-*                stats), the weapon rules (Unity's Part.cs Consume /
-*                TryReload) and ability cooldowns (PartAbilityCooldown).
+* \brief         Sockets and part enums, loot rolls, the weapon rules (Unity's
+*                Part.cs Consume / TryReload) and ability cooldowns
+*                (PartAbilityCooldown). Part stats are PartData assets
+*                (Parts/PartData.cs, Assets/Data/Parts).
 *
 * \details
-*    MechPartDef is the shared, read-only data of a part type (Unity's
-*    PartData asset). MechWeapon is the live state of ONE physical part -
+*    PartData is the shared, read-only data of a part type (a data asset,
+*    as in Unity). MechWeapon is the live state of ONE physical part -
 *    ammo and cooldowns stay with the part when it is dropped or swapped, as
 *    in Unity. MechAbility is simpler: it belongs to the part TYPE in a
 *    socket, so swapping in another part of the same type keeps its cooldown
@@ -25,7 +26,7 @@
 *    Times use Time.ElapsedTime (Play time, pause excluded) as Unity used
 *    Time.time.
 *
-*    v1.1  stats come from MechPartDef; damage / range / splash / melee added
+*    v1.1  stats come from PartData; damage / range / splash / melee added
 *          for hits; parts can be swapped (MechPart, MechPlayer.Equip).
 *    v1.2  Unity main: one Range with no falloff; abilities (Heal, Damage Amp,
 *          Jump) with power, duration and an effect window on MechAbility.
@@ -41,7 +42,6 @@ namespace Crucible.Scripts
     public enum MechPartKind { Arm, Shoulder, Head, Torso, Legs }
 
     public enum MechAttackType { None, Melee, Projectile, Splash, Special }
-    public enum MechWeaponMechanic { None, Hook, Shotgun, Scythe, PunchyArm, Shield, RockRing, Mortar, Katyusha, Tentacles, Tesla }
 
     /// <summary>
     /// What a head, torso or legs part does on its key (Unity: PartAbility, same order).
@@ -222,11 +222,11 @@ namespace Crucible.Scripts
 
         public static int NewSeed() { lock (seeds) return seeds.Next(1, int.MaxValue); }
 
-        public static MechPartDef Create(MechPartDef definition, int seed)
+        public static PartData Create(PartData definition, int seed)
         {
             if (definition == null) return null;
-            MechPartDef source = definition.Base ?? definition;   // never roll a roll
-            MechPartDef result = source.Copy();
+            PartData source = definition.Base ?? definition;   // never roll a roll
+            PartData result = source.Copy();
             result.Base = source;
             result.RollSeed = seed;
             var random = new Random(seed);
@@ -270,9 +270,9 @@ namespace Crucible.Scripts
         }
 
         /// <summary>"DMG 50 > 53.1 (+6%), RATE ..." - every stat this roll changed, for the log.</summary>
-        public static string Describe(MechPartDef rolled)
+        public static string Describe(PartData rolled)
         {
-            MechPartDef b = rolled != null ? rolled.Base : null;
+            PartData b = rolled != null ? rolled.Base : null;
             if (b == null) return rolled != null ? rolled.Name + " (authored stats)" : "";
             var text = new System.Text.StringBuilder(rolled.Name);
             text.Append(" [seed ").Append(rolled.RollSeed).Append("]");
@@ -308,20 +308,20 @@ namespace Crucible.Scripts
     /// <summary>One physical weapon part's live state. Unity: Part (ammo, ReadyAt, reload).</summary>
     public sealed class MechWeapon
     {
-        public readonly MechPartDef Def;
+        public readonly PartData Def;
         public MechSocket Socket;               // set when equipped
         public string Name { get { return Def.Name; } }
         public string KeyLabel { get { return KeyLabelFor(Socket); } }
         public bool UsesAmmo { get { return Def.Ammo > 0 || Def.Magazine > 0; } }
         public float ShotInterval { get { return Def.FireRate > 0f ? 1f / Def.FireRate : 1f; } }
-        public bool RepeatWhileHeld { get { return Socket == MechSocket.ArmL || Socket == MechSocket.ArmR || Def.Mechanic == MechWeaponMechanic.Tesla; } }
+        public bool RepeatWhileHeld { get { return Socket == MechSocket.ArmL || Socket == MechSocket.ArmR || WeaponMechanic.AnyFiresWhileHeld(Def); } }
         public bool IsMelee { get { return Def.Attack == MechAttackType.Melee; } }
 
         public int RemainingAmmo { get; private set; }   // total shots left, loaded rounds included
         public int MagazineRounds { get; private set; }  // shots left before the next reload
         float readyAt, readyStartedAt, reloadEndsAt;
 
-        public MechWeapon(MechPartDef def)
+        public MechWeapon(PartData def)
         {
             Def = def;
             RemainingAmmo = UsesAmmo ? Math.Max(0, def.Ammo) : 0;
@@ -411,7 +411,7 @@ namespace Crucible.Scripts
     /// <summary>A head / torso / legs part's ability cooldown. Unity: PartAbilityCooldown.</summary>
     public sealed class MechAbility
     {
-        public readonly MechPartDef Def;
+        public readonly PartData Def;
         public MechSocket Socket;
         public string Name { get { return Def.Name; } }
         public string KeyLabel { get { return KeyLabelFor(Socket); } }
@@ -420,7 +420,7 @@ namespace Crucible.Scripts
         public float Power { get { return Math.Max(0f, Def.AbilityPower); } }
         float readyAt, duration, activeUntil;
 
-        public MechAbility(MechPartDef def, MechSocket socket) { Def = def; Socket = socket; }
+        public MechAbility(PartData def, MechSocket socket) { Def = def; Socket = socket; }
 
         public static string KeyLabelFor(MechSocket socket)
         {
@@ -438,7 +438,7 @@ namespace Crucible.Scripts
         /// <summary>Seconds left of the running effect, 0 when none runs.</summary>
         public float ActiveRemaining(float now) { return Math.Max(0f, activeUntil - now); }
 
-        /// <summary>The cooldown starts when the effect ends (MechPartDef.CooldownAfterEffect).</summary>
+        /// <summary>The cooldown starts when the effect ends (PartData.CooldownAfterEffect).</summary>
         public bool CooldownAfterEffect { get { return Def.CooldownAfterEffect; } }
 
         /// <summary>The effect runs and its cooldown has not started yet: the HUD greys the pod out, no countdown.</summary>
