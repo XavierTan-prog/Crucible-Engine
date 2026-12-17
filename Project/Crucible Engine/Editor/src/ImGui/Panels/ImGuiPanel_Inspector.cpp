@@ -1339,6 +1339,12 @@ bool Crucible::Inspector::DrawMaterialSection(MeshRenderer& renderer, bool impor
 	ImGui::EndDisabled();
 	ImGui::SetItemTooltip("Transparent and Additive materials only. A higher number is drawn later, so it lies over\nthe see-through things with a lower number. 0 = as always: Transparent ones (far to near), then Additive ones.\nFor the pieces of one effect: give a dark core a higher number than the glow it sits in.");
 
+	// Projected: a see-through material whose mesh is a volume, drawn on the scene inside it (MaterialData::projected).
+	ImGui::BeginDisabled(!data.transparent && !data.additive);
+	changed |= ImGui::Checkbox("Projected", &data.projected);
+	ImGui::EndDisabled();
+	ImGui::SetItemTooltip("Transparent and Additive materials only, on a Cube. The cube is a volume: the material is drawn on\nthe solid scene INSIDE it (uneven ground, whatever is there), not on the cube. Its shader graph says where\nwith the Projection node. Not lit. To see it, put the cube over something solid: with nothing in it, nothing is drawn.");
+
 	// ---- Toon overrides: only used when this material is toon-shaded ----
 	if (ImGui::TreeNode("Toon Overrides")) {
 		ImGui::BeginDisabled(data.shading == MaterialShading::Realistic);

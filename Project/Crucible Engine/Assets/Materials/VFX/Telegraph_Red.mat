@@ -12,6 +12,7 @@
   "transparent": true,
   "unlit": true,
   "order": 0,
+  "projected": true,
   "toon": {
     "ownEdge": false,
     "threshold": 0.10000000149011612,
@@ -32,7 +33,10 @@
     "falloff": 1.600000023841858,
     "innerFill": 0.30000001192092896,
     "lineOpacity": 0.949999988079071,
-    "glow": 2.5999999046325684
+    "glow": 2.5999999046325684,
+    "heightFade": 0.20000000298023224,
+    "groundNone": 0.30000001192092896,
+    "groundAll": 0.550000011920929
   },
   "textures": {
     "albedo": "",

@@ -940,6 +940,14 @@ namespace Crucible {
         // drawn; a piece that must lie over another piece of its own effect (a dark core over its
         // glow) is given a higher order. Ignored by solid and cut-out materials.
         int              order = 0;
+        // Projected (see-through materials only): the mesh is a VOLUME - a cube - and what is drawn
+        // is the solid scene inside it, wherever that is: a warning that lies on uneven ground, a
+        // mark on whatever is there. The mesh's far faces are drawn, where the scene is in front of
+        // them; the material's shader reads where the scene is (the Projection graph node, which
+        // gives the mesh's own UV instead on a material without this) and gives the colour. A
+        // Transparent one is not lit, as with Unlit: there is no surface of its own to light.
+        // Ignored by solid and cut-out materials. (SeeThroughOrder.h, Projects and FacesOf.)
+        bool             projected = false;
         MaterialToon     toon{};
         // The mesh shader that draws it (Renderer::LoadMaterialShader). Invalid, the default, is
         // the built-in shader (DefaultShader.slang). Many materials share one shader.
@@ -976,7 +984,7 @@ namespace Crucible {
     struct PushConstants {
         MaterialFactors  factors{};
         float            alphaCutoff = 0.0f;   // 0 = solid
-        uint32_t         flags = 0;            // bits 0-1: MaterialShading, bit 2: toonEdge applies, bit 3: toonShade applies, bit 4: unlit (transparent materials)
+        uint32_t         flags = 0;            // bits 0-1: MaterialShading, bit 2: toonEdge applies, bit 3: toonShade applies, bit 4: unlit (transparent materials), bit 5: projected (see-through materials)
         float            outline = 1.0f;       // strength of toon outlines on this material (0..1), MaterialToon::outline
         glm::vec4        toonEdge{ 0.1f, 0.03f, 0.0f, 0.0f };   // x = edge position, y = softness (flag bit 2)
         glm::vec4        toonShade{ 1.0f };                     // rgb = shade tint, linear (flag bit 3)
@@ -986,6 +994,7 @@ namespace Crucible {
     inline constexpr uint32_t kMaterialFlagOwnEdge  = 1u << 2;
     inline constexpr uint32_t kMaterialFlagOwnShade = 1u << 3;
     inline constexpr uint32_t kMaterialFlagUnlit    = 1u << 4;   // MaterialData::unlit (SurfaceTemplate.slang's kFlagUnlit)
+    inline constexpr uint32_t kMaterialFlagProjected = 1u << 5;  // a projected see-through material (Surface.slang's kFlagProjected)
     static_assert(sizeof(MaterialFactors) == 36 && offsetof(PushConstants, alphaCutoff) == 36 && offsetof(PushConstants, flags) == 40
                   && offsetof(PushConstants, outline) == 44 && offsetof(PushConstants, toonEdge) == 48 && offsetof(PushConstants, toonShade) == 64 && offsetof(PushConstants, toonLit) == 80
                   && offsetof(PushConstants, paramOffset) == 96 && sizeof(PushConstants) == 100,

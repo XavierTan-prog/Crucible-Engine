@@ -35,6 +35,12 @@
     MaterialData::order, lowest first; within one order the transparent
     ones, then the additive ones (SeeThroughOrder.h has the whole rule,
     and which half each belongs to when there are two).
+
+    A see-through material ticked Projected (MaterialData::projected) is
+    drawn among them from its mesh's far faces, kept where the scene is in
+    FRONT of them instead of behind: the two see-through pipelines leave
+    the depth comparison to be set per draw for this, as all four do the
+    faces to cull (SeeThroughOrder::FacesOf).
 *************************************************************************/
 #pragma once
 
@@ -98,6 +104,8 @@ namespace Crucible {
         void BuildMeshPipelines(VulkanContext& context, vk::ShaderModule shader, uint32_t msaaIndex,
                                 vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout, vk::raii::Pipeline& additive,
                                 vk::raii::Pipeline& transparent) const;   // transparent: kTransparent on, premultiplied alpha blending, no depth write
+        // The additive and the transparent pipeline have the depth comparison as dynamic state
+        // (cmd.setDepthCompareOp): whoever draws with them sets it first - DrawQueue does.
 
         /*********************************************************************
          \brief  Records the whole scene pass for one view, barriers included.

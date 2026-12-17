@@ -112,6 +112,9 @@ namespace Crucible::ShaderGraph {
 				{ "ViewDepth", "Input", "How far in front of the camera this pixel is, in metres, measured along the way the camera looks: the same measure Scene Depth gives "
 				  "for the scene behind it, so Scene Depth minus this is how far behind the pixel the scene is.",
 				  {}, { { "out", Float, "s.viewDepth" } } },
+				{ "ScenePosition", "Input", "Where the solid scene behind this pixel is, in the world (on the far plane where there is only sky). "
+				  "For Additive and Transparent materials, as Scene Depth is. In a vertex offset it is the vertex's own position.",
+				  {}, { { "out", Float3, "SceneViewPosition(s)", 0, "s.worldPos" } } },
 				// The material's built-in controls (IsMaterialFactorNode). The Inspector greys those
 				// out on a graph material - unless the graph has one of these nodes to read them.
 				{ "MaterialTint", "Input", "The material's Albedo Tint, set in the Inspector: its colour and its alpha.",
@@ -336,6 +339,18 @@ namespace Crucible::ShaderGraph {
 				  "One Minus of it is a glow along the line where a shield meets the world. For Additive and Transparent materials. In a vertex offset it is always 1.",
 				  { { "distance", Float, { 0.5f } } },
 				  { { "out", Float, "saturate((SceneViewDepth(s, s.screenUV) - s.viewDepth) / max({distance}, 0.0001))", 0, "1.0" } } },
+				{ "Projection", "Effect", "For a material ticked Projected, on a Cube: the cube is a volume, and the graph draws on the solid scene INSIDE it - "
+				  "uneven ground, whatever is there - instead of on the cube. Position: where the scene is in the cube's own space, in metres from its middle along "
+				  "its own X, Y and Z. UV: the same across the cube's floor, 0..1 (use it where a flat mesh would use UV). Height: 0 at the middle, -0.5 at the bottom, "
+				  "0.5 at the top. Inside: 1 inside the cube, 0 outside, fading out over Fade metres below its top and above its bottom - multiply the alpha by it. "
+				  "Facing Up: 1 on level ground, 0 on a wall - multiply the alpha by it to colour the ground only. On a material that is not Projected, and in this "
+				  "window's preview, it gives the mesh's own UV instead, so the same graph works on a flat mesh lying on the ground.",
+				  { { "fade", Float, { 0.25f } } },
+				  { { "position", Float3, "GraphProjectedPoint(s)", 0, "float3((s.uv.x - 0.5) * s.objectScale.x, 0.0, (s.uv.y - 0.5) * s.objectScale.z)" },
+				    { "uv",       Float2, "({position}.xz / max(s.objectScale.xz, 0.0001) + 0.5)" },
+				    { "height",   Float,  "({position}.y / max(s.objectScale.y, 0.0001))" },
+				    { "inside",   Float,  "GraphProjectedInside(s, {position}, {fade})", 0, "1.0" },
+				    { "facingUp", Float,  "GraphProjectedFacingUp(s)", 0, "1.0" } } },
 				{ "Erode", "Effect", "Eats a pattern away: Mask (a noise or a texture, 0..1) is cut lowest first as Amount goes from 0 (all there) to 1 (all gone). "
 				  "Alpha is what is left; Edge is a band along the cut, to colour and add to the emissive - the glowing rim of a burn or a dissolve.",
 				  { { "mask", Float, { 0.5f } }, { "amount", Float, { 0.5f } }, { "softness", Float, { 0.02f } }, { "edgeWidth", Float, { 0.08f } } },

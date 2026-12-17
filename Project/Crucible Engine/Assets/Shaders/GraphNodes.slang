@@ -297,4 +297,47 @@ float GraphRectangle(float2 uv, float2 centre, float2 size, float softness) {
     return 1.0 - smoothstep(-max(softness, 0.0001), 0.0, max(outside.x, outside.y));
 }
 
+// Projection node, Position: where what the graph draws ON is, in the object's own space, in
+// metres along its three own axes (ObjectSpacePoint). On a PROJECTED material (kFlagProjected:
+// the mesh is a volume and the solid scene inside it is what is drawn) that is where the scene
+// is behind the pixel. On any other material - and in the graph window's preview, which has no
+// scene behind it - it is the mesh's own UV laid over the object's X and Z, at height 0: what a
+// flat mesh lying on the ground shows, so one graph does for both.
+float3 GraphProjectedPoint(SurfaceInput s) {
+    if ((pc.flags & kFlagProjected) == 0) {
+        return float3((s.uv.x - 0.5) * s.objectScale.x, 0.0, (s.uv.y - 0.5) * s.objectScale.z);
+    }
+    return ObjectSpacePoint(s, SceneViewPosition(s));
+}
+
+// Projection node, Inside: 1 where that point is inside the object's volume (a unit cube at the
+// object's scale: within half the scale of the origin along every axis), 0 outside it. Within
+// `fade` metres of the volume's top and of its bottom it falls away to 0, so what is drawn does
+// not end in a hard line where the ground rises out of the volume or drops below it. The sides
+// are not faded: the picture's own edge is the graph's to draw. 1 everywhere on a material that
+// is not projected: a flat mesh has no volume to be inside.
+float GraphProjectedInside(SurfaceInput s, float3 ownPoint, float fade) {
+    if ((pc.flags & kFlagProjected) == 0) { return 1.0; }
+    float3 within = s.objectScale * 0.5 - abs(ownPoint);   // metres inside each pair of faces
+    if (min(min(within.x, within.y), within.z) < 0.0) { return 0.0; }
+    return fade > 0.0 ? saturate(within.y / fade) : 1.0;
+}
+
+// Projection node, Facing Up: how far the solid scene's surface behind the pixel faces up - 1 on
+// level ground, about 0.7 on a slope of 45 degrees, 0 on a wall and under an overhang. The way
+// the surface faces is worked out from where the scene is at this pixel and its neighbours (the
+// scene's own normals are not kept). 1 on a material that is not projected.
+float GraphProjectedFacingUp(SurfaceInput s) {
+    if ((pc.flags & kFlagProjected) == 0) { return 1.0; }
+    float3 scenePoint = SceneViewPosition(s);
+    float3 facing = cross(ddx(scenePoint), ddy(scenePoint));
+    float lengthSquared = dot(facing, facing);
+    if (!(lengthSquared > 0.0)) { return 0.0; }
+    facing *= rsqrt(lengthSquared);
+    // Of the two ways the surface could face, the one towards the camera: that side is seen.
+    bool orthographic = s.depthParams.z > 0.5 && s.depthParams.z < 1.5;
+    float3 toCamera = orthographic ? -s.cameraForward : s.cameraPos - scenePoint;
+    return saturate(dot(facing, toCamera) < 0.0 ? -facing.y : facing.y);
+}
+
 #endif // CRUCIBLE_GRAPH_NODES_SLANG

@@ -11,7 +11,8 @@ namespace Crucible.Scripts
     // front (as the swing began, so a sidestep dodges it) and ranged fires a bolt at the
     // point it aimed at when it started (bolts never home). The cooldown starts with the
     // attack. During the wind-up a lane on the ground warns the player (UpdateShapedTelegraph: a
-    // rim, and an inner shape that reaches the far end as the hit lands).
+    // rim, and an inner shape that reaches the far end as the hit lands), drawn on the ground as it
+    // is - slopes and bumps - by a projected material (LayLaneOverGround).
     //
     // Melee contact timing: the body's MeleeSlash lunge lands at releaseFrame (0.6 of 0.7 s
     // = clip frame 15 of Fodder_MeleeSlash at speed 1.19). The equipped weapon has its own
@@ -79,8 +80,36 @@ namespace Crucible.Scripts
         float splashLeftAt, splashFlight;    // Time.ElapsedTime as the shell left; the seconds it flies
         Vector3 splashCentre;
         float splashRadius;
-        const float SplashDiscFit = 0.97f;   // the graph draws its circle this far inside the 16-sided Disc
+        const float SplashDiscFit = 0.97f;   // the graph draws its circle this far inside its mesh
         const float TelegraphFadeIn = 0.1f;  // seconds a warning takes to appear
+        // The warning on uneven ground. The Telegraph materials are PROJECTED (Docs/Effects.md): the
+        // Telegraph box and the splash box are volumes, and the warning is drawn on the ground inside
+        // them. So each box is laid over the ground the attack can reach - found by looking straight
+        // down at a few places under the attack (LayLaneOverGround, LaySplashOverGround) - tilted to
+        // lie along it, and only as thick as that ground is uneven, so that it takes in the ground and
+        // as little as can be of the bodies standing on it. Ground too far under the attack is left
+        // out: nobody standing there would be hit.
+        public float telegraphHitHeight = 6f;        // a shot: metres below its line that ground still gets the warning (a mech's height and some: be generous)
+        public float telegraphGroundMargin = 0.4f;   // metres a warning's box reaches above and below the ground it found
+        public float telegraphProbeSpacing = 2.5f;   // metres between the places along a lane where the ground is looked for
+        const float ShotGroundAbove = 0.6f;          // a shot: ground this far ABOVE its line still counts (where it meets the ground)
+        const float GroundSteepest = 1.5f;           // the steepest a box is tilted: metres up for a metre along
+        const float GroundStill = 0.05f;             // metres a warning may move before the ground is looked for again
+        const int LaneStationsMost = 13;             // places along a lane; a wide lane is looked at three abreast
+        const int GroundProbesMost = LaneStationsMost * 3;
+        readonly float[] probeAlong = new float[GroundProbesMost];    // what the looks down found: where (metres along,
+        readonly float[] probeAcross = new float[GroundProbesMost];   // metres across) and
+        readonly float[] probeHeight = new float[GroundProbesMost];   // how high the ground is there
+        // The lane as it was last laid: the ground is looked for again only when the lane has moved.
+        bool laneProbed, laneFound;
+        Vector3 laneProbedFrom, laneProbedTo;
+        float laneProbedWidth, laneProbedLineFrom, laneProbedLineTo;
+        Vector3 laneCentre, laneAlong, laneUp;       // the box: its middle, the way it runs (away from the golem, along the ground) and its up
+        float laneRun, laneThickness, laneWiden;     // its length that way and its thickness, in metres; how much wider it is along a side slope
+        // The splash circle's box, the same way.
+        bool splashProbed;
+        Vector3 splashProbedAt, splashBoxCentre, splashBoxUp;
+        float splashProbedRadius, splashThickness;
         Entity fillCanvasEntity;
         UICanvas fillCanvas;
         UIImage fillImage;
@@ -502,7 +531,8 @@ namespace Crucible.Scripts
         // frame: the strike box for melee, a thin line to the aim point for a shot, the charge's path for
         // the Spinner. Its inner shape runs from the golem's end and reaches the far end as the hit lands
         // or the shot leaves. A Cannon's ground shot also has its splash circle (UpdateShapedSplash): the
-        // lane then stops at the circle's rim, and goes when the shell leaves.
+        // lane then stops at the circle's rim, and goes when the shell leaves. The Telegraph box is laid
+        // over the ground under the lane (LayLaneOverGround), where the projected material draws it.
         void UpdateShapedTelegraph()
         {
             bool windingUp = telegraph && attacking && !released && !IsDead;
@@ -514,26 +544,36 @@ namespace Crucible.Scripts
                 return;
             }
 
-            float groundY = GroundAtFeet() + .06f;
-            Vector3 start = new Vector3(Position.X, groundY, Position.Z);
+            // The lane on the flat, as the hit is worked out: from the golem to the end of its reach.
+            Vector3 start = Position;
             Vector3 end = previewSpinnerWindup ? start + chargeDirection * (chargeSpeed * chargeDuration)
-                : melee ? start + strikeFacing * weaponReach : new Vector3(aim.X, groundY, aim.Z);
-            Vector3 lane = end - start;
-            float length = lane.Length;
-            Vector3 direction = length > 0.01f ? lane * (1f / length) : strikeFacing;
+                : melee ? start + strikeFacing * weaponReach : aim;
+            Vector3 lane = Flat(end - start);
+            float whole = lane.Length;
+            Vector3 direction = whole > 0.01f ? lane * (1f / whole) : strikeFacing;
+            float length = whole;
             if (SplashAimed) length -= equippedWeapon.SplashRadius;   // up to the circle's rim
+            float width = previewSpinnerWindup ? 2f * contactRadius : melee ? meleeWidth : 0.55f;
 
-            bool show = length > 0.05f;   // a target inside its own splash circle: the circle alone
+            // The attack's own line over that lane, and how far above and below it ground is still
+            // ground that someone standing on would be hit: that ground gets the warning.
+            float lineFrom = GroundAtFeet(), lineTo = lineFrom, above, below;
+            if (previewSpinnerWindup) above = below = Math.Max(0.5f, telegraphHitHeight * 0.5f);   // it runs along whatever ground is there
+            else if (melee) above = below = Math.Max(verticalReach, meleeHeight * 0.5f);            // the strike box's own height
+            else
+            {
+                // A shot flies its line from the muzzle to the point it is committed to.
+                lineFrom = weaponMuzzle != null ? weaponMuzzle.Transform.WorldPosition.Y : Position.Y + 0.5f;
+                lineTo = lineFrom + (aim.Y - lineFrom) * (whole > 0.01f ? Math.Max(0f, length) / whole : 1f);
+                above = ShotGroundAbove;
+                below = Math.Max(0.5f, telegraphHitHeight);
+            }
+
+            // A target inside its own splash circle: the circle alone. No ground in the attack's reach
+            // (a shot at something high in the air): nothing to draw a warning on.
+            bool show = length > 0.05f && LayLaneOverGround(start, direction, length, width, lineFrom, lineTo, above, below);
             if (renderer.Visible != show) renderer.Visible = show;
             if (!show) return;
-
-            telegraphEntity.Transform.WorldPosition = start + direction * (length * 0.5f);
-            telegraphEntity.Transform.WorldRotation = Quaternion.LookRotation(direction);
-            // Scale is local and most golem roots are half scale: express the warning in world metres.
-            Vector3 scale = Transform.Scale;
-            float width = previewSpinnerWindup ? 2f * contactRadius : melee ? meleeWidth : 0.55f;
-            telegraphEntity.Transform.Scale = new Vector3(width / Math.Max(.001f, Math.Abs(scale.X)),
-                telegraphThickness, length / Math.Max(.001f, Math.Abs(scale.Z)));
 
             // How far the wind-up has got: the inner shape's front is that share of the way along.
             float windup = previewSpinnerWindup ? spinnerWindup : ReleaseTime;
@@ -580,18 +620,176 @@ namespace Crucible.Scripts
             if (renderer.Visible != show) renderer.Visible = show;
             if (!show) return;
 
-            // The built-in Disc has 16 sides; the graph draws its circle a little inside them, so the
-            // disc is made that much larger and the circle drawn is the splash radius exactly.
+            // The graph draws its circle a little inside its mesh, so the box is made that much larger
+            // and the circle drawn is the splash radius exactly. The box lies along the ground there.
+            LaySplashOverGround();
             Vector3 scale = Transform.Scale;
             float diameter = splashRadius * 2f / SplashDiscFit;
-            splashEntity.Transform.WorldPosition = splashCentre + Vector3.Up * 0.04f;
-            splashEntity.Transform.WorldRotation = Quaternion.Identity;
-            splashEntity.Transform.Scale = new Vector3(diameter / Math.Max(.001f, Math.Abs(scale.X)), 1f,
-                                                       diameter / Math.Max(.001f, Math.Abs(scale.Z)));
+            splashEntity.Transform.WorldPosition = splashBoxCentre;
+            splashEntity.Transform.WorldRotation = Quaternion.FromToRotation(Vector3.Up, splashBoxUp);
+            splashEntity.Transform.Scale = new Vector3(diameter / Math.Max(.001f, Math.Abs(scale.X)),
+                splashThickness / Math.Max(.001f, Math.Abs(scale.Y)), diameter / Math.Max(.001f, Math.Abs(scale.Z)));
             if (!splashEntity.HasComponent<MaterialParams>()) return;
             MaterialParams look = splashEntity.MaterialParams;
             look.Custom = new Vector3(MechMath.Clamp01(splashProgress), 1f, 0f);   // y = 1: a circle
             look.EmissiveScale = opacity;
+        }
+
+        // Lays the Telegraph box over the ground under a lane: `length` metres from `from` along
+        // `direction` (on the flat), `width` wide. The attack's own line runs over it from the height
+        // lineFrom to lineTo; ground counts where it is no more than `above` over that line and `below`
+        // under it. The box is the flat sheet that fits that ground best, as thick as the ground
+        // strays from it and telegraphGroundMargin more. False: no such ground (nothing is laid).
+        bool LayLaneOverGround(Vector3 from, Vector3 direction, float length, float width, float lineFrom, float lineTo, float above, float below)
+        {
+            Vector3 to = from + direction * length;
+            bool moved = !laneProbed || (from - laneProbedFrom).Length > GroundStill || (to - laneProbedTo).Length > GroundStill
+                || Math.Abs(width - laneProbedWidth) > GroundStill
+                || Math.Abs(lineFrom - laneProbedLineFrom) > GroundStill || Math.Abs(lineTo - laneProbedLineTo) > GroundStill;
+            if (moved)
+            {
+                laneProbed = true;
+                laneProbedFrom = from; laneProbedTo = to; laneProbedWidth = width;
+                laneProbedLineFrom = lineFrom; laneProbedLineTo = lineTo;
+                laneFound = ProbeLane(from, direction, length, width, lineFrom, lineTo, above, below);
+            }
+            if (!laneFound) return false;
+
+            // Scale is local and most golem roots are half scale: express the warning in world metres.
+            // The attacker's end is the box's own +Z, as the graph's inner shape expects.
+            Vector3 scale = Transform.Scale;
+            Transform box = telegraphEntity.Transform;
+            box.WorldPosition = laneCentre;
+            box.WorldRotation = Quaternion.LookRotation(laneAlong, laneUp);
+            box.Scale = new Vector3(width * laneWiden / Math.Max(.001f, Math.Abs(scale.X)), laneThickness / Math.Max(.001f, Math.Abs(scale.Y)),
+                                    laneRun / Math.Max(.001f, Math.Abs(scale.Z)));
+            return true;
+        }
+
+        // Looks straight down for the ground at places along the lane (three abreast on a wide one) and
+        // works out the box that takes it in: laneCentre, laneAlong, laneUp, laneRun, laneThickness, laneWiden.
+        bool ProbeLane(Vector3 from, Vector3 direction, float length, float width, float lineFrom, float lineTo, float above, float below)
+        {
+            Vector3 side = Vector3.Cross(Vector3.Up, direction);
+            Vector3 down = new Vector3(0f, -1f, 0f);
+            int stations = Math.Max(2, Math.Min(LaneStationsMost, (int)Math.Ceiling(length / Math.Max(0.5f, telegraphProbeSpacing)) + 1));
+            int abreast = width > 1.5f ? 3 : 1;
+            float step = length / (stations - 1);
+            int found = 0;
+            float nearest = float.MaxValue, farthest = float.MinValue;
+            for (int i = 0; i < stations; i++)
+            {
+                float along = step * i;
+                float line = lineFrom + (lineTo - lineFrom) * (i / (float)(stations - 1));
+                for (int k = 0; k < abreast; k++)
+                {
+                    float across = (k == 0 ? 0f : k == 1 ? -0.45f : 0.45f) * width;
+                    Vector3 origin = new Vector3(from.X, line + above, from.Z) + direction * along + side * across;
+                    RaycastHit ground;
+                    if (!Physics.Raycast(origin, down, out ground, above + below, MovementQueryMask, Entity)) continue;
+                    probeAlong[found] = along; probeAcross[found] = across; probeHeight[found] = ground.Point.Y;
+                    found++;
+                    nearest = Math.Min(nearest, along); farthest = Math.Max(farthest, along);
+                }
+            }
+            if (found == 0) return false;
+
+            // The flat sheet that fits the heights best (least squares): how much it rises for a metre
+            // along the lane, and - a wide lane, looked at three abreast - for a metre across it.
+            float meanAlong = 0f, meanAcross = 0f, meanHeight = 0f;
+            for (int i = 0; i < found; i++) { meanAlong += probeAlong[i]; meanAcross += probeAcross[i]; meanHeight += probeHeight[i]; }
+            meanAlong /= found; meanAcross /= found; meanHeight /= found;
+            float aa = 0f, cc = 0f, ac = 0f, ah = 0f, ch = 0f;
+            for (int i = 0; i < found; i++)
+            {
+                float a = probeAlong[i] - meanAlong, c = probeAcross[i] - meanAcross, h = probeHeight[i] - meanHeight;
+                aa += a * a; cc += c * c; ac += a * c; ah += a * h; ch += c * h;
+            }
+            float rise = 0f, roll = 0f;
+            float fit = aa * cc - ac * ac;
+            if (fit > 0.01f) { rise = (ah * cc - ch * ac) / fit; roll = (ch * aa - ah * ac) / fit; }
+            else if (aa >= cc && aa > 0.01f) rise = ah / aa;
+            else if (cc > 0.01f) roll = ch / cc;
+            float steep = (float)Math.Sqrt(rise * rise + roll * roll);
+            if (steep > GroundSteepest) { rise *= GroundSteepest / steep; roll *= GroundSteepest / steep; }
+
+            // How far the ground strays above and below that sheet.
+            float top = float.MinValue, bottom = float.MaxValue;
+            for (int i = 0; i < found; i++)
+            {
+                float off = probeHeight[i] - (meanHeight + rise * (probeAlong[i] - meanAlong) + roll * (probeAcross[i] - meanAcross));
+                top = Math.Max(top, off); bottom = Math.Min(bottom, off);
+            }
+            float margin = Math.Max(0.05f, telegraphGroundMargin);
+            top += margin; bottom -= margin;
+
+            // The stretch with ground under it: to the lane's own ends where they have it, else half a
+            // step past the last place that had.
+            float begin = nearest <= 0.001f ? 0f : Math.Max(0f, nearest - step * 0.5f);
+            float finish = farthest >= length - 0.001f ? length : Math.Min(length, farthest + step * 0.5f);
+            float middle = (begin + finish) * 0.5f;
+            float slope = (float)Math.Sqrt(1f + rise * rise);   // metres along the sheet for a metre on the flat
+            float height = meanHeight + rise * (middle - meanAlong) - roll * meanAcross;   // the sheet under the lane's middle
+            laneCentre = new Vector3(from.X, height + (top + bottom) * 0.5f, from.Z) + direction * middle;
+            laneAlong = (direction + Vector3.Up * rise) * (1f / slope);
+            laneUp = (Vector3.Up - direction * rise - side * roll).Normalized;
+            laneRun = Math.Max(0.05f, (finish - begin) * slope);
+            laneThickness = (top - bottom) * laneUp.Y;   // measured across the box, not straight up
+            // On a side slope the box is wider along the ground, so that from above it is the lane's width.
+            Vector3 acrossAxis = Vector3.Cross(laneUp, laneAlong * -1f).Normalized;
+            laneWiden = Math.Max(1f, Math.Abs(Vector3.Dot(side + Vector3.Up * roll, acrossAxis)));
+            return true;
+        }
+
+        // The splash circle's box (splashBoxCentre, splashBoxUp, splashThickness): over the ground round
+        // the committed impact point (splashCentre, which is on the ground), tilted to the slope there
+        // and as thick as the ground strays from that slope, and no thicker than the blast is high.
+        void LaySplashOverGround()
+        {
+            if (splashProbed && (splashCentre - splashProbedAt).Length <= GroundStill && Math.Abs(splashRadius - splashProbedRadius) <= GroundStill) return;
+            splashProbed = true;
+            splashProbedAt = splashCentre; splashProbedRadius = splashRadius;
+
+            // The impact point itself, and twelve looks down round it: eight near the rim, four half way in.
+            Vector3 down = new Vector3(0f, -1f, 0f);
+            int found = 0;
+            probeAlong[found] = 0f; probeAcross[found] = 0f; probeHeight[found] = splashCentre.Y; found++;
+            for (int i = 0; i < 12; i++)
+            {
+                double turn = i < 8 ? i * Math.PI / 4.0 : (i - 8) * Math.PI / 2.0 + Math.PI / 8.0;
+                float ring = splashRadius * (i < 8 ? 0.85f : 0.45f);
+                float x = (float)Math.Cos(turn) * ring, z = (float)Math.Sin(turn) * ring;
+                RaycastHit ground;
+                if (!Physics.Raycast(splashCentre + new Vector3(x, splashRadius, z), down, out ground, splashRadius * 2f, MovementQueryMask, Entity)) continue;
+                probeAlong[found] = x; probeAcross[found] = z; probeHeight[found] = ground.Point.Y;
+                found++;
+            }
+
+            // The plane that fits them best (least squares): its rise for a metre east and for a metre north.
+            float meanX = 0f, meanZ = 0f, meanHeight = 0f;
+            for (int i = 0; i < found; i++) { meanX += probeAlong[i]; meanZ += probeAcross[i]; meanHeight += probeHeight[i]; }
+            meanX /= found; meanZ /= found; meanHeight /= found;
+            float xx = 0f, zz = 0f, xz = 0f, xh = 0f, zh = 0f;
+            for (int i = 0; i < found; i++)
+            {
+                float x = probeAlong[i] - meanX, z = probeAcross[i] - meanZ, h = probeHeight[i] - meanHeight;
+                xx += x * x; zz += z * z; xz += x * z; xh += x * h; zh += z * h;
+            }
+            float riseX = 0f, riseZ = 0f;
+            float fit = xx * zz - xz * xz;
+            if (found >= 3 && fit > 0.01f) { riseX = (xh * zz - zh * xz) / fit; riseZ = (zh * xx - xh * xz) / fit; }
+            float steep = (float)Math.Sqrt(riseX * riseX + riseZ * riseZ);
+            if (steep > GroundSteepest) { riseX *= GroundSteepest / steep; riseZ *= GroundSteepest / steep; }
+            float middle = meanHeight - riseX * meanX - riseZ * meanZ;   // the plane's height at the impact point
+
+            float stray = 0f;
+            for (int i = 0; i < found; i++)
+                stray = Math.Max(stray, Math.Abs(probeHeight[i] - (middle + riseX * probeAlong[i] + riseZ * probeAcross[i])));
+            float half = Math.Min(stray + Math.Max(0.05f, telegraphGroundMargin), Math.Max(0.5f, splashRadius));
+
+            splashBoxUp = new Vector3(-riseX, 1f, -riseZ).Normalized;
+            splashBoxCentre = new Vector3(splashCentre.X, middle, splashCentre.Z);
+            splashThickness = 2f * half * splashBoxUp.Y;   // measured across the box, not straight up
         }
 
         // Seconds the shell of the shot being wound up will fly, from the muzzle to its committed point.
@@ -664,9 +862,11 @@ namespace Crucible.Scripts
             ShowTelegraphEdges(false);
             // The circle of a shell already in the air stays until the shell lands (UpdateShapedSplash),
             // though the attack that fired it is over. Not past the golem's death.
+            laneProbed = false;   // the next warning looks for its ground afresh
             if (IsDead) splashShellOut = false;
             if (splashShellOut) return;
             if (splashEntity != null && splashEntity.MeshRenderer.Visible) splashEntity.MeshRenderer.Visible = false;
+            splashProbed = false;
         }
 
         // The splash disc (built-in Disc, radius 0.5, facing up) at the committed ground impact,

@@ -577,6 +577,55 @@ namespace {
 		CHECK(Walk(warning, Part::All) == expected);
 	}
 
+	// ---- Projected see-through materials (Graphics/SeeThroughOrder.h: Projects, FacesOf) ----
+
+	void TestProjected() {
+		using Faces = SeeThroughOrder::Faces;
+		// Only a see-through material can be projected: the tick on a solid one does nothing.
+		static_assert(!SeeThroughOrder::Projects(false, false, true) && !SeeThroughOrder::Projects(false, false, false));
+		static_assert(SeeThroughOrder::Projects(true, false, true) && SeeThroughOrder::Projects(false, true, true) && SeeThroughOrder::Projects(true, true, true));
+		static_assert(!SeeThroughOrder::Projects(true, false, false) && !SeeThroughOrder::Projects(false, true, false));
+		// The faces drawn: the near ones, both for a double-sided material, the far ones for a
+		// projected one whatever else it says.
+		static_assert(SeeThroughOrder::FacesOf(false, false) == Faces::Near && SeeThroughOrder::FacesOf(true, false) == Faces::Both);
+		static_assert(SeeThroughOrder::FacesOf(false, true) == Faces::Far && SeeThroughOrder::FacesOf(true, true) == Faces::Far);
+
+		// The scene pass's own bookkeeping (ScenePass::DrawQueue), with each state it would set
+		// written down in place of the Vulkan call: whatever the batches and their order, every draw
+		// is made with the faces and the depth test its own material asks for, a solid one never from
+		// its far faces or kept behind the scene.
+		struct Volume { bool additive, transparent, projected, doubleSided; };
+		uint32_t seed = 4321u;
+		const auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+		bool right = true;
+		for (int trial = 0; trial < 400; ++trial) {
+			std::vector<Volume> batches(1 + next() % 12);
+			for (Volume& batch : batches) { batch = Volume{ next() % 3 == 0, next() % 2 == 0, next() % 2 == 0, next() % 3 == 0 }; }
+
+			Faces facesBound = Faces::Near;   // as DrawQueue starts: the solid pipeline, back faces culled
+			bool  behindBound = false, behindSet = false;   // the see-through pipelines' own state: not set until they are bound
+			const auto drawRound = [&](int round) {
+				for (const Volume& batch : batches) {
+					if (SeeThroughOrder::RoundOf(batch.additive, batch.transparent) != round) { continue; }
+					const bool  projects = SeeThroughOrder::Projects(batch.additive, batch.transparent, batch.projected);
+					const Faces faces    = SeeThroughOrder::FacesOf(batch.doubleSided, projects);
+					if (faces != facesBound) { facesBound = faces; }
+					if (round != SeeThroughOrder::kSolidRound && projects != behindBound) { behindBound = projects; }
+					// The draw: what is bound is what this material asks for.
+					const bool solid = round == SeeThroughOrder::kSolidRound;
+					right = right && facesBound == faces && (solid ? (faces != Faces::Far && !projects) : (behindSet && behindBound == projects));
+					right = right && (faces == Faces::Far) == (!solid && batch.projected);
+				}
+			};
+			drawRound(SeeThroughOrder::kSolidRound);
+			// The sky, then the see-through section: everything set afresh.
+			facesBound = Faces::Near; behindBound = false; behindSet = true;
+			drawRound(SeeThroughOrder::kTransparentRound);
+			drawRound(SeeThroughOrder::kAdditiveRound);
+		}
+		CHECK(right);
+	}
+
 }   // anonymous namespace
 
 int main() {
@@ -595,6 +644,7 @@ int main() {
 	TestSeeThroughUnchangedAtZero();
 	TestSeeThroughOrders();
 	TestSeeThroughEffects();
+	TestProjected();
 
 	std::printf("ScreenEffectsTests: %d checks, %d failed\n", g_checks, g_failed);
 	return g_failed == 0 ? 0 : 1;

@@ -35,6 +35,17 @@
     drawn later" holds against the depth readers too. The one thing the
     number cannot do: draw a depth reader before a material of order 0 or
     below that is not one.
+
+    PROJECTED. A see-through material can also be ticked Projected
+    (MaterialData::projected): its mesh is then not a surface but a VOLUME,
+    and what is drawn is the solid scene inside it - a warning laid over
+    uneven ground, a mark on whatever is there. Projects() says whether a
+    material is one, and FacesOf() which of a mesh's faces a material
+    draws: a projected one is drawn from its far faces, kept where the
+    scene is in front of them, so it is there with the camera outside the
+    volume and inside it alike. Where it comes among the others is the
+    order above, as for any see-through material; its shader reads the
+    scene's depth (the Projection graph node), so it is in the second half.
 *************************************************************************/
 #pragma once
 
@@ -68,6 +79,15 @@ namespace Crucible::SeeThroughOrder {
     enum class Part { All, BeforeCopy, AfterCopy };
 
     constexpr bool InPart(Part part, bool late) { return part == Part::All || late == (part == Part::AfterCopy); }
+
+    // A Projected material (see the top of this file): only a see-through one can be.
+    constexpr bool Projects(bool additive, bool transparent, bool projected) { return projected && (additive || transparent); }
+
+    // Which of a mesh's faces a material draws. Near: those turned to the camera, as usual. Both: a
+    // double-sided material. Far: those turned away - a projected material, whatever else it says.
+    enum class Faces { Near, Both, Far };
+
+    constexpr Faces FacesOf(bool doubleSided, bool projects) { return projects ? Faces::Far : doubleSided ? Faces::Both : Faces::Near; }
 
     // The (order, kind) pairs that have something to draw: one bit an order for each kind.
     struct Seen {

@@ -58,11 +58,15 @@ struct SurfaceInput {
     float  time;           // seconds since the Renderer started (frame.time.x)
     float3 custom;         // MaterialParams::custom (InstanceData::params.yzw): per object, all zero by default
     float3 cameraPos;      // where the camera of this view is, in the world
+    float3 cameraForward;  // the way the camera of this view looks, in the world (length 1)
     float2 screenUV;       // where the pixel is on the screen: (0, 0) top left, (1, 1) bottom right.
                            // For a vertex offset: where the vertex would be drawn before it is moved.
     float3 objectPos;      // the object's own origin, in the world (worldPos - objectPos = the pixel's
                            // place relative to its object, which moves with the object)
     float3 objectScale;    // how long the object's three own axes are: its scale, (1, 1, 1) = as modelled
+    float3 objectAxisX;    // the way the object's own +X, +Y and +Z point in the world, each of length 1:
+    float3 objectAxisY;    // its rotation, without its scale. With objectPos they say where a point of
+    float3 objectAxisZ;    // the world is in the object's own space (ObjectSpacePoint, below).
     float  effectAge;      // seconds since the object appeared on this machine (was spawned, or the level
                            // started), counting Playing time only: 0 in the Editor until Play, held in Pause.
                            // Every object has its own, with no component or script (RenderExtractSystem).
@@ -104,7 +108,8 @@ struct PushConstants {
     float  alphaCutoff;   // 0 = solid
     uint   flags;         // bits 0-1: shading (0 = the scene's, 1 = toon, 2 = realistic),
                           // bit 2: toonEdge applies, bit 3: toonShade applies,
-                          // bit 4: unlit (transparent materials only)
+                          // bit 4: unlit (transparent materials only),
+                          // bit 5: projected (see-through materials only; kFlagProjected, below)
     float  outline;       // toon outlines on this material (0..1)
     float4 toonEdge;      // x = edge position, y = softness (the material's own, flag bit 2)
     float4 toonShade;     // rgb = shade tint, linear (the material's own, flag bit 3)
@@ -114,6 +119,13 @@ struct PushConstants {
 
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> pc;
+
+// pc.flags: the material is PROJECTED (Crucible::kMaterialFlagProjected; MaterialData::projected on
+// an Additive or Transparent material). Its mesh is a volume, drawn from its far faces, and what
+// its surface function is asked for is the colour of the solid scene inside that volume: it finds
+// where the scene is with SceneViewPosition, below. A surface function may read this bit (the
+// Projection graph node does); the scene pass's entry points are the only ones that have `pc`.
+static const uint kFlagProjected = 32;
 
 // ---- A shader's own parameters -------------------------------------------------------------------
 // Every material's values for its shader's parameters, one float4 per parameter, all materials one
@@ -139,6 +151,27 @@ float SceneViewDepth(SurfaceInput s, float2 uv) {
     float d = sceneDepthCopy.SampleLevel(uv, 0.0);
     if (s.depthParams.z > 0.5) { return -(d - s.depthParams.y) / s.depthParams.x; }   // an orthographic view
     return s.depthParams.y / (d + s.depthParams.x);
+}
+
+// WHERE the solid scene is behind this pixel, in the world: the point SceneViewDepth measures to,
+// on the line of sight through the pixel. Where nothing solid was drawn it is on the far plane.
+// For Additive and Transparent materials, as SceneViewDepth is: a solid one is given a point
+// very far away. What a projected material (kFlagProjected) draws by.
+float3 SceneViewPosition(SurfaceInput s) {
+    float scene = SceneViewDepth(s, s.screenUV);
+    if (s.depthParams.z > 0.5 && s.depthParams.z < 1.5) {   // an orthographic view: every line of sight runs the camera's way
+        return s.worldPos + s.cameraForward * (scene - s.viewDepth);
+    }
+    return s.cameraPos + (s.worldPos - s.cameraPos) * (scene / max(s.viewDepth, 0.0001));
+}
+
+// A point of the world in the object's own space, in METRES: how far it is from the object's
+// origin along each of the object's three own axes. The object's place and rotation are taken
+// out and its scale is not, so a point inside a unit cube scaled to objectScale has every
+// number between minus and plus half that scale.
+float3 ObjectSpacePoint(SurfaceInput s, float3 worldPoint) {
+    float3 offset = worldPoint - s.objectPos;
+    return float3(dot(offset, s.objectAxisX), dot(offset, s.objectAxisY), dot(offset, s.objectAxisZ));
 }
 
 // Where the material being drawn has its parameters in materialParams. Every entry point of the

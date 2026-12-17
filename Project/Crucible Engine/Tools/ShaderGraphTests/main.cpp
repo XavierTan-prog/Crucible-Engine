@@ -88,7 +88,7 @@ namespace {
 		CHECK(FindNodeType("NoSuchNode") == nullptr);
 		CHECK(FindNodeType("Split")->FindOutput("xyz") == 5);
 		CHECK(FindNodeType("Split")->FindInput("xyz") == -1);
-		CHECK(NodeTypes().size() == 102);
+		CHECK(NodeTypes().size() == 104);
 		CHECK(IsMaterialFactorNode("MaterialTint") && IsMaterialFactorNode("MaterialEmissive") && !IsMaterialFactorNode("Parameter") && !IsMaterialFactorNode("Material"));
 		for (const NodeType& type : NodeTypes()) { CHECK(IsMaterialFactorNode(type.name) == (std::string_view(type.name).substr(0, 8) == "Material")); }
 	}
@@ -1077,6 +1077,85 @@ namespace {
 		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "SceneViewDepth(") && Contains(result.source.substr(vertexAt), "100000.0")); }
 	}
 
+	// ---- Drawing on the scene inside a volume (projected materials: the warnings on uneven ground) ------
+
+	void TestProjection() {
+		std::printf("projection\n");
+		// The row: where the scene is in the object's own space, and what a graph needs to draw there.
+		const NodeType* type = FindNodeType("Projection");
+		CHECK(type != nullptr && std::string_view(type->category) == "Effect" && type->inputs.size() == 1 && type->outputs.size() == 5);
+		if (type != nullptr && type->outputs.size() == 5) {
+			const char*     names[5] = { "position", "uv", "height", "inside", "facingUp" };
+			const ValueType types[5] = { ValueType::Float3, ValueType::Float2, ValueType::Float, ValueType::Float, ValueType::Float };
+			for (int i = 0; i < 5; ++i) { CHECK(std::string_view(type->outputs[i].name) == names[i] && type->outputs[i].type == types[i]); }
+		}
+
+		// The position is worked out once, and the pins that are made from it use that one.
+		// Output(1), a Checker(2) laid out by the Projection(3)'s UV, and its Inside into the alpha.
+		Trial trial = MakeTrial("Checker", "out", "roughness", "Projection", "uv", "uv");
+		Connect(trial.graph, trial.feed, "inside", trial.output, "alpha");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && !result.movesVertices);
+		CHECK(Contains(result.source, "float3 n3_position = GraphProjectedPoint(s);"));
+		CHECK(Contains(result.source, "float2 n3_uv = (n3_position.xz / max(s.objectScale.xz, 0.0001) + 0.5);"));
+		CHECK(Contains(result.source, "float n3_inside = GraphProjectedInside(s, n3_position, 0.25);"));
+		// How far below the top and above the bottom it fades is a pin like any other.
+		trial.graph.FindNode(trial.feed)->inputs["fade"] = { 0.5f };
+		CHECK(Contains(Generate(trial.graph).source, "float n3_inside = GraphProjectedInside(s, n3_position, 0.5);"));
+		CHECK(result.source.find("GraphProjectedPoint(s)") == result.source.rfind("GraphProjectedPoint(s)"));
+		CHECK(!Contains(result.source, "n3_height") && !Contains(result.source, "n3_facingUp"));   // not asked for: not written
+
+		// The two that stand by themselves.
+		trial = MakeTrial("Projection", "height", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_height = (n2_position.y / max(s.objectScale.y, 0.0001));"));
+		trial = MakeTrial("Projection", "facingUp", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_facingUp = GraphProjectedFacingUp(s);") && !Contains(result.source, "n2_position"));
+
+		// Where the scene is, in the world.
+		type = FindNodeType("ScenePosition");
+		CHECK(type != nullptr && std::string_view(type->category) == "Input" && type->outputs.size() == 1 && type->outputs[0].type == ValueType::Float3);
+		trial = MakeTrial("ScenePosition", "out", "emissive", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = SceneViewPosition(s);"));
+
+		// In a vertex offset there is no scene to ask about, and the material's settings are not there
+		// either: the mesh's own UV and the vertex's own position, and nothing that reads `pc`.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t projection = trial.graph.AddNode("Projection");
+		Connect(trial.graph, projection, "height", trial.node, "b");
+		result = Generate(trial.graph);
+		size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) {
+			const std::string vertex = result.source.substr(vertexAt);
+			CHECK(!Contains(vertex, "GraphProjectedPoint(") && !Contains(vertex, "pc.") && !Contains(vertex, "SceneView"));
+			CHECK(Contains(vertex, "float3((s.uv.x - 0.5) * s.objectScale.x, 0.0, (s.uv.y - 0.5) * s.objectScale.z)"));
+		}
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t facing = trial.graph.AddNode("Projection");
+		Connect(trial.graph, facing, "facingUp", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "GraphProjectedFacingUp(") && !Contains(result.source.substr(vertexAt), "pc.")); }
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t inside = trial.graph.AddNode("Projection");
+		Connect(trial.graph, inside, "inside", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "GraphProjectedInside(") && !Contains(result.source.substr(vertexAt), "pc.")); }
+		trial = MakeTrial("Add", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t place = trial.graph.AddNode("ScenePosition");
+		Connect(trial.graph, place, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "SceneViewPosition(") && Contains(result.source.substr(vertexAt), "= s.worldPos;")); }
+	}
+
 	// ---- The alpha painted on a mesh's vertices (the VFX plan's step 3c) --------------------------------
 
 	void TestVertexAlpha() {
@@ -1744,6 +1823,7 @@ int main(int argc, char** argv) {
 	TestEffectClock();
 	TestVertexAlpha();
 	TestSceneDepth();
+	TestProjection();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);

@@ -297,6 +297,55 @@ hard line. Three nodes let a see-through material ask what is behind it:
   than other see-through ones: after the water, just before the particles.
 - In a vertex offset there is nothing to read: Depth Fade is 1 there.
 
+### Drawn on whatever is there: projected materials
+
+A flat mesh laid on uneven ground goes into the slopes and floats over the
+dips. A **Projected** material is drawn on the ground itself instead: its mesh
+is a **volume**, and what the material colours is the solid scene inside that
+volume, wherever it is.
+
+To make one:
+
+1. A **Cube** (the built-in one) is the volume. Its scale is the volume's size.
+2. Its material: **Transparent** or **Additive**, and **Projected** ticked (the
+   Inspector, under Draw Order).
+3. Its shader graph finds the scene with the **Projection** node:
+
+| Projection pin | Gives |
+|---|---|
+| **Position** | where the scene is inside the cube: metres from the cube's middle along its own X, Y and Z |
+| **UV** | the same across the cube's floor, 0 to 1: use it where a flat mesh's graph uses UV |
+| **Height** | -0.5 at the cube's bottom, 0 at its middle, 0.5 at its top |
+| **Inside** | 1 inside the cube, 0 outside it, fading out over **Fade** metres below its top and above its bottom |
+| **Facing Up** | 1 on level ground, about 0.7 on a 45 degree slope, 0 on a wall |
+
+Multiply the Output's `alpha` by **Inside**, or the picture is drawn on
+everything in line with the cube. Multiply it by **Facing Up** as well
+(through a Smoothstep, to choose how steep still counts) and only ground is
+coloured: not walls, not the sides of what stands in the cube.
+
+- **The same graph works on a flat mesh.** On a material that is not Projected
+  the node gives the mesh's own UV, Height 0, Inside 1 and Facing Up 1. That
+  is also what the Shader Graph window's preview shows.
+- **Not lit.** There is no surface of its own to light: a Projected
+  Transparent material is drawn as an Unlit one is.
+- **To see it, put the cube over something solid.** With nothing inside it,
+  nothing is drawn: in a material's own preview, for one.
+- **It colours what is in the cube, not only the ground.** Facing Up leaves
+  out walls and sides, but the flat top of a crate or of a mech that reaches
+  into the cube is ground as far as the picture can tell. Keep the cube thin
+  round the ground it is for.
+- **What it sees** is the solid scene, as Depth Fade does: under water it is
+  drawn on the bottom, and it shows through the water's surface.
+- **Where it is drawn among the others** is its Draw Order, as for any
+  see-through material. It reads the scene's depth, so it is in the later
+  group (above).
+- In the Scene view a click inside the cube picks the cube, though nothing of
+  it is drawn there.
+
+**Scene Position** (an Input node) is the scene's place behind the pixel in the
+world, for a graph that wants to do its own sums.
+
 ### Soft particles
 
 A particle is a flat square that faces the camera, so smoke, dust or a glow
@@ -652,7 +701,8 @@ the numbers.
 The golems' attack warnings are one graph, `Assets/ShaderGraphs/Telegraph`, on
 the three materials `Materials/VFX/Telegraph_Red`, `Telegraph_Orange` and
 `Telegraph_Violet` (Transparent and Unlit, so a warning is the same colour in
-sun and in shade). It draws, on a flat mesh lying on the ground:
+sun and in shade; and **Projected**, above, so it lies on the ground as the
+ground is). It draws, on the ground inside its box:
 
 - a bright **rim** round the whole area that will be hit;
 - a **fill** that thins towards the middle, so what stands in it stays visible;
@@ -681,17 +731,25 @@ The material's parameters:
 | `falloff` | how quickly it thins away from the rim (1 = evenly) |
 | `innerFill` | how much more solid the inner shape is |
 | `lineOpacity` | how solid the rim and the front are |
+| `heightFade` | metres over which the warning fades below the box's top and above its bottom |
+| `groundNone`, `groundAll` | how level the ground has to be, by the Projection node's Facing Up (1 level, 0 a wall): nothing below `groundNone` (0.3, about 72 degrees), all of it from `groundAll` (0.55, about 57 degrees) |
 
-The mesh. The graph measures in metres from the mesh's UVs and the object's
-scale, so the lines keep their width whatever the size of the warning. It
-needs a flat mesh whose UVs run 0 to 1 across its own x and z: the built-in
-**Cube** (its top face), **Plane** and **Disc** all do.
+The mesh is a **Cube**: the box the warning is drawn inside. The graph measures
+in metres along the box's own axes, so the lines keep their width whatever the
+size of the warning.
 
-- A lane's length is the object's own z. The attacker's end is the end its own
-  +Z points at, which is where `Quaternion.LookRotation(direction)` puts it
-  when the object sits at the lane's middle.
-- A circle is drawn 0.97 of the way out, because the built-in Disc has 16
-  straight sides: scale the disc to the diameter wanted divided by 0.97.
+- A lane's width is the box's own x and its length the box's own z. The
+  attacker's end is the end its own +Z points at, which is where
+  `Quaternion.LookRotation(direction)` puts it when the box sits at the lane's
+  middle.
+- A circle is drawn 0.97 of the way out from the box's middle, measured
+  through the air: scale the box to the diameter wanted divided by 0.97. On a
+  slope or a bump that is the ground inside a ball, which is what a blast
+  reaches.
+- The box's own y is how far above and below its middle sheet ground still
+  gets the warning. Tilt the box to lie along the ground and keep it thin.
+- On a material that is not Projected the same graph draws on a flat mesh by
+  its UVs (the Cube's top face, the Plane, the Disc), as it did before.
 
 From a script, each frame of the wind-up:
 
@@ -702,7 +760,8 @@ look.EmissiveScale = 1f;
 ```
 
 `Enemy` does this for every golem (`EnemyWeapon.cs`, `telegraphShaped`, on by
-default; off gives the older warnings):
+default; off gives the older warnings, which are flat and so show only on
+ground level with the golem's feet):
 
 - **Melee**: the strike box in front of the golem. The front reaches the far
   end as the blow lands.
@@ -715,17 +774,60 @@ default; off gives the older warnings):
   air and **closes as the shell lands**. An attack dropped before the shell
   leaves takes the circle with it, and so does the golem's death.
 
+**Where each box is put.** For every warning `Enemy` looks straight down for
+the ground at a few places under the attack, and lays the box as the flat
+sheet that fits what it found: tilted along the slope (a wide one rolled to a
+side slope as well), and as thick as that ground strays from the sheet plus a
+margin each way. So the warning follows the ground, and the box takes in as
+little as it can of what stands on it.
+
+Ground counts only where **someone standing on it would be hit**:
+
+- **A shot**: ground no more than `telegraphHitHeight` (6 m) under the shot's
+  own line from the muzzle to the point aimed at. Where the ground falls away
+  further than that under the shot, there is no warning: a shot across a
+  valley warns at both ends and not on the valley floor; a shot at something
+  high in the air warns only as far as the ground stays in reach.
+- **Melee**: ground within the strike's own height of the golem's feet (the
+  larger of `verticalReach` and half of `meleeHeight`).
+- **The Spinner**: ground within half of `telegraphHitHeight` of its feet,
+  along its path.
+- **The Cannon's circle**: the ground round the impact point, no further above
+  or below it than the splash radius.
+
+Three numbers on `Enemy`, in every golem's Inspector:
+
+| Field | Meaning |
+|---|---|
+| `telegraphHitHeight` | a shot: metres below its line that ground still gets the warning. A mech's height and some to spare (6): raise it for taller torsos |
+| `telegraphGroundMargin` | metres a box reaches above and below the ground it found (0.4). Larger forgives rougher ground between the places looked at; smaller keeps more of the bodies in it clear |
+| `telegraphProbeSpacing` | metres between the places along a lane where the ground is looked for (2.5; never more than 13 places, three abreast on a wide lane) |
+
+The ground is looked for when a warning starts and again only when it has
+moved 5 cm, so a golem standing through its wind-up looks once.
+
 The edge bars ("Telegraph Edge 1..4") and the "Telegraph Fill" canvas in the
 golem prefabs are no longer shown; the graph draws the rim itself.
 
 Things to know:
 
 - All eight golem prefabs use `Telegraph_Red`. The three materials kept their
-  files and ids, so no prefab was changed. `Tools/set1_migration/
-  add_additive_vfx.py --apply` writes those three materials afresh as plain
-  ones: after a run of it they have to be made from the graph again.
+  files and ids. `Tools/set1_migration/add_additive_vfx.py --apply` writes
+  those three materials afresh as plain ones: after a run of it they have to
+  be made from the graph again. The "Telegraph Splash" of `Golem Cannon` and
+  `Golem Elite Ranged` is a Cube now (it was the flat Disc): a Projected
+  material needs a volume.
+- **Flat tops inside a thick box get the warning too.** On even ground a box
+  is 0.8 m thick and only what is at foot height is in it. Over rolling ground
+  a long lane cannot lie along all of it, the box grows as thick as the ground
+  strays, and the top of a mech standing in the lane can be inside: a stripe
+  the lane's width across it. The wide warnings (melee, the circle) are short
+  and stay thin.
+- **Where the ground leaves the box** (a rock taller than the margin, a ledge
+  between two of the places looked at) the warning fades out on it.
 - **In a network game a client sees the lane without its inner shape.**
-  `NetEnemyView` sends the lane's place, size and turn, which the graph reads,
+  `NetEnemyView` sends the lane's place, size and turn - so the client has the
+  very box the host laid over the ground, and draws on its own ground with it -
   but not the Custom numbers; one more number (the wind-up's share) would do
   it. The splash circle is not sent at all, as before.
 - A warning is a Transparent mesh: it is drawn before the Additive glows and
@@ -972,7 +1074,8 @@ game's rules may depend on what an effect looks like.
 | Particles over their life | `Engine/src/Graphics/Particles/ParticleCurves.h` (the lists of keys; `Tools/ParticleTests`), `ParticleSystem::Submit`, the Inspector's fields: `Editor/src/ImGui/CurveWidgets.{h,cpp}` (properties marked `MetaDataTypes::GRADIENT` / `CURVE`) |
 | Particle turbulence and inherited velocity | `Engine/src/Graphics/Particles/ParticleMotion.h` (the wind, the emitter's velocity; `Tools/ParticleTests`), `ParticleSystem::Simulate` and `Spawn` |
 | What a see-through material draws, and in which order | `MaterialData::unlit` and `order` (`RenderTypes.h`); the Unlit branch of `fragMain` (`Assets/Shaders/SurfaceTemplate.slang`, `kFlagUnlit`); the sequence: `Engine/src/Graphics/SeeThroughOrder.h` (`Tools/ScreenEffectsTests`), used by `ScenePass::DrawQueue`; the material file's `unlit` and `order` keys: `ResourceManager.cpp`; an example: `Assets/Materials/ExplosionCoreMat_Dark.mat` |
-| A warning on the ground | `Assets/ShaderGraphs/Telegraph.shadergraph`; `Assets/Materials/VFX/Telegraph_Red.mat`, `Telegraph_Orange.mat`, `Telegraph_Violet.mat`; `Enemy.UpdateShapedTelegraph`, `UpdateShapedSplash`, `ShellLeft` (`Assets/Scripts/Enemy/EnemyWeapon.cs`) |
+| Projected materials | `MaterialData::projected` (`RenderTypes.h`; the material file's `projected` key: `ResourceManager.cpp`); which faces and which depth test: `SeeThroughOrder::Projects`, `FacesOf` (`Engine/src/Graphics/SeeThroughOrder.h`; `Tools/ScreenEffectsTests`), set per draw in `ScenePass::DrawQueue`; in the shaders: `kFlagProjected`, `SceneViewPosition`, `ObjectSpacePoint` and `SurfaceInput::objectAxisX/Y/Z`, `cameraForward` (`Assets/Shaders/Surface.slang`, filled in by `SurfaceTemplate.slang`); the Projection and Scene Position nodes: `GraphProjectedPoint`, `GraphProjectedInside`, `GraphProjectedFacingUp` (`Assets/Shaders/GraphNodes.slang`), `ShaderGraphNodes.cpp` (`Tools/ShaderGraphTests`) |
+| A warning on the ground | `Assets/ShaderGraphs/Telegraph.shadergraph`; `Assets/Materials/VFX/Telegraph_Red.mat`, `Telegraph_Orange.mat`, `Telegraph_Violet.mat`; `Enemy.UpdateShapedTelegraph`, `UpdateShapedSplash`, `ShellLeft`, and the boxes over the ground: `LayLaneOverGround`, `ProbeLane`, `LaySplashOverGround` (`Assets/Scripts/Enemy/EnemyWeapon.cs`) |
 | The cannon's explosion | `MechProjectile.SpawnExplosion`, `FitExplosion` and `enemyShot` (`Assets/Scripts/Player/MechProjectile.cs`); the fields are set on `Assets/Prefabs/Player/Projectile Cannon.cprefab`; the enemy's copy: `Assets/Prefabs/VFX/Explosion_VFX_Enemy.cprefab`, `Assets/Materials/Explosion*Mat_Enemy.mat` |
 | The explosion (meshes and shaders) | `Assets/Prefabs/VFX/Explosion_VFX.cprefab`; `Assets/ShaderGraphs/ExplosionFire.shadergraph`, `ExplosionRing.shadergraph`; `Assets/Materials/ExplosionFireMat.mat`, `ExplosionCoreMat.mat`, `ExplosionRingMat.mat` |
 | Sub-emitters | `ParticleEmitter::subEmitter` and `ParticleSubEmitter` (`Components.h`); when and where the sub-particles are born: `Engine/src/Graphics/Particles/ParticleSubEmit.h` (`Tools/ParticleTests`); who is fed by whom, the order, switching off and on: `ParticleSystem::Update`, `OrderSubEmitters`, `SpawnFromParent` (`ParticleSystem.cpp`) |

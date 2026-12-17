@@ -286,6 +286,13 @@ namespace Crucible {
         const vk::PipelineColorBlendAttachmentState additiveAttachments[2] = { additiveAttachment, additiveAttachment };
         colorBlending.pAttachments = additiveAttachments;
         depthStencil.depthWriteEnable = vk::False;
+        // For this pipeline and the next the depth COMPARISON is dynamic state too (core in Vulkan
+        // 1.3, as the cull mode is): a Projected material is drawn from its far faces where the scene
+        // is in front of them, every other see-through one where it is behind, and one more pipeline
+        // for every shader and MSAA level would be a lot to build for that. DrawQueue sets it.
+        dynamicStates.push_back(vk::DynamicState::eDepthCompareOp);
+        dynamicState.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
+        dynamicState.pDynamicStates    = dynamicStates.data();
         shaderStages[1].pSpecializationInfo = &additiveInfo;
         additive = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
 
@@ -606,7 +613,11 @@ namespace Crucible {
         cmd.setCullMode(vk::CullModeFlagBits::eBack);
         cmd.setFrontFace(vk::FrontFace::eCounterClockwise);
         bool mirroredBound = false;
-        bool cullBack    = true;
+        // Which faces are drawn (the cull mode), and - for the see-through pipelines, which leave
+        // it to be set - whether the depth test keeps what is BEHIND the scene (a Projected
+        // material's far faces) instead of what is in front of it.
+        SeeThroughOrder::Faces facesBound  = SeeThroughOrder::Faces::Near;
+        bool                   behindBound = false;
 
         // Per-view data (camera, lights, instances, shadow map) is bound once for the whole pass.
         cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 0, cameraSet, nullptr);
@@ -658,9 +669,20 @@ namespace Crucible {
                     cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
                     boundPipeline = pipeline;
                 }
-                if (mat.data.doubleSided == cullBack) {
-                    cullBack = !mat.data.doubleSided;
-                    cmd.setCullMode(cullBack ? vk::CullModeFlagBits::eBack : vk::CullModeFlagBits::eNone);
+                // A Projected see-through material is a volume drawn from its far faces, where the
+                // scene is in front of them: its shader then draws the scene inside the volume, with
+                // the camera outside it or in it (SeeThroughOrder.h). Never a solid one: round 0's
+                // pipelines have the usual comparison built in.
+                const bool projects = SeeThroughOrder::Projects(mat.data.additive, mat.data.transparent, mat.data.projected);
+                const SeeThroughOrder::Faces faces = SeeThroughOrder::FacesOf(mat.data.doubleSided, projects);
+                if (faces != facesBound) {
+                    facesBound = faces;
+                    cmd.setCullMode(faces == SeeThroughOrder::Faces::Far  ? vk::CullModeFlagBits::eFront
+                                  : faces == SeeThroughOrder::Faces::Both ? vk::CullModeFlagBits::eNone : vk::CullModeFlagBits::eBack);
+                }
+                if (round != SeeThroughOrder::kSolidRound && projects != behindBound) {
+                    behindBound = projects;
+                    cmd.setDepthCompareOp(projects ? vk::CompareOp::eGreaterOrEqual : vk::CompareOp::eLess);
                 }
                 cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 1, *mat.descriptorSet, nullptr);
                 // The material's settings (MakeMaterialPush), recorded into the command buffer (so
@@ -703,8 +725,13 @@ namespace Crucible {
             cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 0, cameraSet, nullptr);
             cmd.setCullMode(vk::CullModeFlagBits::eBack);
             cmd.setFrontFace(vk::FrontFace::eCounterClockwise);
+            // The see-through pipelines' depth comparison is dynamic state, and binding a pipeline
+            // that has it built in (the solid ones, the sky's) leaves it unset: set here, after the
+            // last of those, and only see-through pipelines are bound from here to the particles.
+            cmd.setDepthCompareOp(vk::CompareOp::eLess);
             mirroredBound = false;
-            cullBack      = true;
+            facesBound    = SeeThroughOrder::Faces::Near;
+            behindBound   = false;
             boundMesh     = MeshHandle{};
             boundMaterial = MaterialHandle{};
             indexCount    = 0;

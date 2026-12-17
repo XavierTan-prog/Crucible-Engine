@@ -47,6 +47,7 @@ static const uint kShadingRealistic = 2;
 static const uint kFlagOwnEdge      = 4;
 static const uint kFlagOwnShade     = 8;
 static const uint kFlagUnlit        = 16;   // Crucible::kMaterialFlagUnlit: a transparent material that is not lit
+// (32 is kFlagProjected, in Surface.slang: a surface function reads that one.)
 
 // Cut-out pipelines (ScenePass's second set) are built with this on: pixels whose alpha is below
 // pc.alphaCutoff are discarded. Solid materials use pipelines with it off, where the discard is
@@ -83,6 +84,8 @@ struct VSOutput {
     float3 linePos;                          // where the outline breakup pattern is read (see vertMain)
     nointerpolation float3 objectPos;        // SurfaceInput::objectPos and objectScale (ObjectPlacement),
     nointerpolation float3 objectScale;      // the same for the whole object
+    nointerpolation float4 objectAxisX;      // SurfaceInput::objectAxisX and objectAxisY (ObjectAxes); x's w says
+    nointerpolation float3 objectAxisY;      // which way the third points: 1, or -1 for a mirrored object
     nointerpolation float2 effect;           // SurfaceInput::effectAge (x) and effectSeed (y), the same for the whole object
 };
 
@@ -96,6 +99,26 @@ void ObjectPlacement(uint instanceID, out float3 position, out float3 scale) {
     scale    = float3(length(float3(model[0][0], model[1][0], model[2][0])),
                       length(float3(model[0][1], model[1][1], model[2][1])),
                       length(float3(model[0][2], model[1][2], model[2][2])));
+}
+
+// The way the object's own +X and +Y point in the world, each of length 1, for SurfaceInput: the
+// object's rotation without its scale, read from its own matrix as ObjectPlacement reads it. The
+// third is at right angles to both; `handed` is 1 where it is cross(x, y), and -1 for a mirrored
+// object (a negative scale), where it is the other way.
+void ObjectAxes(uint instanceID, out float3 x, out float3 y, out float handed) {
+    float4x4 model = instances[instanceID].model;
+    float3 ownX = float3(model[0][0], model[1][0], model[2][0]);
+    float3 ownY = float3(model[0][1], model[1][1], model[2][1]);
+    float3 ownZ = float3(model[0][2], model[1][2], model[2][2]);
+    x = ModelUnit(ownX, float3(1.0, 0.0, 0.0));
+    y = ModelUnit(ownY, float3(0.0, 1.0, 0.0));
+    handed = dot(cross(ownX, ownY), ownZ) < 0.0 ? -1.0 : 1.0;
+}
+
+// The way the camera of this view looks, in the world (SurfaceInput::cameraForward): the view
+// matrix's third row turned round, as a point's distance in front of the camera is minus its z.
+float3 CameraForward() {
+    return ModelUnit(-float3(frame.view[2][0], frame.view[2][1], frame.view[2][2]), float3(0.0, 0.0, -1.0));
 }
 
 // Where a point of the world is on this view's screen, as SurfaceInput::screenUV counts it: (0, 0)
@@ -128,8 +151,12 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
     vertexIn.time         = frame.time.x;
     vertexIn.custom       = instances[instanceID].params.yzw;
     vertexIn.cameraPos    = frame.cameraPosWS.xyz;
+    vertexIn.cameraForward = CameraForward();
     vertexIn.screenUV     = ScreenUVOfWorld(worldPos);
     ObjectPlacement(instanceID, vertexIn.objectPos, vertexIn.objectScale);
+    float ownHanded;
+    ObjectAxes(instanceID, vertexIn.objectAxisX, vertexIn.objectAxisY, ownHanded);
+    vertexIn.objectAxisZ  = cross(vertexIn.objectAxisX, vertexIn.objectAxisY) * ownHanded;
     vertexIn.effectAge    = instances[instanceID].effectAge;
     vertexIn.effectSeed   = instances[instanceID].effectSeed;
     vertexIn.viewDepth    = -mul(frame.view, float4(worldPos, 1.0)).z;
@@ -154,6 +181,10 @@ VSOutput vertMain(VSInput input, uint instanceID : SV_VulkanInstanceID) {
     output.uv = input.inUV;
     output.instanceParams = instances[instanceID].params;
     ObjectPlacement(instanceID, output.objectPos, output.objectScale);
+    float3 ownAxisX;
+    float  ownHanded;
+    ObjectAxes(instanceID, ownAxisX, output.objectAxisY, ownHanded);
+    output.objectAxisX = float4(ownAxisX, ownHanded);
     output.effect = float2(instances[instanceID].effectAge, instances[instanceID].effectSeed);
 
     // Inverse-transpose normals and re-orthogonalized tangents support scaled animated nodes.
@@ -440,9 +471,13 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     surfaceIn.time         = frame.time.x;
     surfaceIn.custom       = inVert.instanceParams.yzw;
     surfaceIn.cameraPos    = frame.cameraPosWS.xyz;
+    surfaceIn.cameraForward = CameraForward();
     surfaceIn.screenUV     = inVert.pos.xy / frame.clusterZ.zw;   // clusterZ.zw = the picture's width and height
     surfaceIn.objectPos    = inVert.objectPos;
     surfaceIn.objectScale  = inVert.objectScale;
+    surfaceIn.objectAxisX  = inVert.objectAxisX.xyz;
+    surfaceIn.objectAxisY  = inVert.objectAxisY;
+    surfaceIn.objectAxisZ  = cross(inVert.objectAxisX.xyz, inVert.objectAxisY) * inVert.objectAxisX.w;
     surfaceIn.effectAge    = inVert.effect.x;
     surfaceIn.effectSeed   = inVert.effect.y;
     surfaceIn.viewDepth    = -mul(frame.view, float4(inVert.worldPos, 1.0)).z;
