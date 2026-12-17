@@ -200,5 +200,18 @@ enum class MetaDataTypes {
 	*
 	* @usage	rttr::metadata(MetaDataTypes::TOOLTIP, std::string("What this is for"))
 	*/
-	TOOLTIP
+	TOOLTIP,
+
+	/*!
+	* @brief    A list (sequential container) property that is not written to files
+	*            while it is empty, so a member most objects never use adds nothing to
+	*            their saved JSON (ScriptFieldValue::elements). Reading a file without the
+	*            key leaves the list empty, as for any missing key.
+	*
+	* @usage    .property("elements", &ScriptFieldValue::elements)
+	*            (
+	*                rttr::metadata(MetaDataTypes::OMIT_IF_EMPTY, true)
+	*            )
+	*/
+	OMIT_IF_EMPTY
 };
