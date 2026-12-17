@@ -401,7 +401,8 @@ namespace Crucible {
         bool softParticles = false;
         if (*t.depthCopyView) {
             for (const ParticleBatch& batch : particles) {
-                if (batch.push.soft.x > 0.0f) { softParticles = true; break; }
+                // (A batch drawn with a material's surface counts: its surface may ask about the depth.)
+                if (batch.push.soft.x > 0.0f || batch.material.IsValid()) { softParticles = true; break; }
             }
         }
         const bool twoHalves = withWater || depthReaders || softParticles;

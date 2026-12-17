@@ -6,6 +6,7 @@
 #include "Graphics/Passes/ParticlePass.h"
 
 #include "Graphics/RenderResources.h"
+#include "Graphics/MaterialShaders.h"
 #include "Graphics/Camera.h"
 #include "Graphics/Vulkan/RenderLayouts.h"
 #include "Graphics/Vulkan/VulkanCommands.h"
@@ -20,14 +21,17 @@ namespace Crucible {
 
     static_assert(RenderLayouts::kMsaaLevels == 3, "ParticlePass keeps one pipeline per MSAA level");
 
-    void ParticlePass::Create(VulkanContext& context, vk::DescriptorSetLayout frameSetLayout, vk::DescriptorSetLayout textureSetLayout,
-                              vk::Format colourFormat, vk::Format depthFormat) {
+    namespace {
+        // The stages the push block of a particle drawn with a material's surface is pushed for.
+        constexpr vk::ShaderStageFlags kSurfacePushStages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
+    }
 
+    vk::raii::Pipeline ParticlePass::MakePipeline(VulkanContext& context, vk::ShaderModule shader, const char* vertexEntry, const char* fragmentEntry,
+                                                  vk::PipelineLayout layout, vk::SampleCountFlagBits samples) const {
 
-        vk::raii::ShaderModule shaderModule = LoadShaderModule(context, "Particle.spv");
         vk::PipelineShaderStageCreateInfo stages[] = {
-            { .stage = vk::ShaderStageFlagBits::eVertex,   .module = shaderModule, .pName = "particleVert" },
-            { .stage = vk::ShaderStageFlagBits::eFragment, .module = shaderModule, .pName = "particleFrag" }
+            { .stage = vk::ShaderStageFlagBits::eVertex,   .module = shader, .pName = vertexEntry },
+            { .stage = vk::ShaderStageFlagBits::eFragment, .module = shader, .pName = fragmentEntry }
         };
 
         // No vertex buffers: six vertices per particle are generated from the vertex index.
@@ -49,7 +53,8 @@ namespace Crucible {
             .depthBiasEnable         = vk::False,
             .lineWidth               = 1.0f
         };
-        vk::PipelineMultisampleStateCreateInfo multisampling{ .rasterizationSamples = vk::SampleCountFlagBits::e1, .sampleShadingEnable = vk::False };
+        // The sample count is baked into a pipeline and must match the target it draws into.
+        vk::PipelineMultisampleStateCreateInfo multisampling{ .rasterizationSamples = samples, .sampleShadingEnable = vk::False };
 
         // Premultiplied blending: result = src + dst * (1 - src.a). The shader writes alpha 0 for
         // additive particles (pure add) and the real alpha for alpha-blended ones.
@@ -64,8 +69,8 @@ namespace Crucible {
             .colorWriteMask      = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA
         };
         // Drawn inside the scene pass, which has a second output (the toon outline pass's line
-        // data). Same blend state there (independentBlend is not enabled); Particle.slang writes
-        // zero with zero alpha to it, which this blend keeps unchanged.
+        // data). Same blend state there (independentBlend is not enabled); the particle shaders
+        // write zero with zero alpha to it, which this blend keeps unchanged.
         const vk::PipelineColorBlendAttachmentState blends[2] = { blend, blend };
         vk::PipelineColorBlendStateCreateInfo colorBlending{ .logicOpEnable = vk::False, .attachmentCount = 2, .pAttachments = blends };
 
@@ -79,16 +84,7 @@ namespace Crucible {
             .stencilTestEnable     = vk::False
         };
 
-        vk::PushConstantRange push{
-            .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
-            .offset = 0, .size = sizeof(ParticlePush) };
-        std::array<vk::DescriptorSetLayout, 2> setLayouts{ frameSetLayout, textureSetLayout };
-        vk::PipelineLayoutCreateInfo layoutInfo{
-            .setLayoutCount = static_cast<uint32_t>(setLayouts.size()), .pSetLayouts = setLayouts.data(),
-            .pushConstantRangeCount = 1, .pPushConstantRanges = &push };
-        m_particleLayout = vk::raii::PipelineLayout(context.GetDevice(), layoutInfo);
-
-        const vk::Format colourFormats[2] = { colourFormat, RenderLayouts::kLineDataFormat };
+        const vk::Format colourFormats[2] = { m_colourFormat, RenderLayouts::kLineDataFormat };
         vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> chain = {
             {
                 .stageCount          = 2,
@@ -101,20 +97,58 @@ namespace Crucible {
                 .pDepthStencilState  = &depthStencil,
                 .pColorBlendState    = &colorBlending,
                 .pDynamicState       = &dynamicState,
-                .layout              = m_particleLayout,
+                .layout              = layout,
                 .renderPass          = nullptr
             },
-            {.colorAttachmentCount = 2, .pColorAttachmentFormats = colourFormats, .depthAttachmentFormat = depthFormat }
+            {.colorAttachmentCount = 2, .pColorAttachmentFormats = colourFormats, .depthAttachmentFormat = m_depthFormat }
         };
-        // One pipeline per MSAA level (1, 2, 4 samples per pixel): the sample count is baked into a
-        // pipeline and must match the target it draws into. `multisampling` is referenced by
-        // pointer above, so changing it here changes what the next pipeline is built with.
+        return vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), chain.get<vk::GraphicsPipelineCreateInfo>());
+
+    }   // ParticlePass::MakePipeline()
+
+    void ParticlePass::Create(VulkanContext& context, vk::DescriptorSetLayout frameSetLayout, vk::DescriptorSetLayout textureSetLayout,
+                              vk::DescriptorSetLayout materialSetLayout, vk::Format colourFormat, vk::Format depthFormat) {
+
+        m_colourFormat = colourFormat;
+        m_depthFormat  = depthFormat;
+
+        // The built-in particle: set 0 + one texture + ParticlePush.
+        {
+            vk::PushConstantRange push{
+                .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+                .offset = 0, .size = sizeof(ParticlePush) };
+            std::array<vk::DescriptorSetLayout, 2> setLayouts{ frameSetLayout, textureSetLayout };
+            vk::PipelineLayoutCreateInfo layoutInfo{
+                .setLayoutCount = static_cast<uint32_t>(setLayouts.size()), .pSetLayouts = setLayouts.data(),
+                .pushConstantRangeCount = 1, .pPushConstantRanges = &push };
+            m_particleLayout = vk::raii::PipelineLayout(context.GetDevice(), layoutInfo);
+        }
+        // A particle drawn with a material's surface: set 0 + the material's textures + the mesh
+        // pipeline's push block (the surface reads the material's factors and parameters from it).
+        {
+            vk::PushConstantRange push{ .stageFlags = kSurfacePushStages, .offset = 0, .size = sizeof(PushConstants) };
+            std::array<vk::DescriptorSetLayout, 2> setLayouts{ frameSetLayout, materialSetLayout };
+            vk::PipelineLayoutCreateInfo layoutInfo{
+                .setLayoutCount = static_cast<uint32_t>(setLayouts.size()), .pSetLayouts = setLayouts.data(),
+                .pushConstantRangeCount = 1, .pPushConstantRanges = &push };
+            m_surfaceLayout = vk::raii::PipelineLayout(context.GetDevice(), layoutInfo);
+        }
+
+        // One pipeline per MSAA level (1, 2, 4 samples per pixel).
+        vk::raii::ShaderModule shaderModule = LoadShaderModule(context, "Particle.spv");
         for (uint32_t i = 0; i < RenderLayouts::kMsaaLevels; ++i) {
-            multisampling.rasterizationSamples = static_cast<vk::SampleCountFlagBits>(1u << i);
-            m_particlePipelines[i] = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), chain.get<vk::GraphicsPipelineCreateInfo>());
+            m_particlePipelines[i] = MakePipeline(context, *shaderModule, "particleVert", "particleFrag", *m_particleLayout,
+                                                  static_cast<vk::SampleCountFlagBits>(1u << i));
         }
 
     }   // ParticlePass::Create()
+
+    void ParticlePass::BuildSurfacePipeline(VulkanContext& context, vk::ShaderModule shader, uint32_t msaaIndex, vk::raii::Pipeline& pipeline) const {
+
+        pipeline = MakePipeline(context, shader, MaterialShaders::kParticleVertexEntry, MaterialShaders::kParticleFragmentEntry, *m_surfaceLayout,
+                                static_cast<vk::SampleCountFlagBits>(1u << std::min(msaaIndex, RenderLayouts::kMsaaLevels - 1)));
+
+    }   // ParticlePass::BuildSurfacePipeline()
 
     // ------------------------------------------------------------------------------------------------------------- //
     //  THIS FRAME'S PARTICLES: SUBMIT, SORT PER VIEW, UPLOAD
@@ -205,6 +239,11 @@ namespace Crucible {
                 static_cast<float>(std::max(submit.desc.flipbookCols, 1u)), static_cast<float>(std::max(submit.desc.flipbookRows, 1u)),
                 submit.desc.additive ? 1.0f : 0.0f, textured ? 1.0f : 0.0f);
             batch.push.soft = glm::vec4(std::max(submit.desc.softDistance, 0.0f), 0.0f, 0.0f, 0.0f);   // above 0: ScenePass copies the depth for it
+            // A material whose shader can be drawn on particles: its surface instead of the texture.
+            // (Whether that shader's pipeline is built is Record()'s question, frame by frame.)
+            if (m_shaders && m_resources.IsMaterialUsable(submit.desc.material) && m_shaders->DrawsParticles(m_resources.MaterialShaderOf(submit.desc.material))) {
+                batch.material = submit.desc.material;
+            }
             EnsureTextureSet(batch.texture);   // made here, so Record() only has to look it up
             out.push_back(batch);
 
@@ -275,20 +314,61 @@ namespace Crucible {
 
         if (batches.empty()) { return; }
 
-        cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *m_particlePipelines[RenderLayouts::MsaaIndex(samples)]);
-        // Set 0 again: this layout's push-constant range differs from the previous pipeline's, so
-        // the earlier binding doesn't carry over.
-        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_particleLayout, 0, frameSet, nullptr);
+        const uint32_t level = RenderLayouts::MsaaIndex(samples);
 
-        TextureHandle bound;
+        // Two kinds of batch, each with its own pipeline layout: the built-in particle, and one
+        // drawn with a material's surface. `bound` is what the last batch left bound.
+        enum class Kind { None, BuiltIn, Surface };
+        Kind          bound = Kind::None;
+        vk::Pipeline  boundSurface{};
+        TextureHandle boundTexture;
         for (const ParticleBatch& batch : batches) {
-            if (!(batch.texture == bound)) {
+
+            // The material's own pipeline, if its shader has one built for this level.
+            const GpuMaterial* material = nullptr;
+            vk::Pipeline       surface{};
+            if (batch.material.IsValid() && m_shaders && m_resources.IsMaterialUsable(batch.material)) {
+                material = &m_resources.Materials()[batch.material.id];
+                surface  = m_shaders->ParticlePipeline(material->data.shader, level);
+            }
+
+            if (surface) {
+                if (bound != Kind::Surface) {
+                    // Set 0 again: this layout's sets and push-constant range differ from the
+                    // built-in particle's, so an earlier binding doesn't carry over.
+                    cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_surfaceLayout, 0, frameSet, nullptr);
+                    bound        = Kind::Surface;
+                    boundSurface = vk::Pipeline{};
+                }
+                if (surface != boundSurface) {
+                    cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, surface);
+                    boundSurface = surface;
+                }
+                cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_surfaceLayout, 1, *material->descriptorSet, nullptr);
+                // The mesh pipeline's block, filled for a particle (RenderTypes.h, kParticleFlagAdditive).
+                PushConstants push = material->push;
+                push.flags       = batch.push.params.z > 0.5f ? kParticleFlagAdditive : 0u;
+                push.alphaCutoff = batch.push.soft.x;
+                cmd.pushConstants<PushConstants>(*m_surfaceLayout, kSurfacePushStages, 0, push);
+                cmd.draw(batch.count * 6, 1, batch.first * 6, 0);
+                continue;
+            }
+
+            if (bound != Kind::BuiltIn) {
+                cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *m_particlePipelines[level]);
+                // Set 0 again: this layout's push-constant range differs from the previous pipeline's, so
+                // the earlier binding doesn't carry over.
+                cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_particleLayout, 0, frameSet, nullptr);
+                bound        = Kind::BuiltIn;
+                boundTexture = TextureHandle{};
+            }
+            if (!(batch.texture == boundTexture) || !boundTexture.IsValid()) {
                 // Prepare() made this texture's set; the white texture's is the fallback when the pool is full.
                 auto it = m_particleTextureSets.find(batch.texture.id);
                 if (it == m_particleTextureSets.end()) { it = m_particleTextureSets.find(m_resources.DefaultWhiteTexture().id); }
                 if (it == m_particleTextureSets.end()) { continue; }
                 cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_particleLayout, 1, *it->second, nullptr);
-                bound = batch.texture;
+                boundTexture = batch.texture;
             }
             cmd.pushConstants<ParticlePush>(*m_particleLayout,
                 vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, batch.push);

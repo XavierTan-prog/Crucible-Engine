@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "shader": "209190D3E0D8F775",
+  "albedoTint": [1.0, 1.0, 1.0, 1.0],
+  "emissiveFactor": [0.0, 0.0, 0.0],
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "shading": "Scene",
+  "alphaCutoff": 0.0,
+  "doubleSided": true,
+  "additive": true,
+  "transparent": false,
+  "unlit": false,
+  "order": 0,
+  "projected": false,
+  "toon": {
+    "ownEdge": false,
+    "threshold": 0.10000000149011612,
+    "softness": 0.029999999329447746,
+    "ownShadeColour": false,
+    "shadeColour": [0.8500000238418579, 0.8700000047683716, 0.949999988079071],
+    "litColour": [1.0, 1.0, 1.0],
+    "outline": 0.0
+  },
+  "params": {
+    "colour": [1.0, 0.10000000149011612, 0.029999999329447746],
+    "coreColour": [1.0, 0.550000011920929, 0.25],
+    "seconds": 0.14000000059604645,
+    "spikes": 2.4000000953674316,
+    "spikeLength": 0.949999988079071,
+    "spikeSharp": 2.200000047683716,
+    "core": 0.2199999988079071,
+    "ringReach": 0.9200000166893005,
+    "ringWidth": 0.05999999865889549,
+    "ringBreaks": 2.5,
+    "glow": 5.0
+  },
+  "textures": {
+    "albedo": "",
+    "normal": "",
+    "metallicRoughness": "",
+    "emissive": "",
+    "occlusion": ""
+  }
+}

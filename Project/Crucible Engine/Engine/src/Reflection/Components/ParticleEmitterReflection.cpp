@@ -101,6 +101,9 @@ RTTR_REGISTRATION
         .property("blend",          &ParticleEmitter::blend)
         .property("textureAsset",   &ParticleEmitter::textureAsset)
             (rttr::metadata(MetaDataTypes::ASSET_REF, ResourceKind::Texture))
+        .property("materialAsset",  &ParticleEmitter::materialAsset)
+            (rttr::metadata(MetaDataTypes::ASSET_REF, ResourceKind::Material),
+             rttr::metadata(MetaDataTypes::TOOLTIP, std::string("A material made from a shader graph: each particle is drawn with its surface instead of the texture.\nThe graph's Particle nodes tell it about the particle. Colour, alpha, brightness, blend and soft distance still apply;\nthe texture and the flipbook are not used. None = the texture, or a soft round dot.")))
         .property("flipbookCols",   &ParticleEmitter::flipbookCols)
         .property("flipbookRows",   &ParticleEmitter::flipbookRows)
         .property("softDistance",   &ParticleEmitter::softDistance)

@@ -88,7 +88,7 @@ namespace {
 		CHECK(FindNodeType("NoSuchNode") == nullptr);
 		CHECK(FindNodeType("Split")->FindOutput("xyz") == 5);
 		CHECK(FindNodeType("Split")->FindInput("xyz") == -1);
-		CHECK(NodeTypes().size() == 104);
+		CHECK(NodeTypes().size() == 108);
 		CHECK(IsMaterialFactorNode("MaterialTint") && IsMaterialFactorNode("MaterialEmissive") && !IsMaterialFactorNode("Parameter") && !IsMaterialFactorNode("Material"));
 		for (const NodeType& type : NodeTypes()) { CHECK(IsMaterialFactorNode(type.name) == (std::string_view(type.name).substr(0, 8) == "Material")); }
 	}
@@ -1079,6 +1079,44 @@ namespace {
 
 	// ---- Drawing on the scene inside a volume (projected materials: the warnings on uneven ground) ------
 
+	void TestParticleNodes() {
+		std::printf("particle nodes\n");
+		// What a surface drawn on a particle is told (Surface.slang's SurfaceInput): one row each, under Particle.
+		const struct { const char* name; const char* pin; ValueType type; const char* into; const char* code; } rows[] = {
+			{ "ParticleLife",     "out",   ValueType::Float,  "alpha",    "float n2_out = s.particleLife;" },
+			{ "ParticleColour",   "rgb",   ValueType::Float3, "emissive", "float3 n2_rgb = s.vertexColour;" },
+			{ "ParticleColour",   "alpha", ValueType::Float,  "alpha",    "float n2_alpha = s.vertexAlpha;" },
+			{ "ParticleRandom",   "out",   ValueType::Float,  "alpha",    "float n2_out = s.effectSeed;" },
+			{ "ParticleVelocity", "out",   ValueType::Float3, "emissive", "float3 n2_out = s.particleVelocity;" },
+			{ "ParticleVelocity", "speed", ValueType::Float,  "alpha",    "float n2_speed = length(s.particleVelocity);" },
+		};
+		for (const auto& row : rows) {
+			const NodeType* type = FindNodeType(row.name);
+			CHECK(type != nullptr && std::string_view(type->category) == "Particle" && type->inputs.empty());
+			if (type == nullptr) { continue; }
+			const int pin = type->FindOutput(row.pin);
+			CHECK(pin >= 0 && type->outputs[static_cast<size_t>(pin)].type == row.type && type->outputs[static_cast<size_t>(pin)].vertexCode == nullptr);
+			Trial trial = MakeTrial(row.name, row.pin, row.into, nullptr, nullptr, nullptr);
+			const Generated result = Generate(trial.graph);
+			CHECK(result.ok && Contains(result.source, row.code));
+			// None of them reads the material's push block: they are there for a vertex offset too.
+			CHECK(!Contains(row.code, "pc."));
+		}
+		// A graph for particles is an ordinary surface graph: it ends in the mesh shader's template, whose
+		// last part draws the same surface on a particle (ParticleStage.slang).
+		Trial trial = MakeTrial("ParticleLife", "out", "alpha", nullptr, nullptr, nullptr);
+		const Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "#include \"SurfaceTemplate.slang\"") && !result.movesVertices);
+		// The four are a menu of their own, after the inputs.
+		size_t particle = 0, lastInput = 0, firstParticle = 0;
+		for (size_t i = 0; i < NodeTypes().size(); ++i) {
+			const std::string_view category = NodeTypes()[i].category;
+			if (category == "Input") { lastInput = i; }
+			if (category == "Particle") { if (particle == 0) { firstParticle = i; } ++particle; }
+		}
+		CHECK(particle == 4 && firstParticle == lastInput + 1);
+	}
+
 	void TestProjection() {
 		std::printf("projection\n");
 		// The row: where the scene is in the object's own space, and what a graph needs to draw there.
@@ -1824,6 +1862,7 @@ int main(int argc, char** argv) {
 	TestVertexAlpha();
 	TestSceneDepth();
 	TestProjection();
+	TestParticleNodes();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);

@@ -579,6 +579,55 @@ More:
 - The shape outline drawn in the Scene view is at the child entity, not at
   the particles it is fed by.
 
+### A particle drawn by a shader graph
+
+A Particle Emitter has a **Material** slot, under its Texture. Give it a material made from a
+shader graph and every particle is drawn with that material's surface instead of a texture: the
+graph is asked what the particle's square looks like at each pixel, exactly as it is asked for a
+mesh. A spark with a hot middle that flickers and is eaten away as it dies needs no drawn picture
+(`ShaderGraphs/ParticleSpark.shadergraph`, `Materials/VFX/ParticleSparkMat.mat`, and
+`Prefabs/VFX/ParticleGraph_Demo.cprefab`, a fountain of them to drag into a scene).
+
+What the graph gives, and what stays the emitter's:
+
+| | |
+|---|---|
+| The graph's **albedo, emissive and alpha** | stand in for the texture. Blend Additive: `albedo x alpha + emissive` is added, as an Additive material on a mesh. Blend Alpha: `albedo + emissive` covers by `alpha`, as a Transparent Unlit one. |
+| The emitter's **Colour and Alpha Over Life, Brightness** | still tint and fade every particle, whatever the graph does. |
+| The emitter's **Soft Distance** and **Blend** | still apply. (The graph's own Depth Fade works too.) |
+| The emitter's **Texture and flipbook** | are not used while there is a material. |
+| The graph's normal, metallic, roughness, occlusion, vertex offset; the material's Additive / Transparent / Double Sided ticks | are not used: particles are not lit, and the emitter decides the blend. |
+
+There is no second kind of graph: it is an ordinary shader graph, and the same graph still works
+on a mesh. What it can ask about the particle is in the **Particle** menu of the node list:
+
+| Node | On a particle | On a mesh (and in the graph window's preview) |
+|---|---|---|
+| Particle Life | 0 as it is born, 1 as it dies | runs 0 to 1 once a second |
+| Particle Colour | its colour and opacity (the emitter's, over its life) | the mesh's vertex colour and alpha |
+| Particle Random | a number of its own, 0..1, the same for its whole life | the object's Effect Seed |
+| Particle Velocity | the way it is going (world, m/s), and its Speed | zero |
+| Effect Age, Effect Progress, Effect Seed | count for each particle by itself | the object's |
+| UV | (0, 0) the square's top left, (1, 1) its bottom right | the mesh's |
+
+So the usual way to make one: build the graph looking at the preview's Plane (which is what a
+particle's square is), with Particle Life driving whatever should happen over its life; make a
+material from it; put the material on the emitter.
+
+Things to know:
+
+- Only a **shader graph's** material can do this (the Editor compiles every graph with the two
+  extra entry points; the first start after this was added compiles them all once more, in the
+  background). A material of a hand-written shader, or the default material, is ignored: the
+  particles are drawn as before.
+- For the first moment after a graph is changed, and until its pipelines are built, the particles
+  are the ordinary ones (the soft dot or the texture). Nothing waits.
+- A stretched particle (Stretch above 0) or one turned the way it travels (Align To Velocity) is
+  still a square to the graph: UV runs across it the same way, so the pattern stretches with it.
+- Each emitter with a material is its own draw call, as each emitter is anyway. A view with such
+  an emitter in it copies its depth once (as for a Soft Distance).
+- A graph's textures are the material's own (texture parameters), sampled with the UV node.
+
 ### The explosion: an effect made of meshes and shaders
 
 `Prefabs/VFX/Explosion_VFX` is how effects are made from here on: the body of the
@@ -833,6 +882,139 @@ Things to know:
 - A warning is a Transparent mesh: it is drawn before the Additive glows and
   under every particle.
 
+### The weapons' muzzle flashes
+
+Six prefabs in `Assets/Prefabs/VFX`: `MuzzleFlash_Blaster`, `MuzzleFlash_Sniper`,
+`MuzzleFlash_Cannon`, and the same three ending in `_Enemy`. The players' are the cyan and blue of
+their explosion, the enemies' red. No drawn textures, and no smoke.
+
+Each is the same five pieces under an entity called **Barrel**, whose own +Y is the way out of the
+barrel (the weapon models' Muzzle marker points that way). To turn a whole flash, turn Barrel.
+
+| Piece | What it is |
+|---|---|
+| Blast | the built-in Sphere, stretched along the barrel, with `MuzzleBlastMat`: tongues of flame that shoot out and are eaten away from the tip (graph `MuzzleBlast`) |
+| Flare | the built-in Plane, square to the barrel at the muzzle, with `MuzzleFlareMat`: a star of spikes, a bright middle, and for the Sniper and the Cannon a thin ring running outward (graph `MuzzleFlare`) |
+| Flash | one soft dot with a light, for a few frames |
+| Sparks | a handful of stretched sparks in a narrow cone out of the barrel |
+| Embers | the Cannon only: a few that fall |
+
+What differs between weapons is in the prefabs, not in the materials: the pieces' sizes, and each
+mesh's **Custom** (its Material Params component), which the two graphs read:
+
+- Blast: Custom X = how long it lasts, in seconds (0 = the material's Seconds).
+- Flare: Custom X = how long it lasts; Custom Y = the ring, 0 none to 1 full.
+
+So there are four materials in all (`MuzzleBlastMat`, `MuzzleFlareMat`, and their `_Enemy`
+copies): change a colour there and all three weapons of that side follow. The streaks, how fast
+they are eaten, the spikes and the glow are sliders on the same materials.
+
+The root has Effect Life with **Seconds** set (0.3 to 0.8 s) and **Play Particles off**: the
+weapons' code starts the particles itself when it spawns the flash, and starting them twice would
+be two bursts. An effect spawned by code that does not start its particles leaves it ticked.
+
+In the graph window's preview the two graphs play once every 5 seconds (the preview's Effect Age
+runs 0 to 5): the Blast on the Sphere, the Flare on the Plane.
+
+### The mission's areas and the way to go
+
+The mission's markers are drawn on the ground itself, as the attack warnings are: each is a
+**Cube** with a **Projected** material (above), so it follows slopes and steps, and nothing of it
+is cut by the ground or left hanging over a dip. No bars, no flat discs, no drawn textures.
+
+Two graphs, and two prefabs in `Assets/Prefabs/VFX` that the mission's scripts spawn:
+
+| Prefab | Graph | What it draws |
+|---|---|---|
+| `ZoneMarker` | `ShaderGraphs/ZoneMarker` | an area's **border**, a **band** of light just inside it with streaks running through it, a brighter stretch that travels round the border, and (for an area being captured) an **arc** inside the border that fills as the hold runs |
+| `GuideChevron` | `ShaderGraphs/GuideChevron` | a pair of **chevrons** pointing the way to go, with a wave of light that runs from one marker to the next |
+
+What a marker is told through its `MaterialParams`:
+
+| | `ZoneMarker` | `GuideChevron` |
+|---|---|---|
+| Custom x | how much of the hold is done, 0 to 1. 0 = no arc at all; anything above 0 draws the arc's track | where this marker sits in the wave: its distance along the way, in wavelengths |
+| Custom y | the shape: 1 = a circle, 0 = a box | - |
+| Emissive Scale | how solid it is (the scripts fade and pulse it) | how solid it is |
+
+Both measure in metres along the Cube's own axes, so the lines keep their width whatever the size
+of the area.
+
+- **A box** is the whole Cube: its own x and z are the area's width and depth.
+- **A circle** is drawn 0.97 of the way out from the Cube's middle, measured flat (along the
+  Cube's own x and z, which is how the mission decides who is inside): scale the Cube to the
+  diameter wanted divided by 0.97.
+- **The Cube's own y** is how far above and below its middle ground still takes the marker.
+  Keep it thin (the scripts use 3 to 4 m) so that the tops of what stands in the area stay clear.
+- **The chevrons point along the Cube's own forward**, its -Z: where
+  `Quaternion.LookRotation(the way to go)` turns it.
+- On a material that is not Projected both graphs draw on a flat mesh by its UVs, which is also
+  what the Shader Graph window's preview shows.
+
+The materials (`Assets/Materials/VFX`), all Transparent, Unlit and Projected:
+
+| Material | Used for |
+|---|---|
+| `ZoneMarker_Waiting` (amber) | an area nobody holds yet; the payload's ring with nobody near |
+| `ZoneMarker_Holding` (blue) | an area being held; the checkpoint the payload is heading to; the ring while contested |
+| `ZoneMarker_Failed` (red) | an area lost; the ring while the payload rolls back |
+| `ZoneMarker_Complete` (green) | a captured area; the ring while the payload advances |
+| `ZoneMarker_Extract` (green, livelier) | the extract |
+| `ZoneMarker_Spawn` (pale cyan) | the pad the players start on |
+| `GuideChevron_Amber` | the way to the next checkpoint |
+
+`ZoneMarker`'s parameters:
+
+| Parameter | Meaning |
+|---|---|
+| `colour` | the band |
+| `lineColour`, `glow` | the border and the arc: the colour, and how many times brighter (above 1 it blooms) |
+| `rimWidth`, `softness`, `lineOpacity` | the border's width and every edge's fade, in metres; how solid the lines are |
+| `bandWidth`, `bandFalloff`, `bandOpacity` | how far in the band reaches (metres), how quickly it thins, how solid it is at the border |
+| `streaks`, `streakStretch`, `streakSpeed`, `streakContrast` | the streaks in the band: how many round the area, how long, how fast they run in from the border (negative: outward), how much they stand out |
+| `sweepSpeed`, `sweepBoost` | the brighter stretch: turns round the border a second, and how much brighter |
+| `arcInset`, `arcWidth` | the arc: metres in from the border, and its width |
+| `arcTrack`, `arcGlow` | how solid the part of the arc not yet filled is, and how bright the filled part |
+| `heightFade`, `groundNone`, `groundAll` | as for the warnings: the fade at the Cube's top and bottom, and how level ground has to be |
+
+`GuideChevron`'s: `colour`, `lineColour`, `glow`; `reach` (how much of the Cube's width the arms
+take), `slope` (how swept back they are), `thickness` and `gap` (metres), `secondChevron` (how
+solid the one behind is, 0 = a single chevron); `waveSpeed` (waves a second past any one marker),
+`waveSharpness`, `restOpacity` (how solid a chevron is between waves); and the same three for the
+ground.
+
+**Who lays them.** Two scripts on the level's "Sub Level Generator" (they only read the mission's
+state, and each machine draws its own):
+
+- `MissionZoneEffects` (with the `MissionController`): a marker under each capture area's chunk,
+  under the extract and under the start pad, sized to the chunk's footprint less `inset`. By the
+  area's state: Waiting amber; Holding blue with the arc filling; Warning amber, pulsing, the arc
+  kept; Failed red, pulsing; Complete green and fainter (`capturedOpacity`). An area shows only
+  while it is the one being played, as before; a captured one stays. The extract shows faintly
+  from the start (`extractClosedOpacity`, 0 = hidden until it opens) and fully once open. The
+  beacons are switched as before.
+- `EscortEffects` (with the `EscortObjective`): the **ring** under the payload, `radius` across,
+  laid along the way's slope there, its material by what the payload is doing; a **chevron**
+  every `guideSpacing` metres of the route from the ring's edge to the next checkpoint (they stay
+  where they are while the payload comes up to them; `guideWavelength` is the distance from one
+  wave of light to the next); and a **circle** on the checkpoint it is heading to.
+
+Both hide the chunks' flat "Footprint" meshes (`hideFlatFootprints`), which the markers replace.
+
+They take the place of `MissionZoneVisuals` and `EscortVisuals` (the outlines made of bars), which
+are still in the three mission scenes, **unticked**. To go back, untick the new script and tick
+the old one on the "Sub Level Generator"; have only one of each pair on.
+
+Things to know:
+
+- **A marker colours what is in its Cube, not only the ground**: a flat top that reaches into
+  it (a low crate, a ramp) gets the lines too. Walls and sides do not.
+- **Where the ground leaves the Cube** (a rock or a ledge taller than half its `thickness`) the
+  marker fades out on it. Raise `thickness` for rougher ground.
+- **From far away** a marker on the ground is hidden by any rise in between: the beacons are
+  still what shows where an area is.
+- A marker is a Transparent mesh: drawn before the Additive glows and under every particle.
+
 ## For whoever spawns it
 
 ```csharp
@@ -1041,6 +1223,22 @@ else changes.
 `Assets/Scripts/TestScripts/ShieldHitTest.cs` tries it without a fight: on a
 Sphere, H plays one hit at a random point and J a volley of five.
 
+### A weapon's muzzle flash
+
+A weapon part's **Fire Vfx** (`MechPart`) and an enemy's **Fire Vfx** and **Elite Alt Fire Vfx**
+(`Enemy`) are prefabs spawned at the weapon's Muzzle, with the Muzzle's rotation, each time a shot
+leaves. Both already did this; they now name the new flashes:
+
+| Weapon | Players (`Prefabs/Parts`) | Enemies (`Prefabs/Enemy`) |
+|---|---|---|
+| Blaster | Part Small Crossbow: `MuzzleFlash_Blaster` | Golem Crossbow: `MuzzleFlash_Blaster_Enemy` |
+| Sniper | Part Large Crossbow: `MuzzleFlash_Sniper` | Golem Heavy Crossbow, and the Elite Ranged's second weapon: `MuzzleFlash_Sniper_Enemy` |
+| Cannon | Part Cannon: `MuzzleFlash_Cannon` | Golem Cannon, and the Elite Ranged's first weapon: `MuzzleFlash_Cannon_Enemy` |
+
+Nothing in the scripts changed. The old effects (`Blaster_FireVFX`, `Cannon_FireVFX`,
+`LCrossbow_FireVFX`) are still in the folder, no longer used by a weapon; `Tools/set1_migration`'s
+scripts and `VFXTest.scene` still name them.
+
 ### The one rule for multiplayer
 
 An effect is decoration. **Spawn it on every machine, from the thing that
@@ -1063,6 +1261,8 @@ game's rules may depend on what an effect looks like.
 | The effect clock (Playing time) and each proxy's start and seed | `Renderer::GetEffectTime`, `SetRenderProxyEffect` (`Engine/src/Graphics/RenderSystem.h`) |
 | Stamping an entity when it first appears | `RenderExtractSystem::BeginEffect` (`Engine/src/Graphics/RenderExtractSystem.cpp`) |
 | What the shaders get | `InstanceData::effectAge`, `effectSeed` (`RenderTypes.h`, `Assets/Shaders/ModelVertex.slang`); `SurfaceInput` (`Surface.slang`) |
+| A particle drawn by a material's surface | `Assets/Shaders/ParticleStage.slang` (the end of `SurfaceTemplate.slang`), `ParticleQuad.slang`; `ParticlePass::BuildSurfacePipeline`, `Record` (`Engine/src/Graphics/Passes/ParticlePass.cpp`); `MaterialShaders::ParticlePipeline`; `ParticleEmitter::materialAsset` (`Components.h`); `GpuParticle::velocity`, `life` (`RenderTypes.h`) |
+| The Particle nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp`; graphs are compiled for particles in `Editor/src/Shaders/ShaderHotReloadLayer.h` |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |
@@ -1076,6 +1276,7 @@ game's rules may depend on what an effect looks like.
 | What a see-through material draws, and in which order | `MaterialData::unlit` and `order` (`RenderTypes.h`); the Unlit branch of `fragMain` (`Assets/Shaders/SurfaceTemplate.slang`, `kFlagUnlit`); the sequence: `Engine/src/Graphics/SeeThroughOrder.h` (`Tools/ScreenEffectsTests`), used by `ScenePass::DrawQueue`; the material file's `unlit` and `order` keys: `ResourceManager.cpp`; an example: `Assets/Materials/ExplosionCoreMat_Dark.mat` |
 | Projected materials | `MaterialData::projected` (`RenderTypes.h`; the material file's `projected` key: `ResourceManager.cpp`); which faces and which depth test: `SeeThroughOrder::Projects`, `FacesOf` (`Engine/src/Graphics/SeeThroughOrder.h`; `Tools/ScreenEffectsTests`), set per draw in `ScenePass::DrawQueue`; in the shaders: `kFlagProjected`, `SceneViewPosition`, `ObjectSpacePoint` and `SurfaceInput::objectAxisX/Y/Z`, `cameraForward` (`Assets/Shaders/Surface.slang`, filled in by `SurfaceTemplate.slang`); the Projection and Scene Position nodes: `GraphProjectedPoint`, `GraphProjectedInside`, `GraphProjectedFacingUp` (`Assets/Shaders/GraphNodes.slang`), `ShaderGraphNodes.cpp` (`Tools/ShaderGraphTests`) |
 | A warning on the ground | `Assets/ShaderGraphs/Telegraph.shadergraph`; `Assets/Materials/VFX/Telegraph_Red.mat`, `Telegraph_Orange.mat`, `Telegraph_Violet.mat`; `Enemy.UpdateShapedTelegraph`, `UpdateShapedSplash`, `ShellLeft`, and the boxes over the ground: `LayLaneOverGround`, `ProbeLane`, `LaySplashOverGround` (`Assets/Scripts/Enemy/EnemyWeapon.cs`) |
+| The mission's areas and the way to go | `Assets/ShaderGraphs/ZoneMarker.shadergraph`, `GuideChevron.shadergraph`; `Assets/Materials/VFX/ZoneMarker_*.mat`, `GuideChevron_Amber.mat`; `Assets/Prefabs/VFX/ZoneMarker.cprefab`, `GuideChevron.cprefab`; `Assets/Scripts/VFX/MissionZoneEffects.cs`, `EscortEffects.cs`, set on the "Sub Level Generator" of `Assets/Scenes/Game/Missions/Capture.scene`, `Escort.scene`, `Liberation.scene` |
 | The cannon's explosion | `MechProjectile.SpawnExplosion`, `FitExplosion` and `enemyShot` (`Assets/Scripts/Player/MechProjectile.cs`); the fields are set on `Assets/Prefabs/Player/Projectile Cannon.cprefab`; the enemy's copy: `Assets/Prefabs/VFX/Explosion_VFX_Enemy.cprefab`, `Assets/Materials/Explosion*Mat_Enemy.mat` |
 | The explosion (meshes and shaders) | `Assets/Prefabs/VFX/Explosion_VFX.cprefab`; `Assets/ShaderGraphs/ExplosionFire.shadergraph`, `ExplosionRing.shadergraph`; `Assets/Materials/ExplosionFireMat.mat`, `ExplosionCoreMat.mat`, `ExplosionRingMat.mat` |
 | Sub-emitters | `ParticleEmitter::subEmitter` and `ParticleSubEmitter` (`Components.h`); when and where the sub-particles are born: `Engine/src/Graphics/Particles/ParticleSubEmit.h` (`Tools/ParticleTests`); who is fed by whom, the order, switching off and on: `ParticleSystem::Update`, `OrderSubEmitters`, `SpawnFromParent` (`ParticleSystem.cpp`) |

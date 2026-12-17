@@ -876,6 +876,14 @@ namespace Crucible
 		  - brightness: multiplies the colour. Above 1 it glows (bloom).
 		  - blend: Additive or Alpha (see ParticleBlend).
 		  - textureAsset: a Texture asset; 0 = a soft round dot.
+		  - materialAsset: a Material asset; 0 = none. With a material made
+		    from a shader graph, each particle is drawn with that material's
+		    SURFACE instead of a texture: the graph's albedo, emissive and
+		    alpha are what the square looks like, and it can ask about the
+		    particle (the graph's Particle nodes). The texture and the
+		    flipbook are then not used; colour, alpha, brightness, blend and
+		    softDistance still apply. A material of any other shader is
+		    ignored (Graphics/Passes/ParticlePass.h).
 		  - flipbookCols/Rows: the texture is an atlas of this many frames,
 		    played once over each particle's life.
 		  - colourOverLife / alphaOverLife / sizeOverLife: lists of keys that
@@ -937,6 +945,7 @@ namespace Crucible
 		float         brightness = 1.f;
 		ParticleBlend blend = ParticleBlend::Additive;
 		std::uint64_t textureAsset = 0;
+		std::uint64_t materialAsset = 0;
 		int           flipbookCols = 1;
 		int           flipbookRows = 1;
 		float         softDistance = 0.f;

@@ -124,7 +124,13 @@ namespace Crucible {
         m_tonemapPass.Create(m_context, *m_layouts.GetTonemapDescriptorSetLayout(), m_swapchain.GetSurfaceFormat().format, m_swapchain.GetDepthFormat());
         m_shadowPass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), *m_layouts.GetMaterialDescriptorSetLayout(), ShadowPass::kFormat);
         m_particlePass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), *m_layouts.GetSingleTextureSetLayout(),
-                              RenderLayouts::kSceneColorFormat, m_swapchain.GetDepthFormat());
+                              *m_layouts.GetMaterialDescriptorSetLayout(), RenderLayouts::kSceneColorFormat, m_swapchain.GetDepthFormat());
+        // A shader that can be drawn on particles (ParticleStage.slang): its particle pipeline is
+        // built by the particle pass, with its other pipelines. Set here, before the first Update().
+        m_particlePass.UseMaterialShaders(m_materialShaders);
+        m_materialShaders.SetParticleBuilder([this](vk::ShaderModule shader, uint32_t level, vk::raii::Pipeline& particle) {
+            m_particlePass.BuildSurfacePipeline(m_context, shader, level, particle);
+        });
         m_debugLinePass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), m_swapchain.GetSurfaceFormat().format, m_swapchain.GetDepthFormat());
         // Water: set 1 is the view's two scene copies (PostTargets::waterSet, the two-texture layout).
         m_waterPass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), *m_layouts.GetTonemapDescriptorSetLayout(),

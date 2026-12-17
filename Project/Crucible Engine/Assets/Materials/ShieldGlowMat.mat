@@ -10,6 +10,9 @@
   "doubleSided": true,
   "additive": true,
   "transparent": false,
+  "unlit": false,
+  "order": 0,
+  "projected": false,
   "toon": {
     "ownEdge": false,
     "threshold": 0.10000000149011612,
@@ -21,10 +24,10 @@
   },
   "params": {
     "colour": [0.30000001192092896, 0.75, 1.0],
-    "contact": 0.6000000238418579,
-    "rim": 3.0,
-    "body": 0.05999999865889549,
-    "glow": 2.128999948501587
+    "contact": 0.6660000085830688,
+    "rim": 4.758999824523926,
+    "body": 0.03200000151991844,
+    "glow": 1.0570000410079956
   },
   "textures": {
     "albedo": "",

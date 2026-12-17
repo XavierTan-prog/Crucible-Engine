@@ -899,6 +899,56 @@ namespace {
 		CHECK(std::fabs(windyHeight - calmHeight) < 0.15f * calmHeight);   // and it has no favourite direction: no higher, no lower
 	}
 
+	void TestBirthRandom() {
+		std::printf("a particle's own random number\n");
+
+		// Always at least 0 and below 1; the same for the same birth and seed.
+		bool inRange = true, repeats = true;
+		for (std::uint32_t birth = 0; birth < 20000; ++birth) {
+			const float r = BirthRandom(birth, 7u);
+			inRange = inRange && r >= 0.0f && r < 1.0f;
+			repeats = repeats && r == BirthRandom(birth, 7u);
+		}
+		CHECK(inRange);
+		CHECK(repeats);
+		CHECK(BirthRandom(0xFFFFFFFFu, 0xFFFFFFFFu) < 1.0f && BirthRandom(0u, 0u) >= 0.0f);
+
+		// Spread evenly: ten equal shares of 0..1 each get about a tenth of 20000 births, and the
+		// numbers average a half - for the default seed, for seed 0, and for a large one.
+		for (const std::uint32_t seed : { 1u, 0u, 3000000000u }) {
+			int    shares[10] = {};
+			double sum = 0.0;
+			for (std::uint32_t birth = 0; birth < 20000; ++birth) {
+				const float r = BirthRandom(birth, seed);
+				++shares[std::min(static_cast<int>(r * 10.0f), 9)];
+				sum += r;
+			}
+			bool even = true;
+			for (const int share : shares) { even = even && share > 1800 && share < 2200; }
+			CHECK(even);
+			CHECK(std::fabs(sum / 20000.0 - 0.5) < 0.01);
+		}
+
+		// One birth after another is not like the last: neighbours are no nearer each other than
+		// chance would have them (a third apart on average), and never the same.
+		double apart = 0.0;
+		bool   same = false;
+		for (std::uint32_t birth = 0; birth + 1 < 20000; ++birth) {
+			const float a = BirthRandom(birth, 1u), b = BirthRandom(birth + 1, 1u);
+			apart += std::fabs(a - b);
+			same = same || a == b;
+		}
+		CHECK(!same);
+		CHECK(std::fabs(apart / 19999.0 - 1.0 / 3.0) < 0.01);
+
+		// Another emitter (another seed) has other numbers: the first hundred births share next to none.
+		int alike = 0;
+		for (std::uint32_t birth = 0; birth < 100; ++birth) {
+			if (std::fabs(BirthRandom(birth, 1u) - BirthRandom(birth, 2u)) < 0.001f) { ++alike; }
+		}
+		CHECK(alike <= 2);
+	}
+
 }   // namespace
 
 int main() {
@@ -914,6 +964,7 @@ int main() {
 	TestPlume();
 	TestBirths();
 	TestTravelDirection();
+	TestBirthRandom();
 	TestSubEmitters();
 
 	std::printf("ParticleTests: %d checks, %d failed\n", g_checks, g_failed);

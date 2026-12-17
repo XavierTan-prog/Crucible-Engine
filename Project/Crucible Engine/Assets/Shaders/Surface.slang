@@ -81,6 +81,16 @@ struct SurfaceInput {
     float3 depthParams;    // for SceneViewDepth: what turns a stored depth into metres (from the
                            // view's projection: proj[2][2], proj[2][3], proj[3][3]). The third is 2
                            // where there is nothing behind to ask about: a solid material, a vertex.
+    // ---- When the surface is drawn on a PARTICLE (a Particle Emitter with a Material: the end of
+    // SurfaceTemplate.slang, ParticleStage.slang). The square is the mesh: uv runs (0, 0) top left
+    // to (1, 1) bottom right across it, normalWS faces the camera, objectPos is the particle's
+    // middle and objectScale its width; vertexColour and vertexAlpha are the particle's own colour
+    // and opacity (the emitter's colour and alpha over its life, times its brightness); effectAge
+    // is ITS age in seconds and effectSeed a random number of ITS own; custom is zero.
+    float  particleLife;      // how far the particle is through its life: 0 just born .. 1 about to die.
+                              // On a mesh: the fraction of each second of effectAge (0 .. 1 once a
+                              // second), so that a surface made for particles can be looked at on one.
+    float3 particleVelocity;  // the way the particle is going, in the world, metres a second. On a mesh: zero.
 };
 
 // What a surface function answers. The template clamps metallic and roughness to what the

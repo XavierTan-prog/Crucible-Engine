@@ -44,6 +44,10 @@ namespace Crucible {
         uint32_t      first = 0;
         uint32_t      count = 0;
         ParticlePush  push;
+        // Valid: each particle is drawn with this material's surface instead of the texture
+        // (ParticleDrawDesc::material; ParticlePass::Record). Of `push` only the blend
+        // (params.z) and the soft distance (soft.x) then count.
+        MaterialHandle material;
     };
 
     // One water surface (WaterPass): its mesh, drawn with its own settings and transform.

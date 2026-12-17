@@ -159,6 +159,8 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
     vertexIn.objectAxisZ  = cross(vertexIn.objectAxisX, vertexIn.objectAxisY) * ownHanded;
     vertexIn.effectAge    = instances[instanceID].effectAge;
     vertexIn.effectSeed   = instances[instanceID].effectSeed;
+    vertexIn.particleLife     = frac(vertexIn.effectAge);   // a mesh is not a particle: see Surface.slang
+    vertexIn.particleVelocity = float3(0.0, 0.0, 0.0);
     vertexIn.viewDepth    = -mul(frame.view, float4(worldPos, 1.0)).z;
     vertexIn.depthParams  = float3(frame.proj[2][2], frame.proj[2][3], 2.0);   // a vertex: nothing behind to ask about
     return worldPos + EvaluateVertexOffset(vertexIn);
@@ -480,6 +482,8 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     surfaceIn.objectAxisZ  = cross(inVert.objectAxisX.xyz, inVert.objectAxisY) * inVert.objectAxisX.w;
     surfaceIn.effectAge    = inVert.effect.x;
     surfaceIn.effectSeed   = inVert.effect.y;
+    surfaceIn.particleLife     = frac(surfaceIn.effectAge);   // a mesh is not a particle: see Surface.slang
+    surfaceIn.particleVelocity = float3(0.0, 0.0, 0.0);
     surfaceIn.viewDepth    = -mul(frame.view, float4(inVert.worldPos, 1.0)).z;
     // Only a see-through material has a scene behind it to ask about (it is drawn after the depth
     // was copied); a solid one is told there is nothing there.
@@ -737,3 +741,10 @@ float4 maskCutoutFrag(DepthVSOutput input) : SV_Target {
 }
 
 #endif // SURFACE_MOVES_VERTICES
+
+// ---- The same surface on a particle ---------------------------------------------------------------
+// Two more entry points, particleVert and particleFrag: a Particle Emitter that is given a Material
+// draws its particles with that material's surface instead of a texture. Only a shader compiled
+// with them has them (the Editor compiles every shader graph so); the engine sees them in the
+// compiled module (MaterialShaders) and builds one more pipeline, through ParticlePass.
+#include "ParticleStage.slang"

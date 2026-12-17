@@ -44,7 +44,14 @@
     TURNED THE WAY IT TRAVELS: an emitter can have each particle's texture
     turned so that its top points the way the particle is going (Align To
     Velocity). TravelDirection() gives that way; the particle shader turns
-    the square, for each camera (Particle.slang, TravelAcrossPicture).
+    the square, for each camera (ParticleQuad.slang, TravelAcrossPicture).
+
+    A RANDOM NUMBER OF ITS OWN: each particle carries one, between 0 and 1,
+    for a material's surface to tell its particles apart by (the shader
+    graph's Particle Random). BirthRandom() makes it from how many
+    particles the emitter has had and the emitter's seed - not from the
+    emitter's own run of random numbers, so giving particles one changed
+    nothing about where and how any emitter's particles are born.
 *************************************************************************/
 #pragma once
 
@@ -271,6 +278,22 @@ namespace Crucible::ParticleMotion {
         if (!(largest > 1.0e-30f)) { return glm::vec3(0.0f); }
         const glm::vec3 scaled = travel / largest;   // its largest part is now 1, so squaring it cannot run out of digits
         return scaled / glm::length(scaled);
+    }
+
+    /*********************************************************************
+     \brief  A particle's own random number.
+     \param[in] birth  How many particles its emitter had had before it
+                       (0 for the first, 1 for the next...).
+     \param[in] seed   The emitter's seed.
+     \return At least 0 and below 1; the same for the same pair, and
+             spread evenly however the births follow each other.
+     *********************************************************************/
+    inline float BirthRandom(std::uint32_t birth, std::uint32_t seed) {
+        std::uint32_t x = birth * 0x9E3779B9u + (seed ^ 0x85EBCA6Bu) * 0xC2B2AE35u;   // then stirred (the "lowbias32" mix)
+        x ^= x >> 16; x *= 0x7FEB352Du;
+        x ^= x >> 15; x *= 0x846CA68Bu;
+        x ^= x >> 16;
+        return static_cast<float>(x >> 8) * (1.0f / 16777216.0f);   // 24 bits: every value a float holds exactly, never 1
     }
 
 }   // NAMESPACE CRUCIBLE::PARTICLEMOTION

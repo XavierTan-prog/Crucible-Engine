@@ -428,6 +428,8 @@ namespace Crucible {
                 p.rotation = Rand01(state.rng) * kTwoPi;
                 p.spin     = RandRange(state.rng, -spin, spin);
             }
+            // Its own random number: not from state.rng, which every emitter's look depends on.
+            p.random = ParticleMotion::BirthRandom(state.births++, static_cast<std::uint32_t>(settings.seed));
             state.particles.push_back(p);
         }
 
@@ -633,6 +635,9 @@ namespace Crucible {
             gpu.color   = glm::vec4(colour * brightness, std::clamp(alpha, 0.0f, 1.0f));
             gpu.axisRot = glm::vec4(velocity * stretch, p.rotation);
             gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), heading);
+            // For a material's surface (ParticleStage.slang): how it moves in the world, and where it is in its life.
+            gpu.velocity = glm::vec4(velocity, glm::length(velocity));
+            gpu.life     = glm::vec4(t, p.age, p.random, p.lifetime);
             m_gpuScratch.push_back(gpu);
 
             boundsMin = glm::min(boundsMin, position);
@@ -653,6 +658,8 @@ namespace Crucible {
         desc.boundsMax    = boundsMax + glm::vec3(maxReach);
         desc.sceneHidden  = sceneHidden;   // hidden in the editor's Scene view only; still simulated and still lit
         desc.softDistance = std::isfinite(settings.softDistance) ? std::max(settings.softDistance, 0.0f) : 0.0f;
+        // A material: its surface is what each particle looks like, instead of the texture (if its shader can do that).
+        desc.material     = (m_resources && settings.materialAsset != 0) ? m_resources->GetMaterial(settings.materialAsset) : MaterialHandle{};
         m_renderer.SubmitParticles(desc, m_gpuScratch.data(), static_cast<std::uint32_t>(m_gpuScratch.size()));
 
         // One light for the whole emitter, at the middle of its hot particles. Its strength follows
