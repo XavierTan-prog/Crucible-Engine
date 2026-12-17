@@ -407,6 +407,16 @@ namespace Crucible
 		                      const std::string& name, std::vector<std::string>& methods);
 
 		/*********************************************************************
+		 \brief  The Inspector attributes of a class ("Namespace.Class", in
+		         `assembly` or ScriptCore) and of its fields, base classes'
+		         fields included: [Header], [Tooltip], [Section], [EndSection],
+		         [ShowIf], [HideIf], [Range], [Min], [Stepper], [Inline],
+		         [PickFrom] and [SectionTabs] (InspectorAttributes.cs).
+		 \return false if the class isn't found (`ui` is then empty).
+		 *********************************************************************/
+		bool GetClassUi(ScriptAssemblyHandle assembly, const std::string& fullName, ScriptClassUi& ui);
+
+		/*********************************************************************
 		 \brief  Unity's [ContextMenu]: runs one [EditorButton] method outside
 		         Play. Builds a temporary script bound to the entity with these
 		         field values (deferred: no OnCreate), calls the method with

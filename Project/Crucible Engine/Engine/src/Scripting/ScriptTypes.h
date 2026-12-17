@@ -181,6 +181,49 @@ namespace Crucible
 	}
 
 	/*********************************************************************
+	 \brief  How the Inspector should show one public field, from the C#
+	         attributes on it (ManagedScripts/Runtime/InspectorAttributes.cs).
+	         Layout only: nothing here is saved.
+	 *********************************************************************/
+	struct ScriptFieldUi
+	{
+		std::string name;                    // the field (ScriptFieldValue::name)
+		std::string header;                  // [Header]: a title line above it
+		std::string tooltip;                 // [Tooltip]
+		std::string section;                 // [Section]: starts a section with this title
+		bool endSection = false;             // [EndSection]: outside any section from here
+		std::string showIf;                  // [ShowIf] / [HideIf]: a field of the same object...
+		std::vector<int32_t> showIfValues;   // ...and the values that show (or hide) it; empty = "is set"
+		bool hideIf = false;                 // true for [HideIf]
+		bool hasRange = false;               // [Range]: a slider
+		float rangeMin = 0.0f, rangeMax = 0.0f;
+		bool hasMin = false;                 // [Min]
+		float min = 0.0f;
+		int32_t stepSmall = 0, stepBig = 0;  // [Stepper]: 0 = none
+		bool inlineRows = false;             // [Inline] on a list: one row per item
+		std::string pickFrom, pickName;      // [PickFrom]: a list field of the edited object, and its items' name field
+	};
+
+	/*********************************************************************
+	 \brief  The Inspector layout of a class: its fields' attributes (in the
+	         order ScriptRuntime lists fields) and the class's own.
+	 *********************************************************************/
+	struct ScriptClassUi
+	{
+		bool sectionTabs = false;            // [SectionTabs]: one section at a time, picked by buttons
+		bool inlineRows = false;             // [Inline] on the class: lists of it draw one row per item
+		std::vector<ScriptFieldUi> fields;   // only fields with at least one attribute
+
+		const ScriptFieldUi* Field(const std::string& fieldName) const
+		{
+			for (const auto& field : fields)
+				if (field.name == fieldName)
+					return &field;
+			return nullptr;
+		}
+	};
+
+	/*********************************************************************
 	 \brief  The contents of a data asset (.asset): which C# class it is and
 	         the values of its public fields, in the same form a script's
 	         Inspector values are saved in scenes. Unity's ScriptableObject.

@@ -6,8 +6,11 @@
 *			Inspector's other field pickers.
 */
 #include "Scripting/ScriptTypes.h"
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 
 namespace Crucible::ScriptFieldWidgets {
 
@@ -23,12 +26,47 @@ namespace Crucible::ScriptFieldWidgets {
 	/// that is not one of the names (an old save) shows as the number. True when `value` changed.
 	bool EnumField(char const* label, std::int32_t& value, std::string const& enumClass);
 
-	/// One field's editor, for every field type: lists (add / remove / reorder), [Serializable]
-	/// groups (a fold-out; Vector2 / Vector3 / Color on one row) and, inside them, the same
-	/// widgets again. Entity and Component references need a scene: with allowSceneRefs false
-	/// (a data asset) they are drawn disabled with a note. `label` is shown; the ImGui ID comes
-	/// from the field's name. True when the value changed (never to a non-finite number).
+	/// Where the fields being drawn belong.
+	struct FieldContext {
+		bool allowSceneRefs = false;                           // a scene object (not a data asset): entity references allowed
+		std::vector<ScriptFieldValue> const* root = nullptr;   // the edited object's own fields, for [PickFrom]
+		std::string scope;                                     // a unique name for remembered state (the open tab)
+	};
+
+	/// The Inspector attributes of a C# class ("Namespace.Class"), read from the compiled scripts
+	/// once per class and again after a reload. Empty without scripts.
+	ScriptClassUi const& ClassUi(std::string const& fullName);
+
+	/// A field's attributes ([Range], [ShowIf]...), found by its declaringType and name; null if none.
+	ScriptFieldUi const* FieldUi(ScriptFieldValue const& field);
+
+	/// One field's editor, for every field type: lists (add / remove / reorder, or one row per item
+	/// with [Inline]), [Serializable] groups (a fold-out; Vector2 / Vector3 / Color on one row;
+	/// Crucible.Curve as a graph) and, inside them, the same widgets again. The field's attributes
+	/// apply ([Range] slider, [Min], [Stepper], [PickFrom] dropdown, [Tooltip]). Entity and
+	/// Component references need a scene: without context.allowSceneRefs (a data asset) they are
+	/// drawn disabled with a note. `label` is shown; a label starting with "##" is hidden (a cell
+	/// of an inline row). The ImGui ID comes from the field's name. True when the value changed
+	/// (never to a non-finite number).
+	bool DrawValue(ScriptFieldValue& field, std::string const& label, FieldContext const& context);
 	bool DrawValue(ScriptFieldValue& field, std::string const& label, bool allowSceneRefs = false);
+
+	/// The fields of one object (a script, a data asset, a group) in order, laid out by their
+	/// attributes: [Header] titles, [Section]s (with an on/off box on a bool, and the class's
+	/// [SectionTabs] buttons), and [ShowIf] / [HideIf]. `className` is the object's class (for
+	/// [SectionTabs]). `onEdit(i)` is called for each field that changed this frame.
+	void DrawFields(std::vector<ScriptFieldValue>& fields, std::string const& className, FieldContext const& context,
+	                std::function<void(std::size_t)> const& onEdit);
+
+	/// Should this field show, given its [ShowIf] / [HideIf] and the other fields of its object?
+	bool IsShown(ScriptFieldValue const& field, std::vector<ScriptFieldValue> const& siblings);
+
+	/// The Crucible.Curve editor: a graph of the points (click it for the big editor with presets)
+	/// and the curve's Wrap / Period settings. True when changed. (CurveWidget.cpp)
+	bool CurveField(ScriptFieldValue& curve, std::string const& label);
+
+	/// The value of a Crucible.Curve's points at time t (0..1), the same maths as Curve.cs.
+	float EvaluateCurvePoints(std::vector<float> const& xs, std::vector<float> const& ys, bool smooth, float t);
 
 	/// The class saved in a .asset file ("Namespace.Class"), or "" if it can't be read. Cached by
 	/// file time, so it is cheap to call every frame.

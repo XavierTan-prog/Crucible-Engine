@@ -89,19 +89,18 @@ void Crucible::DataAssetPanel::DrawFields() {
 		                                [&](ScriptFieldValue const& value) { return SameScriptField(field, value); });
 		if (saved != m_file.fields.end()) field = *saved;
 	}
-	for (auto& field : shown) {
-		std::string label = ScriptFieldWidgets::MemberLabel(field.name);
-		if (std::count_if(shown.begin(), shown.end(), [&](auto const& other) { return other.name == field.name; }) > 1)
-			label += " (" + field.declaringType + ")";
-		ImGui::PushID(field.declaringType.c_str());
-		if (ScriptFieldWidgets::DrawValue(field, label)) {
-			auto saved = std::find_if(m_file.fields.begin(), m_file.fields.end(),
-			                          [&](ScriptFieldValue const& value) { return SameScriptField(field, value); });
-			if (saved == m_file.fields.end()) m_file.fields.push_back(field); else *saved = field;
-			m_dirty = true;
-		}
-		ImGui::PopID();
-	}
+	// Laid out by the class's Inspector attributes ([Section], [ShowIf]...: ScriptFieldWidgets.h).
+	ScriptFieldWidgets::FieldContext context;
+	context.root = &shown;
+	context.scope = m_path;
+	std::string const className = (m_file.nameSpace.empty() ? "" : m_file.nameSpace + ".") + m_file.className;
+	ScriptFieldWidgets::DrawFields(shown, className, context, [&](std::size_t i) {
+		ScriptFieldValue const& field = shown[i];
+		auto saved = std::find_if(m_file.fields.begin(), m_file.fields.end(),
+		                          [&](ScriptFieldValue const& value) { return SameScriptField(field, value); });
+		if (saved == m_file.fields.end()) m_file.fields.push_back(field); else *saved = field;
+		m_dirty = true;
+	});
 	if (shown.empty() && m_schemaError.empty()) ImGui::TextDisabled("This class has no public fields.");
 }
 
