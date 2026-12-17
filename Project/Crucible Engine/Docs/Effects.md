@@ -264,9 +264,71 @@ Three things that catch people out on an Additive material:
 - **To fade out, use `OneMinus`** (1 - x), not a multiply by -1: a negative
   emissive takes light away and leaves a dark shape.
 
-The Shader Graph window's preview is a solid material on a shape with alpha 1,
-so it shows neither the see-through nor a painted fade: look at the mesh in the
-scene.
+The Shader Graph window's preview starts as a solid material on a Sphere, which
+shows neither the see-through nor a painted fade. Set it to the kind of material
+the graph is for, and to the effect's own mesh: see "The preview: seeing a graph
+as its material will draw it", next.
+
+### The preview: seeing a graph as its material will draw it
+
+The picture at the top right of the Shader Graph window is the real renderer
+looking at one mesh wearing the open graph. Under it:
+
+| Control | What it is for |
+|---|---|
+| The mesh box (left) | What the graph is shown on. Pick any built-in shape or any model of the project, or drop a model on it from the Asset Browser: a slash arc, a dome, the weapon the material is for. A model of several parts shows its first. Starts as the Sphere |
+| **Preview setup** (click to open) | The four settings below |
+| Blend | The kind of material the preview wears. **Solid** (how it starts): lit, and the Output's `alpha` is not used. **Additive**: `albedo x alpha + emissive` is added to what is behind. **Transparent**: lit, laid over what is behind by the alpha. **Transparent, Unlit**: the graph's colours as they are, laid over by the alpha. Set it to what the graph's material will tick |
+| Double sided | Draws the back faces too, as a material with Double Sided ticked does. Wanted for a flat mesh seen from both sides |
+| Backdrop | What stands behind the mesh: the scene's **Sky**, or a sheet of one grey (**Dark**, **Grey**, **Light**). Dark shows a glow as it looks over a dark scene; Light shows what a see-through material covers and how dark colours read |
+| One row for each texture parameter | The texture the preview gives that parameter: pick one or drop one from the Asset Browser. `(default)` = what the parameter's "When empty" says |
+
+Things to know:
+
+- **Only the preview changes.** None of this is saved in the graph or in any
+  material: a material's own tick boxes and textures are in its Inspector.
+- **It is remembered for each graph while the Editor is open**, and starts over
+  (Sphere, Solid, Sky, default textures) when the Editor is started again.
+- **A texture parameter's row appears once the graph has compiled** with that
+  parameter in it (a moment after it is added).
+- **Depth Fade, Scene Depth, Scene Colour and Projection** have only the
+  backdrop behind them here. Judge those in a scene, or in View > Effect
+  Preview.
+- Drag the picture to turn the mesh; the wheel zooms. Effect Age runs from 0 to
+  5 seconds, again and again.
+
+### Seeing what one node gives ("Show selected node")
+
+When a graph does not look right, the question is which node it goes wrong at.
+Under the preview, tick **Show selected node** and click a node: the preview
+shows what THAT node gives, as plain colour with no lighting, in place of the
+whole graph. Click the next node along to see what it does with it.
+
+| Control | What it is for |
+|---|---|
+| Show selected node | Ticked: the preview follows the selected node. Unticked (how it starts): the whole graph |
+| Hold | Keeps the preview on the node it shows while you select other nodes: to watch one node while you change the ones before it |
+| Pin | For a node with several outputs: which one is shown |
+
+How to read it:
+
+- **A single number** is shown as grey: 0 black, 1 white. Above 1 it glows
+  (bloom); below 0 it is black, like 0.
+- **Two numbers** (a UV) are red and green. **Three** are the colour. **Four**:
+  the first three.
+- **It is shown on the preview's mesh, with Preview setup's Blend and
+  textures**, and a graph that moves its vertices still moves them. Set Blend to
+  Solid for the plainest reading: black where the value is 0.
+- **Constants still follow at once.** Drag a number on the shown node, or on
+  one before it, and the preview changes with no wait. Clicking another node
+  takes the usual moment (the shader is compiled again).
+- **A problem elsewhere in the graph does not matter.** The node can be shown
+  as long as everything on the way INTO it is fine, even while the graph as a
+  whole cannot be made into a shader. The line under the tick says what is
+  being shown, and why not when a node cannot be (the Output, a node with a
+  problem, a texture).
+- **Only the preview changes.** The scene's materials keep showing the whole
+  graph, and nothing is saved. Opening another graph unticks it.
 
 ### Where an effect meets the scene
 
@@ -289,7 +351,8 @@ hard line. Three nodes let a see-through material ask what is behind it:
 - **Only for Additive and Transparent materials.** They are drawn after the
   solid scene, so there is something behind them to ask about. On a solid
   material Depth Fade is always 1 and Scene Depth always far. The Shader Graph
-  window's preview is solid, so that is what it shows: judge these in a scene.
+  window's preview starts solid, and set to a see-through Blend it has only its
+  backdrop behind the mesh: judge these in a scene.
 - **What it sees** is the solid scene: not other see-through things, not
   particles, not the water's surface.
 - **What it costs:** while such a material is on screen, the view keeps a copy
@@ -802,8 +865,9 @@ Things to know:
 - **Cost:** while a distorting material is on screen the renderer copies the scene's picture once
   that frame (as it does for water). One copy however many distortions there are.
 - Keep `strength` small (0.005 to 0.03). Larger reads as a lens, not as air.
-- On a solid material the node gives black; in the Shader Graph window's preview (a solid
-  material) a distortion graph therefore looks black. Look at it in a scene.
+- On a solid material the node gives black, so in the Shader Graph window's preview a
+  distortion graph looks black until Preview setup's Blend is Transparent, Unlit. Even then
+  it has only the preview's backdrop to bend: look at it in a scene.
 - It works on particles drawn by a graph material too (a Particle Emitter's Material).
 
 ### A heavy blow on the ground
@@ -1523,6 +1587,8 @@ Three things are more than a call:
 | An effect's timeline | `Assets/Scripts/VFX/EffectLayer.cs`; `EffectLife.cs` arms the layers (`Visit`, `AnyPending`); `MechPlayer.ShakeCamera` (`Assets/Scripts/Player/MechGroundImpact.cs`); the example: `Assets/Prefabs/VFX/EffectTimeline_Demo.cprefab` |
 | A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
+| The Shader Graph window's preview | `Editor/src/ImGui/Panels/ImGuiPanel_ShaderGraph.cpp` (`DrawPreview`, `DrawPreviewSetup`, `SyncPreviewValues`); the blends, the backdrop and the camera's planes: `Editor/src/ShaderGraph/ShaderGraphPreviewSetup.h` (`Tools/ShaderGraphTests`) |
+| Show selected node | `ShaderGraph::Options::previewNode`, `PreviewPinType`, `NodeAsSurface` (`Editor/src/ShaderGraph/ShaderGraphGenerator.{h,cpp}`; `Tools/ShaderGraphTests`); the tick, Hold and Pin: `ShaderGraphPanel::DrawPreview`, `UpdateLive` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |
 | Trails | the `Trail` component (`Engine/src/ECS/Components/Components.h`), `TrailSystem` and `Trails/TrailRibbon` (`Engine/src/Graphics`); tests in `Tools/TrailTests`; from C#: `ManagedScripts/Runtime/Trail.cs`, `Engine/src/Scripting/Bindings/TrailBindings.cpp` |
