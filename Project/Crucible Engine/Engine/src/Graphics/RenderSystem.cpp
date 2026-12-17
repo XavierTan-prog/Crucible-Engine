@@ -868,7 +868,7 @@ namespace Crucible {
         // ... plus three textures: the environment map (8), the view's ambient occlusion (9) and
         // its fog volume (10).
         std::array<vk::DescriptorPoolSize, 5> poolSizes{ {
-            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxFrames * 4 },   // and the scene depth copy (12)
+            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxFrames * 5 },   // and the scene depth copy (12) and colour copy (13)
             { .type = vk::DescriptorType::eUniformBuffer, .descriptorCount = maxFrames },
             { .type = vk::DescriptorType::eStorageBuffer, .descriptorCount = maxFrames * 6 },
             { .type = vk::DescriptorType::eSampledImage,  .descriptorCount = maxFrames },
@@ -1150,6 +1150,15 @@ namespace Crucible {
             const vk::WriteDescriptorSet depthWrite{ .dstSet = frameSet, .dstBinding = kSceneDepthBinding, .descriptorCount = 1,
                 .descriptorType = vk::DescriptorType::eCombinedImageSampler, .pImageInfo = &depthInfo };
             m_context.GetDevice().updateDescriptorSets(depthWrite, {});
+        }
+        // And its scene colour copy, for materials that bend what is behind them (SceneColourAt).
+        // Smoothed between pixels: a bent picture read point by point would crawl.
+        if (*targets.sceneCopyView) {
+            vk::DescriptorImageInfo colourInfo{
+                .sampler = *m_viewTargets.LinearSampler(), .imageView = *targets.sceneCopyView, .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal };
+            const vk::WriteDescriptorSet colourWrite{ .dstSet = frameSet, .dstBinding = kSceneColourBinding, .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eCombinedImageSampler, .pImageInfo = &colourInfo };
+            m_context.GetDevice().updateDescriptorSets(colourWrite, {});
         }
 
         if (m_environmentMaps.Cubemaps().empty() || !*targets.aoBlurView) { return; }

@@ -666,6 +666,66 @@
             }
         },
         {
+            "id": "326228EBEED08005",
+            "parent": "D26228EBEED08001",
+            "siblingIndex": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.10000000149011612,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 10.0,
+                        "y": 1.0,
+                        "z": 10.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "meshAsset": 3649096549467294993,
+                    "materialAsset": 9941469484114794047
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Shock Ring"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 8726172981264303021,
+                    "fileId": 9751698199310761926,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "467300EBDE3E8003",
             "parent": "567300EBDE3E8005",
             "siblingIndex": 1,
@@ -1061,9 +1121,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 1.184960126876831,
+                        "x": 1.774629831314087,
                         "y": 0.0,
-                        "z": 0.17390185594558716
+                        "z": 0.4147341549396515
                     },
                     "rotation": {
                         "x": 0.0,
@@ -2029,6 +2089,130 @@
                     "fileId": 2964082044777185293,
                     "isRoot": true,
                     "prefabHash": 10919304761427980502,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "D26228EBEED08001",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -7.920816898345947,
+                        "y": -0.5722821950912476,
+                        "z": -2.601116180419922
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 0.6800000071525574,
+                        "y": 0.6800000071525574,
+                        "z": 0.6800000071525574
+                    }
+                },
+                "EntityName": {
+                    "name": "Distortion_Demo"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "EffectLife",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.EffectLife",
+                                    "name": "seconds",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 2.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 8726172981264303021,
+                    "fileId": 17891679070866018578,
+                    "isRoot": true,
+                    "prefabHash": 10828574948933785571,
+                    "overrides": [
+                        "Transform/scale"
+                    ]
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "D26228EBEED08003",
+            "parent": "D26228EBEED08001",
+            "siblingIndex": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 1.5,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 3.0,
+                        "y": 3.0,
+                        "z": 3.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "meshAsset": 8362592118289502741,
+                    "materialAsset": 7798645089144174985
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Heat Haze"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 8726172981264303021,
+                    "fileId": 9903014631802866690,
+                    "isRoot": false,
+                    "prefabHash": 0,
                     "overrides": []
                 },
                 "EntityTag": {

@@ -109,6 +109,12 @@ namespace Crucible::ShaderGraph {
 				  "(very far where there is only sky). For Additive and Transparent materials: they are drawn after the solid scene, so they can ask what is behind them. "
 				  "In a vertex offset it is always far away.",
 				  {}, { { "out", Float, "SceneViewDepth(s, s.screenUV)", 0, "100000.0" } } },
+				{ "SceneColour", "Input", "The colour of the solid scene BEHIND this pixel, read at the pixel's own place on the screen plus Offset (a small part of the screen: "
+				  "0.02 is a fiftieth of its width). With an offset that changes over the surface the picture behind is bent: heat haze, a shock wave, glass. "
+				  "Put it in the Output's albedo on a Transparent, Unlit material with alpha 1 where it should bend. For Additive and Transparent materials only "
+				  "(black on a solid one, and in a vertex offset). It sees the solid scene: not water, particles or other see-through things.",
+				  { { "uv", Float2, {}, "s.screenUV" }, { "offset", Float2, { 0.0f, 0.0f } } },
+				  { { "out", Float3, "SceneColourAt(s, {uv} + {offset})", 0, "float3(0.0, 0.0, 0.0)" } } },
 				{ "ViewDepth", "Input", "How far in front of the camera this pixel is, in metres, measured along the way the camera looks: the same measure Scene Depth gives "
 				  "for the scene behind it, so Scene Depth minus this is how far behind the pixel the scene is.",
 				  {}, { { "out", Float, "s.viewDepth" } } },

@@ -257,6 +257,11 @@ namespace Crucible {
     // code only if it reads it, which is how MaterialShaders::ReadsSceneDepth knows. Particle.slang
     // declares it too, for particles with a soft distance (ParticlePush::soft).
     inline constexpr std::uint32_t kSceneDepthBinding = 12;
+    // Set 0's copy of the solid scene's COLOUR (PostTargets::sceneCopy, the image the water reads),
+    // for see-through materials that bend or tint what is behind them (Surface.slang:
+    // SceneColourAt; the Scene Colour graph node). In a shader's code only if it reads it:
+    // MaterialShaders::ReadsSceneColour. Filled in the middle of the scene pass, like the depth.
+    inline constexpr std::uint32_t kSceneColourBinding = 13;
 
     // Set 0's binding for this frame's particles (StructuredBuffer<GpuParticle> particles in
     // ParticleQuad.slang, which must match).

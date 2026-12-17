@@ -38,7 +38,7 @@ namespace Crucible {
         // shadow map, the light clusters) are visible to compute as well.
         const vk::ShaderStageFlags fragCompute = vk::ShaderStageFlagBits::eFragment | vk::ShaderStageFlagBits::eCompute;
 
-        std::array<vk::DescriptorSetLayoutBinding, 13> bindings{ {
+        std::array<vk::DescriptorSetLayoutBinding, 14> bindings{ {
             {
                 .binding            = 0,
                 .descriptorType     = vk::DescriptorType::eUniformBuffer,
@@ -142,6 +142,15 @@ namespace Crucible {
                 // scene's depth, copied in the middle of the scene pass for the see-through
                 // materials that read it. Per view, re-pointed each frame (Renderer::WriteViewTextures).
                 .binding            = kSceneDepthBinding,
+                .descriptorType     = vk::DescriptorType::eCombinedImageSampler,
+                .descriptorCount    = 1,
+                .stageFlags         = vk::ShaderStageFlagBits::eFragment
+            },
+            {
+                // This view's scene colour copy (Sampler2D sceneColourCopy in Surface.slang): the solid
+                // scene's picture, copied in the middle of the scene pass for the see-through
+                // materials that bend it. Per view, re-pointed each frame (Renderer::WriteViewTextures).
+                .binding            = kSceneColourBinding,
                 .descriptorType     = vk::DescriptorType::eCombinedImageSampler,
                 .descriptorCount    = 1,
                 .stageFlags         = vk::ShaderStageFlagBits::eFragment

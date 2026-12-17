@@ -249,6 +249,11 @@ namespace Crucible {
                  (ScenePass).
          *********************************************************************/
         bool ReadsSceneDepth(MaterialShaderHandle shader) const;
+        /// Whether the shader's fragment code reads the scene's colour copy (the Scene Colour
+        /// node): the scene pass then copies the colour as well as the depth. Such a shader also
+        /// counts as reading the scene's depth (ReadsSceneDepth is true for it), so that it is
+        /// drawn after the copy with the other late see-through materials.
+        bool ReadsSceneColour(MaterialShaderHandle shader) const;
 
         /*********************************************************************
          \brief  The pipeline a depth-only pass draws a material with when its
@@ -312,7 +317,7 @@ namespace Crucible {
                                     of them is an error.
          *********************************************************************/
         static bool CheckCode(std::span<const uint32_t> spirv, std::string& error, bool* movesVertices = nullptr, bool* readsSceneDepth = nullptr,
-                              bool* drawsParticles = nullptr);
+                              bool* drawsParticles = nullptr, bool* readsSceneColour = nullptr);   // readsSceneColour: its fragment entry point uses set 0's kSceneColourBinding
 
     private:
         using Code = std::shared_ptr<const std::vector<uint32_t>>;
@@ -342,6 +347,7 @@ namespace Crucible {
             uint32_t    failed  = 0;               // newest version whose build failed (not retried)
             bool        movesVertices = false;     // the code has kMovedEntries
             bool        readsSceneDepth = false;   // the code's fragment entry point uses the scene depth copy
+            bool        readsSceneColour = false;  // ...or the scene colour copy
             bool        drawsParticles = false;    // the code has the particle entry points
             MaterialShaderParams params;           // its own parameters and textures (empty = none)
             std::array<Level, kLevels> levels;

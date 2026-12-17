@@ -356,6 +356,14 @@ namespace Crucible {
                 vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eFragmentShader);
             t.depthCopyReady = true;
         }
+        // The same for the colour copy (set 0's kSceneColourBinding).
+        if (!t.sceneCopyReady && *t.sceneCopyView) {
+            TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eUndefined, vk::ImageLayout::eShaderReadOnlyOptimal,
+                {}, vk::AccessFlagBits2::eShaderSampledRead,
+                vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eFragmentShader);
+            t.sceneCopyReady = true;
+        }
 
         vk::RenderingAttachmentInfo color{
             .imageView   = t.hdrView,
@@ -403,6 +411,20 @@ namespace Crucible {
             for (const ParticleBatch& batch : particles) {
                 // (A batch drawn with a material's surface counts: its surface may ask about the depth.)
                 if (batch.push.soft.x > 0.0f || batch.material.IsValid()) { softParticles = true; break; }
+            }
+        }
+        // A see-through material (or a particle's material) that reads the scene's COLOUR, to bend
+        // what is behind it: the colour is copied with the depth. (ReadsSceneDepth is true for such
+        // a shader too, so depthReaders / softParticles above already count it.)
+        bool colourReaders = false;
+        if (*t.sceneCopyView && *t.depthCopyView) {
+            for (const DrawBatch& batch : meshes) {
+                const GpuMaterial& mat = m_resources.Materials()[batch.material.id];
+                if ((mat.data.additive || mat.data.transparent) && m_shaders.ReadsSceneColour(mat.data.shader)) { colourReaders = true; break; }
+            }
+            for (const ParticleBatch& batch : particles) {
+                if (colourReaders) { break; }
+                if (batch.material.IsValid() && m_shaders.ReadsSceneColour(m_resources.Materials()[batch.material.id].data.shader)) { colourReaders = true; }
             }
         }
         const bool twoHalves = withWater || depthReaders || softParticles;
@@ -465,7 +487,7 @@ namespace Crucible {
             // Copies of the scene so far (the depth; the colour too for the water to read), then the
             // second half: the same attachments, loaded instead of cleared (and resolved again at its end).
             // The depth copy is what the water, the depth-reading materials and the soft particles read.
-            CopyForWater(cmd, t, depthImage, extent, msaa, withWater);
+            CopyForWater(cmd, t, depthImage, extent, msaa, withWater || colourReaders);
             color.loadOp = vk::AttachmentLoadOp::eLoad;
             lines.loadOp = vk::AttachmentLoadOp::eLoad;
             depth.loadOp = vk::AttachmentLoadOp::eLoad;

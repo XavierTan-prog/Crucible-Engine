@@ -772,6 +772,40 @@ Things to know:
   (it is in the game); its age is right.
 - Outside Play only. In Play, the effect's own scripts run it.
 
+### Bending what is behind: distortion (the Scene Colour node)
+
+A see-through material can read the picture **behind** it and draw it back a little out of place:
+hot air over a muzzle or a fire, a shock wave that warps the scene as it passes, the wake of a
+bullet. The graph node is **Scene Colour** (Input): the scene's colour at this pixel's place on
+the screen plus an **Offset** (a share of the screen: 0.02 is a fiftieth of its width).
+
+The recipe: Scene Colour into the Output's `albedo`, `alpha` 1 where the surface should bend and 0
+where it should not (fade it out towards the edges, or the edge shows), on a material that is
+**Transparent and Unlit**. An offset that differs from place to place is what bends the picture;
+with no offset the surface is invisible.
+
+Two graphs to start from, and a prefab to look at them (select it and use View > Effect Preview,
+or press Play):
+
+| | |
+|---|---|
+| `ShaderGraphs/HeatHaze` (`Materials/VFX/HeatHazeMat`) | a shimmer that drifts upward, on any mesh, dying away towards the mesh's outline. `strength` (0.012), `scale`, `speed`, `tint`. A Sphere round a muzzle or a fire; a small stretched Sphere as a child of a projectile for a wake as it passes the camera. |
+| `ShaderGraphs/ShockDistortion` (`Materials/VFX/ShockDistortionMat`) | a ring of bent air that runs outward over `seconds` (Effect Progress), on a flat Plane. `strength`, `width`, `reach`. Add it as a child of an explosion or the ground impact. |
+| `Prefabs/VFX/Distortion_Demo` | both, over two seconds. |
+
+Things to know:
+
+- **What it sees** is what was drawn before it: the solid scene and ordinary see-through meshes.
+  Not the water, not particles, not other materials that read the scene (Depth Fade, projected
+  ones, another distortion). So a distortion in front of sparks hides the sparks behind it: keep
+  distorting meshes small, or give them a lower **Draw Order** than what should stay visible.
+- **Cost:** while a distorting material is on screen the renderer copies the scene's picture once
+  that frame (as it does for water). One copy however many distortions there are.
+- Keep `strength` small (0.005 to 0.03). Larger reads as a lens, not as air.
+- On a solid material the node gives black; in the Shader Graph window's preview (a solid
+  material) a distortion graph therefore looks black. Look at it in a scene.
+- It works on particles drawn by a graph material too (a Particle Emitter's Material).
+
 ### A heavy blow on the ground
 
 When the mace lands, the ground answers: a **burst** (a shock ring running out along the ground,
@@ -1484,6 +1518,7 @@ Three things are more than a call:
 | Particles that are meshes | `ParticleEmitter::meshAsset`, `meshScale` (`Components.h`); each particle's turn: `Engine/src/Graphics/Particles/ParticleMesh.h` (`Tools/ParticleTests`); sent in `ParticleSystem::Submit` (`ParticleDrawDesc::mesh`); drawn by `ParticlePass::Record` with `particleMeshVert` / `particleMeshFrag` in `Assets/Shaders/Particle.slang`; the example: `Assets/Prefabs/VFX/MeshParticles_Demo.cprefab` |
 | Playing and reusing an effect | `Assets/Scripts/VFX/Effect.cs` (`Effect.Play`, `Stop`, `Release`); `EffectLife.cs` (`Replay`, and its end goes through `Effect.Release`); `Prefab.Id` (`ManagedScripts/Runtime/Prefab.cs`) |
 | The Effect Preview window | `Editor/src/ImGui/Panels/ImGuiPanel_EffectPreview.{h,cpp}` (the timing); `Engine/src/Graphics/EffectPreview.{h,cpp}` (the table), read in `RenderExtractSystem.cpp` (a mesh's age, hidden) and `ParticleSystem.cpp` (play, hold, start over, run on) |
+| Distortion | the Scene Colour node (`ShaderGraphNodes.cpp`); `SceneColourAt` and binding 13 in `Assets/Shaders/Surface.slang`; `kSceneColourBinding` (`RenderTypes.h`); `MaterialShaders::ReadsSceneColour`; the copy: `ScenePass.cpp` (`colourReaders`); `Assets/ShaderGraphs/HeatHaze.shadergraph`, `ShockDistortion.shadergraph` |
 | What combat code calls | `Assets/Scripts/VFX/CombatVfx.cs`; the warnings' ground: `Assets/Scripts/VFX/WarningGround.cs` |
 | An effect's timeline | `Assets/Scripts/VFX/EffectLayer.cs`; `EffectLife.cs` arms the layers (`Visit`, `AnyPending`); `MechPlayer.ShakeCamera` (`Assets/Scripts/Player/MechGroundImpact.cs`); the example: `Assets/Prefabs/VFX/EffectTimeline_Demo.cprefab` |
 | A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |

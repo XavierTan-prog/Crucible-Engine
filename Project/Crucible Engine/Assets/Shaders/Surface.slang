@@ -163,6 +163,21 @@ float SceneViewDepth(SurfaceInput s, float2 uv) {
     return s.depthParams.y / (d + s.depthParams.x);
 }
 
+// This view's copy of the solid scene's colour (set 0, binding 13: kSceneColourBinding), taken in
+// the middle of the scene pass with the depth copy: what is BEHIND a see-through surface. In the
+// shader's code only when it is read (the engine copies the colour only for shaders that do).
+[[vk::binding(13, 0)]] Sampler2D sceneColourCopy;
+
+// The solid scene's colour at screen position uv (as SurfaceInput::screenUV counts it), in the
+// scene's own light (before tone mapping, so it can be above 1). Read it a little away from the
+// pixel's own place and the picture behind the surface is bent: heat haze, a shock wave, glass.
+// On a solid material there is nothing behind to read: black. The copy holds the solid scene
+// only: not the water, not particles, not other see-through things.
+float3 SceneColourAt(SurfaceInput s, float2 uv) {
+    if (s.depthParams.z > 1.5) { return float3(0.0, 0.0, 0.0); }   // a solid material (SurfaceTemplate.slang says so)
+    return sceneColourCopy.SampleLevel(saturate(uv), 0.0).rgb;
+}
+
 // WHERE the solid scene is behind this pixel, in the world: the point SceneViewDepth measures to,
 // on the line of sight through the pixel. Where nothing solid was drawn it is on the far plane.
 // For Additive and Transparent materials, as SceneViewDepth is: a solid one is given a point
