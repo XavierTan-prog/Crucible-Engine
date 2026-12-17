@@ -56,6 +56,7 @@
 #include "RenderTypes.h"
 #include "ViewTargets.h"
 #include "ScreenEffects.h"
+#include "SceneLook.h"
 #include "Passes/BloomPass.h"
 #include "Passes/TonemapPass.h"
 #include "Passes/AmbientOcclusionPass.h"
@@ -748,6 +749,21 @@ namespace Crucible {
         ScreenEffectStack&        GetScreenEffects() { return m_screenEffects; }
         const ScreenEffectStack&  GetScreenEffects() const { return m_screenEffects; }
 
+        /*********************************************************************
+         \brief
+            The scene's look being changed while the game runs (see
+            SceneLook.h): a blend from what the Skybox says to a look's fog,
+            exposure, ambient light and grading, and back.
+         \details
+            Laid over the frame's environment in Update(), for every view of
+            the scene; the Skybox component is never written. Not saved and
+            not sent: every machine starts the same blend itself. Advanced
+            once a frame by Update(). Core empties it when Play stops and
+            when the scene changes. C#: SceneLooks.
+         *********************************************************************/
+        SceneLookBlend&           GetSceneLook() { return m_sceneLook; }
+        const SceneLookBlend&     GetSceneLook() const { return m_sceneLook; }
+
         /// The effect clock: seconds of Playing time, as of the last Update(). Every render
         /// proxy's effect age is counted on it (SetRenderProxyEffect). Unlike the shaders' clock
         /// (FrameUniforms::time) it can be held still: while it runs, the next Update() adds
@@ -1237,6 +1253,8 @@ namespace Crucible {
         // what the tonemap pass is given for Game views and the window.
         ScreenEffectStack                           m_screenEffects;
         ScreenEffectState                           m_screenState;
+        // The scene's look being blended by gameplay (GetSceneLook): laid over m_environment each frame.
+        SceneLookBlend                              m_sceneLook;
         // Timings: what the overlay shows, and the GPU half's measuring.
         RenderFrameStats                            m_frameStats;
         GpuProfiler                                 m_profiler;

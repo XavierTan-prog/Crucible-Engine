@@ -47,6 +47,7 @@ namespace Crucible::ScriptBindings
 		RegisterGraphicsBindings();
 		RegisterQualitySettingsBindings();
 		RegisterScreenEffectsBindings();
+		RegisterSceneLookBindings();
 		RegisterTrailBindings();
 		RegisterBeamBindings();
 	}

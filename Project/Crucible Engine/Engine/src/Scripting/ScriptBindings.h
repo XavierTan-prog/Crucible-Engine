@@ -194,6 +194,7 @@ namespace Crucible
 		void RegisterGraphicsBindings();       // Bindings/GraphicsBindings.cpp       (C# Graphics: shader builds still running)
 		void RegisterQualitySettingsBindings(); // Bindings/QualitySettingsBindings.cpp (C# QualitySettings: preset, AA, shadows, AO, bloom, fog)
 		void RegisterScreenEffectsBindings();  // Bindings/ScreenEffectsBindings.cpp  (C# ScreenEffects: the player's own edge glow, wash, flashes)
+		void RegisterSceneLookBindings();      // Bindings/SceneLookBindings.cpp      (C# SceneLooks: the scene's fog, exposure, ambient and grading blended while playing)
 		void RegisterTrailBindings();          // Bindings/TrailBindings.cpp          (C# Trail: a weapon's slash line on and off, Clear)
 		void RegisterBeamBindings();           // Bindings/BeamBindings.cpp           (C# Beam: a laser or tether on and off, its far end)
 	}

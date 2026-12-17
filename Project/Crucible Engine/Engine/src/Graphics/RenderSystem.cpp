@@ -193,6 +193,8 @@ namespace Crucible {
 
         // The player's own screen effects: fades and flashes move on with the frame.
         m_screenEffects.Advance(m_deltaTime);
+        // The scene's look, when gameplay is blending it (SceneLook.h).
+        m_sceneLook.Advance(m_deltaTime);
 
         UpdateStressTest();
 
@@ -214,6 +216,50 @@ namespace Crucible {
         //   Per view (PrepareView -> RenderScene::BuildViewBatches, on the worker threads): each camera
         //   gets its own visible list, so the Scene and Game views never cull with each other's camera.
         //   Not while suspended (window minimized): the frame time stats restart when drawing resumes.
+        // Gameplay's blend of the scene's look (SceneLook.h), over what the scene's Skybox gave
+        // this frame - before the player's own options, which have the last word.
+        if (m_sceneLook.Active()) {
+            using F = SceneLookField;
+            EnvironmentSettings& e = m_environment;
+            SceneLookValues values{};
+            const auto at = [&values](F field) -> glm::vec3& { return values[static_cast<size_t>(field)]; };
+            at(F::Exposure).x          = e.exposure;
+            at(F::SkyIntensity).x      = e.skyboxIntensity;
+            at(F::AmbientSky)          = e.ambientSky;
+            at(F::AmbientGround)       = e.ambientGround;
+            at(F::AmbientIntensity).x  = e.ambientIntensity;
+            at(F::FogDensity).x        = e.fogDensity;
+            at(F::FogColour)           = e.fogColour;
+            at(F::FogHeightFalloff).x  = e.fogHeightFalloff;
+            at(F::FogBaseHeight).x     = e.fogBaseHeight;
+            at(F::FogStart).x          = e.fogStart;
+            at(F::FogMaxOpacity).x     = e.fogMaxOpacity;
+            at(F::Contrast).x          = e.contrast;
+            at(F::Saturation).x        = e.saturation;
+            at(F::Temperature).x       = e.temperature;
+            at(F::ColourFilter)        = e.colourFilter;
+            at(F::VignetteIntensity).x = e.vignetteIntensity;
+            at(F::VignetteSoftness).x  = e.vignetteSoftness;
+            m_sceneLook.Apply(values);
+            e.exposure          = at(F::Exposure).x;
+            e.skyboxIntensity   = at(F::SkyIntensity).x;
+            e.ambientSky        = at(F::AmbientSky);
+            e.ambientGround     = at(F::AmbientGround);
+            e.ambientIntensity  = at(F::AmbientIntensity).x;
+            e.fogDensity        = at(F::FogDensity).x;
+            e.fogColour         = at(F::FogColour);
+            e.fogHeightFalloff  = at(F::FogHeightFalloff).x;
+            e.fogBaseHeight     = at(F::FogBaseHeight).x;
+            e.fogStart          = at(F::FogStart).x;
+            e.fogMaxOpacity     = at(F::FogMaxOpacity).x;
+            e.contrast          = at(F::Contrast).x;
+            e.saturation        = at(F::Saturation).x;
+            e.temperature       = at(F::Temperature).x;
+            e.colourFilter      = at(F::ColourFilter);
+            e.vignetteIntensity = at(F::VignetteIntensity).x;
+            e.vignetteSoftness  = at(F::VignetteSoftness).x;
+        }
+
         // The player's view over the scene's environment. m_environment is reset after every
         // frame, so this never compounds.
         m_environment.exposure *= std::max(m_postSettings.brightness, 0.0f);

@@ -1121,9 +1121,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 2.0414867401123047,
+                        "x": 1.1687105894088745,
                         "y": 0.0,
-                        "z": -0.08711814135313034
+                        "z": 0.12841108441352844
                     },
                     "rotation": {
                         "x": 0.0,
@@ -1423,6 +1423,89 @@
                 },
                 "EntityName": {
                     "name": "Entity 6"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "8A2148EBF42E4003",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -5.8415913581848145,
+                        "y": 0.0,
+                        "z": -3.2861852645874023
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "SceneLook"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "SceneLookTest",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.SceneLookTest",
+                                    "name": "look1",
+                                    "type": "DataAsset",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 18263297592983084231,
+                                    "componentType": "Crucible.Scripts.SceneLook"
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.SceneLookTest",
+                                    "name": "look2",
+                                    "type": "DataAsset",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 10577221816759304647,
+                                    "componentType": "Crucible.Scripts.SceneLook"
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.SceneLookTest",
+                                    "name": "look3",
+                                    "type": "DataAsset",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 4875177302492867503,
+                                    "componentType": "Crucible.Scripts.SceneLook"
+                                }
+                            ]
+                        }
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"

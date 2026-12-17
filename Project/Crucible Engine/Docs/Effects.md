@@ -1519,6 +1519,70 @@ Nothing in the scripts changed. The old effects (`Blaster_FireVFX`, `Cannon_Fire
 `LCrossbow_FireVFX`) are still in the folder, no longer used by a weapon; `Tools/set1_migration`'s
 scripts and `VFXTest.scene` still name them.
 
+### Changing the scene's look while playing
+
+The scene's look is its Skybox component: fog, exposure, the ambient light, the
+colour grading. A script can blend the scene to another look while the game runs
+(a boss phase, an alarm, a storm rolling in) and blend back. The Skybox
+component itself is never changed, so nothing has to be put back.
+
+**A look is a data asset.** Asset Browser > right-click > Create Data Asset >
+**SceneLook**; double-click the file to edit it. `Assets/Data/Looks` has three
+to start from: `Red Alert`, `Thick Fog`, `Dusk`.
+
+| Group (tick it to have the look change it) | Its values |
+|---|---|
+| Change Exposure | `exposure`: overall brightness (1 = as the scene is) |
+| Change Sky | `skyBrightness`: the sky picture's brightness |
+| Change Ambient | `ambientIntensity`; `ambientSky` and `ambientGround` (the two colours only count in a scene whose Skybox has Ambient From Sky off) |
+| Change Fog | `fogDensity` (0 = none; 0.01 to 0.05 is plenty), `fogColour`, `fogStart` (clear metres in front of the camera), `fogHeightFalloff`, `fogBaseHeight`, `fogMaxOpacity` |
+| Change Grading | `contrast` (1), `saturation` (1; 0 = black and white), `temperature` (0; negative cooler, positive warmer), `colourFilter` (white = none) |
+| Change Vignette | `vignetteIntensity` (dark corners), `vignetteSoftness` |
+
+A group that is not ticked is left as the scene has it, whatever its values say.
+Every value means what the Skybox field of the same name means, so a look can be
+worked out on a Skybox in a test scene and its numbers copied into the file.
+
+**From a script:**
+
+```csharp
+public SceneLook redAlert;      // drag a SceneLook .asset onto the field
+
+redAlert.BlendTo(2f);           // two seconds, from whatever is on screen now
+SceneLook.Restore(3f);          // back to the scene's own look
+```
+
+- **A new blend starts from what is on screen**, so one look can interrupt
+  another, or a restore, without a jump. 0 seconds = at once.
+- **From one look to another:** what both change goes from one value to the
+  other; what only the old one changed fades back to the scene's; what only the
+  new one changes fades in.
+- **It ends by itself** when Play stops and when another scene is loaded. A look
+  that should carry over a load is asked for again in the new scene.
+- **Without an asset:** `SceneLooks.BlendTo(settings, seconds)` takes a
+  `SceneLookSettings` made in code (start from `SceneLookSettings.Neutral`, set
+  `Parts` and the values). `SceneLooks.IsActive`, `IsBlending`, `Progress`.
+- **Not part of a look:** toon shading on or off, the sky's picture, volumetric
+  fog on or off. They cannot be blended.
+- **The player's options still have the last word** (brightness, vignette off).
+- **It shows in the Scene view too** while playing: it is the scene's look, not
+  one player's. For one player's screen use `ScreenEffects`
+  (`Docs/ScreenEffects.md`).
+
+**Tuning a look.** A change to a look's file shows the next time Play starts
+(data assets are loaded then). To tune while playing, put
+`Assets/Scripts/TestScripts/SceneLookTest.cs` on an entity: keys 1 to 3 blend to
+the three looks dragged onto it, 0 restores, and **4 switches on a live look
+made of the script's own Inspector fields**, which follow every change at once.
+Copy the numbers you settle on into a look file.
+
+**Multiplayer.** The scene's look is the same for every player, so every
+machine starts the same blend itself: the Host sends an event
+(`Network.SendEvent`) and a script that runs everywhere calls `BlendTo` when it
+arrives. Nothing of a look is sent or saved. A script that runs only on the Host
+changes the Host's picture alone. A player who joins late needs the event again
+(or the look read from synced state).
+
 ### The one rule for multiplayer
 
 An effect is decoration. **Spawn it on every machine, from the thing that
@@ -1588,6 +1652,7 @@ Three things are more than a call:
 | A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
 | The Shader Graph window's preview | `Editor/src/ImGui/Panels/ImGuiPanel_ShaderGraph.cpp` (`DrawPreview`, `DrawPreviewSetup`, `SyncPreviewValues`); the blends, the backdrop and the camera's planes: `Editor/src/ShaderGraph/ShaderGraphPreviewSetup.h` (`Tools/ShaderGraphTests`) |
+| Changing the scene's look | `SceneLookBlend` (`Engine/src/Graphics/SceneLook.h`; `Tools/ScreenEffectsTests`), laid over the frame's environment in `Renderer::Update` (`RenderSystem.cpp`), cleared at Stop and on a scene change (`Core.cpp`); from C#: `ManagedScripts/Runtime/SceneLooks.cs`, `Engine/src/Scripting/Bindings/SceneLookBindings.cpp`; the data asset class: `Assets/Scripts/VFX/SceneLook.cs`; `Assets/Data/Looks`; `Assets/Scripts/TestScripts/SceneLookTest.cs` |
 | Show selected node | `ShaderGraph::Options::previewNode`, `PreviewPinType`, `NodeAsSurface` (`Editor/src/ShaderGraph/ShaderGraphGenerator.{h,cpp}`; `Tools/ShaderGraphTests`); the tick, Hold and Pin: `ShaderGraphPanel::DrawPreview`, `UpdateLive` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |

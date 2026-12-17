@@ -29,6 +29,7 @@
 * All Rights Reserved
 */
 #include "Graphics/ScreenEffects.h"
+#include "Graphics/SceneLook.h"
 #include "Graphics/SeeThroughOrder.h"
 
 #include <algorithm>
@@ -626,6 +627,204 @@ namespace {
 		CHECK(right);
 	}
 
+	// ---- Step 11: the scene's look blended while playing (Graphics/SceneLook.h) ----------------
+
+	using Field = SceneLookField;
+
+	// The scene's own values for a test: every setting its own number, so a mix-up shows.
+	SceneLookValues SceneOwn() {
+		SceneLookValues values{};
+		for (size_t i = 0; i < kSceneLookFields; ++i) { values[i] = glm::vec3(10.0f + static_cast<float>(i), 20.0f + static_cast<float>(i), 30.0f + static_cast<float>(i)); }
+		return values;
+	}
+	SceneLookValues Shown(const SceneLookBlend& blend) {
+		SceneLookValues values = SceneOwn();
+		blend.Apply(values);
+		return values;
+	}
+	bool Same(const glm::vec3& a, const glm::vec3& b, float within = 1e-4f) { return glm::length(a - b) <= within; }
+	const glm::vec3& At(const SceneLookValues& values, Field field) { return values[static_cast<size_t>(field)]; }
+
+	void TestSceneLookNothing() {
+		SceneLookBlend blend;
+		CHECK(!blend.Active() && !blend.Blending() && blend.Progress() == 1.0f);
+		const SceneLookValues own = SceneOwn();
+		bool untouched = true;
+		for (size_t i = 0; i < kSceneLookFields; ++i) { untouched = untouched && Shown(blend)[i] == own[i]; }
+		CHECK(untouched);
+		blend.Advance(1.0f);
+		CHECK(!blend.Active());
+		// A look with nothing in it, and a restore with nothing to restore, leave nothing on.
+		blend.BlendTo(SceneLook{}, 2.0f);
+		for (int i = 0; i < 200; ++i) { blend.Advance(0.02f); }
+		CHECK(!blend.Active());
+		CHECK(kSceneLookFields == 17 && kSceneLookFields <= 32);   // one bit each in the mask
+		SceneLook look;
+		CHECK(look.Empty() && !look.Has(Field::FogDensity));
+		look.Set(Field::FogDensity, 0.05f);
+		CHECK(!look.Empty() && look.Has(Field::FogDensity) && !look.Has(Field::FogColour) && look.value[static_cast<size_t>(Field::FogDensity)].x == 0.05f);
+	}
+
+	void TestSceneLookBlendIn() {
+		SceneLook fog;
+		fog.Set(Field::FogDensity, 0.5f);
+		fog.Set(Field::FogColour, glm::vec3(1.0f, 0.0f, 0.0f));
+		SceneLookBlend blend;
+		blend.BlendTo(fog, 2.0f);
+		// The frame it starts: nothing has changed yet.
+		CHECK(blend.Active() && blend.Blending() && blend.Progress() == 0.0f);
+		CHECK(Same(At(Shown(blend), Field::FogDensity), At(SceneOwn(), Field::FogDensity)));
+		// Half way: half way between the scene's value and the look's (the ease is 0.5 at 0.5).
+		blend.Advance(1.0f);
+		CHECK(Same(glm::vec3(blend.Progress()), glm::vec3(0.5f)));
+		const float ownDensity = At(SceneOwn(), Field::FogDensity).x;
+		CHECK(std::abs(At(Shown(blend), Field::FogDensity).x - (ownDensity + 0.5f) * 0.5f) < 1e-3f);
+		CHECK(Same(At(Shown(blend), Field::FogColour), (At(SceneOwn(), Field::FogColour) + glm::vec3(1.0f, 0.0f, 0.0f)) * 0.5f, 1e-3f));
+		// What the look does not name is the scene's, all the way through.
+		CHECK(At(Shown(blend), Field::Exposure) == At(SceneOwn(), Field::Exposure) && At(Shown(blend), Field::Saturation) == At(SceneOwn(), Field::Saturation));
+		// The end: exactly the look's values, and held there.
+		blend.Advance(1.0f);
+		CHECK(!blend.Blending() && blend.Active() && blend.Progress() == 1.0f);
+		CHECK(At(Shown(blend), Field::FogDensity).x == 0.5f && At(Shown(blend), Field::FogColour) == glm::vec3(1.0f, 0.0f, 0.0f));
+		for (int i = 0; i < 1000; ++i) { blend.Advance(0.1f); }
+		CHECK(At(Shown(blend), Field::FogDensity).x == 0.5f && blend.WeightOf(Field::FogDensity) == 1.0f && blend.WeightOf(Field::Exposure) == 0.0f);
+
+		// It never overshoots and never goes back on the way, at any frame rate.
+		for (const float dt : { 1.0f / 144.0f, 1.0f / 60.0f, 1.0f / 24.0f, 0.3f }) {
+			SceneLookBlend run;
+			run.BlendTo(fog, 1.5f);
+			bool monotone = true, inside = true;
+			float last = 0.0f;
+			for (float t = 0.0f; t < 2.0f; t += dt) {
+				run.Advance(dt);
+				const float weight = run.WeightOf(Field::FogDensity);
+				monotone = monotone && weight >= last;
+				inside = inside && weight >= 0.0f && weight <= 1.0f;
+				last = weight;
+			}
+			CHECK(monotone && inside && last == 1.0f);
+		}
+		// The curve: 0 at 0, 1 at 1, half at half, flat at both ends, clamped outside.
+		CHECK(SceneLookBlend::Ease(0.0f) == 0.0f && SceneLookBlend::Ease(1.0f) == 1.0f && SceneLookBlend::Ease(0.5f) == 0.5f);
+		CHECK(SceneLookBlend::Ease(-3.0f) == 0.0f && SceneLookBlend::Ease(7.0f) == 1.0f && SceneLookBlend::Ease(0.01f) < 0.001f && SceneLookBlend::Ease(0.99f) > 0.999f);
+	}
+
+	void TestSceneLookRestoreAndCross() {
+		SceneLook fog;
+		fog.Set(Field::FogDensity, 0.5f);
+		fog.Set(Field::FogColour, glm::vec3(1.0f, 0.0f, 0.0f));
+		SceneLook alert;   // shares the fog's colour, adds a grade, has no density
+		alert.Set(Field::FogColour, glm::vec3(0.0f, 0.0f, 1.0f));
+		alert.Set(Field::Saturation, 0.2f);
+
+		// Back to the scene's own: through half, to exactly the scene's values, and then nothing is on.
+		SceneLookBlend blend;
+		blend.BlendTo(fog, 0.0f);
+		CHECK(!blend.Blending() && At(Shown(blend), Field::FogDensity).x == 0.5f);   // 0 seconds = at once
+		blend.BlendTo(SceneLook{}, 2.0f);
+		blend.Advance(1.0f);
+		CHECK(std::abs(At(Shown(blend), Field::FogDensity).x - (At(SceneOwn(), Field::FogDensity).x + 0.5f) * 0.5f) < 1e-3f);
+		blend.Advance(1.0f);
+		CHECK(!blend.Active() && At(Shown(blend), Field::FogDensity) == At(SceneOwn(), Field::FogDensity) && At(Shown(blend), Field::FogColour) == At(SceneOwn(), Field::FogColour));
+
+		// From one look to another: a setting in both goes value to value at full strength; one
+		// only in the old fades out; one only in the new fades in.
+		blend.BlendTo(fog, 0.0f);
+		blend.BlendTo(alert, 2.0f);
+		blend.Advance(1.0f);
+		CHECK(blend.WeightOf(Field::FogColour) == 1.0f && Same(At(Shown(blend), Field::FogColour), glm::vec3(0.5f, 0.0f, 0.5f), 1e-3f));
+		CHECK(std::abs(blend.WeightOf(Field::FogDensity) - 0.5f) < 1e-3f && std::abs(blend.WeightOf(Field::Saturation) - 0.5f) < 1e-3f);
+		CHECK(std::abs(At(Shown(blend), Field::Saturation).x - (At(SceneOwn(), Field::Saturation).x + 0.2f) * 0.5f) < 1e-3f);
+		blend.Advance(1.0f);
+		CHECK(At(Shown(blend), Field::FogColour) == glm::vec3(0.0f, 0.0f, 1.0f) && At(Shown(blend), Field::Saturation).x == 0.2f);
+		CHECK(blend.WeightOf(Field::FogDensity) == 0.0f && At(Shown(blend), Field::FogDensity) == At(SceneOwn(), Field::FogDensity));
+
+		// A blend interrupted by another, or by a restore, carries on from what was shown: no jump.
+		for (const float cut : { 0.1f, 0.7f, 1.3f, 1.9f }) {
+			SceneLookBlend run;
+			run.BlendTo(fog, 2.0f);
+			run.Advance(cut);
+			const SceneLookValues before = Shown(run);
+			run.BlendTo(alert, 1.0f);
+			const SceneLookValues after = Shown(run);
+			run.Advance(0.0001f);
+			const SceneLookValues next = Shown(run);
+			bool same = true, near = true;
+			for (size_t i = 0; i < kSceneLookFields; ++i) { same = same && Same(before[i], after[i], 1e-3f); near = near && Same(after[i], next[i], 1e-2f); }
+			CHECK(same && near);
+			run.BlendTo(SceneLook{}, 1.0f);
+			bool sameAgain = true;
+			const SceneLookValues restored = Shown(run);
+			for (size_t i = 0; i < kSceneLookFields; ++i) { sameAgain = sameAgain && Same(next[i], restored[i], 1e-2f); }
+			CHECK(sameAgain);
+			for (int i = 0; i < 100; ++i) { run.Advance(0.05f); }
+			CHECK(!run.Active());
+		}
+
+		// The same look asked for every frame at 0 seconds (a script tuning it live) simply holds it.
+		SceneLookBlend live;
+		for (int i = 0; i < 50; ++i) {
+			live.BlendTo(fog, 0.0f);
+			live.Advance(0.016f);
+		}
+		CHECK(At(Shown(live), Field::FogDensity).x == 0.5f && live.WeightOf(Field::FogDensity) == 1.0f && !live.Blending());
+		// Clear: the scene's own at once.
+		live.Clear();
+		CHECK(!live.Active() && At(Shown(live), Field::FogDensity) == At(SceneOwn(), Field::FogDensity));
+	}
+
+	void TestSceneLookBadValues() {
+		const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+		SceneLook bad;
+		bad.Set(Field::FogDensity, nan);
+		bad.Set(Field::FogColour, glm::vec3(0.2f, inf, 0.2f));
+		bad.Set(Field::Exposure, 2.0f);
+		SceneLookBlend blend;
+		blend.BlendTo(bad, nan);   // a bad time = at once
+		CHECK(!blend.Blending() && blend.WeightOf(Field::FogDensity) == 0.0f && blend.WeightOf(Field::FogColour) == 0.0f && blend.WeightOf(Field::Exposure) == 1.0f);
+		bool finite = true;
+		for (const glm::vec3& value : Shown(blend)) { finite = finite && std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z); }
+		CHECK(finite && At(Shown(blend), Field::Exposure).x == 2.0f);
+		// Bad frame times do not move it; a negative time is at once.
+		blend.BlendTo(SceneLook{}, 1.0f);
+		blend.Advance(nan);
+		blend.Advance(-5.0f);
+		blend.Advance(inf);
+		CHECK(blend.Blending() && blend.Progress() == 0.0f && At(Shown(blend), Field::Exposure).x == 2.0f);
+		blend.BlendTo(SceneLook{}, -1.0f);
+		CHECK(!blend.Active());
+		// A bit beyond the settings there are is not a setting.
+		SceneLook beyond;
+		beyond.mask = 0xFFFFFFFFu;
+		for (glm::vec3& value : beyond.value) { value = glm::vec3(0.25f); }
+		blend.BlendTo(beyond, 0.0f);
+		bool all = true;
+		for (const glm::vec3& value : Shown(blend)) { all = all && value == glm::vec3(0.25f); }
+		CHECK(all);
+
+		// Many frames of anything: never a bad number, never outside what was blended between.
+		uint32_t seed = 99u;
+		const auto random = [&seed]() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.0f; };
+		SceneLookBlend busy;
+		bool fine = true;
+		for (int frame = 0; frame < 20000; ++frame) {
+			if (random() < 0.02f) {
+				SceneLook look;
+				for (size_t i = 0; i < kSceneLookFields; ++i) { if (random() < 0.5f) { look.Set(static_cast<Field>(i), glm::vec3(random(), random(), random())); } }
+				busy.BlendTo(look, random() < 0.2f ? 0.0f : random() * 3.0f);
+			}
+			busy.Advance(random() < 0.05f ? 0.0f : random() * 0.05f);
+			SceneLookValues values{};   // the scene's own: all zero, the looks are 0..1
+			busy.Apply(values);
+			for (size_t i = 0; i < kSceneLookFields; ++i) {
+				const float weight = busy.WeightOf(static_cast<Field>(i));
+				fine = fine && weight >= 0.0f && weight <= 1.0f;
+				for (int c = 0; c < 3; ++c) { fine = fine && std::isfinite(values[i][c]) && values[i][c] >= -1e-4f && values[i][c] <= 1.0001f; }
+			}
+		}
+		CHECK(fine);
+	}
+
 }   // anonymous namespace
 
 int main() {
@@ -645,6 +844,10 @@ int main() {
 	TestSeeThroughOrders();
 	TestSeeThroughEffects();
 	TestProjected();
+	TestSceneLookNothing();
+	TestSceneLookBlendIn();
+	TestSceneLookRestoreAndCross();
+	TestSceneLookBadValues();
 
 	std::printf("ScreenEffectsTests: %d checks, %d failed\n", g_checks, g_failed);
 	return g_failed == 0 ? 0 : 1;
