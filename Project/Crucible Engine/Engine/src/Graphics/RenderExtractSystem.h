@@ -4,7 +4,7 @@
 * \author:       Chewn Thing Kwan
 * \par:          Email: kwan.c@digipen.edu
 * \date          30 September 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                ECS -> Renderer bridge: the "POPULATE RENDER QUEUE" step
 *                RenderSystem.h's Renderer::Update() comment refers to.
@@ -40,8 +40,22 @@
 *                drains that queue via DrawFrame()), so no change to the
 *                frame loop's ordering is needed.
 *
+*                THE EFFECT CLOCK. Every entity with a MeshRenderer gets an
+*                age and a seed for shader graphs (the Effect Age and Effect
+*                Seed nodes), with no component and no script: this system
+*                notes the Renderer's effect clock (Renderer::GetEffectTime)
+*                when it first sees the entity and draws a number between 0
+*                and 1 for it, and hands both to the entity's render proxies
+*                (Renderer::SetRenderProxyEffect). The age counts Playing
+*                time only: this system holds the effect clock still while
+*                the simulation is not running (Edit, Pause), so an object
+*                placed in a scene is at age 0 until Play, and a paused
+*                game's effects hold still. Each machine keeps its own -
+*                nothing of it is saved or sent over the network.
+*
 * \history
 *    -v1.0       initial implementation
+*    -v1.1       the effect clock (age and seed per MeshRenderer entity)
 *
 **************************************************************************/
 
@@ -57,6 +71,7 @@
 namespace Crucible
 {
 	class ResourceManager;   // Resources/ResourceManager.h - only the .cpp needs the full type
+	class ECSSystemManager;  // ECS/Systems/ECSSystemManager.h - the same
 
 #ifdef _MSC_VER
 #pragma warning(push)
@@ -75,10 +90,15 @@ namespace Crucible
 		 \brief  Holds the Renderer this system extracts into. The Renderer
 				 is Core-owned and outlives every system (see Core.h's
 				 member destruction order), so a plain reference is safe.
-		 \param[in] renderer The Core-owned Renderer to extract into.
+		 \param[in] renderer  The Core-owned Renderer to extract into.
+		 \param[in] resources Resolves asset ids; may be null.
+		 \param[in] systems   The Core-owned ECSSystemManager, to tell Play
+		                      from Edit and Pause (IsSimulationActive): the
+		                      Renderer's effect clock only runs while the
+		                      simulation does. Null = it always runs.
 		 *********************************************************************/
-		explicit RenderExtractSystem(Renderer& renderer, ResourceManager* resources = nullptr)
-			: m_renderer(renderer), m_resources(resources) {}
+		explicit RenderExtractSystem(Renderer& renderer, ResourceManager* resources = nullptr, const ECSSystemManager* systems = nullptr)
+			: m_renderer(renderer), m_resources(resources), m_systems(systems) {}
 
 		/*********************************************************************
 		 \brief  PreRender: after HierarchyTransformSystem has filled this
@@ -133,6 +153,7 @@ namespace Crucible
 
 		Renderer& m_renderer;
 		ResourceManager* m_resources = nullptr;   // resolves asset ids (MeshRenderer/Skybox); may be null
+		const ECSSystemManager* m_systems = nullptr;   // Play, or Edit / Pause, for the effect clock; may be null
 		std::optional<ExtractQuery> m_query;         // built once, on first Update() (needs a World&)
 		std::optional<LightQuery>   m_lightQuery;    // same
 		std::optional<SkyboxQuery>  m_skyboxQuery;   // same
@@ -162,8 +183,16 @@ namespace Crucible
 			bool restPoseValid = false;
 			struct Part { uint32_t node, primitive; RenderProxyHandle proxy; };
 			std::vector<Part> parts;
+			// The entity's effect age and seed (see the top of this file): the time on the
+			// Renderer's effect clock its age is counted from, and its seed (0..1). Set when
+			// the record first sees the entity (BeginEffect).
+			double effectStart = 0.0;
+			float  effectSeed  = 0.0f;
+			bool   effectSent  = false;   // every proxy the record has now has been given them (SendEffect)
 		};
 		void ReleaseDraws(ProxyRecord& record);
+		void BeginEffect(ProxyRecord& record, Entity entity, double now);
+		void SendEffect(ProxyRecord& record);
 		void ExtractModel(Entity entity, const WorldTransform& transform, const MeshRenderer& renderer,
 		                  const AnimatedModel* animation, ProxyRecord& record);
 

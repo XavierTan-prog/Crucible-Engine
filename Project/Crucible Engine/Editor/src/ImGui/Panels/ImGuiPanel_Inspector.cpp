@@ -16,6 +16,7 @@
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"   // ping: show an asset field's file
 #include "ImGui/Panels/ImGuiPanel_InputActions.h"   // kInputActionPayload: actions dragged out of that window
 #include "ImGui/EditorWidgets.h"
+#include "ImGui/CurveWidgets.h"   // GRADIENT and CURVE fields
 #include "ImGui/EditorTheme.h"
 #include "Shaders/MaterialShaderUI.h"
 #include "Diagnostics/Logger.h"
@@ -30,6 +31,8 @@
 #include "Resources/ModelResource.h"
 #include "Resources/RenderedModel.h"
 #include "Animation/ModelSockets.h"
+#include "Graphics/Particles/ParticleCurves.h"   // a Particle Emitter's lists over life
+#include "Graphics/SeeThroughOrder.h"            // a material's Draw Order: its limits
 #include "Scripting/ScriptRuntime.h"
 #include "Scripting/EntityScriptSystem.h"
 #include "Scripting/ScriptAuthoring.h"
@@ -1694,9 +1697,25 @@ bool Crucible::Inspector::DrawMaterialSection(MeshRenderer& renderer, bool impor
 	changed |= ImGui::Checkbox("Double-Sided", &data.doubleSided);
 	changed |= ImGui::Checkbox("Transparent (alpha blend)", &data.transparent);
 	ImGui::SetItemTooltip("See-through: lit as usual, then laid over what is behind it by its alpha\n(albedo texture alpha x Albedo Tint alpha x the object's MaterialParams Emissive Scale, which is its opacity here).\nNo shadow, no outline; the alpha cutoff is ignored. Objects are sorted far to near; one object's own faces are not.");
+	// Unlit: a Transparent material drawn in the colours it was given (MaterialData::unlit).
+	ImGui::BeginDisabled(!data.transparent || data.additive);
+	changed |= ImGui::Checkbox("Unlit", &data.unlit);
+	ImGui::EndDisabled();
+	ImGui::SetItemTooltip("Transparent materials only: not lit. Its colour (albedo + emissive) is drawn as it is,\nthe same in sun and in shade, and laid over what is behind it by its alpha.\nFor effects with chosen colours, dark ones included (an Additive material can only add light).");
 	changed |= ImGui::Checkbox("Additive (glow)", &data.additive);
 	ImGui::SetItemTooltip("For effects: not lit, its colour (albedo + emissive, times alpha) is ADDED to what is behind it.\nBlack adds nothing. No shadow, no outline; the alpha cutoff is ignored.");
 	ImGui::SetItemTooltip("Draw both sides (leaf cards, thin sheets). The back is lit as its own front.");
+	// Draw Order: where a see-through material comes among the see-through meshes (MaterialData::order).
+	ImGui::BeginDisabled(!data.transparent && !data.additive);
+	changed |= ImGui::SliderInt("Draw Order", &data.order, -SeeThroughOrder::kLimit, SeeThroughOrder::kLimit, "%d", ImGuiSliderFlags_AlwaysClamp);
+	ImGui::EndDisabled();
+	ImGui::SetItemTooltip("Transparent and Additive materials only. A higher number is drawn later, so it lies over\nthe see-through things with a lower number. 0 = as always: Transparent ones (far to near), then Additive ones.\nFor the pieces of one effect: give a dark core a higher number than the glow it sits in.");
+
+	// Projected: a see-through material whose mesh is a volume, drawn on the scene inside it (MaterialData::projected).
+	ImGui::BeginDisabled(!data.transparent && !data.additive);
+	changed |= ImGui::Checkbox("Projected", &data.projected);
+	ImGui::EndDisabled();
+	ImGui::SetItemTooltip("Transparent and Additive materials only, on a Cube. The cube is a volume: the material is drawn on\nthe solid scene INSIDE it (uneven ground, whatever is there), not on the cube. Its shader graph says where\nwith the Projection node. Not lit. To see it, put the cube over something solid: with nothing in it, nothing is drawn.");
 
 	// ---- Toon overrides: only used when this material is toon-shaded ----
 	if (ImGui::TreeNode("Toon Overrides")) {
@@ -1801,6 +1820,17 @@ bool Crucible::Inspector::DrawMaterialSection(MeshRenderer& renderer, bool impor
 	}
 
 	return changed;
+}
+
+// A Particle Emitter's "over life" list that was just switched on (CurveWidgets seeds it with
+// two keys) starts as the emitter's own start and end values - the ones the list is used instead
+// of - so its particles look the same until a key is moved. Anything else is left as seeded.
+static void SeedOverLifeFromEmitter(rttr::instance& obj, std::string const& name, std::vector<float>& keys) {
+	Crucible::ParticleEmitter const* const emitter = obj.try_convert<Crucible::ParticleEmitter>();
+	if (emitter == nullptr) { return; }
+	if (name == "colourOverLife")     { Crucible::ParticleCurves::SeedGradient(keys, emitter->colourStart, emitter->colourEnd); }
+	else if (name == "alphaOverLife") { Crucible::ParticleCurves::SeedCurve(keys, emitter->alphaStart, emitter->alphaEnd); }
+	else if (name == "sizeOverLife")  { Crucible::ParticleCurves::SeedCurve(keys, 1.0f, std::max(emitter->endSizeScale, 0.0f)); }
 }
 
 bool Crucible::Inspector::DrawInstance(rttr::instance obj) {
@@ -1924,6 +1954,30 @@ bool Crucible::Inspector::DrawInstance(rttr::instance obj) {
 			// here are the turns around the gizmo's red, green and blue axes - the rotate rings.
 			Math::vec3 euler = glm::degrees(glm::eulerAngles(value.get_value<Math::quat>()));
 			if (EditorWidgets::AxisDragFloats(name, &euler.x, 3, 0.5f)) { newValue = Math::quat(glm::radians(euler)); edited = true; }
+		}
+		// A value over time, kept as a list of keys (Graphics/Particles/ParticleCurves.h): a colour
+		// bar or a curve box to edit by hand, not a list of numbers (ImGui/CurveWidgets.h).
+		else if (type == rttr::type::get<std::vector<float>>() && prop.get_metadata(MetaDataTypes::GRADIENT).to_bool()) {
+			std::vector<float> keys = value.get_value<std::vector<float>>();
+			rttr::variant const tip = prop.get_metadata(MetaDataTypes::TOOLTIP);
+			std::string const   tipText = tip.is_type<std::string>() ? tip.get_value<std::string>() : std::string();
+			bool const          wasOff = keys.empty();
+			if (CurveWidgets::GradientField(name, keys, tipText.c_str())) {
+				if (wasOff) { SeedOverLifeFromEmitter(obj, label, keys); }
+				newValue = keys; edited = true;
+			}
+		}
+		else if (type == rttr::type::get<std::vector<float>>() && prop.get_metadata(MetaDataTypes::CURVE).is_type<Math::vec4>()) {
+			std::vector<float> keys = value.get_value<std::vector<float>>();
+			// x, y: the lowest and highest value the box shows; z, w: what a curve switched on starts and ends at.
+			Math::vec4 const    range = prop.get_metadata(MetaDataTypes::CURVE).get_value<Math::vec4>();
+			rttr::variant const tip = prop.get_metadata(MetaDataTypes::TOOLTIP);
+			std::string const   tipText = tip.is_type<std::string>() ? tip.get_value<std::string>() : std::string();
+			bool const          wasOff = keys.empty();
+			if (CurveWidgets::CurveField(name, keys, range.x, range.y, range.z, range.w, tipText.c_str())) {
+				if (wasOff) { SeedOverLifeFromEmitter(obj, label, keys); }
+				newValue = keys; edited = true;
+			}
 		}
 		else if (type == rttr::type::get<RigidBodyConstraints>()) {
 			// Two rows like Unity's Rigidbody "Constraints", instead of a tree of six

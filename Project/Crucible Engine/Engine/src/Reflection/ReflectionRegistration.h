@@ -160,15 +160,58 @@ enum class MetaDataTypes {
 	LOAD_ONLY,
 
 	/*!
-	* @brief    A list (sequential container) property that is not written to files
-	*			while it is empty, so a member most objects never use adds nothing to
-	*			their saved JSON (ScriptFieldValue::elements). Reading a file without the
-	*			key leaves the list empty, as for any missing key.
+	* @brief	This std::vector<float> is a colour gradient: keys of four numbers
+	*			(time 0..1, red, green, blue), laid out as
+	*			Graphics/Particles/ParticleCurves.h says. The Inspector draws it as
+	*			a colour bar with keys to drag (Editor: CurveWidgets::GradientField)
+	*			instead of leaving the list out. An empty list means "off".
 	*
-	* @usage	.property("elements", &ScriptFieldValue::elements)
-	*			(
-	*				rttr::metadata(MetaDataTypes::OMIT_IF_EMPTY, true)
-	*			)
+	* @values	true
+	*
+	* @usage	.property("colourOverLife", &ParticleEmitter::colourOverLife)
+				(
+					rttr::metadata(MetaDataTypes::GRADIENT, true)
+				)
+	*/
+	GRADIENT,
+
+	/*!
+	* @brief	This std::vector<float> is a curve: keys of two numbers (time 0..1,
+	*			value), laid out as Graphics/Particles/ParticleCurves.h says. The
+	*			Inspector draws it as a box with points to drag (Editor:
+	*			CurveWidgets::CurveField). An empty list means "off".
+	*
+	* @values	A Math::vec4: the lowest and highest value the box shows, then the
+	*			values its first two keys get when the curve is switched on (at
+	*			time 0 and at time 1).
+	*
+	* @usage	.property("alphaOverLife", &ParticleEmitter::alphaOverLife)
+				(
+					rttr::metadata(MetaDataTypes::CURVE, Math::vec4{ 0.0f, 1.0f, 1.0f, 0.0f })
+				)
+	*/
+	CURVE,
+
+	/*!
+	* @brief	A line or two of help for the field, shown when the pointer rests on
+	*			its label. Only GRADIENT and CURVE fields show it so far.
+	*
+	* @values	A std::string
+	*
+	* @usage	rttr::metadata(MetaDataTypes::TOOLTIP, std::string("What this is for"))
+	*/
+	TOOLTIP,
+
+	/*!
+	* @brief    A list (sequential container) property that is not written to files
+	*            while it is empty, so a member most objects never use adds nothing to
+	*            their saved JSON (ScriptFieldValue::elements). Reading a file without the
+	*            key leaves the list empty, as for any missing key.
+	*
+	* @usage    .property("elements", &ScriptFieldValue::elements)
+	*            (
+	*                rttr::metadata(MetaDataTypes::OMIT_IF_EMPTY, true)
+	*            )
 	*/
 	OMIT_IF_EMPTY
 };

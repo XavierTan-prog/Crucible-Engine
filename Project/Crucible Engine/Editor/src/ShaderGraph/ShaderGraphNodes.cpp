@@ -75,8 +75,9 @@ namespace Crucible::ShaderGraph {
 				  {}, { { "out", Float3, "s.normalWS" } } },
 				{ "ViewDirection", "Input", "From the pixel towards the camera (length 1).",
 				  {}, { { "out", Float3, "s.viewDir" } } },
-				{ "VertexColour", "Input", "The colour painted on the mesh's vertices (white if it has none).",
-				  {}, { { "out", Float3, "s.vertexColour" } } },
+				{ "VertexColour", "Input", "The colour painted on the mesh's vertices (white if it has none), and the alpha painted with it (1 if it has none). "
+				  "Alpha is how a mesh carries its own fade - a slash arc that thins out at its ends: multiply the Output's alpha (or the emissive) by it.",
+				  {}, { { "out", Float3, "s.vertexColour" }, { "alpha", Float, "s.vertexAlpha" } } },
 				{ "Time", "Input", "Seconds since the renderer started.",
 				  {}, { { "out", Float, "s.time" } } },
 				{ "ObjectCustom", "Input", "The object's own three numbers (its MaterialParams component); all zero by default.",
@@ -85,6 +86,35 @@ namespace Crucible::ShaderGraph {
 				  {}, { { "out", Float3, "s.tangentWS" } } },
 				{ "WorldBitangent", "Input", "The direction along the surface in which the texture's V grows, in the world (length 1).",
 				  {}, { { "out", Float3, "s.bitangentWS" } } },
+				{ "CameraPosition", "Input", "Where the camera is, in the world.",
+				  {}, { { "out", Float3, "s.cameraPos" } } },
+				{ "CameraDistance", "Input", "How far the pixel is from the camera, in metres: for fading or changing an effect with distance.",
+				  {}, { { "out", Float, "distance(s.cameraPos, s.worldPos)" } } },
+				{ "ObjectPosition", "Input", "The object's own origin, in the world. World Position minus this is the pixel's place relative to its object: a pattern placed by it moves with the object.",
+				  {}, { { "out", Float3, "s.objectPos" } } },
+				{ "ObjectScale", "Input", "The object's scale along its three own axes: (1, 1, 1) is as modelled. Multiply texture coordinates by it to keep a pattern's size when the object is stretched.",
+				  {}, { { "out", Float3, "s.objectScale" } } },
+				{ "ScreenUV", "Input", "Where the pixel is on the screen: (0, 0) top left, (1, 1) bottom right. A pattern placed by it stays still on the screen while the object moves.",
+				  {}, { { "out", Float2, "s.screenUV" } } },
+				{ "EffectAge", "Input", "Seconds since this object appeared (was spawned, or the level started), counting Playing time only. Every object has its own, with no script: "
+				  "drive a dissolve, a growth or a fade with it. In this window's preview it runs from 0 to 5 seconds, again and again.",
+				  {}, { { "out", Float, "s.effectAge" } } },
+				{ "EffectProgress", "Input", "How far the object is through a life of Seconds: 0 when it appears, 1 once Seconds have passed, and 1 from then on. "
+				  "(Effect Age divided by Seconds, kept between 0 and 1.) Plug it into Erode's Amount, a Gradient's T or a Ring's Radius.",
+				  { { "seconds", Float, { 1.0f } } }, { { "out", Float, "saturate(s.effectAge / max({seconds}, 0.0001))" } } },
+				{ "EffectSeed", "Input", "A number between 0 and 1 picked when this object appeared: the same for its whole life, different for the next object. "
+				  "Add it to a noise's coordinates so that two copies of an effect do not look alike.",
+				  {}, { { "out", Float, "s.effectSeed" } } },
+				{ "SceneDepth", "Input", "How far in front of the camera the solid scene behind this pixel is, in metres, measured along the way the camera looks "
+				  "(very far where there is only sky). For Additive and Transparent materials: they are drawn after the solid scene, so they can ask what is behind them. "
+				  "In a vertex offset it is always far away.",
+				  {}, { { "out", Float, "SceneViewDepth(s, s.screenUV)", 0, "100000.0" } } },
+				{ "ViewDepth", "Input", "How far in front of the camera this pixel is, in metres, measured along the way the camera looks: the same measure Scene Depth gives "
+				  "for the scene behind it, so Scene Depth minus this is how far behind the pixel the scene is.",
+				  {}, { { "out", Float, "s.viewDepth" } } },
+				{ "ScenePosition", "Input", "Where the solid scene behind this pixel is, in the world (on the far plane where there is only sky). "
+				  "For Additive and Transparent materials, as Scene Depth is. In a vertex offset it is the vertex's own position.",
+				  {}, { { "out", Float3, "SceneViewPosition(s)", 0, "s.worldPos" } } },
 				// The material's built-in controls (IsMaterialFactorNode). The Inspector greys those
 				// out on a graph material - unless the graph has one of these nodes to read them.
 				{ "MaterialTint", "Input", "The material's Albedo Tint, set in the Inspector: its colour and its alpha.",
@@ -163,6 +193,9 @@ namespace Crucible::ShaderGraph {
 				{ "InverseLerp", "Math", "Where the value sits between A and B: 0 at A, 1 at B. The opposite of Lerp.",
 				  { { "a", Any, { 0.0f } }, { "b", Any, { 1.0f } }, { "in", Any, { 0.0f } } },
 				  { { "out", Any, "({in} - {a}) / ({b} - {a})" } } },
+				{ "Compare", "Math", "A switch: gives If Greater where A is above B, and If Not everywhere else. (For a 0 or 1 answer, Step is the same and simpler.)",
+				  { { "a", Float, { 0.0f } }, { "b", Float, { 0.5f } }, { "ifGreater", Any, { 1.0f } }, { "ifNot", Any, { 0.0f } } },
+				  { { "out", Any, "({a} > {b} ? {ifGreater} : {ifNot})" } } },
 
 				// ---- Colour --------------------------------------------------------------------
 				{ "Luminance", "Colour", "How bright a colour looks, as one number.",
@@ -177,6 +210,15 @@ namespace Crucible::ShaderGraph {
 				  { { "in", Any, { 0.5f } }, { "contrast", Any, { 1.0f } } }, { { "out", Any, "({in} - 0.5) * {contrast} + 0.5" } } },
 				{ "Posterize", "Colour", "Rounds the value down to a number of even steps: bands instead of a smooth ramp.",
 				  { { "in", Any, { 0.0f } }, { "steps", Any, { 4.0f } } }, { { "out", Any, "floor({in} * {steps}) / {steps}" } } },
+				{ "Gradient", "Colour", "Four colours in a row: A where T is 0, B at B At, C at C At, D where T is 1, blended between. For fewer colours, give two of them the same. "
+				  "Feed T from a noise, a distance or a mask to colour it: fire, energy, a heat ramp.",
+				  { { "t", Float, { 0.5f } },
+				    { "a", Float3, { 0.0f, 0.0f, 0.0f }, nullptr, true },
+				    { "b", Float3, { 1.0f, 0.2f, 0.0f }, nullptr, true },
+				    { "c", Float3, { 1.0f, 0.8f, 0.2f }, nullptr, true },
+				    { "d", Float3, { 1.0f, 1.0f, 1.0f }, nullptr, true },
+				    { "bAt", Float, { 0.33f } }, { "cAt", Float, { 0.66f } } },
+				  { { "out", Float3, "GraphGradient({t}, {a}, {b}, {c}, {d}, {bAt}, {cAt})" } } },
 
 				// ---- Vector --------------------------------------------------------------------
 				{ "Split", "Vector", "Takes a vector apart: single numbers, or its first two or three.",
@@ -243,6 +285,22 @@ namespace Crucible::ShaderGraph {
 				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } } },
 				  { { "angle",    Float, "GraphPolar({uv}, {centre}).x" },
 				    { "distance", Float, "GraphPolar({uv}, {centre}).y" } } },
+				{ "Flipbook", "UV", "Texture coordinates of one frame of a sheet of Columns x Rows frames, read left to right, top to bottom. "
+				  "Feed Frame from Time x frames per second: it is rounded down, and starts again after the last frame.",
+				  { { "uv", Float2, {}, "s.uv" }, { "columns", Float, { 4.0f } }, { "rows", Float, { 4.0f } }, { "frame", Float, { 0.0f } } },
+				  { { "out", Float2, "GraphFlipbook({uv}, {columns}, {rows}, {frame})" } } },
+				{ "Twirl", "UV", "Turns texture coordinates round a centre, further the further out: a whirlpool. Strength is in turns per unit of distance.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "strength", Float, { 1.0f } } },
+				  { { "out", Float2, "GraphTwirl({uv}, {centre}, {strength})" } } },
+				{ "RadialShear", "UV", "Slides texture coordinates sideways round a centre, more the further out: spiral arms that bend.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "strength", Float2, { 5.0f, 5.0f } } },
+				  { { "out", Float2, "GraphRadialShear({uv}, {centre}, {strength})" } } },
+				{ "Spherize", "UV", "Pushes texture coordinates away from a centre (toward it, below 0), far more at the rim than near the middle: a bulge, a lens.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "strength", Float, { 5.0f } } },
+				  { { "out", Float2, "GraphSpherize({uv}, {centre}, {strength})" } } },
+				{ "Distort", "UV", "Shifts texture coordinates by a noise or a texture, for wavy, molten and heat-haze looks. By at 0.5 shifts nothing; below and above shift one way and the other.",
+				  { { "uv", Float2, {}, "s.uv" }, { "by", Float2, { 0.5f, 0.5f } }, { "strength", Float, { 0.1f } } },
+				  { { "out", Float2, "{uv} + ({by} - 0.5) * {strength}" } } },
 
 				// ---- Effect --------------------------------------------------------------------
 				{ "Fresnel", "Effect", "0 where the surface faces the camera, 1 at its edges: rim glow. A higher Power keeps it nearer the edge.",
@@ -257,16 +315,58 @@ namespace Crucible::ShaderGraph {
 				{ "Clouds", "Effect", "Four layers of noise, each finer and fainter than the last: clouds, smoke, marble. Between 0 and 1.",
 				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 4.0f } } },
 				  { { "out", Float, "GraphClouds({uv} * {scale})" } } },
-				{ "Voronoi", "Effect", "Cells: the distance to the nearest cell's centre, and a random number (0..1) for each cell.",
-				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 6.0f } } },
-				  { { "distance", Float, "GraphVoronoi({uv} * {scale}).x" },
-				    { "cell",     Float, "GraphVoronoi({uv} * {scale}).y" } } },
+				{ "Voronoi", "Effect", "Cells: the distance to the nearest cell's centre, a random number (0..1) for each cell, and the distance to the cell's border "
+				  "(Edge: 0 on the border - cracks, cell walls, lightning). Angle carries the centres round inside their cells, in turns: feed it Time x a speed and the cells shift.",
+				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 6.0f } }, { "angle", Float, { 0.0f } } },
+				  { { "distance", Float, "GraphVoronoi({uv} * {scale}, {angle}).x" },
+				    { "cell",     Float, "GraphVoronoi({uv} * {scale}, {angle}).y" },
+				    { "edge",     Float, "GraphVoronoi({uv} * {scale}, {angle}).z" } } },
 				{ "Checker", "Effect", "A checkerboard of 0 and 1.",
 				  { { "uv", Float2, {}, "s.uv" }, { "scale", Float, { 8.0f } } },
 				  { { "out", Float, "GraphChecker({uv} * {scale})" } } },
 				{ "Pulse", "Effect", "Swings smoothly between 0 and 1 over time, Speed times a second.",
 				  { { "speed", Float, { 1.0f } }, { "time", Float, {}, "s.time" } },
 				  { { "out", Float, "0.5 + 0.5 * sin({time} * {speed} * 6.2831853)" } } },
+				{ "Noise3D", "Effect", "Soft random blotches between 0 and 1, placed by a position in space - the pixel's place in the world unless something is linked. "
+				  "Needs no UVs and has no seams: for shields, dissolves and energy on any mesh. A higher Scale makes them smaller.",
+				  { { "position", Float3, {}, "s.worldPos" }, { "scale", Float, { 2.0f } } },
+				  { { "out", Float, "GraphNoise3D({position} * {scale})" } } },
+				{ "Clouds3D", "Effect", "Four layers of Noise 3D, each finer and fainter than the last: smoke and energy with no UVs and no seams. Between 0 and 1.",
+				  { { "position", Float3, {}, "s.worldPos" }, { "scale", Float, { 1.0f } } },
+				  { { "out", Float, "GraphClouds3D({position} * {scale})" } } },
+				{ "DepthFade", "Effect", "0 where this surface meets the solid scene behind it, rising to 1 once it is Distance metres in front of it. "
+				  "Multiply the Output's alpha by it and a glow, a puff or a beam no longer ends in a hard line where it cuts into the ground or a wall; "
+				  "One Minus of it is a glow along the line where a shield meets the world. For Additive and Transparent materials. In a vertex offset it is always 1.",
+				  { { "distance", Float, { 0.5f } } },
+				  { { "out", Float, "saturate((SceneViewDepth(s, s.screenUV) - s.viewDepth) / max({distance}, 0.0001))", 0, "1.0" } } },
+				{ "Projection", "Effect", "For a material ticked Projected, on a Cube: the cube is a volume, and the graph draws on the solid scene INSIDE it - "
+				  "uneven ground, whatever is there - instead of on the cube. Position: where the scene is in the cube's own space, in metres from its middle along "
+				  "its own X, Y and Z. UV: the same across the cube's floor, 0..1 (use it where a flat mesh would use UV). Height: 0 at the middle, -0.5 at the bottom, "
+				  "0.5 at the top. Inside: 1 inside the cube, 0 outside, fading out over Fade metres below its top and above its bottom - multiply the alpha by it. "
+				  "Facing Up: 1 on level ground, 0 on a wall - multiply the alpha by it to colour the ground only. On a material that is not Projected, and in this "
+				  "window's preview, it gives the mesh's own UV instead, so the same graph works on a flat mesh lying on the ground.",
+				  { { "fade", Float, { 0.25f } } },
+				  { { "position", Float3, "GraphProjectedPoint(s)", 0, "float3((s.uv.x - 0.5) * s.objectScale.x, 0.0, (s.uv.y - 0.5) * s.objectScale.z)" },
+				    { "uv",       Float2, "({position}.xz / max(s.objectScale.xz, 0.0001) + 0.5)" },
+				    { "height",   Float,  "({position}.y / max(s.objectScale.y, 0.0001))" },
+				    { "inside",   Float,  "GraphProjectedInside(s, {position}, {fade})", 0, "1.0" },
+				    { "facingUp", Float,  "GraphProjectedFacingUp(s)", 0, "1.0" } } },
+				{ "Erode", "Effect", "Eats a pattern away: Mask (a noise or a texture, 0..1) is cut lowest first as Amount goes from 0 (all there) to 1 (all gone). "
+				  "Alpha is what is left; Edge is a band along the cut, to colour and add to the emissive - the glowing rim of a burn or a dissolve.",
+				  { { "mask", Float, { 0.5f } }, { "amount", Float, { 0.5f } }, { "softness", Float, { 0.02f } }, { "edgeWidth", Float, { 0.08f } } },
+				  { { "alpha", Float, "GraphErode({mask}, {amount}, {softness}, {edgeWidth}).x" },
+				    { "edge",  Float, "GraphErode({mask}, {amount}, {softness}, {edgeWidth}).y" } } },
+
+				// ---- Shape: masks, 1 inside and 0 outside --------------------------------------
+				{ "Circle", "Shape", "1 inside a circle, 0 outside. Softness blurs the edge, inward from the Radius.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "radius", Float, { 0.4f } }, { "softness", Float, { 0.02f } } },
+				  { { "out", Float, "GraphCircle({uv}, {centre}, {radius}, {softness})" } } },
+				{ "Ring", "Shape", "1 on a ring of the given Radius and Width, 0 elsewhere: a shockwave, a target. Softness fades it out beyond both edges, for a glow. Feed Radius from time to make it grow.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "radius", Float, { 0.3f } }, { "width", Float, { 0.08f } }, { "softness", Float, { 0.02f } } },
+				  { { "out", Float, "GraphRing({uv}, {centre}, {radius}, {width}, {softness})" } } },
+				{ "Rectangle", "Shape", "1 inside a rectangle of the given Size (width, height), 0 outside. Softness blurs the edge, inward.",
+				  { { "uv", Float2, {}, "s.uv" }, { "centre", Float2, { 0.5f, 0.5f } }, { "size", Float2, { 0.6f, 0.4f } }, { "softness", Float, { 0.02f } } },
+				  { { "out", Float, "GraphRectangle({uv}, {centre}, {size}, {softness})" } } },
 
 				// ---- Utility ----
 				// A point a link passes through, to route it tidily: what goes in comes out. Drawn as a

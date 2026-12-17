@@ -88,7 +88,7 @@ namespace {
 		CHECK(FindNodeType("NoSuchNode") == nullptr);
 		CHECK(FindNodeType("Split")->FindOutput("xyz") == 5);
 		CHECK(FindNodeType("Split")->FindInput("xyz") == -1);
-		CHECK(NodeTypes().size() == 78);
+		CHECK(NodeTypes().size() == 104);
 		CHECK(IsMaterialFactorNode("MaterialTint") && IsMaterialFactorNode("MaterialEmissive") && !IsMaterialFactorNode("Parameter") && !IsMaterialFactorNode("Material"));
 		for (const NodeType& type : NodeTypes()) { CHECK(IsMaterialFactorNode(type.name) == (std::string_view(type.name).substr(0, 8) == "Material")); }
 	}
@@ -843,7 +843,7 @@ namespace {
 		if (!result.ok) { PrintProblems(graph, result); }
 		CHECK(result.ok);
 		CHECK(Contains(result.source, "float3 n2_rgb = pc.albedoTint.rgb;") && Contains(result.source, "float n2_a = pc.albedoTint.a;"));
-		CHECK(Contains(result.source, "float n4_cell = GraphVoronoi(s.uv * 6.0).y;") && !Contains(result.source, "n4_distance"));
+		CHECK(Contains(result.source, "float n4_cell = GraphVoronoi(s.uv * 6.0, 0.0).y;") && !Contains(result.source, "n4_distance"));
 		CHECK(Contains(result.source, "float3 n5_out = float3(n3_out, n4_cell);"));
 		CHECK(Contains(result.source, "o.roughness = n7_out;") && Contains(result.source, "float n7_out = pc.roughnessFactor;"));
 
@@ -854,6 +854,345 @@ namespace {
 		CHECK(Contains(Generate(trial.graph).source, "float4 n2_rgba = GraphTriplanar(gTex_rock, s.worldPos, s.normalWS, 1.0, 4.0);"));
 		trial = MakeTrial("Reflect", "out", "emissive", nullptr, nullptr, nullptr);
 		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = reflect(float3(0.0, -1.0, 0.0), s.normalWS);"));
+	}
+
+	// ---- Rows added for effects (the VFX plan's step 2): a few whose text is worth pinning down --------
+
+	void TestEffectNodes() {
+		std::printf("effect nodes\n");
+		for (const char* name : { "Compare", "Gradient", "Flipbook", "Twirl", "RadialShear", "Spherize", "Distort",
+		                          "Noise3D", "Clouds3D", "Erode", "Circle", "Ring", "Rectangle" }) {
+			CHECK(FindNodeType(name) != nullptr);
+		}
+		CHECK(std::string_view(FindNodeType("Circle")->category) == "Shape" && std::string_view(FindNodeType("Gradient")->category) == "Colour");
+
+		// The Voronoi node kept its pins, in their places, and gained two. A node with no constant
+		// for the new input - one from a graph saved before it existed - gets 0: the cells as they were.
+		const NodeType* voronoi = FindNodeType("Voronoi");
+		CHECK(voronoi->FindInput("uv") == 0 && voronoi->FindInput("scale") == 1 && voronoi->FindInput("angle") == 2);
+		CHECK(voronoi->FindOutput("distance") == 0 && voronoi->FindOutput("cell") == 1 && voronoi->FindOutput("edge") == 2);
+		Trial trial = MakeTrial("Voronoi", "distance", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_distance = GraphVoronoi(s.uv * 6.0, 0.0).x;"));
+		trial = MakeTrial("Voronoi", "edge", "roughness", "Time", "out", "angle");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_edge = GraphVoronoi(s.uv * 6.0, n3_out).z;") && !Contains(result.source, "n2_distance"));
+
+		// Gradient: four colours and two places as constants; T from another node.
+		trial = MakeTrial("Gradient", "out", "emissive", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = GraphGradient(0.5, float3(0.0, 0.0, 0.0), float3(1.0, 0.2, 0.0), float3(1.0, 0.8, 0.2), float3(1.0, 1.0, 1.0), 0.33, 0.66);"));
+		trial = MakeTrial("Gradient", "out", "emissive", "Time", "out", "t");
+		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = GraphGradient(n3_out, float3(0.0, 0.0, 0.0), "));
+		trial = MakeTrial("Gradient", "out", "emissive", "UV", "out", "t");   // T is one number
+		CHECK(!Generate(trial.graph).ok);
+
+		// Compare works in the type of what it switches between; what it compares is two numbers.
+		trial = MakeTrial("Compare", "out", "albedo", "WorldNormal", "out", "ifGreater");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = (0.0 > 0.5 ? n3_out : float3(0.0));"));
+		trial = MakeTrial("Compare", "out", "albedo", "WorldNormal", "out", "a");
+		result = Generate(trial.graph);
+		CHECK(!result.ok && FindProblem(result, trial.node, "a", "Split node"));
+
+		// Distort: a single number (a noise) into its float2 "by" is repeated, as for any pin.
+		Graph graph;
+		const uint32_t output = graph.AddNode("Output");
+		const uint32_t noise = graph.AddNode("Noise");
+		const uint32_t distort = graph.AddNode("Distort");
+		const uint32_t time = graph.AddNode("Time");
+		Connect(graph, time, "out", distort, "by");
+		Connect(graph, distort, "out", noise, "uv");
+		Connect(graph, noise, "out", output, "roughness");
+		result = Generate(graph);
+		CHECK(result.ok && Contains(result.source, "float2 n3_out = s.uv + (float2(n4_out) - 0.5) * 0.1;"));
+		CHECK(Contains(result.source, "float n2_out = GraphNoise(n3_out * 8.0);"));
+
+		// The other texture-coordinate nodes give a float2 too, from the mesh's own unless one is linked.
+		trial = MakeTrial("Noise", "out", "roughness", "Flipbook", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphFlipbook(s.uv, 4.0, 4.0, 0.0);"));
+		trial = MakeTrial("Noise", "out", "roughness", "Twirl", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphTwirl(s.uv, float2(0.5, 0.5), 1.0);"));
+		trial = MakeTrial("Noise", "out", "roughness", "RadialShear", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphRadialShear(s.uv, float2(0.5, 0.5), float2(5.0, 5.0));"));
+		trial = MakeTrial("Noise", "out", "roughness", "Spherize", "out", "uv");
+		CHECK(Contains(Generate(trial.graph).source, "float2 n3_out = GraphSpherize(s.uv, float2(0.5, 0.5), 5.0);"));
+
+		// Noise in space: by the pixel's place in the world unless a float3 is linked; a float2 is not one.
+		trial = MakeTrial("Noise3D", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphNoise3D(s.worldPos * 2.0);"));
+		trial = MakeTrial("Clouds3D", "out", "roughness", "WorldNormal", "out", "position");
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphClouds3D(n3_out * 1.0);"));
+		trial = MakeTrial("Noise3D", "out", "roughness", "UV", "out", "position");
+		result = Generate(trial.graph);
+		CHECK(!result.ok && FindProblem(result, trial.node, "position", "Vector node"));
+
+		// Erode: two outputs, each written only when read.
+		trial = MakeTrial("Erode", "alpha", "alpha", "Noise", "out", "mask");
+		Connect(trial.graph, trial.node, "edge", trial.output, "roughness");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_alpha = GraphErode(n3_out, 0.5, 0.02, 0.08).x;")
+		      && Contains(result.source, "float n2_edge = GraphErode(n3_out, 0.5, 0.02, 0.08).y;"));
+		trial = MakeTrial("Erode", "alpha", "alpha", nullptr, nullptr, nullptr);
+		CHECK(!Contains(Generate(trial.graph).source, "n2_edge"));
+
+		// The shapes.
+		trial = MakeTrial("Circle", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphCircle(s.uv, float2(0.5, 0.5), 0.4, 0.02);"));
+		trial = MakeTrial("Ring", "out", "roughness", "Time", "out", "radius");
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphRing(s.uv, float2(0.5, 0.5), n3_out, 0.08, 0.02);"));
+		trial = MakeTrial("Rectangle", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = GraphRectangle(s.uv, float2(0.5, 0.5), float2(0.6, 0.4), 0.02);"));
+
+		// None of them reads a texture or the material's controls, so each may feed the vertex offset.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t ring = trial.graph.AddNode("Ring");
+		Connect(trial.graph, ring, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		CHECK(result.ok && result.movesVertices && Contains(result.source, "float3 EvaluateVertexOffset(SurfaceInput s) {"));
+	}
+
+	// ---- What a graph is told about the camera, its object and the screen (the VFX plan's step 3a) -----
+
+	void TestObjectInputs() {
+		std::printf("camera, object and screen inputs\n");
+		for (const char* name : { "CameraPosition", "CameraDistance", "ObjectPosition", "ObjectScale", "ScreenUV" }) {
+			const NodeType* type = FindNodeType(name);
+			CHECK(type != nullptr && std::string_view(type->category) == "Input" && type->inputs.empty() && type->outputs.size() == 1);
+		}
+
+		// Output(1). Subtract(2) = WorldPosition(3) - ObjectPosition(4): the pixel's place relative to its object.
+		Trial trial = MakeTrial("Subtract", "out", "emissive", "WorldPosition", "out", "a");
+		const uint32_t object = trial.graph.AddNode("ObjectPosition");
+		Connect(trial.graph, object, "out", trial.node, "b");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n4_out = s.objectPos;") && Contains(result.source, "float3 n2_out = n3_out - n4_out;"));
+
+		trial = MakeTrial("CameraPosition", "out", "emissive", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = s.cameraPos;"));
+		trial = MakeTrial("CameraDistance", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = distance(s.cameraPos, s.worldPos);"));
+		trial = MakeTrial("ObjectScale", "out", "emissive", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float3 n2_out = s.objectScale;"));
+
+		// The place on the screen is a float2, like the mesh's own texture coordinates: it goes where
+		// they go, and not into a float3.
+		trial = MakeTrial("Noise", "out", "roughness", "ScreenUV", "out", "uv");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float2 n3_out = s.screenUV;") && Contains(result.source, "float n2_out = GraphNoise(n3_out * 8.0);"));
+		trial = MakeTrial("ScreenUV", "out", "emissive", nullptr, nullptr, nullptr);
+		CHECK(!Generate(trial.graph).ok);
+
+		// All of them are known where a vertex offset runs too.
+		trial = MakeTrial("Subtract", "out", kVertexOffsetPin, "WorldPosition", "out", "a");
+		const uint32_t origin = trial.graph.AddNode("ObjectPosition");
+		Connect(trial.graph, origin, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		const size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "float3 n4_out = s.objectPos;")); }
+	}
+
+	// ---- An object's own effect clock: its age and its seed (the VFX plan's step 3b) -------------------
+
+	void TestEffectClock() {
+		std::printf("effect age and seed\n");
+		for (const char* name : { "EffectAge", "EffectProgress", "EffectSeed" }) {
+			const NodeType* type = FindNodeType(name);
+			CHECK(type != nullptr && std::string_view(type->category) == "Input" && type->outputs.size() == 1 && type->outputs[0].type == ValueType::Float);
+		}
+
+		Trial trial = MakeTrial("EffectAge", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = s.effectAge;"));
+		trial = MakeTrial("EffectSeed", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = s.effectSeed;"));
+
+		// Progress through a life: one second unless the node says otherwise; a life of no length
+		// cannot divide by zero.
+		trial = MakeTrial("EffectProgress", "out", "roughness", nullptr, nullptr, nullptr);
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = saturate(s.effectAge / max(1.0, 0.0001));"));
+		trial.graph.FindNode(trial.node)->inputs["seconds"] = { 2.5f };
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = saturate(s.effectAge / max(2.5, 0.0001));"));
+		trial = MakeTrial("EffectProgress", "out", "roughness", "Time", "out", "seconds");
+		CHECK(Contains(Generate(trial.graph).source, "float n2_out = saturate(s.effectAge / max(n3_out, 0.0001));"));
+
+		// What it is for: an effect that eats itself away over its own life. Output(1), Erode(2)
+		// whose amount is EffectProgress(3).
+		trial = MakeTrial("Erode", "alpha", "alpha", "EffectProgress", "out", "amount");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_alpha = GraphErode(0.5, n3_out, 0.02, 0.08).x;"));
+
+		// Known where a vertex offset runs too: a mesh that grows over its life.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t progress = trial.graph.AddNode("EffectProgress");
+		Connect(trial.graph, progress, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		const size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "s.effectAge")); }
+	}
+
+	// ---- The scene's depth behind a see-through surface (the VFX plan's step 4a) -------------------------
+
+	void TestSceneDepth() {
+		std::printf("scene depth\n");
+		// The fade into the alpha: it reads the scene's depth where the pixel is and compares it with the pixel's own.
+		Trial trial = MakeTrial("DepthFade", "out", "alpha", nullptr, nullptr, nullptr);
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && !result.movesVertices);
+		CHECK(Contains(result.source, "saturate((SceneViewDepth(s, s.screenUV) - s.viewDepth) / max(0.5, 0.0001))"));
+
+		// Its distance is a pin like any other.
+		trial = MakeTrial("DepthFade", "out", "alpha", "EffectSeed", "out", "distance");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "SceneViewDepth(s, s.screenUV) - s.viewDepth) / max(n3_out, 0.0001)"));
+
+		// The two depths by themselves.
+		trial = MakeTrial("SceneDepth", "out", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_out = SceneViewDepth(s, s.screenUV);"));
+		trial = MakeTrial("ViewDepth", "out", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_out = s.viewDepth;") && !Contains(result.source, "SceneViewDepth("));
+
+		// A graph without them never mentions the scene's depth: that is what tells the renderer
+		// which see-through materials have to wait for the depth to be copied.
+		trial = MakeTrial("EffectSeed", "out", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && !Contains(result.source, "SceneViewDepth("));
+
+		// In a vertex offset nothing is read: the scene is far away and the fade is 1.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t fade = trial.graph.AddNode("DepthFade");
+		Connect(trial.graph, fade, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "SceneViewDepth(")); }
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t scene = trial.graph.AddNode("SceneDepth");
+		Connect(trial.graph, scene, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "SceneViewDepth(") && Contains(result.source.substr(vertexAt), "100000.0")); }
+	}
+
+	// ---- Drawing on the scene inside a volume (projected materials: the warnings on uneven ground) ------
+
+	void TestProjection() {
+		std::printf("projection\n");
+		// The row: where the scene is in the object's own space, and what a graph needs to draw there.
+		const NodeType* type = FindNodeType("Projection");
+		CHECK(type != nullptr && std::string_view(type->category) == "Effect" && type->inputs.size() == 1 && type->outputs.size() == 5);
+		if (type != nullptr && type->outputs.size() == 5) {
+			const char*     names[5] = { "position", "uv", "height", "inside", "facingUp" };
+			const ValueType types[5] = { ValueType::Float3, ValueType::Float2, ValueType::Float, ValueType::Float, ValueType::Float };
+			for (int i = 0; i < 5; ++i) { CHECK(std::string_view(type->outputs[i].name) == names[i] && type->outputs[i].type == types[i]); }
+		}
+
+		// The position is worked out once, and the pins that are made from it use that one.
+		// Output(1), a Checker(2) laid out by the Projection(3)'s UV, and its Inside into the alpha.
+		Trial trial = MakeTrial("Checker", "out", "roughness", "Projection", "uv", "uv");
+		Connect(trial.graph, trial.feed, "inside", trial.output, "alpha");
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && !result.movesVertices);
+		CHECK(Contains(result.source, "float3 n3_position = GraphProjectedPoint(s);"));
+		CHECK(Contains(result.source, "float2 n3_uv = (n3_position.xz / max(s.objectScale.xz, 0.0001) + 0.5);"));
+		CHECK(Contains(result.source, "float n3_inside = GraphProjectedInside(s, n3_position, 0.25);"));
+		// How far below the top and above the bottom it fades is a pin like any other.
+		trial.graph.FindNode(trial.feed)->inputs["fade"] = { 0.5f };
+		CHECK(Contains(Generate(trial.graph).source, "float n3_inside = GraphProjectedInside(s, n3_position, 0.5);"));
+		CHECK(result.source.find("GraphProjectedPoint(s)") == result.source.rfind("GraphProjectedPoint(s)"));
+		CHECK(!Contains(result.source, "n3_height") && !Contains(result.source, "n3_facingUp"));   // not asked for: not written
+
+		// The two that stand by themselves.
+		trial = MakeTrial("Projection", "height", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_height = (n2_position.y / max(s.objectScale.y, 0.0001));"));
+		trial = MakeTrial("Projection", "facingUp", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_facingUp = GraphProjectedFacingUp(s);") && !Contains(result.source, "n2_position"));
+
+		// Where the scene is, in the world.
+		type = FindNodeType("ScenePosition");
+		CHECK(type != nullptr && std::string_view(type->category) == "Input" && type->outputs.size() == 1 && type->outputs[0].type == ValueType::Float3);
+		trial = MakeTrial("ScenePosition", "out", "emissive", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = SceneViewPosition(s);"));
+
+		// In a vertex offset there is no scene to ask about, and the material's settings are not there
+		// either: the mesh's own UV and the vertex's own position, and nothing that reads `pc`.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t projection = trial.graph.AddNode("Projection");
+		Connect(trial.graph, projection, "height", trial.node, "b");
+		result = Generate(trial.graph);
+		size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) {
+			const std::string vertex = result.source.substr(vertexAt);
+			CHECK(!Contains(vertex, "GraphProjectedPoint(") && !Contains(vertex, "pc.") && !Contains(vertex, "SceneView"));
+			CHECK(Contains(vertex, "float3((s.uv.x - 0.5) * s.objectScale.x, 0.0, (s.uv.y - 0.5) * s.objectScale.z)"));
+		}
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t facing = trial.graph.AddNode("Projection");
+		Connect(trial.graph, facing, "facingUp", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "GraphProjectedFacingUp(") && !Contains(result.source.substr(vertexAt), "pc.")); }
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t inside = trial.graph.AddNode("Projection");
+		Connect(trial.graph, inside, "inside", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "GraphProjectedInside(") && !Contains(result.source.substr(vertexAt), "pc.")); }
+		trial = MakeTrial("Add", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t place = trial.graph.AddNode("ScenePosition");
+		Connect(trial.graph, place, "out", trial.node, "b");
+		result = Generate(trial.graph);
+		vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(!Contains(result.source.substr(vertexAt), "SceneViewPosition(") && Contains(result.source.substr(vertexAt), "= s.worldPos;")); }
+	}
+
+	// ---- The alpha painted on a mesh's vertices (the VFX plan's step 3c) --------------------------------
+
+	void TestVertexAlpha() {
+		std::printf("vertex alpha\n");
+		// The node keeps its colour output where it was and gains the alpha beside it.
+		const NodeType* type = FindNodeType("VertexColour");
+		CHECK(type != nullptr && type->outputs.size() == 2);
+		if (type != nullptr && type->outputs.size() == 2) {
+			CHECK(std::string_view(type->outputs[0].name) == "out" && type->outputs[0].type == ValueType::Float3);
+			CHECK(std::string_view(type->outputs[1].name) == "alpha" && type->outputs[1].type == ValueType::Float);
+		}
+
+		// A graph saved before the alpha existed links the colour by the same name and gets the same code.
+		Trial trial = MakeTrial("VertexColour", "out", "albedo", nullptr, nullptr, nullptr);
+		Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float3 n2_out = s.vertexColour;"));
+
+		trial = MakeTrial("VertexColour", "alpha", "alpha", nullptr, nullptr, nullptr);
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n2_alpha = s.vertexAlpha;"));
+
+		// What it is for: the mesh's own fade times a dissolve. Output(1), Multiply(2) of the
+		// vertex alpha (3) and an Erode's alpha.
+		trial = MakeTrial("Multiply", "out", "alpha", "VertexColour", "alpha", "a");
+		const uint32_t erode = trial.graph.AddNode("Erode");
+		Connect(trial.graph, erode, "alpha", trial.node, "b");
+		result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "float n3_alpha = s.vertexAlpha;") && Contains(result.source, "GraphErode("));
+
+		// Known where a vertex offset runs too.
+		trial = MakeTrial("Multiply", "out", kVertexOffsetPin, "WorldNormal", "out", "a");
+		const uint32_t colour = trial.graph.AddNode("VertexColour");
+		Connect(trial.graph, colour, "alpha", trial.node, "b");
+		result = Generate(trial.graph);
+		const size_t vertexAt = result.source.find("float3 EvaluateVertexOffset(SurfaceInput s) {");
+		CHECK(result.ok && result.movesVertices && vertexAt != std::string::npos);
+		if (vertexAt != std::string::npos) { CHECK(Contains(result.source.substr(vertexAt), "s.vertexAlpha")); }
 	}
 
 	// ---- Constants as hidden parameters, for a live preview	// ---- The Output's vertex offset: a second function -------------------------------------------------
@@ -1479,6 +1818,12 @@ int main(int argc, char** argv) {
 	TestDocument();
 	TestLiveConstants();
 	TestNewNodes();
+	TestEffectNodes();
+	TestObjectInputs();
+	TestEffectClock();
+	TestVertexAlpha();
+	TestSceneDepth();
+	TestProjection();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);

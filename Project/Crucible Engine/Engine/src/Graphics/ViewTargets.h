@@ -62,13 +62,16 @@ namespace Crucible {
         vk::raii::DescriptorSet                          lineDataSet = nullptr;  // lineData, for the outline pass
         VulkanImage                                      msaaLineData;
         vk::raii::ImageView                              msaaLineDataView = nullptr;
-        // Water (WaterPass): copies of the scene drawn before the water - its colour and depth -
-        // which the water reads while it is drawn over the originals. Filled by ScenePass only
-        // when the view has water in sight.
+        // Copies of the scene drawn so far, made by ScenePass in the middle of its pass. The
+        // colour is for the water (WaterPass), which reads it while it is drawn over the original:
+        // filled only when the view has water in sight. The depth is for the water and for every
+        // see-through material that reads the scene's depth (set 0's kSceneDepthBinding):
+        // filled when the view has either.
         VulkanImage                                      sceneCopy;
         vk::raii::ImageView                              sceneCopyView = nullptr;
         VulkanImage                                      depthCopy;               // the depth image's format
         vk::raii::ImageView                              depthCopyView = nullptr;
+        bool                                             depthCopyReady = false;  // put in the layout it is read in (ScenePass, once after each Create)
         vk::raii::DescriptorSet                          waterSet = nullptr;      // sceneCopy + depthCopy, for the water pass
     };
 

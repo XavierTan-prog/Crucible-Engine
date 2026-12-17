@@ -210,6 +210,15 @@ namespace Crucible {
         bool MovesVertices(MaterialShaderHandle shader) const;
 
         /*********************************************************************
+         \brief  Whether a shader's newest code reads the scene's depth
+                 (SceneViewDepth in Surface.slang: the Scene Depth and Depth
+                 Fade graph nodes). A see-through material with such a
+                 shader is drawn after the scene pass has copied the depth
+                 (ScenePass).
+         *********************************************************************/
+        bool ReadsSceneDepth(MaterialShaderHandle shader) const;
+
+        /*********************************************************************
          \brief  The pipeline a depth-only pass draws a material with when its
                  shader moves vertices - or a null handle: the shader does not,
                  or its pipelines are not built yet (the scene pass then draws
@@ -245,8 +254,11 @@ namespace Crucible {
          \param[out] movesVertices  If given: whether it also has every entry
                                     point of kMovedEntries. Having only some of
                                     them is an error.
+         \param[out] readsSceneDepth  If given: whether its fragment entry
+                                    point uses the scene depth copy (set 0,
+                                    kSceneDepthBinding).
          *********************************************************************/
-        static bool CheckCode(std::span<const uint32_t> spirv, std::string& error, bool* movesVertices = nullptr);
+        static bool CheckCode(std::span<const uint32_t> spirv, std::string& error, bool* movesVertices = nullptr, bool* readsSceneDepth = nullptr);
 
     private:
         using Code = std::shared_ptr<const std::vector<uint32_t>>;
@@ -274,6 +286,7 @@ namespace Crucible {
             uint32_t    version = 0;               // +1 each time the code changes; 0 = no code
             uint32_t    failed  = 0;               // newest version whose build failed (not retried)
             bool        movesVertices = false;     // the code has kMovedEntries
+            bool        readsSceneDepth = false;   // the code's fragment entry point uses the scene depth copy
             MaterialShaderParams params;           // its own parameters and textures (empty = none)
             std::array<Level, kLevels> levels;
         };

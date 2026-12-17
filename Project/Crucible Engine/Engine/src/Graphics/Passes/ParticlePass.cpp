@@ -204,6 +204,7 @@ namespace Crucible {
             batch.push.params = glm::vec4(
                 static_cast<float>(std::max(submit.desc.flipbookCols, 1u)), static_cast<float>(std::max(submit.desc.flipbookRows, 1u)),
                 submit.desc.additive ? 1.0f : 0.0f, textured ? 1.0f : 0.0f);
+            batch.push.soft = glm::vec4(std::max(submit.desc.softDistance, 0.0f), 0.0f, 0.0f, 0.0f);   // above 0: ScenePass copies the depth for it
             EnsureTextureSet(batch.texture);   // made here, so Record() only has to look it up
             out.push_back(batch);
 

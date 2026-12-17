@@ -43,9 +43,12 @@ namespace Crucible {
                    supplies NORMAL directly.
         - uv:      first UV set. Required for textured materials; glTF's
                    TEXCOORD_0.
-        - color:   vertex color tint, mainly for procedural/debug meshes.
-                   glTF meshes without a COLOR_0 attribute should have the
-                   loader fill this with {1,1,1}.
+        - color:   vertex colour (rgb) and vertex alpha (a), as painted on
+                   the mesh: glTF's COLOR_0. A mesh without one is white
+                   with alpha 1, and so is every procedural mesh. The
+                   alpha does nothing by itself: a shader graph reads it
+                   (the VertexColour node's Alpha) - a slash arc's or a
+                   ribbon's fade painted into the mesh.
         - tangent: object-space tangent (xyz) + bitangent handedness sign
                    (w, always +-1), for normal mapping. bitangent =
                    cross(normal, tangent.xyz) * tangent.w - this is the
@@ -58,7 +61,7 @@ namespace Crucible {
         glm::vec3 pos;
         glm::vec3 normal;
         glm::vec2 uv;
-        glm::vec3 color;
+        glm::vec4 color;
         glm::vec4 tangent;
         glm::uvec4 joints{0u};
         glm::vec4 weights{0.0f};
@@ -81,7 +84,7 @@ namespace Crucible {
                 {.location = 0, .binding = 0, .format = vk::Format::eR32G32B32Sfloat,    .offset = offsetof(Vertex, pos)},
                 {.location = 1, .binding = 0, .format = vk::Format::eR32G32B32Sfloat,    .offset = offsetof(Vertex, normal)},
                 {.location = 2, .binding = 0, .format = vk::Format::eR32G32Sfloat,       .offset = offsetof(Vertex, uv)},
-                {.location = 3, .binding = 0, .format = vk::Format::eR32G32B32Sfloat,    .offset = offsetof(Vertex, color)},
+                {.location = 3, .binding = 0, .format = vk::Format::eR32G32B32A32Sfloat, .offset = offsetof(Vertex, color)},
                 {.location = 4, .binding = 0, .format = vk::Format::eR32G32B32A32Sfloat, .offset = offsetof(Vertex, tangent)},
                 {.location = 5, .binding = 0, .format = vk::Format::eR32G32B32A32Uint, .offset = offsetof(Vertex, joints)},
                 {.location = 6, .binding = 0, .format = vk::Format::eR32G32B32A32Sfloat, .offset = offsetof(Vertex, weights)}
@@ -89,7 +92,8 @@ namespace Crucible {
         }
     };
 
-    static_assert(sizeof(Vertex) == 92 && offsetof(Vertex, joints) == 60 && offsetof(Vertex, weights) == 76,
+    static_assert(sizeof(Vertex) == 96 && offsetof(Vertex, color) == 32 && offsetof(Vertex, tangent) == 48 &&
+                  offsetof(Vertex, joints) == 64 && offsetof(Vertex, weights) == 80,
                   "Vertex joint/weight attributes must match the shared GPU vertex layout.");
 
     /*************************************************************************
