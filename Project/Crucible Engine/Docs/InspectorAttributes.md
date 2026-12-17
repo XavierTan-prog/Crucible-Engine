@@ -18,6 +18,7 @@ with or without them. They live in `ManagedScripts/Runtime/InspectorAttributes.c
 | `[Min(0)]` | float, int | The Inspector won't go below this. |
 | `[Stepper(1, 5)]` | int | `-5 -1 [ n ] +1 +5` buttons. |
 | `[Inline]` | list field, or a `[Serializable]` class | Each list item is drawn on one row, its fields side by side without labels (hover one for its name). Lists and groups inside an item open from a "..." button. |
+| `[Flatten]` | `[Serializable]` class field | Its fields are drawn at this level instead of inside a fold-out, with the class's own sections and tabs. |
 | `[PickFrom("Parts")]` | string | A dropdown of the `Name` of each item of the list field `Parts` of the object being edited. `[PickFrom("Parts", "Title")]` uses another field. A name no item has any more shows in red. |
 
 ```csharp
@@ -52,7 +53,8 @@ public class Settings : ScriptableObject
   - drag a point to move it;
   - double-click to add a point;
   - right-click a point to remove it;
-  - or pick a preset: Flat, Rise, Fall, Ease In / Out / In-Out, Sine, Bump, Pause, Late Step, Reverse.
+  - or pick a preset: Flat, Rise, Fall, Ease In / Out / In-Out, Sine, Cosine, Bump, Pause, Late Step, Reverse.
+    (As a turn rate, Cosine weaves evenly left and right; Sine drifts to one side.)
 
   Under the graph are its settings:
   - **Wrap:** past the end it holds the last value (Clamp), starts again (Loop) or goes back and forth (PingPong).
@@ -62,7 +64,7 @@ public class Settings : ScriptableObject
   smooth curve when `Smooth` is ticked.
 
 ```csharp
-public Curve Speed = Curve.Linear(1f, 0f);    // also Constant, EaseInOut, Sine, Make(smooth, points...)
+public Curve Speed = Curve.Linear(1f, 0f);    // also Constant, EaseInOut, Sine, Cosine, Make(smooth, points...)
 float k = Speed.Evaluate(age, lifetime);      // seconds; lifetime is used with Period Is Lifetime
 ```
 

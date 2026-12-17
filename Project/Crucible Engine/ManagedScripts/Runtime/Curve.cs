@@ -105,6 +105,12 @@ namespace Crucible
             return Make(true, new Vector2(0f, 0f), new Vector2(.25f, 1f), new Vector2(.5f, 0f), new Vector2(.75f, -1f), new Vector2(1f, 0f));
         }
 
+        /// <summary>One full cosine wave: 1, 0, -1, 0, 1. As a turn rate (Loop) it weaves evenly left and right.</summary>
+        public static Curve Cosine()
+        {
+            return Make(true, new Vector2(0f, 1f), new Vector2(.25f, 0f), new Vector2(.5f, -1f), new Vector2(.75f, 0f), new Vector2(1f, 1f));
+        }
+
         public static Curve Make(bool smooth, params Vector2[] points)
         {
             var copy = new Vector2[points.Length];

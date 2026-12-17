@@ -196,6 +196,20 @@ namespace Crucible
 		bool DestroyObject(ScriptObjectHandle& object);
 
 		/*********************************************************************
+		 \brief  Writes Inspector field values into an object from CreateObject
+		         (the same rules as a script's saved fields: lists, groups, data
+		         assets...). The Data Asset window gives its preview object the
+		         values being edited this way.
+		 *********************************************************************/
+		bool SetObjectFields(ScriptObjectHandle object, const std::vector<ScriptFieldValue>& fields);
+
+		/*********************************************************************
+		 \brief  true if the object's class (or a base class) has a method of
+		         that name taking parameterCount parameters.
+		 *********************************************************************/
+		bool HasMethod(ScriptObjectHandle object, const std::string& method, int parameterCount);
+
+		/*********************************************************************
 		 \brief  Calls a public instance method on an object.
 		 \param  arguments  Must match the C# parameter types exactly
 		                    (int32_t for int, float for float, ...).
@@ -411,7 +425,7 @@ namespace Crucible
 		         `assembly` or ScriptCore) and of its fields, base classes'
 		         fields included: [Header], [Tooltip], [Section], [EndSection],
 		         [ShowIf], [HideIf], [Range], [Min], [Stepper], [Inline],
-		         [PickFrom] and [SectionTabs] (InspectorAttributes.cs).
+		         [Flatten], [PickFrom] and [SectionTabs] (InspectorAttributes.cs).
 		 \return false if the class isn't found (`ui` is then empty).
 		 *********************************************************************/
 		bool GetClassUi(ScriptAssemblyHandle assembly, const std::string& fullName, ScriptClassUi& ui);

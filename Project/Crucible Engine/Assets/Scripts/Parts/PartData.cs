@@ -65,6 +65,12 @@ namespace Crucible.Scripts
         public WeaponMechanic Mechanic;
         public WeaponMechanic ExtraMechanic;
 
+        // ---- Bullet (Bullets/Bullet.cs): set, each attack fires this Bullet asset instead of one
+        // straight shot - its look, flight, volley, events and firing pattern (Assets/Data/Bullets).
+        // The part's Damage is each bullet's (times the bullet's Damage Multiplier); Range still caps
+        // how far they fly unless the bullet has its own. Empty = the ordinary shot above.
+        public Bullet Bullet;
+
         // ---- Ability (head, torso, legs; Ability None = no HUD pod, its key does nothing)
         public MechAbilityKind Ability;
         public float AbilityCooldown;       // seconds

@@ -99,6 +99,69 @@ ragdoll, telegraph, the state graph, strafe and retreat, elite and spinner setti
   (`enemy.SuggestTarget(target, this)`; `null` withdraws it). Without a suggestion it goes for the
   nearest player.
 
+### Bullets (Assets/Data/Bullets)
+
+A weapon part's `Bullet` field names a **Bullet** asset (`Assets/Scripts/Bullets/Bullet.cs`): one
+asset that says everything about what the weapon shoots, BulletPro-style. Empty = the part's
+ordinary straight shot.
+
+**The main bullet.** Its settings are shown directly, the simple ones first:
+
+- **Look:** Visual prefab (empty = the weapon's projectile), Preview Model, Size (the hit radius),
+  Tint, Spin.
+- **Flight:** Speed, Lifetime, Range (0 = the weapon's), Gravity.
+- **Volley:** how many bullets leave at once (Count) and how:
+  - Layout: Spread, Ring, Line or a Random cone;
+  - Aim: at the target or straight ahead;
+  - Speed Step, and angle / speed jitter.
+- **Damage:** Damage Multiplier (x the part's Damage), Piercing, and Rehit Seconds: a piercing
+  bullet hits the same target again after that long.
+
+**Modules**, each with an on/off box and a tab (green while on):
+
+- **Movement:** Speed, Turn and Size over its life, as curves.
+  - Reverse makes it go out, stop and come back.
+  - A Cosine turn curve weaves it left and right.
+  - Return To Shooter: once its speed goes below zero it flies back to whoever fired it and is
+    caught there (a boomerang).
+- **Homing:** how much it faces the target as it spawns, homing speed, a delay, and a curve.
+- **Events:** On Fire / On Hit / On Expire / Every N seconds, each doing one of:
+  - Play Sound;
+  - Spawn Effect;
+  - Splash (radius, damage x the part's);
+  - Fire Child.
+- **Pattern:** how the weapon fires it over time, as steps:
+  - Fire, Fire Child, Wait;
+  - Turn (at once or over some seconds);
+  - Aim At Target / Forward / Random;
+  - Repeat ... End Repeat;
+  - Play Sound.
+
+  Without a pattern, an attack is one volley. A pattern follows its shooter as it moves.
+
+**Children** are more bullets kept in the same asset, each with a Name and all the same settings.
+Events and pattern steps pick them from a dropdown:
+- a shell that bursts into shards;
+- a bullet that sheds sparks;
+- a pattern that alternates two bullets.
+
+Bullets that fire bullets stop 4 deep.
+
+**Preview:** double-click a Bullet asset. The window shows the player facing an enemy, firing it on
+a loop with trails, and it updates as you edit (before saving):
+- hits flash;
+- splashes show their radius;
+- children and boomerangs play out.
+
+Drag to turn the view and scroll to zoom; Pause, Restart and Speed are under it. The stage itself is
+`Data/Bullets/Preview Stage.asset` (class `BulletPreviewStage`, optional): the figures' models, the
+distance, a strafing enemy, or the enemy firing at the player.
+
+The examples are Spiral, Triple Burst, Ring Waves, Cluster Shell, Homing Pair, Weaver and Sparkler.
+The Zoo's test weapons are Pattern Axe (a boomerang) and Pattern Cannon (pickups in the Zoo only,
+assets in `Assets/Data/Zoo`). Both are checked by `Tools/EnemyAIQA/BulletPatternProbe.cs` and
+`ZooPatternWeaponsProbe.cs`.
+
 ### Scenes keep copies
 
 Scenes store full copies of the prefabs placed in them, and the game build doesn't re-sync them.

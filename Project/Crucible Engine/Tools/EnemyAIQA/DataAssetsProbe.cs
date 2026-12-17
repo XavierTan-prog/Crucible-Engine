@@ -57,7 +57,8 @@ namespace Crucible.Scripts
 
         void CheckParts()
         {
-            PartData[] all = PartData.All;
+            // Zoo-only test parts (Assets/Data/Zoo, ids "zoo_...") are not in the old catalogue.
+            PartData[] all = Array.FindAll(PartData.All, p => p.Id == null || !p.Id.StartsWith("zoo_"));
             Check(all.Length == OldCatalogue.parts.Length, "one asset per catalogue part (" + all.Length + " / " + OldCatalogue.parts.Length + ")");
             int exact = 0;
             foreach (OldPartDef o in OldCatalogue.parts)

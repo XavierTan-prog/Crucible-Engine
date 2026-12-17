@@ -201,6 +201,7 @@ namespace Crucible
 		float min = 0.0f;
 		int32_t stepSmall = 0, stepBig = 0;  // [Stepper]: 0 = none
 		bool inlineRows = false;             // [Inline] on a list: one row per item
+		bool flatten = false;                // [Flatten] on a group: its fields drawn at this level
 		std::string pickFrom, pickName;      // [PickFrom]: a list field of the edited object, and its items' name field
 	};
 

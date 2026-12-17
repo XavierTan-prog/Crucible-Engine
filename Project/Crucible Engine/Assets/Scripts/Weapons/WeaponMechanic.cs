@@ -56,6 +56,8 @@ namespace Crucible.Scripts
         bool StartPunchCombo(MechWeapon weapon, PunchComboMechanic combo, Vector3 direction, float damageScale);
         /// <summary>Which of the effects above this wielder can carry out (Shield, Hook... need a mech body).</summary>
         bool SupportsLastingEffects { get; }
+        /// <summary>The Bullet firings this wielder has going (PartData.Bullet); it updates them every frame.</summary>
+        BulletVolleys Volleys { get; }
     }
 
     /// <summary>Base class of weapon mechanics. See the file header.</summary>
@@ -165,6 +167,9 @@ namespace Crucible.Scripts
                                 MechPart hitSoundPart = null, int hitSoundAttack = 0)
         {
             PartData part = weapon.Def;
+            if (part != null && part.Bullet != null && user.Volleys != null)
+                return FireBullet(user, part, projectile, muzzle, direction, aimPoint, damageScale, speedMultiplier,
+                                   enemyTarget, hitSoundPart, hitSoundAttack);
             Quaternion frame = Quaternion.LookRotation(direction, Vector3.Up);
             float damage = damageScale;
             Vector3? arc = null;
@@ -191,6 +196,52 @@ namespace Crucible.Scripts
                 spawned = true;
             }
             return spawned;
+        }
+
+        // The part's Bullet, started on the wielder's volleys. A pattern keeps firing for a while, so
+        // its muzzle and aim ride along with the wielder: both are kept in the wielder's own frame
+        // (right, up, facing) and turned with it. It aims at the target it was fired at (the enemy's
+        // victim, or the target nearest the player's aim point) while that lives.
+        static bool FireBullet(IWeaponUser user, PartData part, Prefab projectile, Vector3 muzzle, Vector3 direction,
+                                Vector3 aimPoint, float damageScale, float speedMultiplier, CombatHealth enemyTarget,
+                                MechPart hitSoundPart, int hitSoundAttack)
+        {
+            Vector3 origin = user.AttackOrigin;
+            Vector3 facing = user.AttackFacing;
+            Vector3 muzzleLocal = ToLocal(muzzle - origin, facing);
+            Vector3 aimLocal = ToLocal(direction, facing);
+
+            Func<Vector3?> target;
+            if (enemyTarget != null)
+            {
+                Vector3 offset = aimPoint - enemyTarget.Entity.Transform.WorldPosition;
+                target = () => enemyTarget.IsDead || enemyTarget.Entity == null || !enemyTarget.Entity.IsActive
+                    ? (Vector3?)null : enemyTarget.Entity.Transform.WorldPosition + offset;
+            }
+            else
+            {
+                MechCombatTargets.Target locked = user.FindWeaponTarget(aimPoint, 4f, null, null);
+                target = () => locked != null && locked.Entity != null && locked.Entity.IsAlive && locked.Entity.IsActive
+                    ? locked.AimPosition : (Vector3?)aimPoint;
+            }
+            return user.Volleys.Start(part, projectile, damageScale,
+                () => user.AttackOrigin + ToWorld(muzzleLocal, user.AttackFacing),
+                () => ToWorld(aimLocal, user.AttackFacing).Normalized,
+                target, enemyTarget, speedMultiplier, hitSoundPart, hitSoundAttack);
+        }
+
+        static Vector3 ToLocal(Vector3 v, Vector3 facing)
+        {
+            Vector3 f = MechMath.Flat(facing).Normalized;
+            Vector3 right = Vector3.Cross(Vector3.Up, f).Normalized;
+            return new Vector3(Vector3.Dot(v, right), v.Y, Vector3.Dot(v, f));
+        }
+
+        static Vector3 ToWorld(Vector3 local, Vector3 facing)
+        {
+            Vector3 f = MechMath.Flat(facing).Normalized;
+            Vector3 right = Vector3.Cross(Vector3.Up, f).Normalized;
+            return right * local.X + Vector3.Up * local.Y + f * local.Z;
         }
     }
 }

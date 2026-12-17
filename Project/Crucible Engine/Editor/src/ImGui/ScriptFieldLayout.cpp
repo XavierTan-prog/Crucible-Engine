@@ -72,6 +72,55 @@ Crucible::ScriptFieldUi const* Crucible::ScriptFieldWidgets::FieldUi(ScriptField
 	return ClassUi(field.declaringType).Field(field.name);
 }
 
+namespace {
+	// A list's new-item default for an element tag ("Struct:Ns.Class"), from the scripts; cached.
+	Crucible::ScriptFieldValue const* ElementDefault(std::string const& tag) {
+		struct Cached { std::uint64_t reload = ~0ull; bool ok = false; Crucible::ScriptFieldValue value; };
+		static std::map<std::string, Cached> cache;
+		Crucible::ScriptRuntime* runtime = Runtime();
+		if (!runtime) return nullptr;
+		Cached& entry = cache[tag];
+		if (entry.reload != runtime->ReloadCount()) {
+			entry.reload = runtime->ReloadCount();
+			Crucible::ScriptAssemblyHandle assembly;
+			entry.ok = runtime->LoadAssembly(ProjectScriptAssembly, assembly) && runtime->GetElementDefault(assembly, tag, entry.value);
+		}
+		return entry.ok ? &entry.value : nullptr;
+	}
+
+	bool SameMember(Crucible::ScriptFieldValue const& a, Crucible::ScriptFieldValue const& b) {
+		return a.name == b.name && a.type == b.type &&
+		       (a.type != Crucible::ScriptFieldType::Struct && a.type != Crucible::ScriptFieldType::List &&
+		        a.type != Crucible::ScriptFieldType::Enum && a.type != Crucible::ScriptFieldType::DataAsset &&
+		        a.type != Crucible::ScriptFieldType::Component || a.componentType == b.componentType);
+	}
+}
+
+Crucible::ScriptFieldValue Crucible::ScriptFieldWidgets::WithSchema(ScriptFieldValue const& schema, ScriptFieldValue const& saved) {
+	if (saved.type == ScriptFieldType::Struct) {
+		if (saved.elements.empty() || schema.elements.empty()) return saved;   // a class field saved as none
+		ScriptFieldValue result = schema;
+		for (auto& member : result.elements) {
+			auto const found = std::find_if(saved.elements.begin(), saved.elements.end(),
+			                                [&](ScriptFieldValue const& value) { return SameMember(member, value); });
+			if (found != saved.elements.end()) member = WithSchema(member, *found);
+		}
+		return result;
+	}
+	if (saved.type == ScriptFieldType::List) {
+		ScriptFieldValue result = saved;
+		ScriptFieldType itemType = ScriptFieldType::Boolean;
+		std::string itemClass;
+		if (!ParseScriptElementTag(saved.componentType, itemType, itemClass) || itemType != ScriptFieldType::Struct) return result;
+		ScriptFieldValue const* item = ElementDefault(saved.componentType);
+		if (!item) return result;
+		for (auto& element : result.elements)
+			if (element.type == ScriptFieldType::Struct && !element.elements.empty()) element = WithSchema(*item, element);
+		return result;
+	}
+	return saved;
+}
+
 bool Crucible::ScriptFieldWidgets::IsShown(ScriptFieldValue const& field, std::vector<ScriptFieldValue> const& siblings) {
 	ScriptFieldUi const* ui = FieldUi(field);
 	if (!ui || ui->showIf.empty()) return true;
@@ -174,6 +223,15 @@ void Crucible::ScriptFieldWidgets::DrawFields(std::vector<ScriptFieldValue>& fie
 		if (!IsShown(field, fields)) continue;
 
 		if (ui && !ui->header.empty()) { ImGui::Spacing(); ImGui::SeparatorText(ui->header.c_str()); }
+		// [Flatten]: a group's fields right here, laid out by its own class's attributes.
+		if (ui && ui->flatten && field.type == ScriptFieldType::Struct && !field.elements.empty()) {
+			FieldContext inner = context;
+			inner.scope += "/" + field.name;
+			ImGui::PushID(field.name.c_str());
+			DrawFields(field.elements, field.componentType, inner, [&](std::size_t) { onEdit(i); });
+			ImGui::PopID();
+			continue;
+		}
 		std::string label = MemberLabel(field.name);
 		if (std::count_if(fields.begin(), fields.end(), [&](auto const& other) { return other.name == field.name; }) > 1)
 			label += " (" + field.declaringType + ")";

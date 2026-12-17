@@ -58,6 +58,11 @@ namespace Crucible::ScriptFieldWidgets {
 	void DrawFields(std::vector<ScriptFieldValue>& fields, std::string const& className, FieldContext const& context,
 	                std::function<void(std::size_t)> const& onEdit);
 
+	/// A saved value shown against the class as it is now: `schema` (the field with its C# default)
+	/// with every saved value laid over it, inside groups and list items too. So a group or list item
+	/// saved with only some of its fields still shows all of them (the rest at their defaults).
+	ScriptFieldValue WithSchema(ScriptFieldValue const& schema, ScriptFieldValue const& saved);
+
 	/// Should this field show, given its [ShowIf] / [HideIf] and the other fields of its object?
 	bool IsShown(ScriptFieldValue const& field, std::vector<ScriptFieldValue> const& siblings);
 

@@ -32,6 +32,8 @@ namespace Crucible.Scripts
         Vector3 IWeaponUser.AttackOrigin { get { return Transform.WorldPosition + Vector3.Up * .5f; } }
         Vector3 IWeaponUser.AttackFacing { get { return MechMath.Flat(Transform.Forward).Normalized; } }
         bool IWeaponUser.SupportsLastingEffects { get { return true; } }
+        BulletVolleys IWeaponUser.Volleys { get { return volleys ?? (volleys = new BulletVolleys(Entity)); } }
+        BulletVolleys volleys;   // Bullet firings (PartData.Bullet) still going
         MechCombatTargets.Target IWeaponUser.FindWeaponTarget(Vector3 origin, float range, MechCombatTargets.Target preferred,
                                                               List<MechCombatTargets.Target> excluded)
         {
@@ -175,6 +177,7 @@ namespace Crucible.Scripts
 
         void UpdateWeaponEffects(float deltaTime)
         {
+            volleys?.Update(deltaTime);
             if (punchWeapon != null)
             {
                 if (!IsStillEquipped(punchWeapon) || punchCombo == null) punchWeapon = null;
@@ -207,6 +210,7 @@ namespace Crucible.Scripts
 
         void ClearWeaponEffects()
         {
+            volleys?.Clear();
             punchWeapon = null;
             hookRemaining = 0f;
             rockSweeps.Clear();

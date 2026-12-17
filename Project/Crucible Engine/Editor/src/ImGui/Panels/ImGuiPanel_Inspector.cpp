@@ -56,6 +56,8 @@
 #include <cctype>       // std::isalnum, ScriptFileFor
 #include <cstring>      // std::memcpy, EntityRefField
 #include <cmath>
+#include <cfloat>      // FLT_MAX: drag fields with only a minimum
+#include <climits>     // INT_MAX
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -1009,7 +1011,8 @@ namespace {
 		if (!x || !y || (three && !z)) return false;
 		float v[3] = { x->single, y->single, z ? z->single : 0.0f };
 		drawn = true;
-		bool const changed = three ? ImGui::InputFloat3(id.c_str(), v, "%.4g") : ImGui::InputFloat2(id.c_str(), v, "%.4g");
+		// Drag left / right to change (double-click or Ctrl+click to type), like the engine's own fields.
+		bool const changed = three ? ImGui::DragFloat3(id.c_str(), v, 0.01f, 0.0f, 0.0f, "%.4g") : ImGui::DragFloat2(id.c_str(), v, 0.01f, 0.0f, 0.0f, "%.4g");
 		if (!changed || !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2])) return false;
 		x->single = v[0]; y->single = v[1]; if (z) z->single = v[2];
 		return true;
@@ -1043,7 +1046,7 @@ namespace {
 		float const buttons = (ImGui::CalcTextSize(plusSmall.c_str()).x + ImGui::CalcTextSize(plusBig.c_str()).x) +
 		                      ImGui::GetStyle().FramePadding.x * 4.0f + spacing * 2.0f;
 		ImGui::SetNextItemWidth(std::max(40.0f, itemWidth - (ImGui::GetCursorPosX() - rowStart) - buttons));
-		changed |= ImGui::InputScalar("##value", ImGuiDataType_S32, &value);
+		changed |= ImGui::DragInt("##value", &value, 0.2f);
 		ImGui::SameLine(0.0f, spacing);
 		step(plusSmall.c_str(), small);
 		if (big > small) { if (ImGui::Button(plusBig.c_str())) { value += big; changed = true; } ImGui::SameLine(0.0f, spacing); }
@@ -1135,18 +1138,30 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 		if (ui && ui->stepSmall != 0) edited = StepperField(id.c_str(), field.integer, ui->stepSmall, ui->stepBig);
 		else if (ui && ui->hasRange)
 			edited = ImGui::SliderInt(id.c_str(), &field.integer, static_cast<int>(ui->rangeMin), static_cast<int>(ui->rangeMax));
-		else edited = ImGui::InputScalar(id.c_str(), ImGuiDataType_S32, &field.integer);
+		else {
+			// Drag left / right to change (double-click or Ctrl+click to type).
+			int const low = ui && ui->hasMin ? static_cast<int>(std::ceil(ui->min)) : 0;
+			edited = ImGui::DragInt(id.c_str(), &field.integer, 0.2f, low, ui && ui->hasMin ? INT_MAX : 0);
+		}
 		if (edited && ui && ui->hasMin && field.integer < static_cast<std::int32_t>(std::ceil(ui->min)))
 			field.integer = static_cast<std::int32_t>(std::ceil(ui->min));
 		break;
 	case ScriptFieldType::Enum:    edited = EnumField(id.c_str(), field.integer, field.componentType); break;
 	case ScriptFieldType::Single:
 		if (ui && ui->hasRange) edited = ImGui::SliderFloat(id.c_str(), &field.single, ui->rangeMin, ui->rangeMax, "%.4g");
-		else edited = ImGui::InputFloat(id.c_str(), &field.single, 0, 0, "%.6g");
+		else {
+			// Drag left / right to change, faster for bigger numbers (double-click or Ctrl+click to type).
+			float const speed = std::max(0.01f, std::fabs(field.single) * 0.01f);
+			edited = ImGui::DragFloat(id.c_str(), &field.single, speed, ui && ui->hasMin ? ui->min : 0.0f,
+			                          ui && ui->hasMin ? FLT_MAX : 0.0f, "%.6g");
+		}
 		if (edited && ui && ui->hasMin && field.single < ui->min) field.single = ui->min;
 		break;
 	case ScriptFieldType::Double:
-		edited = ImGui::InputDouble(id.c_str(), &field.real, 0, 0, "%.12g");
+		{
+			double const speed = std::max(0.01, std::fabs(field.real) * 0.01);
+			edited = ImGui::DragScalar(id.c_str(), ImGuiDataType_Double, &field.real, static_cast<float>(speed), nullptr, nullptr, "%.12g");
+		}
 		if (edited && ui && ui->hasMin && field.real < ui->min) field.real = ui->min;
 		break;
 	case ScriptFieldType::String:
@@ -2955,7 +2970,7 @@ bool Crucible::Inspector::DrawScriptFields(ScriptEntry& script, std::size_t slot
     if (!classFields.error.empty()) fields = script.fields; // authored values survive unavailable assemblies
     else for (auto& field : fields) {
         const auto saved = std::find_if(script.fields.begin(), script.fields.end(), [&](const auto& value) { return SameScriptField(field, value); });
-        if (saved != script.fields.end()) field = *saved;
+        if (saved != script.fields.end()) field = ScriptFieldWidgets::WithSchema(field, *saved);   // groups: all their fields
     }
     EntityScriptStatus status;
     if (core) if (auto* system = core->Systems().FindSystem<EntityScriptSystem>()) status = system->Status(m_selected, slot);

@@ -149,6 +149,15 @@ namespace Crucible
     }
 
     /// <summary>
+    /// On a [Serializable] class field: its fields are drawn right here, at this object's level,
+    /// instead of inside a fold-out (with the class's own sections and [SectionTabs]).
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = true)]
+    public sealed class FlattenAttribute : Attribute
+    {
+    }
+
+    /// <summary>
     /// A string field picked from a dropdown: the `nameField` of each item of the list `list`, a
     /// field of the script or data asset being edited ("Children" -> Children[i].Name).
     /// </summary>

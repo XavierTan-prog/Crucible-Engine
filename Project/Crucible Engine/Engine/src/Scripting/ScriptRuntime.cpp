@@ -2712,6 +2712,47 @@ namespace Crucible
 	/*********************************************************************
 	 \brief  See ScriptRuntime.h. Frees the GC handle; does not call OnDestroy.
 	 *********************************************************************/
+	bool ScriptRuntime::SetObjectFields(ScriptObjectHandle object, const std::vector<ScriptFieldValue>& fields)
+	{
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		const auto found = data.objects.find(object.value);
+		if (found == data.objects.end())
+			return data.Fail("Unknown or stale managed object handle");
+		std::string failure;
+		if (!WriteFields(data.Domain(), mono_gchandle_get_target(found->second.handle), found->second.type, fields, failure))
+			return data.Fail(failure);
+		return true;
+#else
+		(void)object;
+		(void)fields;
+		return false;
+#endif
+	}
+
+	bool ScriptRuntime::HasMethod(ScriptObjectHandle object, const std::string& method, int parameterCount)
+	{
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		const auto found = data.objects.find(object.value);
+		if (found == data.objects.end())
+			return false;
+		for (MonoClass* klass = found->second.type; klass; klass = mono_class_get_parent(klass))
+			if (mono_class_get_method_from_name(klass, method.c_str(), parameterCount))
+				return true;
+		return false;
+#else
+		(void)object;
+		(void)method;
+		(void)parameterCount;
+		return false;
+#endif
+	}
+
 	bool ScriptRuntime::DestroyObject(ScriptObjectHandle& object)
 	{
 		auto& data = *m_impl;
@@ -3254,6 +3295,7 @@ namespace Crucible
 		MonoClass* stepper = attribute("StepperAttribute");
 		MonoClass* inlined = attribute("InlineAttribute");
 		MonoClass* pickFrom = attribute("PickFromAttribute");
+		MonoClass* flatten = attribute("FlattenAttribute");
 		if (!header || !section || !showIf)
 			return data.Fail("The Inspector attributes are unavailable; rebuild ScriptCore");
 
@@ -3300,6 +3342,7 @@ namespace Crucible
 				any = true;
 			}
 			if (FindAttribute(attributes, inlined)) { field.inlineRows = true; any = true; }
+			if (FindAttribute(attributes, flatten)) { field.flatten = true; any = true; }
 			if (MonoObject* found = FindAttribute(attributes, pickFrom))
 			{
 				field.pickFrom = AttributeString(found, "List");
