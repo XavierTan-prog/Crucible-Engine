@@ -628,6 +628,80 @@ Things to know:
   an emitter in it copies its depth once (as for a Soft Distance).
 - A graph's textures are the material's own (texture parameters), sampled with the UV node.
 
+### Particles that are meshes
+
+A Particle Emitter has a **Mesh** slot, under its Material. Give it a mesh and every particle is
+drawn as that mesh instead of a square: rubble thrown up by a blow, shards flying out of a hit.
+Everything about how the particles are born and move is unchanged; only what is drawn changes.
+`Prefabs/VFX/MeshParticles_Demo.cprefab` has both kinds to drag into a scene: **Rubble** (Cubes,
+Blend Alpha: solid tumbling blocks) and **Shards** (Pyramids, Blend Additive: glowing spikes that
+fly point first and cool from white to red).
+
+They are still particles: the particle pass draws the mesh once for each particle in a single
+draw for the whole emitter. So they are **cheap, not lit and cast no shadow**, and thousands are
+fine. A piece shows the particle's colour (times any colour painted on the mesh), a little darker
+on the faces turned away from a fixed light above, so that a block reads as a block.
+
+| | |
+|---|---|
+| **Size** (Size Min / Max, Size Over Life) | the mesh's size: the built-in meshes are one metre across, so Size 0.5 is a half-metre cube. |
+| **Mesh Scale** | stretches the mesh along its own x, y and z first: (0.2, 1, 0.2) makes a Cube a splinter, (1, 0.3, 1) a slab. |
+| **Colour, Colour Over Life, Brightness** | the piece's colour. Above 1 it glows through bloom. |
+| **Blend** | **Alpha**: solid pieces that hide each other correctly; the opacity fades them. **Additive**: glowing pieces whose light adds up. |
+| **Spin Deg** | tumbling. Each particle starts turned any way at all, and turns about an axis of its own by up to this many degrees a second. 0 = each keeps the turn it was born with. |
+| **Align To Velocity** | the mesh's own **+Y** leads the way the particle travels (the built-in Pyramid's and Cone's point), and Spin Deg rolls it about that line. A particle that is not moving tumbles instead. |
+| **Emit Light**, sub-emitters, turbulence, everything about birth and motion | as for squares. A Trail sub-emitter under a mesh emitter is the dust behind each piece of rubble. |
+| Texture and flipbook, **Material**, Soft Distance, Stretch | not used with a mesh. |
+
+Things to know:
+
+- **No material.** A mesh particle is the particle's colour only; a shader graph's material on the
+  emitter is ignored while there is a mesh. (For a lit, shadow-casting piece use a real entity with
+  a Mesh Renderer.)
+- **They do not collide**: rubble that falls back passes through the ground. Let it shrink away
+  (Size Over Life) or die before it lands.
+- The slot takes a Mesh, as a Mesh Renderer's Mesh field does (the built-in shapes or an imported
+  one), not a Model with several parts.
+- In a network game they are as every particle: each machine has its own.
+
+### A heavy blow on the ground
+
+When the mace lands, the ground answers: a **burst** (a shock ring running out along the ground,
+a ring of dust, rubble thrown up, a few rocks that jump up and sink back; gone in about a second)
+and under it a **mark** of cracks and scorch that stays a few seconds, its cracks glowing for a
+moment after each blow.
+
+Hitting the same place again does **not** pile marks up. A blow near a mark that is already there
+makes that mark fresh again (full strength, hot cracks, and no smaller than the new blow); only a
+blow somewhere else leaves a new one. There are never more than twelve marks: the oldest goes.
+There is no crater mesh: the mark is drawn on the ground as it is (a Projected material), so it
+fits slopes and bumps and two of them can overlap without flickering.
+
+| Piece | File | To change |
+|---|---|---|
+| The burst | `Prefabs/VFX/GroundImpact_Burst` (Shock Ring, Dust, Rubble, Rocks) | each child's emitter; the ring's colour in `Materials/VFX/ImpactRingMat`. Made for a blow 3 m in radius and scaled to the blow (particles keep their own sizes). |
+| The mark | `Prefabs/VFX/GroundImpact_Mark` (a Cube as a volume, `Materials/VFX/ImpactCracksMat`, the `GroundMark` script) | on the script: Hold Seconds 4, Fade Seconds 2.5, Heat Seconds 0.6, Opacity. On the material: `colour`, `hotColour`, `glow`, `cracks` (how many a metre), `crackWidth`, `reach`, `scorch`. The prefab's Y scale (2.5) is how far above and below the blow ground still takes the mark. |
+| The graph | `ShaderGraphs/ImpactCracks` | Voronoi edges as cracks, thinning towards a ragged rim; Object Custom x = the heat. |
+| Which weapon | `Prefabs/Parts/Part Mace`: **Impact Vfx** and **Impact Mark** on its Mech Part script | Any melee weapon part with these two set breaks the ground; empty = nothing. |
+| How big | Mech Player: **Ground Impact Size** (1 = as wide as the hit's box; 0 = off) | |
+
+From a script, for anything else that should break the ground:
+
+```csharp
+GroundImpact.Play(burstPrefab, markPrefab, point, radius);   // false when there is no ground within 3 m under the point
+GroundMark.Place(markPrefab, pointOnTheGround, radius);       // the mark alone
+```
+
+Things to know:
+
+- Played where the blow's box is: its middle ahead of the mech, on the ground under it. A blow
+  with no ground under it (off a ledge) breaks nothing.
+- The burst plays on every blow; only the mark is shared.
+- The mark colours whatever faces up inside its volume, as every projected material does.
+- Decoration, and local: each machine plays its own. `NetMechPlayer` has its own melee code and
+  does not call it.
+- `GroundMark.Most` (12) and `GroundMark.SamePlace` (0.6 of the radius) are statics, for tuning.
+
 ### The explosion: an effect made of meshes and shaders
 
 `Prefabs/VFX/Explosion_VFX` is how effects are made from here on: the body of the
@@ -1263,6 +1337,8 @@ game's rules may depend on what an effect looks like.
 | What the shaders get | `InstanceData::effectAge`, `effectSeed` (`RenderTypes.h`, `Assets/Shaders/ModelVertex.slang`); `SurfaceInput` (`Surface.slang`) |
 | A particle drawn by a material's surface | `Assets/Shaders/ParticleStage.slang` (the end of `SurfaceTemplate.slang`), `ParticleQuad.slang`; `ParticlePass::BuildSurfacePipeline`, `Record` (`Engine/src/Graphics/Passes/ParticlePass.cpp`); `MaterialShaders::ParticlePipeline`; `ParticleEmitter::materialAsset` (`Components.h`); `GpuParticle::velocity`, `life` (`RenderTypes.h`) |
 | The Particle nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp`; graphs are compiled for particles in `Editor/src/Shaders/ShaderHotReloadLayer.h` |
+| Particles that are meshes | `ParticleEmitter::meshAsset`, `meshScale` (`Components.h`); each particle's turn: `Engine/src/Graphics/Particles/ParticleMesh.h` (`Tools/ParticleTests`); sent in `ParticleSystem::Submit` (`ParticleDrawDesc::mesh`); drawn by `ParticlePass::Record` with `particleMeshVert` / `particleMeshFrag` in `Assets/Shaders/Particle.slang`; the example: `Assets/Prefabs/VFX/MeshParticles_Demo.cprefab` |
+| A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |

@@ -27,15 +27,25 @@ namespace Crucible {
     }
 
     vk::raii::Pipeline ParticlePass::MakePipeline(VulkanContext& context, vk::ShaderModule shader, const char* vertexEntry, const char* fragmentEntry,
-                                                  vk::PipelineLayout layout, vk::SampleCountFlagBits samples) const {
+                                                  vk::PipelineLayout layout, vk::SampleCountFlagBits samples, Shape shape) const {
 
         vk::PipelineShaderStageCreateInfo stages[] = {
             { .stage = vk::ShaderStageFlagBits::eVertex,   .module = shader, .pName = vertexEntry },
             { .stage = vk::ShaderStageFlagBits::eFragment, .module = shader, .pName = fragmentEntry }
         };
 
-        // No vertex buffers: six vertices per particle are generated from the vertex index.
+        // Squares: no vertex buffers, six vertices per particle are generated from the vertex index.
+        // Meshes: the mesh's own vertices (the layout every mesh has), one instance per particle.
+        const bool meshes = shape != Shape::Squares;
+        const auto meshBinding    = Vertex::GetBindingDescription();
+        const auto meshAttributes = Vertex::GetAttributeDescriptions();
         vk::PipelineVertexInputStateCreateInfo   vertexInputInfo{};
+        if (meshes) {
+            vertexInputInfo.vertexBindingDescriptionCount   = 1;
+            vertexInputInfo.pVertexBindingDescriptions      = &meshBinding;
+            vertexInputInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(meshAttributes.size());
+            vertexInputInfo.pVertexAttributeDescriptions    = meshAttributes.data();
+        }
         vk::PipelineInputAssemblyStateCreateInfo inputAssembly{ .topology = vk::PrimitiveTopology::eTriangleList };
 
         std::vector<vk::DynamicState> dynamicStates = { vk::DynamicState::eViewport, vk::DynamicState::eScissor };
@@ -48,7 +58,7 @@ namespace Crucible {
             .depthClampEnable        = vk::False,
             .rasterizerDiscardEnable = vk::False,
             .polygonMode             = vk::PolygonMode::eFill,
-            .cullMode                = vk::CullModeFlagBits::eNone,
+            .cullMode                = meshes ? vk::CullModeFlagBits::eBack : vk::CullModeFlagBits::eNone,   // a mesh: as the scene pass draws one
             .frontFace               = vk::FrontFace::eCounterClockwise,
             .depthBiasEnable         = vk::False,
             .lineWidth               = 1.0f
@@ -78,7 +88,7 @@ namespace Crucible {
         // a transparent quad would cut holes in the particles behind it.
         vk::PipelineDepthStencilStateCreateInfo depthStencil{
             .depthTestEnable       = vk::True,
-            .depthWriteEnable      = vk::False,
+            .depthWriteEnable      = shape == Shape::MeshSolid ? vk::True : vk::False,   // solid pieces hide each other, and what is drawn after them
             .depthCompareOp        = vk::CompareOp::eLessOrEqual,
             .depthBoundsTestEnable = vk::False,
             .stencilTestEnable     = vk::False
@@ -139,6 +149,10 @@ namespace Crucible {
         for (uint32_t i = 0; i < RenderLayouts::kMsaaLevels; ++i) {
             m_particlePipelines[i] = MakePipeline(context, *shaderModule, "particleVert", "particleFrag", *m_particleLayout,
                                                   static_cast<vk::SampleCountFlagBits>(1u << i));
+            m_meshPipelines[0][i]  = MakePipeline(context, *shaderModule, "particleMeshVert", "particleMeshFrag", *m_particleLayout,
+                                                  static_cast<vk::SampleCountFlagBits>(1u << i), Shape::MeshGlowing);
+            m_meshPipelines[1][i]  = MakePipeline(context, *shaderModule, "particleMeshVert", "particleMeshFrag", *m_particleLayout,
+                                                  static_cast<vk::SampleCountFlagBits>(1u << i), Shape::MeshSolid);
         }
 
     }   // ParticlePass::Create()
@@ -239,9 +253,16 @@ namespace Crucible {
                 static_cast<float>(std::max(submit.desc.flipbookCols, 1u)), static_cast<float>(std::max(submit.desc.flipbookRows, 1u)),
                 submit.desc.additive ? 1.0f : 0.0f, textured ? 1.0f : 0.0f);
             batch.push.soft = glm::vec4(std::max(submit.desc.softDistance, 0.0f), 0.0f, 0.0f, 0.0f);   // above 0: ScenePass copies the depth for it
+            // A mesh emitter: the mesh once for each particle. (A mesh still uploading is not drawable
+            // yet: squares until it is.) It takes no material.
+            const MeshHandle mesh = submit.desc.mesh;
+            if (mesh.IsValid() && mesh.id < m_resources.Meshes().size() && m_resources.Meshes()[mesh.id].indexCount != 0) {
+                batch.mesh = mesh;
+                batch.push.soft = glm::vec4(0.0f);   // not used with a mesh: the scene's depth is not copied for it
+            }
             // A material whose shader can be drawn on particles: its surface instead of the texture.
             // (Whether that shader's pipeline is built is Record()'s question, frame by frame.)
-            if (m_shaders && m_resources.IsMaterialUsable(submit.desc.material) && m_shaders->DrawsParticles(m_resources.MaterialShaderOf(submit.desc.material))) {
+            if (!batch.mesh.IsValid() && m_shaders && m_resources.IsMaterialUsable(submit.desc.material) && m_shaders->DrawsParticles(m_resources.MaterialShaderOf(submit.desc.material))) {
                 batch.material = submit.desc.material;
             }
             EnsureTextureSet(batch.texture);   // made here, so Record() only has to look it up
@@ -318,11 +339,33 @@ namespace Crucible {
 
         // Two kinds of batch, each with its own pipeline layout: the built-in particle, and one
         // drawn with a material's surface. `bound` is what the last batch left bound.
-        enum class Kind { None, BuiltIn, Surface };
+        enum class Kind { None, BuiltIn, Surface, Mesh };
         Kind          bound = Kind::None;
         vk::Pipeline  boundSurface{};
+        vk::Pipeline  boundMesh{};
         TextureHandle boundTexture;
         for (const ParticleBatch& batch : batches) {
+
+            // A mesh emitter: its mesh, one instance for each particle.
+            if (batch.mesh.IsValid()) {
+                const vk::Pipeline pipeline = *m_meshPipelines[batch.push.params.z > 0.5f ? 0 : 1][level];
+                if (bound != Kind::Mesh) {
+                    // Set 0 again: the layout is the built-in particle's, which the last batch may not have used.
+                    cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_particleLayout, 0, frameSet, nullptr);
+                    bound     = Kind::Mesh;
+                    boundMesh = vk::Pipeline{};
+                }
+                if (pipeline != boundMesh) {
+                    cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
+                    boundMesh = pipeline;
+                }
+                cmd.pushConstants<ParticlePush>(*m_particleLayout,
+                    vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment, 0, batch.push);
+                // SV_VulkanInstanceID = firstInstance + i, which indexes the particle buffer directly.
+                const uint32_t indexCount = m_resources.BindMesh(cmd, batch.mesh);
+                if (indexCount != 0) { cmd.drawIndexed(indexCount, batch.count, 0, 0, batch.first); }
+                continue;
+            }
 
             // The material's own pipeline, if its shader has one built for this level.
             const GpuMaterial* material = nullptr;

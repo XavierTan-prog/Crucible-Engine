@@ -44,6 +44,7 @@
 * All Rights Reserved
 */
 #include "Graphics/Particles/ParticleCurves.h"
+#include "Graphics/Particles/ParticleMesh.h"
 #include "Graphics/Particles/ParticleMotion.h"
 #include "Graphics/Particles/ParticleSubEmit.h"
 
@@ -949,6 +950,193 @@ namespace {
 		CHECK(alike <= 2);
 	}
 
+	// ---- Mesh particles (ParticleMesh.h): the turn, the matrix, the life in the seed -------------
+	void TestParticleMesh() {
+		std::printf("mesh particles\n");
+		using namespace Crucible::ParticleMesh;
+		const glm::vec3 X(1.0f, 0.0f, 0.0f), Y(0.0f, 1.0f, 0.0f), Z(0.0f, 0.0f, 1.0f);
+		const auto isTurn = [](const glm::quat& q) { return std::fabs(glm::length(q) - 1.0f) < 1e-4f; };
+		std::uint32_t lcg = 12345u;
+		const auto next = [&lcg]() { lcg = lcg * 1664525u + 1013904223u; return static_cast<float>(lcg >> 8) * (1.0f / 16777216.0f); };
+
+		// A particle starts turned any way at all: every start is a turn, no direction is a favourite
+		// (the mesh's own up, over many particles, averages to nothing and its square to a third on each
+		// axis), neighbours in the emitter's run of random numbers are not alike, and its axis the same.
+		{
+			const int n = 20000;
+			int notTurns = 0, notUnitAxes = 0, alike = 0;
+			glm::vec3 sumUp(0.0f), sumUpSquared(0.0f), sumAxis(0.0f), sumAxisSquared(0.0f), previousUp(0.0f);
+			for (int i = 0; i < n; ++i) {
+				const float random = (static_cast<float>(i) + 0.5f) / static_cast<float>(n);
+				const glm::quat start = StartTurn(random);
+				if (!isTurn(start)) { ++notTurns; }
+				const glm::vec3 up = start * Y;
+				sumUp += up; sumUpSquared += up * up;
+				const glm::vec3 axis = TumbleAxis(random);
+				if (std::fabs(glm::length(axis) - 1.0f) > 1e-4f) { ++notUnitAxes; }
+				sumAxis += axis; sumAxisSquared += axis * axis;
+				if (i > 0 && glm::length(up - previousUp) < 0.02f) { ++alike; }
+				previousUp = up;
+			}
+			const float count = static_cast<float>(n);
+			CHECK(notTurns == 0);
+			CHECK(notUnitAxes == 0);
+			CHECK(glm::length(sumUp / count) < 0.03f);
+			CHECK(glm::length(sumAxis / count) < 0.03f);
+			for (int k = 0; k < 3; ++k) {
+				CHECK(std::fabs(sumUpSquared[k] / count - 1.0f / 3.0f) < 0.02f);
+				CHECK(std::fabs(sumAxisSquared[k] / count - 1.0f / 3.0f) < 0.02f);
+			}
+			CHECK(alike < n / 1000);
+			// The same particle is turned the same way every frame.
+			CHECK(StartTurn(0.37f) == StartTurn(0.37f));
+			CHECK(TumbleAxis(0.37f) == TumbleAxis(0.37f));
+			// Each of the numbers made from a particle's own is below 1 and at least 0, whatever it is given.
+			int outside = 0;
+			for (const float random : { -1.0f, 0.0f, 0.25f, 0.999999f, 1.0f, 2.0f }) {
+				for (std::uint32_t which = 0; which < 8; ++which) {
+					const float v = Spread(random, which);
+					if (!(v >= 0.0f && v < 1.0f)) { ++outside; }
+				}
+			}
+			CHECK(outside == 0);
+		}
+
+		// Tumbling: at angle 0 it is the start; after that it is the start turned by exactly that angle
+		// about the particle's own axis.
+		for (int i = 0; i < 400; ++i) {
+			const float random = next();
+			const float angle  = (next() - 0.5f) * 6.0f;                     // -3 .. 3 radians
+			CHECK(glm::length((Tumbling(random, 0.0f) * X) - (StartTurn(random) * X)) < 1e-4f);
+			const glm::quat turned = Tumbling(random, angle);
+			CHECK(isTurn(turned));
+			const glm::quat since = turned * glm::inverse(StartTurn(random));
+			const float     w     = std::min(std::fabs(since.w), 1.0f);
+			CHECK(std::fabs(2.0f * std::acos(w) - std::fabs(angle)) < 2e-3f);
+			if (std::fabs(angle) > 0.1f) {
+				const glm::vec3 about = glm::normalize(glm::vec3(since.x, since.y, since.z)) * (since.w < 0.0f ? -1.0f : 1.0f);
+				CHECK(glm::dot(about, TumbleAxis(random)) * (angle < 0.0f ? -1.0f : 1.0f) > 0.999f);
+			}
+		}
+
+		// Aligned: the mesh's own +Y is the way the particle travels, whichever way that is (straight
+		// up and straight down included); nothing is mirrored; the roll turns the mesh about that
+		// line by exactly the angle and leaves the line alone.
+		{
+			std::vector<glm::vec3> headings = { Y, -Y, X, -X, Z, -Z, glm::normalize(glm::vec3(0.001f, 1.0f, 0.0f)), glm::normalize(glm::vec3(0.0f, -1.0f, 0.002f)) };
+			for (int i = 0; i < 2000; ++i) {
+				const float y = next() * 2.0f - 1.0f, phi = next() * kTwoPi, r = std::sqrt(std::max(0.0f, 1.0f - y * y));
+				headings.push_back(glm::vec3(r * std::cos(phi), y, r * std::sin(phi)));
+			}
+			int offLine = 0, notTurns = 0, mirrored = 0, wrongRoll = 0;
+			for (const glm::vec3& heading : headings) {
+				const float     angle = (next() - 0.5f) * 6.0f;
+				const glm::quat rest  = Aligned(heading, 0.0f);
+				const glm::quat q     = Aligned(heading, angle);
+				if (!isTurn(q) || !isTurn(rest)) { ++notTurns; }
+				if (glm::length(q * Y - heading) > 2e-3f || glm::length(rest * Y - heading) > 2e-3f) { ++offLine; }
+				if (glm::dot(glm::cross(q * X, q * Y), q * Z) < 0.999f) { ++mirrored; }
+				if (std::fabs(glm::dot(q * X, rest * X) - std::cos(angle)) > 2e-3f) { ++wrongRoll; }
+				if (std::fabs(glm::dot(glm::cross(rest * X, q * X), heading) - std::sin(angle)) > 2e-3f) { ++wrongRoll; }   // and the right way round
+			}
+			CHECK(offLine == 0);
+			CHECK(notTurns == 0);
+			CHECK(mirrored == 0);
+			CHECK(wrongRoll == 0);
+		}
+
+		// Turn: which of the two a particle gets. Aligned and moving: its heading. Aligned and not
+		// moving, or not aligned: it tumbles. An emitter's own turn is applied to a tumbling particle
+		// (one that lives in the emitter's space) and not to a heading, which is already the world's.
+		{
+			const glm::quat none(1.0f, 0.0f, 0.0f, 0.0f);
+			const glm::quat frame = glm::angleAxis(1.1f, glm::normalize(glm::vec3(0.3f, 1.0f, -0.2f)));
+			const glm::vec3 heading = glm::normalize(glm::vec3(1.0f, 2.0f, -0.5f));
+			CHECK(glm::length(Turn(true, heading, 0.4f, 0.7f, none) * Y - heading) < 2e-3f);
+			CHECK(glm::length(Turn(true, heading, 0.4f, 0.7f, frame) * Y - heading) < 2e-3f);
+			CHECK(glm::length(Turn(true, glm::vec3(0.0f), 0.4f, 0.7f, none) * X - Tumbling(0.4f, 0.7f) * X) < 1e-4f);
+			CHECK(glm::length(Turn(false, heading, 0.4f, 0.7f, none) * X - Tumbling(0.4f, 0.7f) * X) < 1e-4f);
+			CHECK(glm::length(Turn(false, heading, 0.4f, 0.7f, frame) * X - frame * (Tumbling(0.4f, 0.7f) * X)) < 1e-4f);
+			CHECK(isTurn(Turn(false, heading, 0.4f, 0.7f, frame)));
+		}
+
+		// TurnOf: an emitter's matrix without its scale. A matrix with an axis flattened to nothing
+		// or mirrored gives no turn (and no bad number).
+		{
+			const glm::quat turn = glm::angleAxis(0.9f, glm::normalize(glm::vec3(1.0f, -2.0f, 0.5f)));
+			glm::mat3 basis = glm::mat3_cast(turn);
+			basis[0] *= 3.0f; basis[1] *= 0.25f; basis[2] *= 7.0f;
+			const glm::quat back = TurnOf(basis);
+			CHECK(glm::length(back * X - turn * X) < 1e-4f && glm::length(back * Y - turn * Y) < 1e-4f);
+			glm::mat3 flat = basis; flat[1] = glm::vec3(0.0f);
+			CHECK(TurnOf(flat) == glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+			glm::mat3 mirror = basis; mirror[0] = -mirror[0];
+			CHECK(TurnOf(mirror) == glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+		}
+
+		// Placement: the mesh's own axes are as long as the shape times the size and point where the
+		// turn puts them, its origin is the particle's place, and it is never mirrored. Size 0 gives
+		// a matrix of plain zeros and the place, no bad number.
+		{
+			int wrong = 0;
+			for (int i = 0; i < 500; ++i) {
+				const glm::quat turn = Tumbling(next(), next() * 5.0f);
+				const glm::vec3 place(next() * 100.0f - 50.0f, next() * 20.0f, next() * 100.0f - 50.0f);
+				const glm::vec3 shape(0.1f + next() * 3.0f, 0.1f + next() * 3.0f, 0.1f + next() * 3.0f);
+				const float     size = 0.05f + next() * 4.0f;
+				const glm::mat4 m = Placement(place, turn, size, shape);
+				bool ok = glm::length(glm::vec3(m[3]) - place) < 1e-5f && m[3].w == 1.0f && m[0].w == 0.0f && m[1].w == 0.0f && m[2].w == 0.0f;
+				ok = ok && glm::length(glm::vec3(m[0]) - (turn * X) * (shape.x * size)) < 1e-3f;
+				ok = ok && glm::length(glm::vec3(m[1]) - (turn * Y) * (shape.y * size)) < 1e-3f;
+				ok = ok && glm::length(glm::vec3(m[2]) - (turn * Z) * (shape.z * size)) < 1e-3f;
+				ok = ok && glm::determinant(glm::mat3(m)) > 0.0f;
+				if (!ok) { ++wrong; }
+			}
+			CHECK(wrong == 0);
+			const glm::mat4 nothing = Placement(glm::vec3(1.0f, 2.0f, 3.0f), StartTurn(0.5f), 0.0f, glm::vec3(1.0f));
+			CHECK(glm::vec3(nothing[0]) == glm::vec3(0.0f) && glm::vec3(nothing[1]) == glm::vec3(0.0f) && glm::vec3(nothing[2]) == glm::vec3(0.0f));
+			CHECK(glm::vec3(nothing[3]) == glm::vec3(1.0f, 2.0f, 3.0f));
+			const glm::mat4 negative = Placement(glm::vec3(0.0f), StartTurn(0.5f), -2.0f, glm::vec3(1.0f, -1.0f, 1.0f));
+			CHECK(glm::vec3(negative[0]) == glm::vec3(0.0f) && glm::vec3(negative[1]) == glm::vec3(0.0f));
+		}
+
+		// What the particle pass's vertex shader does to a vertex (Particle.slang, particleMeshVert:
+		// place + TurnedByQuaternion(turn, vertex x shape x size), copied here word for word) is what
+		// Placement gives as a matrix; and its normal (the normal over the shape, turned) is square to
+		// the stretched surface.
+		{
+			const auto turnedByQuaternion = [](const glm::vec4& q, const glm::vec3& v) {
+				const glm::vec3 qv(q.x, q.y, q.z);
+				const glm::vec3 t = 2.0f * glm::cross(qv, v);
+				return v + q.w * t + glm::cross(qv, t);
+			};
+			int wrong = 0, normalWrong = 0;
+			for (int i = 0; i < 2000; ++i) {
+				const glm::quat turn = i % 2 == 0 ? Tumbling(next(), next() * 9.0f)
+				                                  : Aligned(glm::normalize(glm::vec3(next() - 0.5f, next() - 0.5f, next() - 0.5f) + glm::vec3(1e-3f)), next() * 9.0f);
+				const glm::vec4 sent(turn.x, turn.y, turn.z, turn.w);   // as ParticleSystem::Submit writes it into GpuParticle::axisRot
+				const glm::vec3 place(next() * 60.0f - 30.0f, next() * 10.0f, next() * 60.0f - 30.0f);
+				const glm::vec3 shape(0.1f + next() * 2.0f, 0.1f + next() * 2.0f, 0.1f + next() * 2.0f);
+				const float     size = 0.05f + next() * 3.0f;
+				const glm::vec3 vertex(next() - 0.5f, next() - 0.5f, next() - 0.5f);
+				const glm::vec3 shader = place + turnedByQuaternion(sent, vertex * shape * size);
+				const glm::vec3 matrix = glm::vec3(Placement(place, turn, size, shape) * glm::vec4(vertex, 1.0f));
+				if (glm::length(shader - matrix) > 2e-4f) { ++wrong; }
+				// Two directions that lie in a face, and the face's normal: after the stretch and the turn
+				// the shader's normal is still square to both.
+				const glm::vec3 n = glm::normalize(glm::vec3(next() - 0.5f, next() - 0.5f, next() - 0.5f) + glm::vec3(1e-3f));
+				const glm::vec3 inFace1 = glm::normalize(glm::cross(n, glm::vec3(0.3f, 1.0f, 0.2f)));
+				const glm::vec3 inFace2 = glm::cross(n, inFace1);
+				const glm::vec3 shaderNormal = glm::normalize(turnedByQuaternion(sent, n / glm::max(shape, glm::vec3(1e-4f))));
+				const glm::vec3 moved1 = glm::normalize(turnedByQuaternion(sent, inFace1 * shape * size));
+				const glm::vec3 moved2 = glm::normalize(turnedByQuaternion(sent, inFace2 * shape * size));
+				if (std::fabs(glm::dot(shaderNormal, moved1)) > 2e-3f || std::fabs(glm::dot(shaderNormal, moved2)) > 2e-3f) { ++normalWrong; }
+			}
+			CHECK(wrong == 0);
+			CHECK(normalWrong == 0);
+		}
+	}
+
 }   // namespace
 
 int main() {
@@ -966,6 +1154,7 @@ int main() {
 	TestTravelDirection();
 	TestBirthRandom();
 	TestSubEmitters();
+	TestParticleMesh();
 
 	std::printf("ParticleTests: %d checks, %d failed\n", g_checks, g_failed);
 	return g_failed == 0 ? 0 : 1;

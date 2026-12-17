@@ -884,6 +884,19 @@ namespace Crucible
 		    flipbook are then not used; colour, alpha, brightness, blend and
 		    softDistance still apply. A material of any other shader is
 		    ignored (Graphics/Passes/ParticlePass.h).
+		  - meshAsset: a Mesh asset; 0 = none (squares, as above). With a
+		    mesh, each particle is drawn as that mesh instead of a square
+		    (rubble, shards, spikes), by the particle pass: one instanced
+		    draw for the emitter, NOT lit and with no shadow, in the
+		    particle's colour x the colour painted on the mesh, shaded a
+		    little by which way each face points. Blend Alpha: the pieces
+		    are solid (they hide each other correctly and fade with the
+		    opacity); Additive: they glow. It tumbles (spinDeg; each
+		    particle starts turned its own way), or with alignToVelocity
+		    flies with the mesh's own +Y first. Not used with a mesh: the
+		    texture and flipbook, materialAsset, softDistance, stretch.
+		  - meshScale: stretches the mesh along its own x, y and z before
+		    the particle's size is applied (a Cube into a splinter or slab).
 		  - flipbookCols/Rows: the texture is an atlas of this many frames,
 		    played once over each particle's life.
 		  - colourOverLife / alphaOverLife / sizeOverLife: lists of keys that
@@ -946,6 +959,8 @@ namespace Crucible
 		ParticleBlend blend = ParticleBlend::Additive;
 		std::uint64_t textureAsset = 0;
 		std::uint64_t materialAsset = 0;
+		std::uint64_t meshAsset = 0;
+		Math::vec3    meshScale{ 1.f, 1.f, 1.f };
 		int           flipbookCols = 1;
 		int           flipbookRows = 1;
 		float         softDistance = 0.f;

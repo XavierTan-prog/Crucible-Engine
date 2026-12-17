@@ -378,6 +378,11 @@ namespace Crucible {
         bool          sceneHidden = false;
         float         softDistance = 0.0f;
         MaterialHandle material{};
+        // Valid: a mesh emitter. The particle pass draws this mesh once for each particle (instanced)
+        // instead of a square; each GpuParticle then carries its turn in axisRot (a quaternion,
+        // x y z w) and the mesh's own scale in misc.yzw. The texture, flipbook, material and soft
+        // distance are not used. Blend Alpha (additive false): the pieces write depth.
+        MeshHandle    mesh{};
     };
 
     /// Push constant of the particle pipeline (Particle.slang's ParticlePush).

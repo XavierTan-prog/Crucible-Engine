@@ -26,6 +26,7 @@
 #include "ECS/Systems/ECSSystemManager.h"
 #include "Graphics/RenderSystem.h"
 #include "Graphics/Particles/ParticleCurves.h"
+#include "Graphics/Particles/ParticleMesh.h"
 #include "Graphics/Particles/ParticleMotion.h"
 #include "Resources/ResourceManager.h"
 
@@ -597,6 +598,22 @@ namespace Crucible {
         const float     frames      = static_cast<float>(cols * rows);
         const glm::mat3 basis(matrix);   // local -> world for directions (keeps the emitter's scale)
 
+        // Mesh particles (ParticleMesh.h): with a mesh, the particle pass draws that mesh once for each
+        // particle (one instanced draw for the emitter) instead of a square. Not lit, no shadow.
+        const MeshHandle     mesh         = (m_resources && settings.meshAsset != 0) ? m_resources->GetMesh(settings.meshAsset) : MeshHandle{};
+        const bool           asMeshes     = mesh.IsValid();
+        const glm::quat      ownTurn      = (asMeshes && !settings.worldSpace) ? ParticleMesh::TurnOf(basis) : glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+        const glm::vec3      shapeAsSet(settings.meshScale);
+        const glm::vec3      meshShape    = (glm::any(glm::isnan(shapeAsSet)) || glm::any(glm::isinf(shapeAsSet))) ? glm::vec3(1.0f)
+                                                                                                                   : glm::max(shapeAsSet, glm::vec3(0.0f));
+        // How far any point of the mesh is from the particle's place, for a particle of size 1 (for the bounds).
+        float meshReach = 0.0f;
+        if (asMeshes) {
+            glm::vec3 low(-0.5f), high(0.5f);
+            if (!m_renderer.GetMeshBounds(mesh, low, high)) { low = glm::vec3(-0.5f); high = glm::vec3(0.5f); }
+            meshReach = glm::length(glm::max(glm::abs(low), glm::abs(high)) * meshShape);
+        }
+
         m_gpuScratch.clear();
         m_gpuScratch.reserve(state.particles.size());
 
@@ -633,8 +650,16 @@ namespace Crucible {
                                                         : glm::mix(settings.alphaStart, settings.alphaEnd, t);
             gpu.posSize = glm::vec4(position, size);
             gpu.color   = glm::vec4(colour * brightness, std::clamp(alpha, 0.0f, 1.0f));
-            gpu.axisRot = glm::vec4(velocity * stretch, p.rotation);
-            gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), heading);
+            if (asMeshes) {
+                // A mesh (Particle.slang, particleMeshVert): its turn in place of the square's stretch
+                // and angle, the mesh's shape in place of the flipbook frame and the heading.
+                const glm::quat turn = ParticleMesh::Turn(aligned, heading, p.random, p.rotation, ownTurn);
+                gpu.axisRot = glm::vec4(turn.x, turn.y, turn.z, turn.w);
+                gpu.misc    = glm::vec4(0.0f, meshShape);
+            } else {
+                gpu.axisRot = glm::vec4(velocity * stretch, p.rotation);
+                gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), heading);
+            }
             // For a material's surface (ParticleStage.slang): how it moves in the world, and where it is in its life.
             gpu.velocity = glm::vec4(velocity, glm::length(velocity));
             gpu.life     = glm::vec4(t, p.age, p.random, p.lifetime);
@@ -642,25 +667,30 @@ namespace Crucible {
 
             boundsMin = glm::min(boundsMin, position);
             boundsMax = glm::max(boundsMax, position);
-            maxReach  = std::max(maxReach, size * 0.75f + glm::length(velocity) * stretch * 0.5f);   // 0.75 ~ half the diagonal
+            maxReach  = std::max(maxReach, asMeshes ? size * meshReach
+                                                    : size * 0.75f + glm::length(velocity) * stretch * 0.5f);   // 0.75 ~ half the diagonal
 
             const float w = 1.0f - t;   // young particles are the hot ones
             lightSum    += position * w;
             lightWeight += w;
         }
 
-        ParticleDrawDesc desc;
-        desc.texture      = (m_resources && settings.textureAsset != 0) ? m_resources->GetTexture(settings.textureAsset, true) : TextureHandle{};
-        desc.additive     = settings.blend == ParticleBlend::Additive;
-        desc.flipbookCols = static_cast<std::uint32_t>(cols);
-        desc.flipbookRows = static_cast<std::uint32_t>(rows);
-        desc.boundsMin    = boundsMin - glm::vec3(maxReach);
-        desc.boundsMax    = boundsMax + glm::vec3(maxReach);
-        desc.sceneHidden  = sceneHidden;   // hidden in the editor's Scene view only; still simulated and still lit
-        desc.softDistance = std::isfinite(settings.softDistance) ? std::max(settings.softDistance, 0.0f) : 0.0f;
-        // A material: its surface is what each particle looks like, instead of the texture (if its shader can do that).
-        desc.material     = (m_resources && settings.materialAsset != 0) ? m_resources->GetMaterial(settings.materialAsset) : MaterialHandle{};
-        m_renderer.SubmitParticles(desc, m_gpuScratch.data(), static_cast<std::uint32_t>(m_gpuScratch.size()));
+        // One batch for the particle pass: squares, or (desc.mesh) the mesh drawn once for each particle.
+        {
+            ParticleDrawDesc desc;
+            desc.mesh         = mesh;
+            desc.texture      = (m_resources && settings.textureAsset != 0) ? m_resources->GetTexture(settings.textureAsset, true) : TextureHandle{};
+            desc.additive     = settings.blend == ParticleBlend::Additive;
+            desc.flipbookCols = static_cast<std::uint32_t>(cols);
+            desc.flipbookRows = static_cast<std::uint32_t>(rows);
+            desc.boundsMin    = boundsMin - glm::vec3(maxReach);
+            desc.boundsMax    = boundsMax + glm::vec3(maxReach);
+            desc.sceneHidden  = sceneHidden;   // hidden in the editor's Scene view only; still simulated and still lit
+            desc.softDistance = std::isfinite(settings.softDistance) ? std::max(settings.softDistance, 0.0f) : 0.0f;
+            // A material: its surface is what each particle looks like, instead of the texture (if its shader can do that).
+            desc.material     = (m_resources && settings.materialAsset != 0) ? m_resources->GetMaterial(settings.materialAsset) : MaterialHandle{};
+            m_renderer.SubmitParticles(desc, m_gpuScratch.data(), static_cast<std::uint32_t>(m_gpuScratch.size()));
+        }
 
         // One light for the whole emitter, at the middle of its hot particles. Its strength follows
         // the population: full when the effect is at its usual size and fresh, fading as it dies.

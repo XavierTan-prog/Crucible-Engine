@@ -277,6 +277,124 @@
             }
         },
         {
+            "id": "167300EBDE3E8001",
+            "parent": "567300EBDE3E8005",
+            "siblingIndex": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -2.5,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": true,
+                    "loop": true,
+                    "duration": 1.0,
+                    "rate": 14.0,
+                    "burstCount": 0,
+                    "maxParticles": 120,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.30000001192092896,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 32.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 1.600000023841858,
+                    "lifetimeMax": 2.4000000953674316,
+                    "speedMin": 5.0,
+                    "speedMax": 9.0,
+                    "sizeMin": 0.25,
+                    "sizeMax": 0.550000011920929,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        1.0,
+                        0.8500000238418579,
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "gravityScale": 1.0,
+                    "drag": 0.20000000298023224,
+                    "spinDeg": 360.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 0.41999998688697815,
+                        "y": 0.36000001430511475,
+                        "z": 0.30000001192092896
+                    },
+                    "colourEnd": {
+                        "x": 0.41999998688697815,
+                        "y": 0.36000001430511475,
+                        "z": 0.30000001192092896
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [],
+                    "brightness": 1.0,
+                    "blend": "Alpha",
+                    "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 3578055278504480029,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.800000011920929
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 3
+                },
+                "EntityName": {
+                    "name": "Rubble"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 12204008562498272111,
+                    "fileId": 1600418487756745249,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "241A00EAFF22C00B",
             "components": {
                 "Transform": {
@@ -364,6 +482,13 @@
                     "brightness": 1.0,
                     "blend": "Additive",
                     "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -421,6 +546,137 @@
             }
         },
         {
+            "id": "467300EBDE3E8003",
+            "parent": "567300EBDE3E8005",
+            "siblingIndex": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 2.5,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": true,
+                    "loop": true,
+                    "duration": 1.0,
+                    "rate": 16.0,
+                    "burstCount": 0,
+                    "maxParticles": 120,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.20000000298023224,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 48.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.8999999761581421,
+                    "lifetimeMax": 1.399999976158142,
+                    "speedMin": 7.0,
+                    "speedMax": 11.0,
+                    "sizeMin": 0.6000000238418579,
+                    "sizeMax": 1.0,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        1.0,
+                        0.6000000238418579,
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "gravityScale": 0.6000000238418579,
+                    "drag": 0.30000001192092896,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": true,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourOverLife": [
+                        0.0,
+                        1.0,
+                        0.8999999761581421,
+                        0.6000000238418579,
+                        0.3499999940395355,
+                        1.0,
+                        0.5,
+                        0.15000000596046448,
+                        1.0,
+                        1.0,
+                        0.11999999731779099,
+                        0.029999999329447746
+                    ],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [],
+                    "brightness": 3.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 1398714408298369051,
+                    "meshScale": {
+                        "x": 0.2199999988079071,
+                        "y": 1.0,
+                        "z": 0.2199999988079071
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 8
+                },
+                "EntityName": {
+                    "name": "Shards"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 12204008562498272111,
+                    "fileId": 14634712944545303514,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "492288EA5450802D",
             "components": {
                 "Transform": {
@@ -443,6 +699,42 @@
                 },
                 "EntityName": {
                     "name": "Entity 1"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "567300EBDE3E8005",
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.37383556365966797,
+                        "y": -4.6152712229741155e-7,
+                        "z": 12.773786544799805
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "MeshParticles_Demo"
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 12204008562498272111,
+                    "fileId": 5686850683455998079,
+                    "isRoot": true,
+                    "prefabHash": 1404662693962879551,
+                    "overrides": []
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -649,9 +941,9 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 2.049574851989746,
+                        "x": 2.0356452465057373,
                         "y": 0.0,
-                        "z": -0.019556177780032158
+                        "z": -0.11275316029787064
                     },
                     "rotation": {
                         "x": 0.0,
@@ -1096,6 +1388,13 @@
                     "brightness": 1.0,
                     "blend": "Additive",
                     "textureAsset": 127941976002286019,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -1484,6 +1783,13 @@
                     "brightness": 1.0,
                     "blend": "Additive",
                     "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -1711,6 +2017,13 @@
                     "brightness": 1.0,
                     "blend": "Additive",
                     "textureAsset": 3715637708821250059,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -2054,6 +2367,13 @@
                     "brightness": 1.0,
                     "blend": "Additive",
                     "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -2160,6 +2480,13 @@
                     "brightness": 1.0,
                     "blend": "Additive",
                     "textureAsset": 3088194891322097677,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,

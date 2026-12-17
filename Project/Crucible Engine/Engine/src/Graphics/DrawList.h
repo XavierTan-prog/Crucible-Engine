@@ -48,6 +48,9 @@ namespace Crucible {
         // (ParticleDrawDesc::material; ParticlePass::Record). Of `push` only the blend
         // (params.z) and the soft distance (soft.x) then count.
         MaterialHandle material;
+        // Valid: each particle is this mesh (ParticleDrawDesc::mesh), one instance each. `first` is
+        // then the first instance. Never together with `material`.
+        MeshHandle     mesh;
     };
 
     // One water surface (WaterPass): its mesh, drawn with its own settings and transform.

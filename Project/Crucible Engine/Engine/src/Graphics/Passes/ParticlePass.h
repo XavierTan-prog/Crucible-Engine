@@ -139,11 +139,18 @@ namespace Crucible {
         void Record(vk::CommandBuffer cmd, uint32_t samples, vk::DescriptorSet frameSet, const std::vector<ParticleBatch>& batches) const;
 
     private:
+        // What a particle pipeline draws: squares made from the vertex index, or a mesh's own
+        // vertices once per particle - glowing (no depth written) or solid (depth written).
+        enum class Shape { Squares, MeshGlowing, MeshSolid };
+
         // One particle pipeline: `layout`, the two entry points of `shader`, `samples` per pixel.
         vk::raii::Pipeline MakePipeline(VulkanContext& context, vk::ShaderModule shader, const char* vertexEntry, const char* fragmentEntry,
-                                        vk::PipelineLayout layout, vk::SampleCountFlagBits samples) const;
+                                        vk::PipelineLayout layout, vk::SampleCountFlagBits samples, Shape shape = Shape::Squares) const;
 
         std::array<vk::raii::Pipeline, 3> m_particlePipelines{ nullptr, nullptr, nullptr };   // 1, 2, 4 samples
+        // Mesh particles (ParticleDrawDesc::mesh): Particle.spv's particleMeshVert / particleMeshFrag,
+        // the built-in particle's layout. [0] glowing (Blend Additive), [1] solid (Blend Alpha).
+        std::array<std::array<vk::raii::Pipeline, 3>, 2> m_meshPipelines{ { { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } } };
         vk::raii::PipelineLayout          m_particleLayout = nullptr;
         // Particles drawn with a material's surface: set 0 + the material's set + PushConstants.
         vk::raii::PipelineLayout          m_surfaceLayout = nullptr;
