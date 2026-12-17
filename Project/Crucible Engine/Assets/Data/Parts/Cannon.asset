@@ -246,7 +246,7 @@
             "type": "Float",
             "boolean": false,
             "integer": 0,
-            "single": 0.3,
+            "single": 0.30000001192092896,
             "real": 0.0,
             "text": "",
             "stringIsNull": false,

@@ -664,6 +664,83 @@ Things to know:
   one), not a Model with several parts.
 - In a network game they are as every particle: each machine has its own.
 
+### Playing an effect, and reusing it: `Effect.Play`
+
+```csharp
+Effect.Play(prefab, position);
+Effect.Play(prefab, position, rotation, size);    // size 2 = twice as big as it was made
+```
+
+This is the way to play an effect prefab that is played often. The first plays spawn copies. When
+a copy's `EffectLife` ends it, the copy is **switched off and kept** instead of destroyed, and the
+next play of the same prefab switches it on again in its new place and starts it afresh: particles
+started again, trails forgotten, and every mesh's Effect Age back at 0 with a new Effect Seed (the
+renderer does that for anything switched off and on). In a long fight the cannon's explosion or
+the mace's burst is then a handful of copies used over and over, not hundreds spawned and
+destroyed.
+
+| | |
+|---|---|
+| What the prefab needs | `EffectLife` on its top entity, Play Particles on (the default). It is what ends a copy and what starts its particles. |
+| How many are kept | `Effect.MostKept` (24) switched-off copies for each prefab; a copy that ends beyond that is destroyed. 0 = no reuse. |
+| Ending one early | `Effect.Stop(entity)` with the entity Play returned. |
+| What you may do with the returned entity | Place or scale it further, straight away. Do not keep it: once the effect is over the same entity may be playing somewhere else. |
+| A prefab without `EffectLife` | plays, but nothing gives its copies back: end each with `Effect.Stop`. |
+| Spawning the old way (`prefab.Instantiate`) | still works and is still removed by `EffectLife`; it is simply never kept. |
+
+Things to know:
+
+- Two Prefab fields that name the same asset share one pool (`Prefab.Id`).
+- A copy that was switched off this very frame is not played again until the next: the renderer
+  has to miss it for a frame to start its meshes' age over. Another copy is used, or spawned.
+- A scene change destroys the copies; the pools notice and start again.
+- A script of your own on the effect only gets `OnCreate` the first time. To start over at each
+  play, do it from `EffectLife`'s side: put what must restart in particles, trails or the meshes'
+  Effect Age, which all restart by themselves.
+- Used today by the cannon's explosion (`MechProjectile.SpawnExplosion`) and the mace's burst
+  (`GroundImpact.Play`). The muzzle flashes and the shield's ripple are still spawned and removed
+  each time.
+
+### An effect's timeline: `EffectLayer`
+
+By default everything in an effect prefab plays from the effect's start. To give a child its own
+start and length, add the script **Effect Layer** to that child:
+
+| Field | |
+|---|---|
+| **Start Delay** | seconds after the effect starts that this layer starts. |
+| **Length** | seconds it then lasts. 0 = until the effect ends. |
+| **Sound**, Sound Volume | a clip played at the layer's place as it starts. |
+| **Shake**, Shake Seconds, Shake Within | the player's camera shakes as the layer starts (a weapon's firing shake is about 0.1 to 0.3), if the camera is within that many metres (0 = wherever it is). |
+| **Flash**, Flash Colour, Flash Seconds, Flash Within | that much of the colour washed over the player's screen for a moment (`ScreenEffects.Flash`), if the camera is near enough. |
+
+What "starts" means for what is on the layer's entity, and on entities under it that have no layer
+of their own:
+
+- **a mesh** is shown, and its Effect Age counts from that moment: a graph that grows or dissolves
+  by Effect Progress plays from the layer's start, not from the effect's;
+- **particles** are started (and stopped at the layer's end; those alive finish);
+- **a light**, **a trail**, **a beam** are switched on.
+
+Until then, and after its length, they are off. A layer with nothing on its entity is just its
+sound, shake or flash at that moment.
+
+`Prefabs/VFX/EffectTimeline_Demo.cprefab` is one to look at: a ring at the start; a dome 0.4 s in
+that lasts 1.2 s, with a shake and a flash as it appears; sparks 0.8 s in. Drag it into a scene and
+press Play (it plays once), or spawn it with `Effect.Play`.
+
+Things to know:
+
+- `EffectLife` on the effect's top entity starts the layers at every play, reused copies
+  included, and an effect with Seconds 0 waits for its layers: it ends when every layer has
+  started, every layer with a Length has run it, and no particle is left.
+- With Seconds above 0 the effect ends then, whatever its layers are doing: make it at least as
+  long as the last layer.
+- The shake and the flash are this machine's player's only, like every screen effect.
+- A delay shorter than a frame cannot restart a mesh's Effect Age (the renderer has to miss the
+  mesh for a frame): use 0, or at least 0.05.
+- A layer on the top entity itself is ignored by `EffectLife`: layers go on children.
+
 ### A heavy blow on the ground
 
 When the mace lands, the ground answers: a **burst** (a shock ring running out along the ground,
@@ -1338,6 +1415,8 @@ game's rules may depend on what an effect looks like.
 | A particle drawn by a material's surface | `Assets/Shaders/ParticleStage.slang` (the end of `SurfaceTemplate.slang`), `ParticleQuad.slang`; `ParticlePass::BuildSurfacePipeline`, `Record` (`Engine/src/Graphics/Passes/ParticlePass.cpp`); `MaterialShaders::ParticlePipeline`; `ParticleEmitter::materialAsset` (`Components.h`); `GpuParticle::velocity`, `life` (`RenderTypes.h`) |
 | The Particle nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp`; graphs are compiled for particles in `Editor/src/Shaders/ShaderHotReloadLayer.h` |
 | Particles that are meshes | `ParticleEmitter::meshAsset`, `meshScale` (`Components.h`); each particle's turn: `Engine/src/Graphics/Particles/ParticleMesh.h` (`Tools/ParticleTests`); sent in `ParticleSystem::Submit` (`ParticleDrawDesc::mesh`); drawn by `ParticlePass::Record` with `particleMeshVert` / `particleMeshFrag` in `Assets/Shaders/Particle.slang`; the example: `Assets/Prefabs/VFX/MeshParticles_Demo.cprefab` |
+| Playing and reusing an effect | `Assets/Scripts/VFX/Effect.cs` (`Effect.Play`, `Stop`, `Release`); `EffectLife.cs` (`Replay`, and its end goes through `Effect.Release`); `Prefab.Id` (`ManagedScripts/Runtime/Prefab.cs`) |
+| An effect's timeline | `Assets/Scripts/VFX/EffectLayer.cs`; `EffectLife.cs` arms the layers (`Visit`, `AnyPending`); `MechPlayer.ShakeCamera` (`Assets/Scripts/Player/MechGroundImpact.cs`); the example: `Assets/Prefabs/VFX/EffectTimeline_Demo.cprefab` |
 | A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |

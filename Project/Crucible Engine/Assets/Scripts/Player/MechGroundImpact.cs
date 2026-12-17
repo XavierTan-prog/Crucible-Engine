@@ -28,6 +28,15 @@ namespace Crucible.Scripts
             GroundImpact.Play(part.impactVfx, part.impactMark, centre, GroundImpactRadius(meleeSizeX, unityScale, groundImpactSize), Entity);
         }
 
+        /// <summary>
+        /// Shakes this machine's player camera, as a weapon's firing shake does (for effects:
+        /// EffectLayer's Shake). Nothing when there is no player here.
+        /// </summary>
+        public static void ShakeCamera(float strength, float seconds)
+        {
+            if (active != null && strength > 0f && seconds > 0f) active.StartShake(strength, seconds);
+        }
+
         /// <summary>The middle of the hit's box on the mech's own level: centreZ x scale ahead, plus the assist's extension (as MeleeHit has it).</summary>
         public static Vector3 GroundImpactCentre(Vector3 origin, Vector3 forward, float centreZ, float extension, float scale)
         {

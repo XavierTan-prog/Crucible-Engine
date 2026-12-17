@@ -406,7 +406,7 @@ namespace Crucible.Scripts
             if (explosionGroundSnap > 0f && Physics.Raycast(point + Vector3.Up * 0.2f, new Vector3(0f, -1f, 0f), out ground,
                     explosionGroundSnap + 0.2f, LayerMask.GetMask(PhysicsLayer.NonMoving), Entity))
                 point = ground.Point;
-            FitExplosion(burst.Instantiate(point, Quaternion.Identity));
+            FitExplosion(Effect.Play(burst, point));   // a kept copy when there is one (Effect.cs); at the size it was made, then fitted
         }
 
         // The burst is made the size of the damage. The whole effect is scaled so that its child

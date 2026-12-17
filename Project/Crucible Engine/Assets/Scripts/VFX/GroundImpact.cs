@@ -44,8 +44,7 @@ namespace Crucible.Scripts
             if (burst != null)
             {
                 float turn = (turnCounter++ * 222.5f) % 360f;      // each burst turned its own way
-                Entity effect = burst.Instantiate(at, Quaternion.AngleAxis(turn, Vector3.Up));
-                if (effect != null) effect.Transform.Scale = effect.Transform.Scale * ScaleFor(radius);
+                Effect.Play(burst, at, Quaternion.AngleAxis(turn, Vector3.Up), ScaleFor(radius));   // a kept copy, when there is one
             }
             if (mark != null) GroundMark.Place(mark, at, radius);
             return true;

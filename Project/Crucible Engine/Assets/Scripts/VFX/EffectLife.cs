@@ -53,43 +53,95 @@ namespace Crucible.Scripts
         float age;
         bool hasParticles;
         bool removed;
+        bool begun;
+        // The effect's layers (children with an EffectLayer), found at each play.
+        readonly System.Collections.Generic.List<EffectLayer> layers = new System.Collections.Generic.List<EffectLayer>();
 
-        public override void OnCreate()
+        /// <summary>
+        /// Starts the effect's life over: Effect.Play calls this when it plays a kept copy again
+        /// (OnCreate only runs the first time).
+        /// </summary>
+        public void Replay()
         {
-            hasParticles = Visit(Entity, playParticles);
-            if (seconds > 0f)
-            {
-                removed = true;
-                Destroy(Entity, seconds);
-            }
+            Begin();
+        }
+
+        void Begin()
+        {
+            begun = true;
+            age = 0f;
+            removed = false;
+            layers.Clear();
+            hasParticles = Visit(Entity, playParticles, layers, true);
         }
 
         public override void OnUpdate(float deltaTime)
         {
-            if (removed || !hasParticles) return;
+            // The first play begins here, not in OnCreate: by the first update every script of the
+            // spawned prefab exists, so the children's EffectLayers can be found.
+            if (!begun) Begin();
+            if (removed) return;
             age += deltaTime;
-            if (age < FirstLook) return;
-            bool tooLong = longestSeconds > 0f && age >= longestSeconds;
-            if (tooLong || !AnyAlive(Entity))
+            if (seconds > 0f)
             {
-                removed = true;
-                Destroy(Entity);
+                if (age >= seconds) End();
+                return;
             }
+            if ((!hasParticles && layers.Count == 0) || age < FirstLook) return;
+            bool tooLong = longestSeconds > 0f && age >= longestSeconds;
+            if (tooLong || (!AnyPending() && !AnyAlive(Entity))) End();
+        }
+
+        // Is a layer still to start, or still running to an end of its own?
+        bool AnyPending()
+        {
+            foreach (EffectLayer layer in layers)
+                if (layer != null && layer.IsPending) return true;
+            return false;
+        }
+
+        // The effect is over: a copy played by Effect.Play is switched off and kept for the next
+        // play; anything else is removed.
+        void End()
+        {
+            removed = true;
+            if (!Effect.Release(Entity)) Destroy(Entity);
         }
 
         // Starts every emitter on the entity and under it, if asked. True if there is one at all.
-        static bool Visit(Entity entity, bool play)
+        // A child with an EffectLayer is a layer of the timeline: it is armed instead, and what
+        // is on it and under it is its own to start, at its own time.
+        static bool Visit(Entity entity, bool play, System.Collections.Generic.List<EffectLayer> found, bool top)
         {
             if (entity == null || !entity.IsAlive) return false;
-            bool found = false;
+            if (!top)
+            {
+                EffectLayer layer = entity.GetComponent<EffectLayer>();
+                if (layer != null)
+                {
+                    found.Add(layer);
+                    layer.Arm();
+                    return HasEmitter(entity);
+                }
+            }
+            bool any = false;
             if (entity.HasComponent<ParticleEmitter>())
             {
-                found = true;
+                any = true;
                 if (play) entity.ParticleEmitter.Restart();
             }
             for (int i = 0; i < entity.Transform.ChildCount; i++)
-                if (Visit(entity.Transform.GetChild(i), play)) found = true;
-            return found;
+                if (Visit(entity.Transform.GetChild(i), play, found, false)) any = true;
+            return any;
+        }
+
+        static bool HasEmitter(Entity entity)
+        {
+            if (entity == null || !entity.IsAlive) return false;
+            if (entity.HasComponent<ParticleEmitter>()) return true;
+            for (int i = 0; i < entity.Transform.ChildCount; i++)
+                if (HasEmitter(entity.Transform.GetChild(i))) return true;
+            return false;
         }
 
         // Is any emitter on the entity or under it still emitting, or with particles alive?
