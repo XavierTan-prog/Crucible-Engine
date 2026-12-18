@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          5 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                NodeCatalog: every behaviour tree node and arrow condition
 *                type the C# scripts define - name, menu category, kind,
@@ -25,6 +25,7 @@
 *
 * \history
 *    -v1.0       first version (replaces the C++ NodeRegistry)
+*    -v1.1       [Choices] string fields: the game lists their values (Choices)
 *
 **************************************************************************/
 #pragma once
@@ -54,6 +55,7 @@ namespace Crucible {
         std::string              value;           // its default, as text (NodeHost.cs's format)
         std::string              link;            // the variable it starts linked to, or ""
         std::vector<std::string> options;         // an enum's names
+        bool                     choices = false; // a string field with [Choices]: NodeCatalog::Choices lists its values
 
     };  // NODEFIELDINFO STRUCT
 
@@ -110,6 +112,20 @@ namespace Crucible {
         }
 
         const std::vector<NodeTypeInfo>& All() const { return m_types; }
+
+        /*!
+            \brief
+            The values a [Choices] string field offers (ChoicesAttribute.cs):
+            what the node class's own static method returns for the graph file
+            with asset id `graphAsset` (0 = not saved yet). Asks C# each call,
+            so call it when the list is shown, not every frame.
+
+            \return
+            Empty if C# isn't running, the field has no [Choices], or the
+            method failed (warned there).
+        */
+        ENGINE_API std::vector<std::string> Choices(ScriptRuntime& runtime, std::string_view typeId,
+                                                    std::string_view field, std::uint64_t graphAsset) const;
 
         // Goes up by one on every successful Refresh: a pointer into the old
         // list is stale once it changes.

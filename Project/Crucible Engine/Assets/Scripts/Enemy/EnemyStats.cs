@@ -41,26 +41,18 @@ namespace Crucible.Scripts
 
             equippedWeaponId = data.Weapon != null ? data.Weapon.Id : "";
             weaponDamageMultiplier = data.DamageMultiplier;
-            projectileSpeedMultiplier = data.ProjectileSpeedMultiplier;
-            boltPrefab = data.Projectile;
-            damage = data.UnarmedDamage;
-            cooldown = data.AttackCooldown;           // its own pace, whatever weapon it carries
-            fireDuration = data.FireDuration;
-            releaseFrame = data.ReleaseFrame;
-            facingAngle = data.FacingAngle;
-            verticalReach = data.VerticalReach;
-            weaponReach = data.WeaponReach;
-            meleeWidth = data.MeleeWidth;
-            meleeHeight = data.MeleeHeight;
-            aimSpreadDegrees = data.AimSpreadDegrees;
-            weaponContactSeconds = data.WeaponContactSeconds;
-            groundTargetSplash = data.GroundTargetSplash;
+            damage = data.UnarmedDamage;              // only used with no weapon (a Melee move)
+            moves = data.Moves;
+            phases = data.Phases;                     // EnemyPhases.cs: what changes as its health falls                       // what it can do (EnemyMoves.cs); set up with the weapon (CreateWeapon)
             spawnCost = data.SpawnCost;
 
-            dropPrefab = data.DropPrefab;
-            dropChancePercent = data.DropChancePercent;
-            rareDropPrefab = data.RareDrop;
-            rareDropChancePercent = data.RareDropChancePercent;
+            dropPrefab = data.Weapon != null ? data.Weapon.Pickup : null;
+            drops = data.Drops;
+            rareDrops = data.RareDrops;
+
+            // Its brain: the data's Behaviour graph, if it names one (else the prefab's stays).
+            StateGraphAgent mind = data.Behaviour != null ? GetComponent<StateGraphAgent>() : null;
+            if (mind != null && mind.Graph != data.Behaviour) mind.Graph = data.Behaviour;
 
             FlowFieldAgent legs = GetComponent<FlowFieldAgent>();
             if (legs != null)

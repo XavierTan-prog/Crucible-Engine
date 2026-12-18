@@ -352,7 +352,7 @@ namespace Crucible.Scripts
                     Enemy = enemy,
                     CurrentHealth = enemy.CurrentHealth,
                     MaximumHealth = enemy.MaximumHealth,
-                    DropChancePercent = enemy.dropChancePercent,
+                    DropChancePercent = enemy.WeaponDropChancePercent,
                     WeaponId = enemy.equippedWeaponId ?? "",
                     Melee = enemy.melee,
                     AttackDamage = weapon != null ? weapon.Damage * multiplier : enemy.damage,

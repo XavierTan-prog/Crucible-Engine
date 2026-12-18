@@ -426,6 +426,9 @@ namespace Crucible
 		         fields included: [Header], [Tooltip], [Section], [EndSection],
 		         [ShowIf], [HideIf], [Range], [Min], [Stepper], [Inline],
 		         [Flatten], [PickFrom] and [SectionTabs] (InspectorAttributes.cs).
+		         For an abstract [Serializable] class: isAbstract, and the
+		         [Serializable] subclasses a field of it can hold (in `assembly`
+		         and ScriptCore), by name.
 		 \return false if the class isn't found (`ui` is then empty).
 		 *********************************************************************/
 		bool GetClassUi(ScriptAssemblyHandle assembly, const std::string& fullName, ScriptClassUi& ui);

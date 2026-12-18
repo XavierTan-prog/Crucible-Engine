@@ -14,7 +14,8 @@ RTTR_REGISTRATION {
         rttr::value("Component", ScriptFieldType::Component),
         rttr::value("DataAsset", ScriptFieldType::DataAsset), rttr::value("Enum", ScriptFieldType::Enum),
         rttr::value("InputAction", ScriptFieldType::InputAction),  // its id is in assetId
-        rttr::value("List", ScriptFieldType::List), rttr::value("Struct", ScriptFieldType::Struct));
+        rttr::value("List", ScriptFieldType::List), rttr::value("Struct", ScriptFieldType::Struct),
+        rttr::value("StateGraph", ScriptFieldType::StateGraph));
     // The names above must match kScriptFieldTypeNames (ScriptTypes.h), in the enum's order.
     rttr::registration::class_<ScriptFieldValue>("ScriptFieldValue")
         .constructor<>()
