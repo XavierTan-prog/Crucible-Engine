@@ -133,3 +133,53 @@ jobs:
             Project/Crucible Engine/Build/AssetBuildReports
           if-no-files-found: ignore
           retention-days: 14
+
+  # After both builds pass on main: move the "stable" branch to this commit, so stable is always
+  # the newest commit of main that passed CI as a whole. Zip stable for playtests and submissions.
+  # stable is protected by a ruleset that only the deploy key (secret STABLE_DEPLOY_KEY) may bypass;
+  # see CONTRIBUTING.md, "Submissions, playtests and the stable branch".
+  promote:
+    name: Update stable
+    needs: build                       # both VS jobs must have passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: promote-stable
+      cancel-in-progress: false
+    env:
+      HAS_KEY: ${{ secrets.STABLE_DEPLOY_KEY != '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the deploy key is set up
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error::The secret STABLE_DEPLOY_KEY is missing, so stable can't be updated. See CONTRIBUTING.md."
+          exit 1
+
+      # Only this commit, and only a few files of it: nothing is built here, git just needs the
+      # commit to push it. The deploy key is what lets the push past stable's ruleset.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          sparse-checkout: .github
+          ssh-key: ${{ secrets.STABLE_DEPLOY_KEY }}
+
+      - name: Move stable to ${{ github.sha }}
+        run: |
+          # Only ever forward: skip if stable already has this commit or is somehow ahead of it.
+          if status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/stable...${GITHUB_SHA}" --jq .status 2>/dev/null); then
+            echo "stable compared with this commit: ${status}"
+            if [ "$status" = "diverged" ]; then
+              echo "::warning::stable and main have diverged (was main rewritten?), so stable was left where it is."
+              exit 0
+            elif [ "$status" != "ahead" ]; then
+              echo "stable doesn't need to move (${status})."
+              exit 0
+            fi
+          else
+            echo "No stable branch yet: creating it."
+          fi
+          git push origin "${GITHUB_SHA}:refs/heads/stable"
+          echo "### stable → \`${GITHUB_SHA:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
