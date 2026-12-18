@@ -3,7 +3,7 @@
 * \author:       Chewn Thing Kwan
 * \par:          Email: kwan.c@digipen.edu
 * \date          05 October 2026
-* \version       1.2
+* \version       1.3
 * \brief
 *                See ParticleSystem.h for what this system does and why
 *                particles are not entities.
@@ -12,6 +12,7 @@
 *    -v1.0       initial implementation
 *    -v1.2       a finished non-looping run sets ParticleEmitter::playing
 *                to false during Play (Tan Chun Kwang Xavier)
+*    -v1.3       sub-emitters (ParticleEmitter::subEmitter)
 **************************************************************************/
 
 #include "ParticleSystem.h"
@@ -24,6 +25,8 @@
 #include "ECS/HierarchyTransformSystem.h"
 #include "ECS/Systems/ECSSystemManager.h"
 #include "Graphics/RenderSystem.h"
+#include "Graphics/Particles/ParticleCurves.h"
+#include "Graphics/Particles/ParticleMotion.h"
 #include "Resources/ResourceManager.h"
 
 namespace Crucible {
@@ -66,6 +69,7 @@ namespace Crucible {
         desc.Uses<EmitterQuery>()                    // reads WorldTransform + ParticleEmitter
             .Writes<ParticleEmitter>()               // playing = false when a run finishes, after the query
             .Reads<SceneHidden>()                    // editor scene visibility: the batch is flagged, the simulation is unchanged
+            .Reads<HierarchyNode>()                  // a sub-emitter is fed by the emitter on its parent entity
             .RunAfter<HierarchyTransformSystem>()    // WorldTransform must already be this frame's
             .Affinity(SystemAffinity::MainThread);   // touches the Renderer/ResourceManager
 
@@ -79,9 +83,24 @@ namespace Crucible {
         m_liveParticles = 0;
         m_lights.clear();
         const float dt = std::max(world.DeltaTime(), 0.0f);
+        m_clock += static_cast<double>(dt);   // runs whenever particles move: in Edit mode and while Paused too
         const bool  simulating = m_systems && m_systems->IsSimulationActive();   // Play, not Edit / Pause
 
-        m_query->ForEach([&](Entity entity, const WorldTransform& worldTransform, const ParticleEmitter& settings) {
+        // Sub-emitters (ParticleEmitter::subEmitter) are fed by the particles of the emitter on their
+        // parent entity. They are found first and updated last: an emitter only writes down what its
+        // particles did (Emitter::sources) while something is fed by them, and it has to have moved
+        // this frame before that something reads it.
+        m_subs.clear();
+        m_fed.clear();
+        m_query->ForEach([&](Entity entity, const WorldTransform&, const ParticleEmitter& settings) {
+            if (settings.subEmitter == ParticleSubEmitter::Off) { return; }
+            const HierarchyNode* node = world.Read<HierarchyNode>(entity);
+            m_subs.push_back(Sub{ entity, node ? node->parent : Entity{}, 1 });
+        });
+        if (!m_subs.empty()) { OrderSubEmitters(); }
+
+        // One emitter's frame. sub: it is a sub-emitter (null for an ordinary emitter).
+        const auto updateEmitter = [&](Entity entity, const WorldTransform& worldTransform, const ParticleEmitter& settings, const Sub* sub) {
 
             if (!worldTransform.valid) { return; }
 
@@ -111,12 +130,54 @@ namespace Crucible {
                 state.wasPlaying = settings.playing;   // so Simulate does not see a second "start"
             }
 
-            Simulate(state, settings, worldTransform.matrix, dt);
+            // How fast the emitter itself is moving, for particles born this frame to inherit.
+            const glm::vec3 emitterPosition(worldTransform.matrix[3]);
+            state.velocity = state.hasLastPosition ? ParticleMotion::EmitterVelocity(state.lastPosition, emitterPosition, dt)
+                                                   : glm::vec3(0.0f);
+            state.lastPosition    = emitterPosition;
+            state.hasLastPosition = true;
+
+            // A sub-emitter is fed by what the particles of its parent's emitter did this frame.
+            // (Looked up here, after m_emitters may have grown: it points into it.)
+            const Emitter* parent = sub ? UpdatedThisFrame(sub->parent) : nullptr;
+            const bool     feeds  = FeedsASubEmitter(entity);   // and this one feeds another
+
+            state.sources.clear();
+            const std::size_t old = Simulate(state, settings, worldTransform.matrix, dt, feeds, parent ? &parent->sources : nullptr);
             if (request && request->emit > 0) {
                 Spawn(state, settings, worldTransform.matrix, request->emit);   // playing or not; maxParticles still applies
             }
+            if (feeds) {
+                // Those born this frame have covered their first stretch too (in the world, as
+                // Simulate writes the others down).
+                const glm::mat3 basis(worldTransform.matrix);
+                for (std::size_t i = old; i < state.particles.size(); ++i) {
+                    const Particle& p = state.particles[i];
+                    state.sources.push_back(settings.worldSpace
+                        ? ParticleSubEmit::Born(p.position, p.velocity, p.age)
+                        : ParticleSubEmit::Born(glm::vec3(worldTransform.matrix * glm::vec4(p.position, 1.0f)), basis * p.velocity, p.age));
+                }
+            }
             Submit(state, settings, worldTransform.matrix, world.HasComponent<SceneHidden>(entity));
             m_liveParticles += static_cast<std::uint32_t>(state.particles.size());
+
+            if (sub) {
+                // A sub-emitter has no run of its own: it goes on for as long as its parent can feed
+                // it. Once the parent has stopped and its last particle has gone (or there is no
+                // emitter on the parent at all) it is switched off, like a finished run, so that
+                // IsAlive turns false when its own last particles fade. When the parent plays again
+                // it is switched back on - but only if it was this system that switched it off.
+                const ParticleEmitter* above = world.Read<ParticleEmitter>(sub->parent);
+                const bool nothingLeft = !above || (!above->playing && (!parent || parent->particles.empty()));
+                if (simulating && settings.playing) {
+                    state.fedOut = nothingLeft;
+                    if (nothingLeft) { m_finished.push_back(entity); }
+                } else if (simulating && state.fedOut && above && above->playing) {
+                    state.fedOut = false;
+                    m_resumed.push_back(entity);
+                }
+                return;
+            }
 
             // A non-looping run past its Duration spawns nothing more: switch it off (Unity's
             // isPlaying). Checked every frame, so a run that ended while Paused is switched off
@@ -125,7 +186,18 @@ namespace Crucible {
             if (simulating && settings.playing && !settings.loop && state.time >= duration) {
                 m_finished.push_back(entity);
             }
+        };
+
+        m_query->ForEach([&](Entity entity, const WorldTransform& worldTransform, const ParticleEmitter& settings) {
+            if (settings.subEmitter != ParticleSubEmitter::Off) { return; }   // after its parent, below
+            updateEmitter(entity, worldTransform, settings, nullptr);
         });
+        for (std::size_t i = 0; i < m_subs.size(); ++i) {   // the one that feeds before the one that is fed
+            const Sub              sub            = m_subs[i];
+            const WorldTransform*  worldTransform = world.Read<WorldTransform>(sub.entity);
+            const ParticleEmitter* settings       = world.Read<ParticleEmitter>(sub.entity);
+            if (worldTransform && settings) { updateEmitter(sub.entity, *worldTransform, *settings, &sub); }
+        }
 
         // Finished runs: playing -> false. The particles already out keep fading; Simulate sees
         // the flag drop, so a later Play() (playing -> true) begins a fresh run with its burst.
@@ -133,6 +205,13 @@ namespace Crucible {
             if (ParticleEmitter* emitter = world.Write<ParticleEmitter>(entity)) { emitter->playing = false; }
         }
         m_finished.clear();
+
+        // Sub-emitters whose parent plays again: playing -> true, and they are fed from the next
+        // frame on.
+        for (const Entity entity : m_resumed) {
+            if (ParticleEmitter* emitter = world.Write<ParticleEmitter>(entity)) { emitter->playing = true; }
+        }
+        m_resumed.clear();
 
         // Requests are for this frame only: any for an entity not updated above are dropped.
         m_requests.clear();
@@ -155,6 +234,45 @@ namespace Crucible {
         for (const LightCandidate& candidate : m_lights) { m_renderer.SubmitLight(candidate.light); }
 
     }   // ParticleSystem::Update()
+
+    void ParticleSystem::OrderSubEmitters() {
+
+        // By entity, so that one can be found from another's `parent`.
+        std::sort(m_subs.begin(), m_subs.end(), [](const Sub& a, const Sub& b) { return a.entity.index < b.entity.index; });
+        const auto find = [&](Entity entity) -> const Sub* {
+            const auto it = std::lower_bound(m_subs.begin(), m_subs.end(), entity.index,
+                [](const Sub& s, std::uint32_t index) { return s.entity.index < index; });
+            return (it != m_subs.end() && it->entity == entity) ? &*it : nullptr;
+        };
+
+        // A sub-emitter whose parent is itself a sub-emitter has to come after it: count how many
+        // there are above each (a hierarchy has no loops; the limit is only there to be sure).
+        for (Sub& sub : m_subs) {
+            const Sub* above = find(sub.parent);
+            while (above && sub.depth < kDeepestSubEmitter) {
+                ++sub.depth;
+                above = find(above->parent);
+            }
+            m_fed.push_back(sub.parent.index);
+        }
+        std::stable_sort(m_subs.begin(), m_subs.end(), [](const Sub& a, const Sub& b) { return a.depth < b.depth; });
+        std::sort(m_fed.begin(), m_fed.end());
+
+    }   // ParticleSystem::OrderSubEmitters()
+
+    bool ParticleSystem::FeedsASubEmitter(Entity entity) const {
+
+        return !m_fed.empty() && std::binary_search(m_fed.begin(), m_fed.end(), entity.index);
+
+    }   // ParticleSystem::FeedsASubEmitter()
+
+    const ParticleSystem::Emitter* ParticleSystem::UpdatedThisFrame(Entity entity) const {
+
+        if (!entity.IsValid() || entity.index >= m_emitters.size()) { return nullptr; }
+        const Emitter& state = m_emitters[entity.index];
+        return (state.inUse && state.generation == entity.generation && state.seenFrame == m_frame) ? &state : nullptr;
+
+    }   // ParticleSystem::UpdatedThisFrame()
 
     ParticleSystem::Request& ParticleSystem::RequestFor(Entity entity) {
 
@@ -198,7 +316,8 @@ namespace Crucible {
 
     }   // ParticleSystem::ConeFarRadius()
 
-    void ParticleSystem::Spawn(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, int count) {
+    void ParticleSystem::Spawn(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, int count,
+                               float firstBirth, float birthStep, float dt, const BirthPlace* place) {
 
         const int cap  = std::clamp(settings.maxParticles, 0, kMaxParticlesPerEmitter);
         const int room = cap - static_cast<int>(state.particles.size());
@@ -208,6 +327,18 @@ namespace Crucible {
         const glm::mat3 rotation  = RotationOf(matrix);
         const float     cosSpread = std::cos(glm::radians(std::clamp(settings.spreadDeg, 0.0f, 180.0f)));
         const float     spin      = glm::radians(std::max(settings.spinDeg, 0.0f));
+        // The share of the emitter's own velocity each particle starts with (world space only). A
+        // sub-emitter's particles are born from a particle of its parent: the share is of that
+        // particle's velocity (in either space; SpawnFromParent hands it over in the right one).
+        const glm::vec3 inherited = (place ? place->velocity : state.velocity) * std::clamp(ParticleMotion::Safe(settings.inheritVelocity), 0.0f, 1.0f);
+        // Each particle is born at its own moment within the frame and brought up to the frame's
+        // end (ParticleMotion.h, "births spread over the frame"): from where the emitter was at
+        // that moment (world space), by its own velocity and by gravity as Simulate has it.
+        const ParticleMotion::FrameBirths births{ firstBirth, birthStep };
+        // (A sub-emitter's are already put where their parent's particle was at that moment.)
+        const glm::vec3 emitterVelocity = (settings.worldSpace && !place) ? state.velocity : glm::vec3(0.0f);
+        glm::vec3       gravity(0.0f, -kGravity * settings.gravityScale, 0.0f);
+        if (!settings.worldSpace) { gravity = glm::transpose(rotation) * gravity; }
 
         for (int n = 0; n < count; ++n) {
 
@@ -281,14 +412,18 @@ namespace Crucible {
 
             if (settings.worldSpace) {
                 p.position = glm::vec3(matrix * glm::vec4(local, 1.0f));
-                p.velocity = rotation * dir * speed;
+                p.velocity = rotation * dir * speed + inherited;
             } else {
                 p.position = local;          // stays in the emitter's space; placed in the world on submit
                 p.velocity = dir * speed;
+                if (place) { p.velocity += inherited; }
             }
+            if (place) { p.position += place->offset; }   // around the parent's particle, not around the emitter
 
             p.lifetime = std::max(RandRange(state.rng, settings.lifetimeMin, settings.lifetimeMax), 0.01f);
             p.size     = std::max(RandRange(state.rng, settings.sizeMin, settings.sizeMax), 0.0f);
+            p.age      = std::min(ParticleMotion::BringUpToDate(p.position, p.velocity, emitterVelocity, gravity,
+                                                                ParticleMotion::BornBeforeFrameEnd(births, n, dt)), p.lifetime);
             if (spin > 0.0f) {
                 p.rotation = Rand01(state.rng) * kTwoPi;
                 p.spin     = RandRange(state.rng, -spin, spin);
@@ -298,7 +433,59 @@ namespace Crucible {
 
     }   // ParticleSystem::Spawn()
 
-    void ParticleSystem::Simulate(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, float dt) {
+    void ParticleSystem::SpawnFromParent(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix,
+                                         const std::vector<ParticleSubEmit::Source>& sources, float dt) {
+
+        const bool  trail = settings.subEmitter == ParticleSubEmitter::Trail;
+        const float rate  = trail ? ParticleSubEmit::TrailRate(settings.rate) : 0.0f;
+        const int   burst = trail ? 0 : std::clamp(settings.burstCount, 0, kMaxParticlesPerEmitter);
+        if (sources.empty() || !(dt > 0.0f) || (rate <= 0.0f && burst <= 0)) { return; }
+
+        const std::size_t cap = static_cast<std::size_t>(std::clamp(settings.maxParticles, 0, kMaxParticlesPerEmitter));
+
+        // Where they are born is the parent's particle, not this emitter. Of this emitter's own
+        // transform only the rotation and scale count: the size of its shape, the way its particles
+        // are thrown. Spawn is handed the place in the space this emitter simulates in.
+        const glm::vec3 own(matrix[3]);
+        glm::mat4 toLocal(1.0f);
+        if (!settings.worldSpace) {
+            toLocal = glm::inverse(matrix);
+            for (int c = 0; c < 4; ++c) {
+                for (int r = 0; r < 4; ++r) {
+                    if (!std::isfinite(toLocal[c][r])) { return; }   // a transform squashed flat: there is nowhere to put them
+                }
+            }
+        }
+        const glm::mat3 toLocalWay(toLocal);
+        const auto placeAt = [&](const ParticleSubEmit::Source& source, const glm::vec3& world) {
+            BirthPlace at;
+            at.offset   = settings.worldSpace ? world - own : glm::vec3(toLocal * glm::vec4(world, 1.0f));
+            at.velocity = settings.worldSpace ? source.velocity : toLocalWay * source.velocity;
+            return at;
+        };
+        // Spawn (BornBeforeFrameEnd) turns this back into `earlier` seconds for each particle it makes.
+        const auto moment = [&](float earlier) { return 1.0f - std::clamp(earlier / dt, 0.0f, 1.0f); };
+
+        for (const ParticleSubEmit::Source& source : sources) {
+            if (state.particles.size() >= cap) { break; }   // full: every one of the rest would be turned away
+            if (trail) {
+                const ParticleSubEmit::Births births = ParticleSubEmit::TrailBirths(source, rate);
+                for (std::int64_t k = births.first; k <= births.last && state.particles.size() < cap; ++k) {
+                    const ParticleSubEmit::Birth birth = ParticleSubEmit::TrailBirth(source, rate, k);
+                    const BirthPlace             at    = placeAt(source, birth.position);
+                    Spawn(state, settings, matrix, 1, moment(birth.earlier), 0.0f, dt, &at);
+                }
+            } else if (source.died) {
+                const ParticleSubEmit::Birth birth = ParticleSubEmit::DeathBirth(source);
+                const BirthPlace             at    = placeAt(source, birth.position);
+                Spawn(state, settings, matrix, burst, moment(birth.earlier), 0.0f, dt, &at);
+            }
+        }
+
+    }   // ParticleSystem::SpawnFromParent()
+
+    std::size_t ParticleSystem::Simulate(Emitter& state, const ParticleEmitter& settings, const glm::mat4& matrix, float dt,
+                                         bool keepSources, const std::vector<ParticleSubEmit::Source>* fedBy) {
 
         // (Re)started: begin a fresh run.
         if (settings.playing && !state.wasPlaying) {
@@ -313,27 +500,51 @@ namespace Crucible {
         glm::vec3 gravity(0.0f, -kGravity * settings.gravityScale, 0.0f);
         if (!settings.worldSpace) { gravity = glm::transpose(RotationOf(matrix)) * gravity; }   // into the emitter's space
         const float damping = std::exp(-std::max(settings.drag, 0.0f) * dt);
+        // A swirling wind that carries each particle along where it is (ParticleMotion.h). It is
+        // added to how the particle moves, not to its own velocity, so drag does not wear it down
+        // and it cannot build up.
+        const ParticleMotion::Turbulence turbulence =
+            ParticleMotion::PrepareTurbulence(settings.turbulence, settings.turbulenceScale, settings.turbulenceSpeed, m_clock);
+
+        // keepSources: a sub-emitter is fed by these particles, so what each of them does this frame
+        // is written down for it, in the world whatever space they are simulated in.
+        const glm::mat3 basis(matrix);
+        const auto inWorld  = [&](const glm::vec3& position) { return settings.worldSpace ? position : glm::vec3(matrix * glm::vec4(position, 1.0f)); };
+        const auto wayWorld = [&](const glm::vec3& velocity) { return settings.worldSpace ? velocity : basis * velocity; };
 
         for (size_t i = 0; i < state.particles.size();) {
             Particle& p = state.particles[i];
+            const float ageBefore = p.age;
             p.age += dt;
             if (p.age >= p.lifetime) {
+                if (keepSources) { state.sources.push_back(ParticleSubEmit::Died(inWorld(p.position), wayWorld(p.velocity), ageBefore, p.lifetime, dt)); }
                 p = state.particles.back();
                 state.particles.pop_back();
                 continue;
             }
+            const glm::vec3 before = p.position;
             p.velocity  = (p.velocity + gravity * dt) * damping;
             p.position += p.velocity * dt;
+            if (turbulence.on) { p.position += ParticleMotion::TurbulenceVelocity(turbulence, p.position) * dt; }
             p.rotation += p.spin * dt;
+            if (keepSources) { state.sources.push_back(ParticleSubEmit::Moved(inWorld(before), inWorld(p.position), wayWorld(p.velocity), ageBefore, p.age)); }
             ++i;
         }
 
         // maxParticles lowered in the Inspector: drop the excess.
         const size_t cap = static_cast<size_t>(std::clamp(settings.maxParticles, 0, kMaxParticlesPerEmitter));
         if (state.particles.size() > cap) { state.particles.resize(cap); }
+        const std::size_t old = state.particles.size();   // every particle after these is born this frame
 
         // ---- Spawn.
-        if (!settings.playing || dt <= 0.0f) { return; }
+        if (!settings.playing || dt <= 0.0f) { return old; }
+
+        // A sub-emitter is fed by its parent's particles, not by a run of its own: no burst at a
+        // start, no rate of its own, no Duration.
+        if (settings.subEmitter != ParticleSubEmitter::Off) {
+            if (fedBy) { SpawnFromParent(state, settings, matrix, *fedBy, dt); }
+            return old;
+        }
 
         const float duration = std::max(settings.duration, 0.05f);
         if (!state.burstDone) {
@@ -341,16 +552,21 @@ namespace Crucible {
             state.burstDone = true;
         }
         if (settings.loop || state.time < duration) {
-            state.spawnDebt += std::max(settings.rate, 0.0f) * dt;
+            // What the rate owes for this frame's time is born spread over the frame, not all at
+            // its end: a fast emitter then leaves an even trail, not a bead a frame.
+            const float                       perFrame = std::max(settings.rate, 0.0f) * dt;
+            const ParticleMotion::FrameBirths births   = ParticleMotion::SpreadBirths(state.spawnDebt, perFrame);
+            state.spawnDebt += perFrame;
             const int owed = static_cast<int>(state.spawnDebt);
             state.spawnDebt -= static_cast<float>(owed);
-            Spawn(state, settings, matrix, owed);
+            Spawn(state, settings, matrix, owed, births.first, births.step, dt);
         }
         state.time += dt;
         if (settings.loop && state.time >= duration) {
             state.time      = std::fmod(state.time, duration);
             state.burstDone = false;   // the next run bursts again
         }
+        return old;
 
     }   // ParticleSystem::Simulate()
 
@@ -360,8 +576,20 @@ namespace Crucible {
 
         const glm::vec3 colourStart = ToLinear(settings.colourStart);
         const glm::vec3 colourEnd   = ToLinear(settings.colourEnd);
+        // Over a particle's life: a list with keys is used instead of the start and end values
+        // (ParticleCurves.h). Sorted once here, a few numbers each; read for every particle below.
+        const ParticleCurves::Gradient colourOverLife = ParticleCurves::PrepareGradient(settings.colourOverLife);   // linear light, as ToLinear
+        const ParticleCurves::Curve    alphaOverLife  = ParticleCurves::PrepareCurve(settings.alphaOverLife);
+        const ParticleCurves::Curve    sizeOverLife   = ParticleCurves::PrepareCurve(settings.sizeOverLife);
         const float     brightness  = std::max(settings.brightness, 0.0f);
         const float     stretch     = std::max(settings.stretch, 0.0f);
+        // Align To Velocity: the shader turns each particle the way it travels, so it is told
+        // which way that is: the particle's own velocity plus what the wind adds, as Simulate
+        // moves it. (The wind is only looked up again for emitters that have this ticked.)
+        const bool                       aligned = settings.alignToVelocity;
+        const ParticleMotion::Turbulence wind    = aligned
+            ? ParticleMotion::PrepareTurbulence(settings.turbulence, settings.turbulenceScale, settings.turbulenceSpeed, m_clock)
+            : ParticleMotion::Turbulence{};
         const int       cols        = std::max(settings.flipbookCols, 1);
         const int       rows        = std::max(settings.flipbookRows, 1);
         const float     frames      = static_cast<float>(cols * rows);
@@ -382,18 +610,29 @@ namespace Crucible {
 
             glm::vec3 position = p.position;
             glm::vec3 velocity = p.velocity;
+            glm::vec3 heading(0.0f);   // the way it travels, in the world; zero = not turned
+            if (aligned) {
+                // Worked out where the particle is simulated (its position there is where the wind is read).
+                const glm::vec3 travel = p.velocity + ParticleMotion::TurbulenceVelocity(wind, p.position);
+                heading = ParticleMotion::TravelDirection(settings.worldSpace ? travel : basis * travel);
+            }
             if (!settings.worldSpace) {
                 position = glm::vec3(matrix * glm::vec4(position, 1.0f));
                 velocity = basis * velocity;
             }
 
             GpuParticle gpu;
-            const float size = p.size * glm::mix(1.0f, std::max(settings.endSizeScale, 0.0f), t);
+            const float sizeScale = sizeOverLife.count > 0 ? ParticleCurves::Evaluate(sizeOverLife, t)
+                                                           : glm::mix(1.0f, std::max(settings.endSizeScale, 0.0f), t);
+            const float size = p.size * std::max(sizeScale, 0.0f);
+            const glm::vec3 colour = colourOverLife.count > 0 ? ParticleCurves::Evaluate(colourOverLife, t)
+                                                              : glm::mix(colourStart, colourEnd, t);
+            const float alpha = alphaOverLife.count > 0 ? ParticleCurves::Evaluate(alphaOverLife, t)
+                                                        : glm::mix(settings.alphaStart, settings.alphaEnd, t);
             gpu.posSize = glm::vec4(position, size);
-            gpu.color   = glm::vec4(glm::mix(colourStart, colourEnd, t) * brightness,
-                                    std::clamp(glm::mix(settings.alphaStart, settings.alphaEnd, t), 0.0f, 1.0f));
+            gpu.color   = glm::vec4(colour * brightness, std::clamp(alpha, 0.0f, 1.0f));
             gpu.axisRot = glm::vec4(velocity * stretch, p.rotation);
-            gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), 0.0f, 0.0f, 0.0f);
+            gpu.misc    = glm::vec4(std::min(std::floor(t * frames), frames - 1.0f), heading);
             m_gpuScratch.push_back(gpu);
 
             boundsMin = glm::min(boundsMin, position);
@@ -413,6 +652,7 @@ namespace Crucible {
         desc.boundsMin    = boundsMin - glm::vec3(maxReach);
         desc.boundsMax    = boundsMax + glm::vec3(maxReach);
         desc.sceneHidden  = sceneHidden;   // hidden in the editor's Scene view only; still simulated and still lit
+        desc.softDistance = std::isfinite(settings.softDistance) ? std::max(settings.softDistance, 0.0f) : 0.0f;
         m_renderer.SubmitParticles(desc, m_gpuScratch.data(), static_cast<std::uint32_t>(m_gpuScratch.size()));
 
         // One light for the whole emitter, at the middle of its hot particles. Its strength follows

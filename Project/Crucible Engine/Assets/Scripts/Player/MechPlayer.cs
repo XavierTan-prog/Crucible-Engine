@@ -1521,7 +1521,7 @@ namespace Crucible.Scripts
         /// One of the mech's attacks landed on victim (Unity's CombatFeedback.OnConfirmedHit): the mech
         /// stops for that kind's hit stop. MechProjectile calls it too, for shots and splashes.
         /// </summary>
-        public void ConfirmHit(Entity victim, MechHitKind kind, MechPart soundPart = null, int soundAttack = 0)
+        public void ConfirmHit(Entity victim, MechHitKind kind, MechPart soundPart = null, int soundAttack = 0, bool withHitStop = true)
         {
             float now = Time.ElapsedTime;
             // The weapon's hit sound, 3D at the victim. A projectile passes the part that fired it;
@@ -1537,7 +1537,7 @@ namespace Crucible.Scripts
                 StartShake(hitShake * (health != null && health.IsDead ? 1.15f : 1f), hitShakeDuration);
                 nextHitShake = now + Math.Max(0f, hitShakeInterval);
             }
-            if (!hitStop) return;
+            if (!hitStop || !withHitStop) return;   // withHitStop false: the Spinner's Spin, whose hits come several a second
             float seconds = kind == MechHitKind.Melee ? meleeHitStop
                           : kind == MechHitKind.Blast ? blastHitStop : projectileHitStop;
             MechHitStop.Request(Entity, seconds);

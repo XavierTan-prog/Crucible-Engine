@@ -42,6 +42,13 @@ namespace Crucible.Scripts
     public sealed class MechProjectile : EntityScript
     {
         public float targetRadius = 0.9f;         // how close to a target's centre counts as a hit
+        // The burst where a Splash shot lands (Docs/Effects.md, "The cannon's explosion"): one effect
+        // prefab for a player's shell and one for an enemy's. Decoration only: it is spawned on each
+        // machine that runs the impact and is never a network object. Either can be left empty.
+        public Prefab playerExplosion;
+        public Prefab enemyExplosion;
+        public float explosionGroundSnap = 1.5f;  // metres: ground this close under the impact takes the burst, so its ring lies on it (0 = never)
+        public float explosionFit = 1f;           // the burst's fire reaches this share of the weapon's splash radius (1 = all of it; 0 = the size the effect was made)
 
         PartData definition;
         Entity owner;
@@ -53,6 +60,7 @@ namespace Crucible.Scripts
         float radius, remaining, damageScale;
         bool groundShot;
         bool shieldable;          // an enemy's shot: a Shield head's dome stops it (MechProjectileShields)
+        bool enemyShot;           // an enemy fired it: its streak and its burst are in the enemy's colour
         Dictionary<ulong, float> pierced;   // piercing: who it went through, and when
         RaycastHit[] piercingHits;
         bool live;
@@ -150,6 +158,9 @@ namespace Crucible.Scripts
             hitSoundAttack = launch.HitSoundAttack;
             // Enemy launches aim at a CombatHealth; anything the player did not fire counts as an enemy's.
             shieldable = enemyTarget != null || owner == null || !owner.IsAlive || owner.GetComponent<MechPlayer>() == null;
+            // Whose colour its effects take. Asked separately: a NetMechPlayer is a player too, and
+            // shieldable does not say so.
+            enemyShot = enemyTarget != null || (owner != null && owner.IsAlive && CombatHealth.Find(owner) is Enemy);
             damageScale = Math.Max(0f, launch.DamageScale);
             direction = launch.Direction.Normalized;
             remaining = definition.Range;
@@ -180,6 +191,10 @@ namespace Crucible.Scripts
             if (groundShot) flight.MaxRange = flight.MaxRange > 0f ? Math.Min(flight.MaxRange, remaining) : remaining;
             live = MechMath.SqrLength(direction) > 0f;
             if (live) Transform.WorldRotation = Quaternion.LookRotation(direction, Vector3.Up);
+            // A weapon whose shot leaves a streak (the Sniper): from here to where this flight would
+            // end, in the shooter's colour. Every shot comes through here, the player's and the golems'.
+            if (live && definition.ShotBeam && generation == 0 && !spec.LobToTarget)
+                ShotBeam.Fire(Transform.WorldPosition, direction, flight.MaxRange > 0f ? flight.MaxRange : remaining, enemyShot, owner);
             Entity child = Entity.FindChild("Visual");
             visual = child != null ? child.Transform : null;
             if (visual != null)
@@ -416,6 +431,7 @@ namespace Crucible.Scripts
         {
             float damage = definition.Damage * damageScale;
             bool splash = definition.Attack == MechAttackType.Splash && definition.SplashRadius > 0f;
+            if (splash) SpawnExplosion(point);
             if (enemyTarget != null)
             {
                 Entity direct = Damageable(hitEntity);
@@ -565,6 +581,35 @@ namespace Crucible.Scripts
                      hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack,
                      bullet: s.Asset, spec: s.Spec, bulletSpeed: s.Speed, self: prefab, generation: generation + 1, aimTarget: aimTarget);
             }
+        }
+
+        // The burst of a Splash shot, in the colour of whoever fired it. The effect plays and removes
+        // itself (EffectLife on the prefab). Ground close under the impact takes it, so that its ring
+        // lies on the ground; a hit high up bursts where it is.
+        void SpawnExplosion(Vector3 point)
+        {
+            Prefab burst = enemyShot ? enemyExplosion : playerExplosion;
+            if (burst == null) return;
+            RaycastHit ground;
+            if (explosionGroundSnap > 0f && Physics.Raycast(point + Vector3.Up * 0.2f, new Vector3(0f, -1f, 0f), out ground,
+                    explosionGroundSnap + 0.2f, LayerMask.GetMask(PhysicsLayer.NonMoving), Entity))
+                point = ground.Point;
+            FitExplosion(burst.Instantiate(point, Quaternion.Identity));
+        }
+
+        // The burst is made the size of the damage. The whole effect is scaled so that its child
+        // "Fire" (a built-in Sphere: half a metre in radius at scale 1) reaches explosionFit x the
+        // weapon's splash radius, and everything else in it keeps its proportion to the fire.
+        // Particles keep their own speeds and sizes. An effect with no child of that name stays the
+        // size it was made.
+        void FitExplosion(Entity effect)
+        {
+            if (effect == null || !effect.IsAlive || !(explosionFit > 0f)) return;
+            Entity fire = effect.FindChild("Fire");
+            if (fire == null) return;
+            float made = 0.5f * Math.Abs(fire.Transform.Scale.X * effect.Transform.Scale.X);
+            if (!(made > 0.01f)) return;
+            effect.Transform.Scale = effect.Transform.Scale * (definition.SplashRadius * explosionFit / made);
         }
 
         void Finish()

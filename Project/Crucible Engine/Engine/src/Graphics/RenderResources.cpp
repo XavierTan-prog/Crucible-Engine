@@ -6,6 +6,7 @@
 #include "Graphics/RenderResources.h"
 
 #include "Graphics/MaterialShaders.h"
+#include "Graphics/SeeThroughOrder.h"
 #include "Diagnostics/Logger.h"
 
 #include "Graphics/Vulkan/RenderLayouts.h"   // Vertex
@@ -569,6 +570,10 @@ namespace Crucible {
         push.flags       = static_cast<uint32_t>(data.shading) & 3u;
         if (data.toon.ownEdge)        { push.flags |= kMaterialFlagOwnEdge; }
         if (data.toon.ownShadeColour) { push.flags |= kMaterialFlagOwnShade; }
+        if (data.unlit)               { push.flags |= kMaterialFlagUnlit; }   // only the transparent pipeline looks at it
+        // A projected material: its shader is told (the Projection graph node asks), and it is not
+        // lit - what is drawn is the scene inside a volume, which has no surface of its own.
+        if (SeeThroughOrder::Projects(data.additive, data.transparent, data.projected)) { push.flags |= kMaterialFlagProjected | kMaterialFlagUnlit; }
         push.toonEdge  = glm::vec4(std::clamp(data.toon.threshold, 0.0f, 0.95f), std::clamp(data.toon.softness, 0.0f, 1.0f), 0.0f, 0.0f);
         push.toonShade = glm::vec4(toLinear(data.toon.shadeColour), 1.0f);
         push.toonLit   = glm::vec4(toLinear(data.toon.litColour), 1.0f);

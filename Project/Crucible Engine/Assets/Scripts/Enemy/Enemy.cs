@@ -29,9 +29,10 @@ namespace Crucible.Scripts
     //   "Health Bar Missing" - optional: a second thin cube drawn over the lost part of the bar;
     //                  its MeshRenderer colour is the missing-health colour (per prefab, so no
     //                  shared material changes every enemy at once)
-    //   "Telegraph"  - a flat cube (MeshRenderer) shown on the ground during a wind-up; its
-    //                  material and colour say which kind of attack it is (see EnemyWeapon.cs)
-    //   "Telegraph Splash" - optional: a disc shown at a splash weapon's committed impact point
+    //   "Telegraph"  - a cube (MeshRenderer) laid over the ground during a wind-up, with a projected
+    //                  material that draws the warning on the ground inside it; its material and
+    //                  colour say which kind of attack it is (see EnemyWeapon.cs)
+    //   "Telegraph Splash" - optional: a cube the same way, at a splash weapon's committed impact point
     public sealed partial class Enemy : CombatHealth
     {
         // This enemy type's stats (Assets/Data/Enemies): health, senses, speed, ranges, weapon,

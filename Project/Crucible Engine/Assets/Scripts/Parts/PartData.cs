@@ -56,6 +56,7 @@ namespace Crucible.Scripts
         public float Reload;                // seconds
         public float RangeGolems;           // golem lengths (x MetresPerGolem)
         // How the shot flies - its speed, size, piercing and spin - is its Bullet (below).
+        public bool ShotBeam;               // the shot leaves a streak when fired: blue for the player's, red for a golem's (VFX/ShotBeam.cs)
         public float MeleeWidth;            // greybox swing box width in metres; 0 = the mech's own melee box
 
         // ---- Mechanics: what the weapon does beyond the shared stats (Weapons/WeaponMechanic.cs).

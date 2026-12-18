@@ -228,6 +228,20 @@
         },
         {
             "declaringType": "Crucible.Scripts.PartData",
+            "name": "ShotBeam",
+            "type": "Bool",
+            "boolean": true,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.PartData",
             "name": "MeleeWidth",
             "type": "Float",
             "boolean": false,

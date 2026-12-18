@@ -55,6 +55,7 @@
 #include "Camera.h"
 #include "RenderTypes.h"
 #include "ViewTargets.h"
+#include "ScreenEffects.h"
 #include "Passes/BloomPass.h"
 #include "Passes/TonemapPass.h"
 #include "Passes/AmbientOcclusionPass.h"
@@ -733,7 +734,33 @@ namespace Crucible {
         const PostSettings&       GetPostSettings() const { return m_postSettings; }
 
         /*********************************************************************
-         rief  VSync on (no tearing, frame rate follows the monitor) or
+         \brief
+            The player's own screen effects (see ScreenEffects.h): a coloured
+            edge glow, a colour wash, drained colour, extra fringing. Set
+            layers and flashes on it while the game runs.
+         \details
+            Drawn only in Game views and the standalone game's window, under
+            the game's UI; never in a Scene view. Not saved and not sent over
+            the network: it is this machine's player's. Advanced once a frame
+            by Update(). Core empties it when Play stops and when the scene
+            changes. C#: ScreenEffects.
+         *********************************************************************/
+        ScreenEffectStack&        GetScreenEffects() { return m_screenEffects; }
+        const ScreenEffectStack&  GetScreenEffects() const { return m_screenEffects; }
+
+        /// The effect clock: seconds of Playing time, as of the last Update(). Every render
+        /// proxy's effect age is counted on it (SetRenderProxyEffect). Unlike the shaders' clock
+        /// (FrameUniforms::time) it can be held still: while it runs, the next Update() adds
+        /// that frame's delta before anything is drawn; while it is held, nothing ages.
+        /// A double, so that an age (a small difference of two of its times) stays exact
+        /// however long the clock has run.
+        double                    GetEffectTime() const { return m_effectTime; }
+        /// Runs or holds the effect clock. RenderExtractSystem sets it every frame: running
+        /// while the simulation is (Play), held in Edit and in Pause.
+        void                      SetEffectClockRunning(bool running) { m_effectClockRunning = running; }
+
+        /*********************************************************************
+         \brief  VSync on (no tearing, frame rate follows the monitor) or
                  off. A change rebuilds the swapchain after this frame, the
                  same way a window resize does.
          *********************************************************************/
@@ -962,8 +989,32 @@ namespace Crucible {
                                                const glm::vec3& boundsMin, const glm::vec3& boundsMax);
 
         // sceneHidden: editor scene visibility - the item is left out of Scene-role views only.
+        // effect: the item's own effect clock, for shader graphs (InstanceData::effectAge /
+        // effectSeed): x = its age in seconds, y = its seed (0..1). An item submitted for one
+        // frame has no life of its own, so whoever submits it says how old it is; 0 = new.
         ENGINE_API void Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model,
-                               const glm::vec4& params = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f), bool sceneHidden = false);
+                               const glm::vec4& params = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f), bool sceneHidden = false,
+                               const glm::vec2& effect = glm::vec2(0.0f, 0.0f));
+
+        /*********************************************************************
+         \brief
+            Submit() for a strip that must always be seen full on: a beam.
+            In every view, and every pass of it alike, the object is turned
+            about its own Z axis until its Y axis points at that view's
+            camera.
+
+         \details
+            Build the mesh along Z, its width along X and its normals along
+            +Y (BeamStrip.h does), and give a model matrix whose Z axis runs
+            along the beam. The model's X and Y only matter to a camera
+            exactly on the axis, and to culling, which uses the matrix as
+            given: keep the mesh's bounds as deep in Y as it is wide in X.
+            The turning is done by the vertex shaders (ModelFacingCamera,
+            ModelVertex.slang), so nothing is rebuilt per view.
+         *********************************************************************/
+        ENGINE_API void SubmitFacingCamera(MeshHandle mesh, MaterialHandle material, const glm::mat4& model,
+                                           const glm::vec4& params = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f), bool sceneHidden = false,
+                                           const glm::vec2& effect = glm::vec2(0.0f, 0.0f));
 
         // ---- Render proxies (persistent, culled objects) -------------------------------------
 
@@ -1003,6 +1054,25 @@ namespace Crucible {
         ENGINE_API void SetRenderProxy(RenderProxyHandle handle, MeshHandle mesh, MaterialHandle material,
                                        const glm::mat4& model, bool visible,
                                        const glm::vec4& params = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f));
+
+        /*********************************************************************
+         \brief
+            A proxy's effect clock, for shader graphs (the Effect Age and
+            Effect Seed nodes; InstanceData::effectAge / effectSeed).
+
+         \param[in] handle  The proxy.
+         \param[in] start   The time its age is counted from, on the effect
+                            clock (GetEffectTime()): each frame the proxy's
+                            age is the clock's time minus this (never below
+                            0).
+         \param[in] seed    A number between 0 and 1 that stays with it.
+
+         \details
+            RenderExtractSystem sets it when it first sees an entity, so
+            every object has an age with no component or script. A new
+            proxy has start 0 and seed 0 until it is set.
+         *********************************************************************/
+        ENGINE_API void SetRenderProxyEffect(RenderProxyHandle handle, double start, float seed);
 
         /*********************************************************************
          \brief
@@ -1163,6 +1233,10 @@ namespace Crucible {
         // Post-processing (HDR scene image -> bloom -> tonemap). Pool BEFORE m_windowPost and
         // m_viewportSet, whose PostTargets hold sets allocated from it.
         PostSettings                                m_postSettings;
+        // The player's own screen effects (GetScreenEffects), and this frame's combined result:
+        // what the tonemap pass is given for Game views and the window.
+        ScreenEffectStack                           m_screenEffects;
+        ScreenEffectState                           m_screenState;
         // Timings: what the overlay shows, and the GPU half's measuring.
         RenderFrameStats                            m_frameStats;
         GpuProfiler                                 m_profiler;
@@ -1178,6 +1252,8 @@ namespace Crucible {
 
         uint32_t                                    m_msaaSamples = 1;      // in use now (PostSettings::msaaSamples, clamped to the GPU)
         float                                       m_time = 0.0f;          // seconds since Init (FrameUniforms::time.x)
+        double                                      m_effectTime = 0.0;     // the effect clock: seconds of Playing time (GetEffectTime)
+        bool                                        m_effectClockRunning = true;   // SetEffectClockRunning: held in Edit and in Pause
         float                                       m_deltaTime = 0.0f;     // last Update()'s dt (FrameUniforms::time.y)
         ViewTargetAllocator                         m_viewTargets{ m_context };   // samplers + the pool PostTargets sets come from (so: before every PostTargets)
         PostTargets                                 m_windowPost;           // the window's own targets (standalone build)
