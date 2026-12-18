@@ -257,6 +257,15 @@ namespace Crucible {
     // code only if it reads it, which is how MaterialShaders::ReadsSceneDepth knows. Particle.slang
     // declares it too, for particles with a soft distance (ParticlePush::soft).
     inline constexpr std::uint32_t kSceneDepthBinding = 12;
+    // Set 0's copy of the solid scene's COLOUR (PostTargets::sceneCopy, the image the water reads),
+    // for see-through materials that bend or tint what is behind them (Surface.slang:
+    // SceneColourAt; the Scene Colour graph node). In a shader's code only if it reads it:
+    // MaterialShaders::ReadsSceneColour. Filled in the middle of the scene pass, like the depth.
+    inline constexpr std::uint32_t kSceneColourBinding = 13;
+
+    // Set 0's binding for this frame's particles (StructuredBuffer<GpuParticle> particles in
+    // ParticleQuad.slang, which must match).
+    inline constexpr std::uint32_t kParticleBufferBinding = 5;
 
     /*************************************************************************
      \brief  Push constant of the selection outline's composite pass
@@ -302,8 +311,8 @@ namespace Crucible {
 
     /*************************************************************************
      \brief
-        One particle as the particle shader reads it (set 0, binding 5:
-        StructuredBuffer<GpuParticle> in Particle.slang). 64 bytes.
+        One particle as the particle shaders read it (set 0, binding 5:
+        StructuredBuffer<GpuParticle> in ParticleQuad.slang). 96 bytes.
      \details
           - posSize: xyz = world position, w = width in metres
           - color:   rgb = LINEAR colour, may exceed 1 (glows through
@@ -316,14 +325,25 @@ namespace Crucible {
                      a camera-facing square so that the top of its texture
                      leads that way (the emitter's alignToVelocity). Zero
                      = not turned
+          - velocity: xyz = the particle's velocity in the world, metres a
+                     second; w = its speed
+          - life:    x = how far it is through its life (0 just born .. 1
+                     about to die), y = its age in seconds, z = a random
+                     number of its own (0..1, the same for its whole
+                     life), w = its whole life in seconds
+        The last two are for a particle drawn by a material's surface
+        (ParticleStage.slang); the built-in particle does not read them.
      *************************************************************************/
     struct GpuParticle {
         glm::vec4 posSize{ 0.0f, 0.0f, 0.0f, 0.1f };
         glm::vec4 color{ 1.0f };
         glm::vec4 axisRot{ 0.0f };
         glm::vec4 misc{ 0.0f };
+        glm::vec4 velocity{ 0.0f };
+        glm::vec4 life{ 0.0f, 0.0f, 0.0f, 1.0f };
     };
-    static_assert(sizeof(GpuParticle) == 64, "GpuParticle must match Particle.slang's 64-byte std430 GpuParticle.");
+    static_assert(sizeof(GpuParticle) == 96 && offsetof(GpuParticle, velocity) == 64 && offsetof(GpuParticle, life) == 80,
+        "GpuParticle must match ParticleQuad.slang's 96-byte std430 GpuParticle.");
 
     /*************************************************************************
      \brief
@@ -344,6 +364,14 @@ namespace Crucible {
                       0 = off, a hard edge where it cuts into the scene.
                       A view with such a batch in it copies its depth in
                       the middle of the scene pass (ScenePass).
+          - material: Invalid = drawn with its texture (or the soft dot).
+                      A material whose shader has the particle entry
+                      points (every shader graph's has) draws each
+                      particle with that material's SURFACE instead of
+                      a texture (ParticleStage.slang): texture and
+                      flipbook are then not used. Any other material is
+                      ignored. Such a batch counts as one with a soft
+                      distance: its surface may ask about the depth.
      *************************************************************************/
     struct ParticleDrawDesc {
         TextureHandle texture{};
@@ -354,6 +382,12 @@ namespace Crucible {
         glm::vec3     boundsMax{ 0.0f };
         bool          sceneHidden = false;
         float         softDistance = 0.0f;
+        MaterialHandle material{};
+        // Valid: a mesh emitter. The particle pass draws this mesh once for each particle (instanced)
+        // instead of a square; each GpuParticle then carries its turn in axisRot (a quaternion,
+        // x y z w) and the mesh's own scale in misc.yzw. The texture, flipbook, material and soft
+        // distance are not used. Blend Alpha (additive false): the pieces write depth.
+        MeshHandle    mesh{};
     };
 
     /// Push constant of the particle pipeline (Particle.slang's ParticlePush).
@@ -995,6 +1029,11 @@ namespace Crucible {
     inline constexpr uint32_t kMaterialFlagOwnShade = 1u << 3;
     inline constexpr uint32_t kMaterialFlagUnlit    = 1u << 4;   // MaterialData::unlit (SurfaceTemplate.slang's kFlagUnlit)
     inline constexpr uint32_t kMaterialFlagProjected = 1u << 5;  // a projected see-through material (Surface.slang's kFlagProjected)
+    // A batch of particles drawn by a material's surface (ParticlePass, ParticleStage.slang) is pushed
+    // the same block, filled for a particle: the material's factors and paramOffset as they are,
+    // alphaCutoff = the emitter's soft distance in metres (0 = off), and flags = this or 0 - none of
+    // a mesh's bits.
+    inline constexpr uint32_t kParticleFlagAdditive  = 1u << 0;  // the emitter's blend is Additive (ParticleStage.slang's kParticleFlagAdditive)
     static_assert(sizeof(MaterialFactors) == 36 && offsetof(PushConstants, alphaCutoff) == 36 && offsetof(PushConstants, flags) == 40
                   && offsetof(PushConstants, outline) == 44 && offsetof(PushConstants, toonEdge) == 48 && offsetof(PushConstants, toonShade) == 64 && offsetof(PushConstants, toonLit) == 80
                   && offsetof(PushConstants, paramOffset) == 96 && sizeof(PushConstants) == 100,

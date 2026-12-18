@@ -109,6 +109,12 @@ namespace Crucible::ShaderGraph {
 				  "(very far where there is only sky). For Additive and Transparent materials: they are drawn after the solid scene, so they can ask what is behind them. "
 				  "In a vertex offset it is always far away.",
 				  {}, { { "out", Float, "SceneViewDepth(s, s.screenUV)", 0, "100000.0" } } },
+				{ "SceneColour", "Input", "The colour of the solid scene BEHIND this pixel, read at the pixel's own place on the screen plus Offset (a small part of the screen: "
+				  "0.02 is a fiftieth of its width). With an offset that changes over the surface the picture behind is bent: heat haze, a shock wave, glass. "
+				  "Put it in the Output's albedo on a Transparent, Unlit material with alpha 1 where it should bend. For Additive and Transparent materials only "
+				  "(black on a solid one, and in a vertex offset). It sees the solid scene: not water, particles or other see-through things.",
+				  { { "uv", Float2, {}, "s.screenUV" }, { "offset", Float2, { 0.0f, 0.0f } } },
+				  { { "out", Float3, "SceneColourAt(s, {uv} + {offset})", 0, "float3(0.0, 0.0, 0.0)" } } },
 				{ "ViewDepth", "Input", "How far in front of the camera this pixel is, in metres, measured along the way the camera looks: the same measure Scene Depth gives "
 				  "for the scene behind it, so Scene Depth minus this is how far behind the pixel the scene is.",
 				  {}, { { "out", Float, "s.viewDepth" } } },
@@ -127,6 +133,27 @@ namespace Crucible::ShaderGraph {
 				  {}, { { "out", Float3, "pc.emissiveFactor" } } },
 				{ kParameterNode, "Input", "One of the graph's parameters: a value each material sets for itself.",
 				  {}, { { "out", Any, "" } } },   // special: its type and code come from the parameter
+
+				// ---- Particle: what a surface is told when it is drawn on a particle -----------
+				// A Particle Emitter with a Material draws each particle with that material's surface
+				// instead of a texture (ParticleStage.slang). On a mesh these have stand-ins, so that
+				// such a graph can be looked at in the preview. Effect Age, Effect Progress and
+				// Effect Seed count for each particle by itself there, too.
+				{ "ParticleLife", "Particle", "For a material on a Particle Emitter: how far the particle is through its life - 0 as it is born, 1 as it dies. "
+				  "Plug it into Erode's Amount, a Gradient's T or a Ring's Radius and every particle plays that through once. "
+				  "On a mesh, and in this window's preview, it runs from 0 to 1 once a second.",
+				  {}, { { "out", Float, "s.particleLife" } } },
+				{ "ParticleColour", "Particle", "For a material on a Particle Emitter: the particle's own colour and opacity - the emitter's colour and alpha over its life, "
+				  "times its brightness. The particle is tinted and faded by them anyway, whatever the graph does: use this node only to do something more with them. "
+				  "On a mesh they are the colour and alpha painted on its vertices (white and 1 if it has none).",
+				  {}, { { "rgb", Float3, "s.vertexColour" }, { "alpha", Float, "s.vertexAlpha" } } },
+				{ "ParticleRandom", "Particle", "For a material on a Particle Emitter: a number between 0 and 1 that is the particle's own - the same for its whole life, "
+				  "different for the next particle. Add it to a noise's coordinates, a rotation or a flicker's timing so that no two particles look alike. "
+				  "On a mesh it is the object's Effect Seed.",
+				  {}, { { "out", Float, "s.effectSeed" } } },
+				{ "ParticleVelocity", "Particle", "For a material on a Particle Emitter: the way the particle is going, in the world, in metres a second, and how fast (Speed). "
+				  "On a mesh both are zero.",
+				  {}, { { "out", Float3, "s.particleVelocity" }, { "speed", Float, "length(s.particleVelocity)" } } },
 
 				// ---- Constant ------------------------------------------------------------------
 				{ "Float", "Constant", "A number.",

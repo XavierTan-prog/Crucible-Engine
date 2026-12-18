@@ -24,6 +24,7 @@
 #include "ImGui/EditorTheme.h"
 #include "ImGui/Panels/ImGuiPanel_GameView.h"
 #include "ImGui/Panels/ImGuiPanel_FontImporter.h"
+#include "ImGui/Panels/ImGuiPanel_EffectPreview.h"
 #include "ImGui/Panels/ImGuiPanel_TextureImporter.h"
 #include "ImGui/Panels/ImGuiPanel_PackageGame.h"
 #include "ImGui/Panels/ImGuiPanel_Network.h"
@@ -294,6 +295,9 @@ void Crucible::Menu::Update(float) {
 				if (ImGui::MenuItem("Shader Graph", nullptr, shaders->IsOpen())) {
 					if (shaders->IsOpen()) { shaders->SetOpen(false); } else { shaders->Show(); }
 				}
+			}
+			if (auto effects = EditorManager::GetInstance().GetPanel<EffectPreviewPanel>(ImguiPanels::EFFECTPREVIEW)) {
+				if (ImGui::MenuItem("Effect Preview", nullptr, effects->IsOpen())) { effects->SetOpen(!effects->IsOpen()); }
 			}
 			if (auto network = EditorManager::GetInstance().GetPanel<NetworkPanel>(ImguiPanels::NETWORK)) {
 				if (ImGui::MenuItem("Network", nullptr, network->IsOpen())) {

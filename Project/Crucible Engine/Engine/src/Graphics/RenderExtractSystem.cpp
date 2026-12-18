@@ -30,6 +30,7 @@
 #include "ECS/Systems/ECSSystemManager.h"   // IsSimulationActive, for the effect clock
 #include "Animation/AnimatedModelSystem.h"
 #include "Resources/ResourceManager.h"
+#include "Graphics/EffectPreview.h"
 #include "Diagnostics/Logger.h"
 
 namespace Crucible {
@@ -263,6 +264,16 @@ namespace Crucible {
                 return;
             }
 
+            // The Editor's Effect Preview (EffectPreview.h): this entity's meshes are drawn at the age
+            // the panel says, so that an effect can be watched outside Play. (Sent again every frame
+            // it is previewed; afterwards the age stays where it was left, as any age does in Edit mode.)
+            const EffectPreview::Item* preview = EffectPreview::Find(entity);
+            if (preview && preview->setsAge) {
+                record.effectStart = now - static_cast<double>(std::max(preview->age, 0.0f));
+                record.effectSent  = false;
+            }
+            const bool previewHidden = preview && preview->hidden;
+
             if (meshRenderer.modelAsset != 0) {
                 // A switched-off AnimatedModel isn't evaluated: draw the rest pose, as if it weren't there.
                 const AnimatedModel* animation = world.IsComponentActive<AnimatedModel>(entity) ? world.Read<AnimatedModel>(entity) : nullptr;
@@ -277,7 +288,7 @@ namespace Crucible {
 
             // Hidden, or not yet computed this frame (e.g. spawned during PreRender - see
             // WorldTransform's own doc comment): keep the proxy, but out of culling and picking.
-            if (!meshRenderer.visible || !worldTransform.valid) {
+            if (!meshRenderer.visible || !worldTransform.valid || previewHidden) {
                 m_renderer.SetRenderProxy(record.proxy, {}, {}, worldTransform.matrix, false);
                 return;
             }

@@ -1,0 +1,531 @@
+{
+    "version": 3,
+    "name": "MuzzleFlash_Cannon_Enemy",
+    "entities": [
+        {
+            "id": "441E6F2C810157C1",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "MuzzleFlash_Cannon_Enemy"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "EffectLife",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.EffectLife",
+                                    "name": "seconds",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.800000011920929,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.EffectLife",
+                                    "name": "playParticles",
+                                    "type": "Bool",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "46A166ACA3D6CD71",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Barrel"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "25F1C0B8B934FAF9",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 1.100000023841858,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.5,
+                        "y": 2.5999999046325684,
+                        "z": 1.5
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 8362592118289502741,
+                    "materialAsset": 14223153141405287797
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.23999999463558197,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Blast"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "F5F884B685EC5297",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.03999999910593033,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 4.0,
+                        "y": 1.0,
+                        "z": 4.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3649096549467294993,
+                    "materialAsset": 6306895099138147123
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.30000001192092896,
+                        "y": 1.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Flare"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "F5FC9DB685F065E9",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.20000000298023224,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 1,
+                    "maxParticles": 2,
+                    "subEmitter": "Off",
+                    "shape": "Point",
+                    "shapeRadius": 0.25,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.10000000149011612,
+                    "lifetimeMax": 0.10000000149011612,
+                    "speedMin": 0.0,
+                    "speedMax": 0.0,
+                    "sizeMin": 3.200000047683716,
+                    "sizeMax": 3.200000047683716,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        0.6000000238418579,
+                        0.30000001192092896,
+                        1.0,
+                        1.0,
+                        0.699999988079071
+                    ],
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.44999998807907104,
+                        "z": 0.20000000298023224
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 0.11999999731779099,
+                        "z": 0.029999999329447746
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [
+                        0.0,
+                        1.0,
+                        0.4000000059604645,
+                        0.6000000238418579,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 0.699999988079071,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.30000001192092896,
+                    "emitLight": true,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.25,
+                        "z": 0.10000000149011612
+                    },
+                    "lightIntensity": 16.0,
+                    "lightRange": 10.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "Flash"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "BCD7B9C361F3ACFB",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.10000000149011612,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 10,
+                    "maxParticles": 20,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.05999999865889549,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 24.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.15000000596046448,
+                    "lifetimeMax": 0.30000001192092896,
+                    "speedMin": 12.0,
+                    "speedMax": 24.0,
+                    "sizeMin": 0.07000000029802322,
+                    "sizeMax": 0.10999999940395355,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [],
+                    "gravityScale": 0.0,
+                    "drag": 2.5,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.03500000014901161,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.699999988079071,
+                        "z": 0.4000000059604645
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 0.11999999731779099,
+                        "z": 0.019999999552965164
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [
+                        0.0,
+                        1.0,
+                        0.6000000238418579,
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 5.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 3
+                },
+                "EntityName": {
+                    "name": "Sparks"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "896000697F798B75",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.10000000149011612,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 6,
+                    "maxParticles": 12,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.11999999731779099,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 32.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.3499999940395355,
+                    "lifetimeMax": 0.6000000238418579,
+                    "speedMin": 5.0,
+                    "speedMax": 10.0,
+                    "sizeMin": 0.09000000357627869,
+                    "sizeMax": 0.12999999523162842,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        1.0,
+                        1.0,
+                        0.30000001192092896
+                    ],
+                    "gravityScale": 1.0,
+                    "drag": 1.2000000476837158,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.5,
+                        "z": 0.20000000298023224
+                    },
+                    "colourEnd": {
+                        "x": 0.699999988079071,
+                        "y": 0.05000000074505806,
+                        "z": 0.009999999776482582
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [
+                        0.0,
+                        1.0,
+                        0.699999988079071,
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 3.5,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 7
+                },
+                "EntityName": {
+                    "name": "Embers"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

@@ -77,6 +77,10 @@ namespace Crucible.Scripts
         // A one-burst particle prefab (Assets/Prefabs/VFX/*_FireVFX) spawned at the Muzzle on every accepted attack.
         public Prefab fireVfx;
         public float fireVfxSeconds = 3f;   // removed after this long
+        // A melee weapon whose blow breaks the ground (the mace): the burst played where each blow
+        // lands and the mark left under it (GroundImpact, GroundMark). Empty = none.
+        public Prefab impactVfx;
+        public Prefab impactMark;
         // A melee weapon's swing trail (Assets/Prefabs/VFX/* Trail): particle emitters "Trail 1..3" placed
         // along the blade, spawned under this part at its first swing and switched on by MechPlayer
         // for the fast part of each swing (MechBodyAnimation.cs). A ribbon needs nothing here: put an

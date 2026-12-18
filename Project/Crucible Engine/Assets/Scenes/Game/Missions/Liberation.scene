@@ -6806,7 +6806,7 @@
                             ]
                         },
                         {
-                            "enabled": true,
+                            "enabled": false,
                             "assembly": "Managed/Crucible.Scripts.dll",
                             "namespace": "Crucible.Scripts",
                             "class": "MissionZoneVisuals",
@@ -6991,6 +6991,112 @@
                             "namespace": "Crucible.Scripts",
                             "class": "LiberationWaves",
                             "fields": []
+                        },
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "MissionZoneEffects",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionZoneEffects",
+                                    "name": "marker",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 14075904861145568569,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionZoneEffects",
+                                    "name": "waitingMaterial",
+                                    "type": "Material",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3391019296076120239,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionZoneEffects",
+                                    "name": "holdingMaterial",
+                                    "type": "Material",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 17863882676768247631,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionZoneEffects",
+                                    "name": "failedMaterial",
+                                    "type": "Material",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 8818155109152617775,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionZoneEffects",
+                                    "name": "completeMaterial",
+                                    "type": "Material",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 11503169116343995077,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionZoneEffects",
+                                    "name": "extractMaterial",
+                                    "type": "Material",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 16643557732840158629,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionZoneEffects",
+                                    "name": "spawnMaterial",
+                                    "type": "Material",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 2853953159625284991,
+                                    "componentType": ""
+                                }
+                            ]
                         }
                     ]
                 },

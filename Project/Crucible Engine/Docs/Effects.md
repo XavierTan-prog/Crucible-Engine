@@ -264,9 +264,71 @@ Three things that catch people out on an Additive material:
 - **To fade out, use `OneMinus`** (1 - x), not a multiply by -1: a negative
   emissive takes light away and leaves a dark shape.
 
-The Shader Graph window's preview is a solid material on a shape with alpha 1,
-so it shows neither the see-through nor a painted fade: look at the mesh in the
-scene.
+The Shader Graph window's preview starts as a solid material on a Sphere, which
+shows neither the see-through nor a painted fade. Set it to the kind of material
+the graph is for, and to the effect's own mesh: see "The preview: seeing a graph
+as its material will draw it", next.
+
+### The preview: seeing a graph as its material will draw it
+
+The picture at the top right of the Shader Graph window is the real renderer
+looking at one mesh wearing the open graph. Under it:
+
+| Control | What it is for |
+|---|---|
+| The mesh box (left) | What the graph is shown on. Pick any built-in shape or any model of the project, or drop a model on it from the Asset Browser: a slash arc, a dome, the weapon the material is for. A model of several parts shows its first. Starts as the Sphere |
+| **Preview setup** (click to open) | The four settings below |
+| Blend | The kind of material the preview wears. **Solid** (how it starts): lit, and the Output's `alpha` is not used. **Additive**: `albedo x alpha + emissive` is added to what is behind. **Transparent**: lit, laid over what is behind by the alpha. **Transparent, Unlit**: the graph's colours as they are, laid over by the alpha. Set it to what the graph's material will tick |
+| Double sided | Draws the back faces too, as a material with Double Sided ticked does. Wanted for a flat mesh seen from both sides |
+| Backdrop | What stands behind the mesh: the scene's **Sky**, or a sheet of one grey (**Dark**, **Grey**, **Light**). Dark shows a glow as it looks over a dark scene; Light shows what a see-through material covers and how dark colours read |
+| One row for each texture parameter | The texture the preview gives that parameter: pick one or drop one from the Asset Browser. `(default)` = what the parameter's "When empty" says |
+
+Things to know:
+
+- **Only the preview changes.** None of this is saved in the graph or in any
+  material: a material's own tick boxes and textures are in its Inspector.
+- **It is remembered for each graph while the Editor is open**, and starts over
+  (Sphere, Solid, Sky, default textures) when the Editor is started again.
+- **A texture parameter's row appears once the graph has compiled** with that
+  parameter in it (a moment after it is added).
+- **Depth Fade, Scene Depth, Scene Colour and Projection** have only the
+  backdrop behind them here. Judge those in a scene, or in View > Effect
+  Preview.
+- Drag the picture to turn the mesh; the wheel zooms. Effect Age runs from 0 to
+  5 seconds, again and again.
+
+### Seeing what one node gives ("Show selected node")
+
+When a graph does not look right, the question is which node it goes wrong at.
+Under the preview, tick **Show selected node** and click a node: the preview
+shows what THAT node gives, as plain colour with no lighting, in place of the
+whole graph. Click the next node along to see what it does with it.
+
+| Control | What it is for |
+|---|---|
+| Show selected node | Ticked: the preview follows the selected node. Unticked (how it starts): the whole graph |
+| Hold | Keeps the preview on the node it shows while you select other nodes: to watch one node while you change the ones before it |
+| Pin | For a node with several outputs: which one is shown |
+
+How to read it:
+
+- **A single number** is shown as grey: 0 black, 1 white. Above 1 it glows
+  (bloom); below 0 it is black, like 0.
+- **Two numbers** (a UV) are red and green. **Three** are the colour. **Four**:
+  the first three.
+- **It is shown on the preview's mesh, with Preview setup's Blend and
+  textures**, and a graph that moves its vertices still moves them. Set Blend to
+  Solid for the plainest reading: black where the value is 0.
+- **Constants still follow at once.** Drag a number on the shown node, or on
+  one before it, and the preview changes with no wait. Clicking another node
+  takes the usual moment (the shader is compiled again).
+- **A problem elsewhere in the graph does not matter.** The node can be shown
+  as long as everything on the way INTO it is fine, even while the graph as a
+  whole cannot be made into a shader. The line under the tick says what is
+  being shown, and why not when a node cannot be (the Output, a node with a
+  problem, a texture).
+- **Only the preview changes.** The scene's materials keep showing the whole
+  graph, and nothing is saved. Opening another graph unticks it.
 
 ### Where an effect meets the scene
 
@@ -289,7 +351,8 @@ hard line. Three nodes let a see-through material ask what is behind it:
 - **Only for Additive and Transparent materials.** They are drawn after the
   solid scene, so there is something behind them to ask about. On a solid
   material Depth Fade is always 1 and Scene Depth always far. The Shader Graph
-  window's preview is solid, so that is what it shows: judge these in a scene.
+  window's preview starts solid, and set to a see-through Blend it has only its
+  backdrop behind the mesh: judge these in a scene.
 - **What it sees** is the solid scene: not other see-through things, not
   particles, not the water's surface.
 - **What it costs:** while such a material is on screen, the view keeps a copy
@@ -579,6 +642,272 @@ More:
 - The shape outline drawn in the Scene view is at the child entity, not at
   the particles it is fed by.
 
+### A particle drawn by a shader graph
+
+A Particle Emitter has a **Material** slot, under its Texture. Give it a material made from a
+shader graph and every particle is drawn with that material's surface instead of a texture: the
+graph is asked what the particle's square looks like at each pixel, exactly as it is asked for a
+mesh. A spark with a hot middle that flickers and is eaten away as it dies needs no drawn picture
+(`ShaderGraphs/ParticleSpark.shadergraph`, `Materials/VFX/ParticleSparkMat.mat`, and
+`Prefabs/VFX/ParticleGraph_Demo.cprefab`, a fountain of them to drag into a scene).
+
+What the graph gives, and what stays the emitter's:
+
+| | |
+|---|---|
+| The graph's **albedo, emissive and alpha** | stand in for the texture. Blend Additive: `albedo x alpha + emissive` is added, as an Additive material on a mesh. Blend Alpha: `albedo + emissive` covers by `alpha`, as a Transparent Unlit one. |
+| The emitter's **Colour and Alpha Over Life, Brightness** | still tint and fade every particle, whatever the graph does. |
+| The emitter's **Soft Distance** and **Blend** | still apply. (The graph's own Depth Fade works too.) |
+| The emitter's **Texture and flipbook** | are not used while there is a material. |
+| The graph's normal, metallic, roughness, occlusion, vertex offset; the material's Additive / Transparent / Double Sided ticks | are not used: particles are not lit, and the emitter decides the blend. |
+
+There is no second kind of graph: it is an ordinary shader graph, and the same graph still works
+on a mesh. What it can ask about the particle is in the **Particle** menu of the node list:
+
+| Node | On a particle | On a mesh (and in the graph window's preview) |
+|---|---|---|
+| Particle Life | 0 as it is born, 1 as it dies | runs 0 to 1 once a second |
+| Particle Colour | its colour and opacity (the emitter's, over its life) | the mesh's vertex colour and alpha |
+| Particle Random | a number of its own, 0..1, the same for its whole life | the object's Effect Seed |
+| Particle Velocity | the way it is going (world, m/s), and its Speed | zero |
+| Effect Age, Effect Progress, Effect Seed | count for each particle by itself | the object's |
+| UV | (0, 0) the square's top left, (1, 1) its bottom right | the mesh's |
+
+So the usual way to make one: build the graph looking at the preview's Plane (which is what a
+particle's square is), with Particle Life driving whatever should happen over its life; make a
+material from it; put the material on the emitter.
+
+Things to know:
+
+- Only a **shader graph's** material can do this (the Editor compiles every graph with the two
+  extra entry points; the first start after this was added compiles them all once more, in the
+  background). A material of a hand-written shader, or the default material, is ignored: the
+  particles are drawn as before.
+- For the first moment after a graph is changed, and until its pipelines are built, the particles
+  are the ordinary ones (the soft dot or the texture). Nothing waits.
+- A stretched particle (Stretch above 0) or one turned the way it travels (Align To Velocity) is
+  still a square to the graph: UV runs across it the same way, so the pattern stretches with it.
+- Each emitter with a material is its own draw call, as each emitter is anyway. A view with such
+  an emitter in it copies its depth once (as for a Soft Distance).
+- A graph's textures are the material's own (texture parameters), sampled with the UV node.
+
+### Particles that are meshes
+
+A Particle Emitter has a **Mesh** slot, under its Material. Give it a mesh and every particle is
+drawn as that mesh instead of a square: rubble thrown up by a blow, shards flying out of a hit.
+Everything about how the particles are born and move is unchanged; only what is drawn changes.
+`Prefabs/VFX/MeshParticles_Demo.cprefab` has both kinds to drag into a scene: **Rubble** (Cubes,
+Blend Alpha: solid tumbling blocks) and **Shards** (Pyramids, Blend Additive: glowing spikes that
+fly point first and cool from white to red).
+
+They are still particles: the particle pass draws the mesh once for each particle in a single
+draw for the whole emitter. So they are **cheap, not lit and cast no shadow**, and thousands are
+fine. A piece shows the particle's colour (times any colour painted on the mesh), a little darker
+on the faces turned away from a fixed light above, so that a block reads as a block.
+
+| | |
+|---|---|
+| **Size** (Size Min / Max, Size Over Life) | the mesh's size: the built-in meshes are one metre across, so Size 0.5 is a half-metre cube. |
+| **Mesh Scale** | stretches the mesh along its own x, y and z first: (0.2, 1, 0.2) makes a Cube a splinter, (1, 0.3, 1) a slab. |
+| **Colour, Colour Over Life, Brightness** | the piece's colour. Above 1 it glows through bloom. |
+| **Blend** | **Alpha**: solid pieces that hide each other correctly; the opacity fades them. **Additive**: glowing pieces whose light adds up. |
+| **Spin Deg** | tumbling. Each particle starts turned any way at all, and turns about an axis of its own by up to this many degrees a second. 0 = each keeps the turn it was born with. |
+| **Align To Velocity** | the mesh's own **+Y** leads the way the particle travels (the built-in Pyramid's and Cone's point), and Spin Deg rolls it about that line. A particle that is not moving tumbles instead. |
+| **Emit Light**, sub-emitters, turbulence, everything about birth and motion | as for squares. A Trail sub-emitter under a mesh emitter is the dust behind each piece of rubble. |
+| Texture and flipbook, **Material**, Soft Distance, Stretch | not used with a mesh. |
+
+Things to know:
+
+- **No material.** A mesh particle is the particle's colour only; a shader graph's material on the
+  emitter is ignored while there is a mesh. (For a lit, shadow-casting piece use a real entity with
+  a Mesh Renderer.)
+- **They do not collide**: rubble that falls back passes through the ground. Let it shrink away
+  (Size Over Life) or die before it lands.
+- The slot takes a Mesh, as a Mesh Renderer's Mesh field does (the built-in shapes or an imported
+  one), not a Model with several parts.
+- In a network game they are as every particle: each machine has its own.
+
+### Playing an effect, and reusing it: `Effect.Play`
+
+```csharp
+Effect.Play(prefab, position);
+Effect.Play(prefab, position, rotation, size);    // size 2 = twice as big as it was made
+```
+
+This is the way to play an effect prefab that is played often. The first plays spawn copies. When
+a copy's `EffectLife` ends it, the copy is **switched off and kept** instead of destroyed, and the
+next play of the same prefab switches it on again in its new place and starts it afresh: particles
+started again, trails forgotten, and every mesh's Effect Age back at 0 with a new Effect Seed (the
+renderer does that for anything switched off and on). In a long fight the cannon's explosion or
+the mace's burst is then a handful of copies used over and over, not hundreds spawned and
+destroyed.
+
+| | |
+|---|---|
+| What the prefab needs | `EffectLife` on its top entity, Play Particles on (the default). It is what ends a copy and what starts its particles. |
+| How many are kept | `Effect.MostKept` (24) switched-off copies for each prefab; a copy that ends beyond that is destroyed. 0 = no reuse. |
+| Ending one early | `Effect.Stop(entity)` with the entity Play returned. |
+| What you may do with the returned entity | Place or scale it further, straight away. Do not keep it: once the effect is over the same entity may be playing somewhere else. |
+| A prefab without `EffectLife` | plays, but nothing gives its copies back: end each with `Effect.Stop`. |
+| Spawning the old way (`prefab.Instantiate`) | still works and is still removed by `EffectLife`; it is simply never kept. |
+
+Things to know:
+
+- Two Prefab fields that name the same asset share one pool (`Prefab.Id`).
+- A copy that was switched off this very frame is not played again until the next: the renderer
+  has to miss it for a frame to start its meshes' age over. Another copy is used, or spawned.
+- A scene change destroys the copies; the pools notice and start again.
+- A script of your own on the effect only gets `OnCreate` the first time. To start over at each
+  play, do it from `EffectLife`'s side: put what must restart in particles, trails or the meshes'
+  Effect Age, which all restart by themselves.
+- Used today by the cannon's explosion (`MechProjectile.SpawnExplosion`) and the mace's burst
+  (`GroundImpact.Play`). The muzzle flashes and the shield's ripple are still spawned and removed
+  each time.
+
+### An effect's timeline: `EffectLayer`
+
+By default everything in an effect prefab plays from the effect's start. To give a child its own
+start and length, add the script **Effect Layer** to that child:
+
+| Field | |
+|---|---|
+| **Start Delay** | seconds after the effect starts that this layer starts. |
+| **Length** | seconds it then lasts. 0 = until the effect ends. |
+| **Sound**, Sound Volume | a clip played at the layer's place as it starts. |
+| **Shake**, Shake Seconds, Shake Within | the player's camera shakes as the layer starts (a weapon's firing shake is about 0.1 to 0.3), if the camera is within that many metres (0 = wherever it is). |
+| **Flash**, Flash Colour, Flash Seconds, Flash Within | that much of the colour washed over the player's screen for a moment (`ScreenEffects.Flash`), if the camera is near enough. |
+
+What "starts" means for what is on the layer's entity, and on entities under it that have no layer
+of their own:
+
+- **a mesh** is shown, and its Effect Age counts from that moment: a graph that grows or dissolves
+  by Effect Progress plays from the layer's start, not from the effect's;
+- **particles** are started (and stopped at the layer's end; those alive finish);
+- **a light**, **a trail**, **a beam** are switched on.
+
+Until then, and after its length, they are off. A layer with nothing on its entity is just its
+sound, shake or flash at that moment.
+
+`Prefabs/VFX/EffectTimeline_Demo.cprefab` is one to look at: a ring at the start; a dome 0.4 s in
+that lasts 1.2 s, with a shake and a flash as it appears; sparks 0.8 s in. Drag it into a scene and
+press Play (it plays once), or spawn it with `Effect.Play`.
+
+Things to know:
+
+- `EffectLife` on the effect's top entity starts the layers at every play, reused copies
+  included, and an effect with Seconds 0 waits for its layers: it ends when every layer has
+  started, every layer with a Length has run it, and no particle is left.
+- With Seconds above 0 the effect ends then, whatever its layers are doing: make it at least as
+  long as the last layer.
+- The shake and the flash are this machine's player's only, like every screen effect.
+- A delay shorter than a frame cannot restart a mesh's Effect Age (the renderer has to miss the
+  mesh for a frame): use 0, or at least 0.05.
+- A layer on the top entity itself is ignored by `EffectLife`: layers go on children.
+
+### Watching an effect outside Play: the Effect Preview window
+
+**View > Effect Preview** opens a small window that plays the selected effect in the Scene view
+without pressing Play. Select an effect in the scene (an entity with `EffectLife`, or anything
+under one), then:
+
+| | |
+|---|---|
+| **Play** | plays the effect from its start: meshes at their Effect Age, particles started, each `EffectLayer` child at its Start Delay and for its Length. |
+| **Restart** | back to the start. If the preview is paused it stays paused, waiting on the first moment. |
+| **Pause / Resume** | holds everything still on the current moment, particles included. |
+| **Stop** | ends the preview: meshes back as they were (age 0), particles gone. |
+| **Loop** | starts over at the end; unticked, it holds on the last moment. |
+| The time bar | shows where the effect is, and can be dragged to **any moment, back as well as forward**. To step through an effect by hand: Pause (or just drag the bar while nothing is playing) and drag. |
+
+Things to know:
+
+- Particles are simulated, not recorded: dragging **back** starts the effect over and runs it on
+  to that moment, every frame of the drag. On an effect with very many particles that can stutter;
+  particles of a layer that had already ended by that moment are not shown; and a backward drag
+  gives a fresh roll of the particles' random numbers.
+- It works on an effect that is **in the scene**: drag the prefab in first. Nothing in the scene
+  is changed and nothing is saved by previewing.
+- The length shown is `EffectLife`'s Seconds, or with Seconds 0 an estimate from the layers and
+  the particles' lifetimes.
+- A layer's **sound, shake and flash are not previewed**: they need the game running.
+- A delay or length changed in the Inspector is taken up by the next Play / Restart.
+- A mesh that is a Model with several parts is not hidden before its layer starts in the preview
+  (it is in the game); its age is right.
+- Outside Play only. In Play, the effect's own scripts run it.
+
+### Bending what is behind: distortion (the Scene Colour node)
+
+A see-through material can read the picture **behind** it and draw it back a little out of place:
+hot air over a muzzle or a fire, a shock wave that warps the scene as it passes, the wake of a
+bullet. The graph node is **Scene Colour** (Input): the scene's colour at this pixel's place on
+the screen plus an **Offset** (a share of the screen: 0.02 is a fiftieth of its width).
+
+The recipe: Scene Colour into the Output's `albedo`, `alpha` 1 where the surface should bend and 0
+where it should not (fade it out towards the edges, or the edge shows), on a material that is
+**Transparent and Unlit**. An offset that differs from place to place is what bends the picture;
+with no offset the surface is invisible.
+
+Two graphs to start from, and a prefab to look at them (select it and use View > Effect Preview,
+or press Play):
+
+| | |
+|---|---|
+| `ShaderGraphs/HeatHaze` (`Materials/VFX/HeatHazeMat`) | a shimmer that drifts upward, on any mesh, dying away towards the mesh's outline. `strength` (0.012), `scale`, `speed`, `tint`. A Sphere round a muzzle or a fire; a small stretched Sphere as a child of a projectile for a wake as it passes the camera. |
+| `ShaderGraphs/ShockDistortion` (`Materials/VFX/ShockDistortionMat`) | a ring of bent air that runs outward over `seconds` (Effect Progress), on a flat Plane. `strength`, `width`, `reach`. Add it as a child of an explosion or the ground impact. |
+| `Prefabs/VFX/Distortion_Demo` | both, over two seconds. |
+
+Things to know:
+
+- **What it sees** is what was drawn before it: the solid scene and ordinary see-through meshes.
+  Not the water, not particles, not other materials that read the scene (Depth Fade, projected
+  ones, another distortion). So a distortion in front of sparks hides the sparks behind it: keep
+  distorting meshes small, or give them a lower **Draw Order** than what should stay visible.
+- **Cost:** while a distorting material is on screen the renderer copies the scene's picture once
+  that frame (as it does for water). One copy however many distortions there are.
+- Keep `strength` small (0.005 to 0.03). Larger reads as a lens, not as air.
+- On a solid material the node gives black, so in the Shader Graph window's preview a
+  distortion graph looks black until Preview setup's Blend is Transparent, Unlit. Even then
+  it has only the preview's backdrop to bend: look at it in a scene.
+- It works on particles drawn by a graph material too (a Particle Emitter's Material).
+
+### A heavy blow on the ground
+
+When the mace lands, the ground answers: a **burst** (a shock ring running out along the ground,
+a ring of dust, rubble thrown up, a few rocks that jump up and sink back; gone in about a second)
+and under it a **mark** of cracks and scorch that stays a few seconds, its cracks glowing for a
+moment after each blow.
+
+Hitting the same place again does **not** pile marks up. A blow near a mark that is already there
+makes that mark fresh again (full strength, hot cracks, and no smaller than the new blow); only a
+blow somewhere else leaves a new one. There are never more than twelve marks: the oldest goes.
+There is no crater mesh: the mark is drawn on the ground as it is (a Projected material), so it
+fits slopes and bumps and two of them can overlap without flickering.
+
+| Piece | File | To change |
+|---|---|---|
+| The burst | `Prefabs/VFX/GroundImpact_Burst` (Shock Ring, Dust, Rubble, Rocks) | each child's emitter; the ring's colour in `Materials/VFX/ImpactRingMat`. Made for a blow 3 m in radius and scaled to the blow (particles keep their own sizes). |
+| The mark | `Prefabs/VFX/GroundImpact_Mark` (a Cube as a volume, `Materials/VFX/ImpactCracksMat`, the `GroundMark` script) | on the script: Hold Seconds 4, Fade Seconds 2.5, Heat Seconds 0.6, Opacity. On the material: `colour`, `hotColour`, `glow`, `cracks` (how many a metre), `crackWidth`, `reach`, `scorch`. The prefab's Y scale (2.5) is how far above and below the blow ground still takes the mark. |
+| The graph | `ShaderGraphs/ImpactCracks` | Voronoi edges as cracks, thinning towards a ragged rim; Object Custom x = the heat. |
+| Which weapon | `Prefabs/Parts/Part Mace`: **Impact Vfx** and **Impact Mark** on its Mech Part script | Any melee weapon part with these two set breaks the ground; empty = nothing. |
+| How big | Mech Player: **Ground Impact Size** (1 = as wide as the hit's box; 0 = off) | |
+
+From a script, for anything else that should break the ground:
+
+```csharp
+GroundImpact.Play(burstPrefab, markPrefab, point, radius);   // false when there is no ground within 3 m under the point
+GroundMark.Place(markPrefab, pointOnTheGround, radius);       // the mark alone
+```
+
+Things to know:
+
+- Played where the blow's box is: its middle ahead of the mech, on the ground under it. A blow
+  with no ground under it (off a ledge) breaks nothing.
+- The burst plays on every blow; only the mark is shared.
+- The mark colours whatever faces up inside its volume, as every projected material does.
+- Decoration, and local: each machine plays its own. `NetMechPlayer` has its own melee code and
+  does not call it.
+- `GroundMark.Most` (12) and `GroundMark.SamePlace` (0.6 of the radius) are statics, for tuning.
+
 ### The explosion: an effect made of meshes and shaders
 
 `Prefabs/VFX/Explosion_VFX` is how effects are made from here on: the body of the
@@ -833,6 +1162,139 @@ Things to know:
 - A warning is a Transparent mesh: it is drawn before the Additive glows and
   under every particle.
 
+### The weapons' muzzle flashes
+
+Six prefabs in `Assets/Prefabs/VFX`: `MuzzleFlash_Blaster`, `MuzzleFlash_Sniper`,
+`MuzzleFlash_Cannon`, and the same three ending in `_Enemy`. The players' are the cyan and blue of
+their explosion, the enemies' red. No drawn textures, and no smoke.
+
+Each is the same five pieces under an entity called **Barrel**, whose own +Y is the way out of the
+barrel (the weapon models' Muzzle marker points that way). To turn a whole flash, turn Barrel.
+
+| Piece | What it is |
+|---|---|
+| Blast | the built-in Sphere, stretched along the barrel, with `MuzzleBlastMat`: tongues of flame that shoot out and are eaten away from the tip (graph `MuzzleBlast`) |
+| Flare | the built-in Plane, square to the barrel at the muzzle, with `MuzzleFlareMat`: a star of spikes, a bright middle, and for the Sniper and the Cannon a thin ring running outward (graph `MuzzleFlare`) |
+| Flash | one soft dot with a light, for a few frames |
+| Sparks | a handful of stretched sparks in a narrow cone out of the barrel |
+| Embers | the Cannon only: a few that fall |
+
+What differs between weapons is in the prefabs, not in the materials: the pieces' sizes, and each
+mesh's **Custom** (its Material Params component), which the two graphs read:
+
+- Blast: Custom X = how long it lasts, in seconds (0 = the material's Seconds).
+- Flare: Custom X = how long it lasts; Custom Y = the ring, 0 none to 1 full.
+
+So there are four materials in all (`MuzzleBlastMat`, `MuzzleFlareMat`, and their `_Enemy`
+copies): change a colour there and all three weapons of that side follow. The streaks, how fast
+they are eaten, the spikes and the glow are sliders on the same materials.
+
+The root has Effect Life with **Seconds** set (0.3 to 0.8 s) and **Play Particles off**: the
+weapons' code starts the particles itself when it spawns the flash, and starting them twice would
+be two bursts. An effect spawned by code that does not start its particles leaves it ticked.
+
+In the graph window's preview the two graphs play once every 5 seconds (the preview's Effect Age
+runs 0 to 5): the Blast on the Sphere, the Flare on the Plane.
+
+### The mission's areas and the way to go
+
+The mission's markers are drawn on the ground itself, as the attack warnings are: each is a
+**Cube** with a **Projected** material (above), so it follows slopes and steps, and nothing of it
+is cut by the ground or left hanging over a dip. No bars, no flat discs, no drawn textures.
+
+Two graphs, and two prefabs in `Assets/Prefabs/VFX` that the mission's scripts spawn:
+
+| Prefab | Graph | What it draws |
+|---|---|---|
+| `ZoneMarker` | `ShaderGraphs/ZoneMarker` | an area's **border**, a **band** of light just inside it with streaks running through it, a brighter stretch that travels round the border, and (for an area being captured) an **arc** inside the border that fills as the hold runs |
+| `GuideChevron` | `ShaderGraphs/GuideChevron` | a pair of **chevrons** pointing the way to go, with a wave of light that runs from one marker to the next |
+
+What a marker is told through its `MaterialParams`:
+
+| | `ZoneMarker` | `GuideChevron` |
+|---|---|---|
+| Custom x | how much of the hold is done, 0 to 1. 0 = no arc at all; anything above 0 draws the arc's track | where this marker sits in the wave: its distance along the way, in wavelengths |
+| Custom y | the shape: 1 = a circle, 0 = a box | - |
+| Emissive Scale | how solid it is (the scripts fade and pulse it) | how solid it is |
+
+Both measure in metres along the Cube's own axes, so the lines keep their width whatever the size
+of the area.
+
+- **A box** is the whole Cube: its own x and z are the area's width and depth.
+- **A circle** is drawn 0.97 of the way out from the Cube's middle, measured flat (along the
+  Cube's own x and z, which is how the mission decides who is inside): scale the Cube to the
+  diameter wanted divided by 0.97.
+- **The Cube's own y** is how far above and below its middle ground still takes the marker.
+  Keep it thin (the scripts use 3 to 4 m) so that the tops of what stands in the area stay clear.
+- **The chevrons point along the Cube's own forward**, its -Z: where
+  `Quaternion.LookRotation(the way to go)` turns it.
+- On a material that is not Projected both graphs draw on a flat mesh by its UVs, which is also
+  what the Shader Graph window's preview shows.
+
+The materials (`Assets/Materials/VFX`), all Transparent, Unlit and Projected:
+
+| Material | Used for |
+|---|---|
+| `ZoneMarker_Waiting` (amber) | an area nobody holds yet; the payload's ring with nobody near |
+| `ZoneMarker_Holding` (blue) | an area being held; the checkpoint the payload is heading to; the ring while contested |
+| `ZoneMarker_Failed` (red) | an area lost; the ring while the payload rolls back |
+| `ZoneMarker_Complete` (green) | a captured area; the ring while the payload advances |
+| `ZoneMarker_Extract` (green, livelier) | the extract |
+| `ZoneMarker_Spawn` (pale cyan) | the pad the players start on |
+| `GuideChevron_Amber` | the way to the next checkpoint |
+
+`ZoneMarker`'s parameters:
+
+| Parameter | Meaning |
+|---|---|
+| `colour` | the band |
+| `lineColour`, `glow` | the border and the arc: the colour, and how many times brighter (above 1 it blooms) |
+| `rimWidth`, `softness`, `lineOpacity` | the border's width and every edge's fade, in metres; how solid the lines are |
+| `bandWidth`, `bandFalloff`, `bandOpacity` | how far in the band reaches (metres), how quickly it thins, how solid it is at the border |
+| `streaks`, `streakStretch`, `streakSpeed`, `streakContrast` | the streaks in the band: how many round the area, how long, how fast they run in from the border (negative: outward), how much they stand out |
+| `sweepSpeed`, `sweepBoost` | the brighter stretch: turns round the border a second, and how much brighter |
+| `arcInset`, `arcWidth` | the arc: metres in from the border, and its width |
+| `arcTrack`, `arcGlow` | how solid the part of the arc not yet filled is, and how bright the filled part |
+| `heightFade`, `groundNone`, `groundAll` | as for the warnings: the fade at the Cube's top and bottom, and how level ground has to be |
+
+`GuideChevron`'s: `colour`, `lineColour`, `glow`; `reach` (how much of the Cube's width the arms
+take), `slope` (how swept back they are), `thickness` and `gap` (metres), `secondChevron` (how
+solid the one behind is, 0 = a single chevron); `waveSpeed` (waves a second past any one marker),
+`waveSharpness`, `restOpacity` (how solid a chevron is between waves); and the same three for the
+ground.
+
+**Who lays them.** Two scripts on the level's "Sub Level Generator" (they only read the mission's
+state, and each machine draws its own):
+
+- `MissionZoneEffects` (with the `MissionController`): a marker under each capture area's chunk,
+  under the extract and under the start pad, sized to the chunk's footprint less `inset`. By the
+  area's state: Waiting amber; Holding blue with the arc filling; Warning amber, pulsing, the arc
+  kept; Failed red, pulsing; Complete green and fainter (`capturedOpacity`). An area shows only
+  while it is the one being played, as before; a captured one stays. The extract shows faintly
+  from the start (`extractClosedOpacity`, 0 = hidden until it opens) and fully once open. The
+  beacons are switched as before.
+- `EscortEffects` (with the `EscortObjective`): the **ring** under the payload, `radius` across,
+  laid along the way's slope there, its material by what the payload is doing; a **chevron**
+  every `guideSpacing` metres of the route from the ring's edge to the next checkpoint (they stay
+  where they are while the payload comes up to them; `guideWavelength` is the distance from one
+  wave of light to the next); and a **circle** on the checkpoint it is heading to.
+
+Both hide the chunks' flat "Footprint" meshes (`hideFlatFootprints`), which the markers replace.
+
+They take the place of `MissionZoneVisuals` and `EscortVisuals` (the outlines made of bars), which
+are still in the three mission scenes, **unticked**. To go back, untick the new script and tick
+the old one on the "Sub Level Generator"; have only one of each pair on.
+
+Things to know:
+
+- **A marker colours what is in its Cube, not only the ground**: a flat top that reaches into
+  it (a low crate, a ramp) gets the lines too. Walls and sides do not.
+- **Where the ground leaves the Cube** (a rock or a ledge taller than half its `thickness`) the
+  marker fades out on it. Raise `thickness` for rougher ground.
+- **From far away** a marker on the ground is hidden by any rise in between: the beacons are
+  still what shows where an area is.
+- A marker is a Transparent mesh: drawn before the Additive glows and under every particle.
+
 ## For whoever spawns it
 
 ```csharp
@@ -1041,6 +1503,86 @@ else changes.
 `Assets/Scripts/TestScripts/ShieldHitTest.cs` tries it without a fight: on a
 Sphere, H plays one hit at a random point and J a volley of five.
 
+### A weapon's muzzle flash
+
+A weapon part's **Fire Vfx** (`MechPart`) and an enemy's **Fire Vfx** and **Elite Alt Fire Vfx**
+(`Enemy`) are prefabs spawned at the weapon's Muzzle, with the Muzzle's rotation, each time a shot
+leaves. Both already did this; they now name the new flashes:
+
+| Weapon | Players (`Prefabs/Parts`) | Enemies (`Prefabs/Enemy`) |
+|---|---|---|
+| Blaster | Part Small Crossbow: `MuzzleFlash_Blaster` | Golem Crossbow: `MuzzleFlash_Blaster_Enemy` |
+| Sniper | Part Large Crossbow: `MuzzleFlash_Sniper` | Golem Heavy Crossbow, and the Elite Ranged's second weapon: `MuzzleFlash_Sniper_Enemy` |
+| Cannon | Part Cannon: `MuzzleFlash_Cannon` | Golem Cannon, and the Elite Ranged's first weapon: `MuzzleFlash_Cannon_Enemy` |
+
+Nothing in the scripts changed. The old effects (`Blaster_FireVFX`, `Cannon_FireVFX`,
+`LCrossbow_FireVFX`) are still in the folder, no longer used by a weapon; `Tools/set1_migration`'s
+scripts and `VFXTest.scene` still name them.
+
+### Changing the scene's look while playing
+
+The scene's look is its Skybox component: fog, exposure, the ambient light, the
+colour grading. A script can blend the scene to another look while the game runs
+(a boss phase, an alarm, a storm rolling in) and blend back. The Skybox
+component itself is never changed, so nothing has to be put back.
+
+**A look is a data asset.** Asset Browser > right-click > Create Data Asset >
+**SceneLook**; double-click the file to edit it. `Assets/Data/Looks` has three
+to start from: `Red Alert`, `Thick Fog`, `Dusk`.
+
+| Group (tick it to have the look change it) | Its values |
+|---|---|
+| Change Exposure | `exposure`: overall brightness (1 = as the scene is) |
+| Change Sky | `skyBrightness`: the sky picture's brightness |
+| Change Ambient | `ambientIntensity`; `ambientSky` and `ambientGround` (the two colours only count in a scene whose Skybox has Ambient From Sky off) |
+| Change Fog | `fogDensity` (0 = none; 0.01 to 0.05 is plenty), `fogColour`, `fogStart` (clear metres in front of the camera), `fogHeightFalloff`, `fogBaseHeight`, `fogMaxOpacity` |
+| Change Grading | `contrast` (1), `saturation` (1; 0 = black and white), `temperature` (0; negative cooler, positive warmer), `colourFilter` (white = none) |
+| Change Vignette | `vignetteIntensity` (dark corners), `vignetteSoftness` |
+
+A group that is not ticked is left as the scene has it, whatever its values say.
+Every value means what the Skybox field of the same name means, so a look can be
+worked out on a Skybox in a test scene and its numbers copied into the file.
+
+**From a script:**
+
+```csharp
+public SceneLook redAlert;      // drag a SceneLook .asset onto the field
+
+redAlert.BlendTo(2f);           // two seconds, from whatever is on screen now
+SceneLook.Restore(3f);          // back to the scene's own look
+```
+
+- **A new blend starts from what is on screen**, so one look can interrupt
+  another, or a restore, without a jump. 0 seconds = at once.
+- **From one look to another:** what both change goes from one value to the
+  other; what only the old one changed fades back to the scene's; what only the
+  new one changes fades in.
+- **It ends by itself** when Play stops and when another scene is loaded. A look
+  that should carry over a load is asked for again in the new scene.
+- **Without an asset:** `SceneLooks.BlendTo(settings, seconds)` takes a
+  `SceneLookSettings` made in code (start from `SceneLookSettings.Neutral`, set
+  `Parts` and the values). `SceneLooks.IsActive`, `IsBlending`, `Progress`.
+- **Not part of a look:** toon shading on or off, the sky's picture, volumetric
+  fog on or off. They cannot be blended.
+- **The player's options still have the last word** (brightness, vignette off).
+- **It shows in the Scene view too** while playing: it is the scene's look, not
+  one player's. For one player's screen use `ScreenEffects`
+  (`Docs/ScreenEffects.md`).
+
+**Tuning a look.** A change to a look's file shows the next time Play starts
+(data assets are loaded then). To tune while playing, put
+`Assets/Scripts/TestScripts/SceneLookTest.cs` on an entity: keys 1 to 3 blend to
+the three looks dragged onto it, 0 restores, and **4 switches on a live look
+made of the script's own Inspector fields**, which follow every change at once.
+Copy the numbers you settle on into a look file.
+
+**Multiplayer.** The scene's look is the same for every player, so every
+machine starts the same blend itself: the Host sends an event
+(`Network.SendEvent`) and a script that runs everywhere calls `BlendTo` when it
+arrives. Nothing of a look is sent or saved. A script that runs only on the Host
+changes the Host's picture alone. A player who joins late needs the event again
+(or the look read from synced state).
+
 ### The one rule for multiplayer
 
 An effect is decoration. **Spawn it on every machine, from the thing that
@@ -1056,6 +1598,42 @@ Each machine keeps its own age and seed for its own copy. They are not sent,
 so two players can see different cracks in the same dissolve. Nothing in the
 game's rules may depend on what an effect looks like.
 
+## If the combat scripts change: what to connect again
+
+The effects themselves (prefabs, materials, graphs, the scripts in `Assets/Scripts/VFX`) do not
+depend on how combat is written. What does is the handful of places where combat code says that
+something happened. All of them go through one class, **`CombatVfx`** (`Assets/Scripts/VFX/CombatVfx.cs`);
+a new weapon, bullet or enemy system only has to make the same calls.
+
+| When this happens in combat | Call | What to pass | Where it is called today |
+|---|---|---|---|
+| A shot leaves, for a weapon that draws a streak (the Sniper) | `CombatVfx.ShotFired(from, direction, range, enemyShot, shooter)` | where it starts, its direction, how far it can fly, whether an enemy fired it | `MechProjectile.Launch` |
+| An explosive shot lands | `CombatVfx.BlastLanded(playerBurst, enemyBurst, point, radius, fit, enemyShot, groundSnap, self)` | the two explosion prefabs (`Explosion_VFX`, `Explosion_VFX_Enemy`), the impact point, the damage radius, 1, who fired, 1.5 | `MechProjectile.SpawnExplosion` |
+| A heavy melee blow lands (the mace) | `CombatVfx.HeavyBlowLanded(burst, mark, point, radius, self)` | `GroundImpact_Burst`, `GroundImpact_Mark`, the middle of the hit area, half its width | `MechPlayer.PlayGroundImpact` (`MechGroundImpact.cs`) |
+| A shield stops a shot | `CombatVfx.ShieldBlocked(ripple, shield, point)` | the ripple prefab, the shield's sphere, where it was hit | `MechPlayer.ShowDomeHit` (`MechSetAbilities.cs`) |
+| A melee swing begins / ends | `CombatVfx.SwingTrail(weapon, true / false)` | the weapon's entity (its Trail is on a child) | `MechPlayer.SetTrail` (`MechBodyAnimation.cs`) |
+| Anything should shake the camera | `CombatVfx.ShakeCamera(strength, seconds)` | | `EffectLayer` |
+| A weapon fires (the muzzle flash) | no call: a Prefab field on the weapon, spawned at its muzzle | `MuzzleFlash_Blaster / _Sniper / _Cannon` (and `_Enemy`); the muzzle's own +Y must point out of the barrel | `MechPart.PlayAttack`, `EnemyWeapon.SpawnFireVfx` |
+
+Three things are more than a call:
+
+- **The camera shake** is the mech player's own (`MechPlayer.StartShake`). A new player or camera
+  script takes it over by setting `CombatVfx.CameraShaker = (strength, seconds) => ...` once.
+- **The attack warnings** last for the whole wind-up and are driven every frame, so they live with
+  the enemy's weapon code (`EnemyWeapon.UpdateShapedTelegraph`, `UpdateShapedSplash`). The part
+  that is hard to write again is not there any more: **`WarningGround.LayLane` and `LaySplash`**
+  (`Assets/Scripts/VFX/WarningGround.cs`) give the box that lies on the ground under an attack. A
+  new enemy system needs, each frame of a wind-up: a Cube with a `Telegraph_*` material and a
+  MaterialParams, placed in that box (position `box.Centre`, rotation
+  `Quaternion.LookRotation(box.Along, box.Up)`, scale width x `box.Widen`, `box.Thickness`,
+  `box.Run`), with `Custom.x` = how far through the wind-up (0 to 1) and `Custom.y` = 0 for a lane,
+  1 for a circle. "A warning on the ground" above has the details.
+- **Gameplay that was fixed alongside the effects** lives in the combat scripts and is not an
+  effect: melee hits and trails timed on a clock that stands still during a hit stop, the mace's
+  combo timeline (`MechMaceCombo.cs`), the Spinner's contact damage (`MechSpinContacts.cs`). A
+  rewrite that drops `MechBodyAnimation.cs` drops these; the two helper files have no engine calls
+  and can be kept.
+
 ## Where the code is
 
 | What | Where |
@@ -1063,7 +1641,19 @@ game's rules may depend on what an effect looks like.
 | The effect clock (Playing time) and each proxy's start and seed | `Renderer::GetEffectTime`, `SetRenderProxyEffect` (`Engine/src/Graphics/RenderSystem.h`) |
 | Stamping an entity when it first appears | `RenderExtractSystem::BeginEffect` (`Engine/src/Graphics/RenderExtractSystem.cpp`) |
 | What the shaders get | `InstanceData::effectAge`, `effectSeed` (`RenderTypes.h`, `Assets/Shaders/ModelVertex.slang`); `SurfaceInput` (`Surface.slang`) |
+| A particle drawn by a material's surface | `Assets/Shaders/ParticleStage.slang` (the end of `SurfaceTemplate.slang`), `ParticleQuad.slang`; `ParticlePass::BuildSurfacePipeline`, `Record` (`Engine/src/Graphics/Passes/ParticlePass.cpp`); `MaterialShaders::ParticlePipeline`; `ParticleEmitter::materialAsset` (`Components.h`); `GpuParticle::velocity`, `life` (`RenderTypes.h`) |
+| The Particle nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp`; graphs are compiled for particles in `Editor/src/Shaders/ShaderHotReloadLayer.h` |
+| Particles that are meshes | `ParticleEmitter::meshAsset`, `meshScale` (`Components.h`); each particle's turn: `Engine/src/Graphics/Particles/ParticleMesh.h` (`Tools/ParticleTests`); sent in `ParticleSystem::Submit` (`ParticleDrawDesc::mesh`); drawn by `ParticlePass::Record` with `particleMeshVert` / `particleMeshFrag` in `Assets/Shaders/Particle.slang`; the example: `Assets/Prefabs/VFX/MeshParticles_Demo.cprefab` |
+| Playing and reusing an effect | `Assets/Scripts/VFX/Effect.cs` (`Effect.Play`, `Stop`, `Release`); `EffectLife.cs` (`Replay`, and its end goes through `Effect.Release`); `Prefab.Id` (`ManagedScripts/Runtime/Prefab.cs`) |
+| The Effect Preview window | `Editor/src/ImGui/Panels/ImGuiPanel_EffectPreview.{h,cpp}` (the timing); `Engine/src/Graphics/EffectPreview.{h,cpp}` (the table), read in `RenderExtractSystem.cpp` (a mesh's age, hidden) and `ParticleSystem.cpp` (play, hold, start over, run on) |
+| Distortion | the Scene Colour node (`ShaderGraphNodes.cpp`); `SceneColourAt` and binding 13 in `Assets/Shaders/Surface.slang`; `kSceneColourBinding` (`RenderTypes.h`); `MaterialShaders::ReadsSceneColour`; the copy: `ScenePass.cpp` (`colourReaders`); `Assets/ShaderGraphs/HeatHaze.shadergraph`, `ShockDistortion.shadergraph` |
+| What combat code calls | `Assets/Scripts/VFX/CombatVfx.cs`; the warnings' ground: `Assets/Scripts/VFX/WarningGround.cs` |
+| An effect's timeline | `Assets/Scripts/VFX/EffectLayer.cs`; `EffectLife.cs` arms the layers (`Visit`, `AnyPending`); `MechPlayer.ShakeCamera` (`Assets/Scripts/Player/MechGroundImpact.cs`); the example: `Assets/Prefabs/VFX/EffectTimeline_Demo.cprefab` |
+| A heavy blow on the ground | `Assets/Scripts/VFX/GroundImpact.cs`, `GroundMark.cs`; `Assets/Scripts/Player/MechGroundImpact.cs` (called after `MeleeHit` in `MechPlayer.cs`); `MechPart.impactVfx` / `impactMark`; `Assets/ShaderGraphs/ImpactCracks.shadergraph`; `Assets/Prefabs/VFX/GroundImpact_Burst.cprefab`, `GroundImpact_Mark.cprefab` |
 | The nodes | `Editor/src/ShaderGraph/ShaderGraphNodes.cpp` |
+| The Shader Graph window's preview | `Editor/src/ImGui/Panels/ImGuiPanel_ShaderGraph.cpp` (`DrawPreview`, `DrawPreviewSetup`, `SyncPreviewValues`); the blends, the backdrop and the camera's planes: `Editor/src/ShaderGraph/ShaderGraphPreviewSetup.h` (`Tools/ShaderGraphTests`) |
+| Changing the scene's look | `SceneLookBlend` (`Engine/src/Graphics/SceneLook.h`; `Tools/ScreenEffectsTests`), laid over the frame's environment in `Renderer::Update` (`RenderSystem.cpp`), cleared at Stop and on a scene change (`Core.cpp`); from C#: `ManagedScripts/Runtime/SceneLooks.cs`, `Engine/src/Scripting/Bindings/SceneLookBindings.cpp`; the data asset class: `Assets/Scripts/VFX/SceneLook.cs`; `Assets/Data/Looks`; `Assets/Scripts/TestScripts/SceneLookTest.cs` |
+| Show selected node | `ShaderGraph::Options::previewNode`, `PreviewPinType`, `NodeAsSurface` (`Editor/src/ShaderGraph/ShaderGraphGenerator.{h,cpp}`; `Tools/ShaderGraphTests`); the tick, Hold and Pin: `ShaderGraphPanel::DrawPreview`, `UpdateLive` |
 | Vertex colour and alpha | `Vertex::color` (`Engine/src/Graphics/Vulkan/RenderLayouts.h`); `SurfaceInput::vertexColour`, `vertexAlpha` (`Surface.slang`) |
 | The script | `Assets/Scripts/VFX/EffectLife.cs` |
 | Trails | the `Trail` component (`Engine/src/ECS/Components/Components.h`), `TrailSystem` and `Trails/TrailRibbon` (`Engine/src/Graphics`); tests in `Tools/TrailTests`; from C#: `ManagedScripts/Runtime/Trail.cs`, `Engine/src/Scripting/Bindings/TrailBindings.cpp` |
@@ -1076,6 +1666,7 @@ game's rules may depend on what an effect looks like.
 | What a see-through material draws, and in which order | `MaterialData::unlit` and `order` (`RenderTypes.h`); the Unlit branch of `fragMain` (`Assets/Shaders/SurfaceTemplate.slang`, `kFlagUnlit`); the sequence: `Engine/src/Graphics/SeeThroughOrder.h` (`Tools/ScreenEffectsTests`), used by `ScenePass::DrawQueue`; the material file's `unlit` and `order` keys: `ResourceManager.cpp`; an example: `Assets/Materials/ExplosionCoreMat_Dark.mat` |
 | Projected materials | `MaterialData::projected` (`RenderTypes.h`; the material file's `projected` key: `ResourceManager.cpp`); which faces and which depth test: `SeeThroughOrder::Projects`, `FacesOf` (`Engine/src/Graphics/SeeThroughOrder.h`; `Tools/ScreenEffectsTests`), set per draw in `ScenePass::DrawQueue`; in the shaders: `kFlagProjected`, `SceneViewPosition`, `ObjectSpacePoint` and `SurfaceInput::objectAxisX/Y/Z`, `cameraForward` (`Assets/Shaders/Surface.slang`, filled in by `SurfaceTemplate.slang`); the Projection and Scene Position nodes: `GraphProjectedPoint`, `GraphProjectedInside`, `GraphProjectedFacingUp` (`Assets/Shaders/GraphNodes.slang`), `ShaderGraphNodes.cpp` (`Tools/ShaderGraphTests`) |
 | A warning on the ground | `Assets/ShaderGraphs/Telegraph.shadergraph`; `Assets/Materials/VFX/Telegraph_Red.mat`, `Telegraph_Orange.mat`, `Telegraph_Violet.mat`; `Enemy.UpdateShapedTelegraph`, `UpdateShapedSplash`, `ShellLeft`, and the boxes over the ground: `LayLaneOverGround`, `ProbeLane`, `LaySplashOverGround` (`Assets/Scripts/Enemy/EnemyWeapon.cs`) |
+| The mission's areas and the way to go | `Assets/ShaderGraphs/ZoneMarker.shadergraph`, `GuideChevron.shadergraph`; `Assets/Materials/VFX/ZoneMarker_*.mat`, `GuideChevron_Amber.mat`; `Assets/Prefabs/VFX/ZoneMarker.cprefab`, `GuideChevron.cprefab`; `Assets/Scripts/VFX/MissionZoneEffects.cs`, `EscortEffects.cs`, set on the "Sub Level Generator" of `Assets/Scenes/Game/Missions/Capture.scene`, `Escort.scene`, `Liberation.scene` |
 | The cannon's explosion | `MechProjectile.SpawnExplosion`, `FitExplosion` and `enemyShot` (`Assets/Scripts/Player/MechProjectile.cs`); the fields are set on `Assets/Prefabs/Player/Projectile Cannon.cprefab`; the enemy's copy: `Assets/Prefabs/VFX/Explosion_VFX_Enemy.cprefab`, `Assets/Materials/Explosion*Mat_Enemy.mat` |
 | The explosion (meshes and shaders) | `Assets/Prefabs/VFX/Explosion_VFX.cprefab`; `Assets/ShaderGraphs/ExplosionFire.shadergraph`, `ExplosionRing.shadergraph`; `Assets/Materials/ExplosionFireMat.mat`, `ExplosionCoreMat.mat`, `ExplosionRingMat.mat` |
 | Sub-emitters | `ParticleEmitter::subEmitter` and `ParticleSubEmitter` (`Components.h`); when and where the sub-particles are born: `Engine/src/Graphics/Particles/ParticleSubEmit.h` (`Tools/ParticleTests`); who is fed by whom, the order, switching off and on: `ParticleSystem::Update`, `OrderSubEmitters`, `SpawnFromParent` (`ParticleSystem.cpp`) |

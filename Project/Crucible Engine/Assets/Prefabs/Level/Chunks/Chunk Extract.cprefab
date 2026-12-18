@@ -24,6 +24,9 @@
                         "z": 1.0
                     }
                 },
+                "EntityName": {
+                    "name": "Chunk Extract"
+                },
                 "ScriptComponent": {
                     "scripts": [
                         {
@@ -35,8 +38,8 @@
                         }
                     ]
                 },
-                "EntityName": {
-                    "name": "Chunk Extract"
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -47,7 +50,7 @@
                 "Transform": {
                     "positions": {
                         "x": 0.0,
-                        "y": 0.05,
+                        "y": 0.05000000074505806,
                         "z": 0.0
                     },
                     "rotation": {
@@ -78,6 +81,9 @@
                 },
                 "EntityName": {
                     "name": "Footprint"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -115,10 +121,13 @@
                         "w": 1.0
                     },
                     "meshAsset": 2856787514755437467,
-                    "materialAsset": 4396596060807954433
+                    "materialAsset": 18201966989712866309
                 },
                 "EntityName": {
                     "name": "Beacon"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         }

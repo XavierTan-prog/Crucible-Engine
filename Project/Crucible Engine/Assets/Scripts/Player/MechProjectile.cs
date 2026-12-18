@@ -194,7 +194,7 @@ namespace Crucible.Scripts
             // A weapon whose shot leaves a streak (the Sniper): from here to where this flight would
             // end, in the shooter's colour. Every shot comes through here, the player's and the golems'.
             if (live && definition.ShotBeam && generation == 0 && !spec.LobToTarget)
-                ShotBeam.Fire(Transform.WorldPosition, direction, flight.MaxRange > 0f ? flight.MaxRange : remaining, enemyShot, owner);
+                CombatVfx.ShotFired(Transform.WorldPosition, direction, flight.MaxRange > 0f ? flight.MaxRange : remaining, enemyShot, owner);
             Entity child = Entity.FindChild("Visual");
             visual = child != null ? child.Transform : null;
             if (visual != null)
@@ -588,28 +588,8 @@ namespace Crucible.Scripts
         // lies on the ground; a hit high up bursts where it is.
         void SpawnExplosion(Vector3 point)
         {
-            Prefab burst = enemyShot ? enemyExplosion : playerExplosion;
-            if (burst == null) return;
-            RaycastHit ground;
-            if (explosionGroundSnap > 0f && Physics.Raycast(point + Vector3.Up * 0.2f, new Vector3(0f, -1f, 0f), out ground,
-                    explosionGroundSnap + 0.2f, LayerMask.GetMask(PhysicsLayer.NonMoving), Entity))
-                point = ground.Point;
-            FitExplosion(burst.Instantiate(point, Quaternion.Identity));
-        }
-
-        // The burst is made the size of the damage. The whole effect is scaled so that its child
-        // "Fire" (a built-in Sphere: half a metre in radius at scale 1) reaches explosionFit x the
-        // weapon's splash radius, and everything else in it keeps its proportion to the fire.
-        // Particles keep their own speeds and sizes. An effect with no child of that name stays the
-        // size it was made.
-        void FitExplosion(Entity effect)
-        {
-            if (effect == null || !effect.IsAlive || !(explosionFit > 0f)) return;
-            Entity fire = effect.FindChild("Fire");
-            if (fire == null) return;
-            float made = 0.5f * Math.Abs(fire.Transform.Scale.X * effect.Transform.Scale.X);
-            if (!(made > 0.01f)) return;
-            effect.Transform.Scale = effect.Transform.Scale * (definition.SplashRadius * explosionFit / made);
+            // (CombatVfx.BlastLanded: by who fired, on the ground under it, sized to the damage.)
+            CombatVfx.BlastLanded(playerExplosion, enemyExplosion, point, definition.SplashRadius, explosionFit, enemyShot, explosionGroundSnap, Entity);
         }
 
         void Finish()

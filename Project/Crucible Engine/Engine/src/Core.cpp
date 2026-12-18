@@ -123,6 +123,9 @@ namespace Crucible {
         // The player's own screen effects (Renderer::GetScreenEffects) belong to the play session:
         // an edge glow a script left on must not stay over the editor's Game view after Stop.
         m_playMode->OnBeforeStop([this] { m_renderer->GetScreenEffects().ClearAll(); });
+        // The same for a look gameplay blended the scene to (Renderer::GetSceneLook): the editor
+        // shows the scene as its Skybox says again.
+        m_playMode->OnBeforeStop([this] { m_renderer->GetSceneLook().Clear(); });
 
         // Layers draw inside the renderer's open render pass via OnRender().
         m_renderer->SetOverlayCallback([this] {
@@ -267,6 +270,8 @@ namespace Crucible {
         // (and never cleared) do not carry over. A fade that should span a load sets its layer
         // again in the new scene.
         m_scenes->OnSceneChanged([this] { m_renderer->GetScreenEffects().ClearAll(); });
+        // And with its own look: a blend the old scene's scripts started does not carry over.
+        m_scenes->OnSceneChanged([this] { m_renderer->GetSceneLook().Clear(); });
 
         // Startup scene, from EngineConfig.json ("project": { "startupScene" }) so the Editor
         // and the Game open the same one. Empty = start with no scene.

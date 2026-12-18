@@ -93,6 +93,7 @@ namespace Crucible {
             vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
             vk::MemoryPropertyFlagBits::eDeviceLocal);
         t.sceneCopyView = makeView(t.sceneCopy);
+        t.sceneCopyReady = false;   // a new image: no layout yet
         t.depthCopy.Create(m_context, width, height, m_depthFormat, vk::ImageTiling::eOptimal,
             vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
             vk::MemoryPropertyFlagBits::eDeviceLocal);
