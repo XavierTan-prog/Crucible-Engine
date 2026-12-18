@@ -120,7 +120,8 @@ function Initialize-PlayerAssets([string]$assets) {
     # forward); the axe faces +Z, so it turns round, and spins 720 deg/s about X (Unity's angularVelocity).
     function Write-Projectile([string]$name, $visual, $spin = 0.0) {
         $p = New-EntityList 'PROJ' -Prefab
-        $root = Add-Entity $p $name $null ([ordered]@{ ScriptComponent = (Script 'MechProjectile' @((FFloat 'spinDegreesPerSecond' $spin))) })
+        # The spin is the weapon's Bullet's Spin now (Assets/Data/Bullets/Weapons); $spin is not written.
+        $root = Add-Entity $p $name $null ([ordered]@{ ScriptComponent = (Script 'MechProjectile' @()) })
         [void](Add-Entity $p 'Visual' $root $visual)
         $rel = "Prefabs\Player\$name.cprefab"
         Write-JsonFile (Join-Path $assets $rel) ([ordered]@{ version = 3; name = $name; entities = $p.Entities })

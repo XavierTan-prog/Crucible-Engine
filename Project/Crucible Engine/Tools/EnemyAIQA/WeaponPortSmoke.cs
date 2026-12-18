@@ -135,8 +135,8 @@ namespace Crucible.Scripts
                 PutPlayer(arena);
                 float distance = def.Attack == MechAttackType.Melee ? 1.4f : 9f;
                 if (def.Mechanic is RockRingMechanic) distance = def.Range - .45f;
-                float secondDistance = def.Piercing ? distance + 3f : distance;
-                float side = def.Piercing ? 0f : def.Mechanic is ChainLightningMechanic ? 2f :
+                float secondDistance = (def.Bullet != null && def.Bullet.Main.Piercing) ? distance + 3f : distance;
+                float side = (def.Bullet != null && def.Bullet.Main.Piercing) ? 0f : def.Mechanic is ChainLightningMechanic ? 2f :
                     def.SplashRadius > 2f && def.Attack == MechAttackType.Splash ? 2.5f : 5f;
                 PutTargets(distance, secondDistance, side);
                 yield return .12f;
@@ -172,9 +172,9 @@ namespace Crucible.Scripts
                 {
                     yield return def.Mechanic is HookMechanic ? .52f :
                         def.Mechanic is RockRingMechanic ? .85f :
-                        def.Mechanic is ArcMechanic ? 1.15f : .58f;
+                        def.Bullet != null && def.Bullet.Main.LobToTarget ? 1.15f : .58f;
                     Check(frontDamage > 0f, def.Id + " damages real Zoo runtime target (" + frontDamage.ToString("F1") + ")");
-                    if (def.Piercing)
+                    if ((def.Bullet != null && def.Bullet.Main.Piercing))
                         Check(behindDamage > 0f && frontHits == 1, "large crossbow pierces and only hits the first target once");
                     if (def.Mechanic is ChainLightningMechanic)
                         Check(behindDamage > 0f, "Tesla chains to a second target");

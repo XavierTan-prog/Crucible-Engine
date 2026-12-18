@@ -1,0 +1,136 @@
+{
+ "namespace": "Crucible.Scripts",
+ "class": "Bullet",
+ "fields": [
+  {
+   "declaringType": "Crucible.Scripts.Bullet",
+   "name": "Main",
+   "type": "Struct",
+   "boolean": false,
+   "integer": 0,
+   "single": 0,
+   "real": 0,
+   "text": "",
+   "stringIsNull": false,
+   "entityId": 0,
+   "assetId": 0,
+   "componentType": "Crucible.Scripts.BulletSpec",
+   "elements": [
+    {
+     "declaringType": "Crucible.Scripts.BulletSpec",
+     "name": "Size",
+     "type": "Float",
+     "boolean": false,
+     "integer": 0,
+     "single": 0.07,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 0,
+     "componentType": ""
+    },
+    {
+     "declaringType": "Crucible.Scripts.BulletSpec",
+     "name": "Tint",
+     "type": "Struct",
+     "boolean": false,
+     "integer": 0,
+     "single": 0,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 0,
+     "componentType": "Crucible.Color",
+     "elements": [
+      {
+       "declaringType": "Crucible.Color",
+       "name": "R",
+       "type": "Float",
+       "boolean": false,
+       "integer": 0,
+       "single": 0.6,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": ""
+      },
+      {
+       "declaringType": "Crucible.Color",
+       "name": "G",
+       "type": "Float",
+       "boolean": false,
+       "integer": 0,
+       "single": 0.45,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": ""
+      },
+      {
+       "declaringType": "Crucible.Color",
+       "name": "B",
+       "type": "Float",
+       "boolean": false,
+       "integer": 0,
+       "single": 0.3,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": ""
+      },
+      {
+       "declaringType": "Crucible.Color",
+       "name": "A",
+       "type": "Float",
+       "boolean": false,
+       "integer": 0,
+       "single": 1,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": ""
+      }
+     ]
+    },
+    {
+     "declaringType": "Crucible.Scripts.BulletSpec",
+     "name": "Speed",
+     "type": "Float",
+     "boolean": false,
+     "integer": 0,
+     "single": 160,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 0,
+     "componentType": ""
+    },
+    {
+     "declaringType": "Crucible.Scripts.BulletSpec",
+     "name": "Lifetime",
+     "type": "Float",
+     "boolean": false,
+     "integer": 0,
+     "single": 3,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 0,
+     "componentType": ""
+    }
+   ]
+  }
+ ]
+}

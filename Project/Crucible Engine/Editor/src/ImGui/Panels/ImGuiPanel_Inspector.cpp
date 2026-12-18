@@ -59,6 +59,8 @@
 #include <cctype>       // std::isalnum, ScriptFileFor
 #include <cstring>      // std::memcpy, EntityRefField
 #include <cmath>
+#include <cfloat>      // FLT_MAX: drag fields with only a minimum
+#include <climits>     // INT_MAX
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -691,8 +693,10 @@ namespace {
 		if (ImGui::Button("X", ImVec2(clearWidth, 0.0f)) && id != 0) { id = 0; changed = true; }
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear");
 
-		ImGui::SameLine(0.0f, spacing);
-		ImGui::TextUnformatted(label);
+		if (label[0] != '#' || label[1] != '#') {   // "##...": no label (a cell of an inline row)
+			ImGui::SameLine(0.0f, spacing);
+			ImGui::TextUnformatted(label);
+		}
 		ImGui::PopID();
 
 		if (changed) CRU_INFO("[Inspector] {}: now {:016X}", label, id);
@@ -762,8 +766,10 @@ namespace {
 		if (ImGui::Button("X", ImVec2(clearWidth, 0.0f)) && id != 0) { id = 0; changed = true; }
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear");
 
-		ImGui::SameLine(0.0f, spacing);
-		ImGui::TextUnformatted(label);
+		if (label[0] != '#' || label[1] != '#') {   // "##...": no label (a cell of an inline row)
+			ImGui::SameLine(0.0f, spacing);
+			ImGui::TextUnformatted(label);
+		}
 		ImGui::PopID();
 		return changed;
 	}
@@ -824,8 +830,10 @@ namespace {
 		ImGui::SameLine(0.0f, spacing);
 		if (ImGui::Button("X", ImVec2(clearWidth, 0.0f)) && id != 0) { id = 0; changed = true; }
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear");
-		ImGui::SameLine(0.0f, spacing);
-		ImGui::TextUnformatted(label);
+		if (label[0] != '#' || label[1] != '#') {   // "##...": no label (a cell of an inline row)
+			ImGui::SameLine(0.0f, spacing);
+			ImGui::TextUnformatted(label);
+		}
 		ImGui::PopID();
 		return changed;
 	}
@@ -929,8 +937,10 @@ bool Crucible::ScriptFieldWidgets::DataAssetRefField(char const* label, std::uin
 	ImGui::SameLine(0.0f, spacing);
 	if (ImGui::Button("X", ImVec2(clearWidth, 0.0f)) && id != 0) { id = 0; changed = true; }
 	if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear");
-	ImGui::SameLine(0.0f, spacing);
-	ImGui::TextUnformatted(label);
+	if (label[0] != '#' || label[1] != '#') {   // "##...": no label (a cell of an inline row)
+		ImGui::SameLine(0.0f, spacing);
+		ImGui::TextUnformatted(label);
+	}
 	ImGui::PopID();
 	return changed;
 }
@@ -1004,7 +1014,8 @@ namespace {
 		if (!x || !y || (three && !z)) return false;
 		float v[3] = { x->single, y->single, z ? z->single : 0.0f };
 		drawn = true;
-		bool const changed = three ? ImGui::InputFloat3(id.c_str(), v, "%.4g") : ImGui::InputFloat2(id.c_str(), v, "%.4g");
+		// Drag left / right to change (double-click or Ctrl+click to type), like the engine's own fields.
+		bool const changed = three ? ImGui::DragFloat3(id.c_str(), v, 0.01f, 0.0f, 0.0f, "%.4g") : ImGui::DragFloat2(id.c_str(), v, 0.01f, 0.0f, 0.0f, "%.4g");
 		if (!changed || !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2])) return false;
 		x->single = v[0]; y->single = v[1]; if (z) z->single = v[2];
 		return true;
@@ -1018,16 +1029,169 @@ namespace {
 	}
 }
 
+namespace {
+	// [Stepper]: -big -small [value] +small +big.
+	bool StepperField(char const* id, std::int32_t& value, std::int32_t small, std::int32_t big) {
+		bool changed = false;
+		ImGui::PushID(id);
+		float const spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+		float const rowStart = ImGui::GetCursorPosX();
+		float const itemWidth = ImGui::CalcItemWidth();
+		auto const step = [&](char const* text, std::int32_t delta) {
+			if (delta == 0) return;
+			if (ImGui::Button(text)) { value += delta; changed = true; }
+			ImGui::SameLine(0.0f, spacing);
+		};
+		std::string const minusBig = "-" + std::to_string(big), minusSmall = "-" + std::to_string(small);
+		std::string const plusSmall = "+" + std::to_string(small), plusBig = "+" + std::to_string(big);
+		step(minusBig.c_str(), big > small ? -big : 0);
+		step(minusSmall.c_str(), -small);
+		float const buttons = (ImGui::CalcTextSize(plusSmall.c_str()).x + ImGui::CalcTextSize(plusBig.c_str()).x) +
+		                      ImGui::GetStyle().FramePadding.x * 4.0f + spacing * 2.0f;
+		ImGui::SetNextItemWidth(std::max(40.0f, itemWidth - (ImGui::GetCursorPosX() - rowStart) - buttons));
+		changed |= ImGui::DragInt("##value", &value, 0.2f);
+		ImGui::SameLine(0.0f, spacing);
+		step(plusSmall.c_str(), small);
+		if (big > small) { if (ImGui::Button(plusBig.c_str())) { value += big; changed = true; } ImGui::SameLine(0.0f, spacing); }
+		ImGui::PopID();
+		std::string const text = std::string(id).substr(0, std::string(id).find("###"));
+		if (!text.empty() && text.rfind("##", 0) != 0) ImGui::TextUnformatted(text.c_str()); else ImGui::NewLine();
+		return changed;
+	}
+
+	// [PickFrom]: the names of the items of a list field of the edited object.
+	std::vector<std::string> PickNames(Crucible::ScriptFieldUi const& ui, std::vector<Crucible::ScriptFieldValue> const* root) {
+		std::vector<std::string> names;
+		if (!root) return names;
+		for (auto const& field : *root) {
+			if (field.name != ui.pickFrom || field.type != Crucible::ScriptFieldType::List) continue;
+			for (auto const& item : field.elements) {
+				if (item.type == Crucible::ScriptFieldType::String) { names.push_back(item.text); continue; }
+				for (auto const& inner : item.elements)
+					if (inner.name == (ui.pickName.empty() ? std::string("Name") : ui.pickName) && inner.type == Crucible::ScriptFieldType::String)
+						names.push_back(inner.text);
+			}
+		}
+		return names;
+	}
+
+	// One row of an [Inline] list: the item's shown fields side by side, labels as tooltips. Lists
+	// and groups inside it open in a small window ("...").
+	bool InlineRow(Crucible::ScriptFieldValue& item, Crucible::ScriptFieldWidgets::FieldContext const& context) {
+		using namespace Crucible;
+		if (item.type != ScriptFieldType::Struct || item.elements.empty())
+			return ScriptFieldWidgets::DrawValue(item, "##value", context);
+		std::vector<std::size_t> shown;
+		for (std::size_t i = 0; i < item.elements.size(); ++i)
+			if (ScriptFieldWidgets::IsShown(item.elements[i], item.elements)) shown.push_back(i);
+		bool edited = false;
+		float const spacing = ImGui::GetStyle().ItemSpacing.x;
+		float const width = ImGui::GetContentRegionAvail().x;
+		// Booleans take a box's width; the rest share what is left.
+		std::size_t wide = 0;
+		for (std::size_t i : shown) if (item.elements[i].type != ScriptFieldType::Boolean) ++wide;
+		float const box = ImGui::GetFrameHeight();
+		float const boxes = static_cast<float>(shown.size() - wide) * (box + spacing);
+		float const cell = wide ? std::max(30.0f, (width - boxes - spacing * static_cast<float>(wide - 1)) / static_cast<float>(wide)) : 0.0f;
+		for (std::size_t n = 0; n < shown.size(); ++n) {
+			ScriptFieldValue& inner = item.elements[shown[n]];
+			if (n > 0) ImGui::SameLine();
+			ImGui::PushID(inner.name.c_str());
+			std::string const name = ScriptFieldWidgets::MemberLabel(inner.name);
+			if (inner.type == ScriptFieldType::List || (inner.type == ScriptFieldType::Struct &&
+			    inner.componentType != "Crucible.Vector2" && inner.componentType != "Crucible.Vector3" && inner.componentType != "Crucible.Color")) {
+				std::string const button = name + "...";
+				if (ImGui::Button(button.c_str(), ImVec2(cell, 0.0f))) ImGui::OpenPopup("##more");
+				if (ImGui::BeginPopup("##more")) {
+					edited |= ScriptFieldWidgets::DrawValue(inner, name, context);
+					ImGui::EndPopup();
+				}
+			}
+			else {
+				ImGui::SetNextItemWidth(inner.type == ScriptFieldType::Boolean ? box : cell);
+				ImGui::PushItemWidth(inner.type == ScriptFieldType::Boolean ? box : cell);
+				edited |= ScriptFieldWidgets::DrawValue(inner, "##" + inner.name, context);
+				ImGui::PopItemWidth();
+			}
+			if (ImGui::IsItemHovered()) {
+				ScriptFieldUi const* ui = ScriptFieldWidgets::FieldUi(inner);
+				if (ui && !ui->tooltip.empty()) ImGui::SetTooltip("%s\n%s", name.c_str(), ui->tooltip.c_str());
+				else ImGui::SetTooltip("%s", name.c_str());
+			}
+			ImGui::PopID();
+		}
+		return edited;
+	}
+}
+
 bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::string const& label, bool allowSceneRefs) {
+	FieldContext context;
+	context.allowSceneRefs = allowSceneRefs;
+	return DrawValue(field, label, context);
+}
+
+bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::string const& label, FieldContext const& context) {
+	bool const allowSceneRefs = context.allowSceneRefs;
 	std::string const id = label + "###" + field.name;
+	ScriptFieldUi const* ui = FieldUi(field);
 	bool edited = false;
 	switch (field.type) {
 	case ScriptFieldType::Boolean: edited = ImGui::Checkbox(id.c_str(), &field.boolean); break;
-	case ScriptFieldType::Int32:   edited = ImGui::InputScalar(id.c_str(), ImGuiDataType_S32, &field.integer); break;
+	case ScriptFieldType::Int32:
+		if (ui && ui->stepSmall != 0) edited = StepperField(id.c_str(), field.integer, ui->stepSmall, ui->stepBig);
+		else if (ui && ui->hasRange)
+			edited = ImGui::SliderInt(id.c_str(), &field.integer, static_cast<int>(ui->rangeMin), static_cast<int>(ui->rangeMax));
+		else {
+			// Drag left / right to change (double-click or Ctrl+click to type).
+			int const low = ui && ui->hasMin ? static_cast<int>(std::ceil(ui->min)) : 0;
+			edited = ImGui::DragInt(id.c_str(), &field.integer, 0.2f, low, ui && ui->hasMin ? INT_MAX : 0);
+		}
+		if (edited && ui && ui->hasMin && field.integer < static_cast<std::int32_t>(std::ceil(ui->min)))
+			field.integer = static_cast<std::int32_t>(std::ceil(ui->min));
+		break;
 	case ScriptFieldType::Enum:    edited = EnumField(id.c_str(), field.integer, field.componentType); break;
-	case ScriptFieldType::Single:  edited = ImGui::InputFloat(id.c_str(), &field.single, 0, 0, "%.6g"); break;
-	case ScriptFieldType::Double:  edited = ImGui::InputDouble(id.c_str(), &field.real, 0, 0, "%.12g"); break;
+	case ScriptFieldType::Single:
+		if (ui && ui->hasRange) edited = ImGui::SliderFloat(id.c_str(), &field.single, ui->rangeMin, ui->rangeMax, "%.4g");
+		else {
+			// Drag left / right to change, faster for bigger numbers (double-click or Ctrl+click to type).
+			float const speed = std::max(0.01f, std::fabs(field.single) * 0.01f);
+			edited = ImGui::DragFloat(id.c_str(), &field.single, speed, ui && ui->hasMin ? ui->min : 0.0f,
+			                          ui && ui->hasMin ? FLT_MAX : 0.0f, "%.6g");
+		}
+		if (edited && ui && ui->hasMin && field.single < ui->min) field.single = ui->min;
+		break;
+	case ScriptFieldType::Double:
+		{
+			double const speed = std::max(0.01, std::fabs(field.real) * 0.01);
+			edited = ImGui::DragScalar(id.c_str(), ImGuiDataType_Double, &field.real, static_cast<float>(speed), nullptr, nullptr, "%.12g");
+		}
+		if (edited && ui && ui->hasMin && field.real < ui->min) field.real = ui->min;
+		break;
 	case ScriptFieldType::String:
+		if (ui && !ui->pickFrom.empty()) {
+			// [PickFrom]: a dropdown of the names in the list it names; a name no item has any more
+			// stays, shown in red, until another is picked.
+			std::vector<std::string> const names = PickNames(*ui, context.root);
+			bool const missing = !field.text.empty() && std::find(names.begin(), names.end(), field.text) == names.end();
+			std::string const shown = field.text.empty() ? std::string("None") : field.text;
+			if (missing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.35f, 1.0f));
+			bool const open = ImGui::BeginCombo(id.c_str(), shown.c_str());
+			if (missing) ImGui::PopStyleColor();
+			if (missing && !open && ImGui::IsItemHovered()) ImGui::SetTooltip("No item of %s is called '%s'", ui->pickFrom.c_str(), field.text.c_str());
+			if (open) {
+				if (ImGui::Selectable("None", field.text.empty()) && !field.text.empty()) { field.text.clear(); edited = true; }
+				for (std::size_t i = 0; i < names.size(); ++i) {
+					ImGui::PushID(static_cast<int>(i));
+					bool const selected = names[i] == field.text;
+					if (ImGui::Selectable(names[i].empty() ? "(no name)" : names[i].c_str(), selected) && !selected) { field.text = names[i]; edited = true; }
+					ImGui::PopID();
+				}
+				if (names.empty()) ImGui::TextDisabled("%s has no items yet", ui->pickFrom.c_str());
+				ImGui::EndCombo();
+			}
+			if (edited) field.stringIsNull = false;
+			break;
+		}
 		edited = ImGui::InputText(id.c_str(), &field.text);
 		if (edited) field.stringIsNull = false;
 		break;
@@ -1060,7 +1224,8 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 		ImGui::PopID();
 		break;
 	case ScriptFieldType::Struct: {
-		// Vector2 / Vector3 / Color on one row; any other [Serializable] group as a fold-out.
+		// Vector2 / Vector3 / Color on one row, Curve as a graph; any other [Serializable] group as
+		// a fold-out of its fields, laid out by their attributes.
 		bool drawn = false;
 		edited = DrawCompactStruct(field, id, drawn);
 		if (drawn) break;
@@ -1078,23 +1243,28 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 			ImGui::PopID();
 			break;
 		}
+		if (field.componentType == "Crucible.Curve") {
+			edited = CurveField(field, label);
+			ImGui::PopID();
+			break;
+		}
 		if (ImGui::TreeNodeEx("##group", ImGuiTreeNodeFlags_SpanAvailWidth, "%s", label.c_str())) {
-			for (auto& inner : field.elements) {
-				ImGui::PushID(inner.name.c_str());
-				edited |= DrawValue(inner, MemberLabel(inner.name), allowSceneRefs);
-				ImGui::PopID();
-			}
+			FieldContext inner = context;
+			inner.scope += "/" + field.name;
+			DrawFields(field.elements, field.componentType, inner, [&](std::size_t) { edited = true; });
 			ImGui::TreePop();
 		}
 		ImGui::PopID();
 		break;
 	}
 	case ScriptFieldType::List: {
-		// "Steps (3)  [+]": a fold-out of the items, each with remove / move up / move down.
+		// "Steps (3)  [+]": a fold-out of the items, each with remove / move up / move down; with
+		// [Inline] (on the field or the item class) each item is one row.
 		ImGui::PushID(id.c_str());
 		std::string const title = label + " (" + std::to_string(field.elements.size()) + ")";
 		bool const open = ImGui::TreeNodeEx("##list", ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_AllowOverlap,
 		                                    "%s", title.c_str());
+		if (ui && !ui->tooltip.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", ui->tooltip.c_str());
 		ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
 		if (ImGui::SmallButton("+")) {
 			ScriptFieldValue item;
@@ -1102,6 +1272,10 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 		}
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add an item (a copy of the last one)");
 		if (open) {
+			ScriptFieldType itemType = ScriptFieldType::Boolean;
+			std::string itemClass;
+			ParseScriptElementTag(field.componentType, itemType, itemClass);
+			bool const inlineRows = (ui && ui->inlineRows) || (itemType == ScriptFieldType::Struct && ClassUi(itemClass).inlineRows);
 			std::ptrdiff_t remove = -1, moveUp = -1, moveDown = -1;
 			for (std::size_t i = 0; i < field.elements.size(); ++i) {
 				ImGui::PushID(static_cast<int>(i));
@@ -1117,12 +1291,17 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 				if (ImGui::ArrowButton("##down", ImGuiDir_Down)) moveDown = static_cast<std::ptrdiff_t>(i);
 				ImGui::EndDisabled();
 				ImGui::SameLine();
-				std::string itemLabel = "[" + std::to_string(i) + "]";
-				if (item.type == ScriptFieldType::Struct) {
-					std::string const hint = StructHint(item);
-					if (!hint.empty()) itemLabel += " " + hint;
+				if (inlineRows) edited |= InlineRow(item, context);
+				else {
+					std::string itemLabel = "[" + std::to_string(i) + "]";
+					if (item.type == ScriptFieldType::Struct) {
+						std::string const hint = StructHint(item);
+						if (!hint.empty()) itemLabel += " " + hint;
+					}
+					FieldContext inner = context;
+					inner.scope += "/" + field.name + "[" + std::to_string(i) + "]";
+					edited |= DrawValue(item, itemLabel, inner);
 				}
-				edited |= DrawValue(item, itemLabel, allowSceneRefs);
 				ImGui::PopID();
 			}
 			if (field.elements.empty()) ImGui::TextDisabled("Empty - press + to add an item");
@@ -1135,6 +1314,9 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 		break;
 	}
 	}
+	if (ui && !ui->tooltip.empty() && field.type != ScriptFieldType::List && field.type != ScriptFieldType::Struct &&
+	    ImGui::IsItemHovered() && label.rfind("##", 0) != 0)
+		ImGui::SetTooltip("%s", ui->tooltip.c_str());
 	if (edited && ((field.type == ScriptFieldType::Single && !std::isfinite(field.single)) ||
 	               (field.type == ScriptFieldType::Double && !std::isfinite(field.real)))) edited = false;
 	return edited;
@@ -2842,7 +3024,7 @@ bool Crucible::Inspector::DrawScriptFields(ScriptEntry& script, std::size_t slot
     if (!classFields.error.empty()) fields = script.fields; // authored values survive unavailable assemblies
     else for (auto& field : fields) {
         const auto saved = std::find_if(script.fields.begin(), script.fields.end(), [&](const auto& value) { return SameScriptField(field, value); });
-        if (saved != script.fields.end()) field = *saved;
+        if (saved != script.fields.end()) field = ScriptFieldWidgets::WithSchema(field, *saved);   // groups: all their fields
     }
     EntityScriptStatus status;
     if (core) if (auto* system = core->Systems().FindSystem<EntityScriptSystem>()) status = system->Status(m_selected, slot);
@@ -2856,74 +3038,20 @@ bool Crucible::Inspector::DrawScriptFields(ScriptEntry& script, std::size_t slot
     }
     bool changed = false;
     ImGui::BeginDisabled(inSession && !live);
-    for (auto field : fields) {
-        std::string label = ScriptMemberLabel(field.name);
-        if (std::count_if(fields.begin(), fields.end(), [&](const auto& other) { return other.name == field.name; }) > 1)
-            label += " (" + field.declaringType + ")";
-        label += "###" + field.name;
-        ImGui::PushID(field.declaringType.c_str());
-        bool edited = false;
-        switch (field.type) {
-        case ScriptFieldType::Boolean: edited = ImGui::Checkbox(label.c_str(), &field.boolean); break;
-        case ScriptFieldType::Int32: edited = ImGui::InputScalar(label.c_str(), ImGuiDataType_S32, &field.integer); break;
-        case ScriptFieldType::Enum: edited = ScriptFieldWidgets::EnumField(label.c_str(), field.integer, field.componentType); break;
-        case ScriptFieldType::Single: edited = ImGui::InputFloat(label.c_str(), &field.single, 0, 0, "%.6g"); break;
-        case ScriptFieldType::Double: edited = ImGui::InputDouble(label.c_str(), &field.real, 0, 0, "%.12g"); break;
-        case ScriptFieldType::String:
-            edited = ImGui::InputText(label.c_str(), &field.text);
-            if (edited) field.stringIsNull = false;
-            break;
-        case ScriptFieldType::Entity:
-        case ScriptFieldType::Component: {
-            // Same drag-from-Hierarchy picker as a PhysicsJoint's connected body; stores the scene id.
-            // A component field (public RigidBody body;) only takes entities that have that component.
-            const std::string shown = label.substr(0, label.find("###"));
-            edited = EntityRefField(shown.c_str(), field.entityId,
-                                    field.type == ScriptFieldType::Component ? field.componentType.c_str() : nullptr);
-            break;
+    // Laid out by the class's Inspector attributes ([Section], [ShowIf]...: ScriptFieldWidgets.h).
+    ScriptFieldWidgets::FieldContext context;
+    context.allowSceneRefs = true;   // a scene object: entity and component references allowed
+    context.root = &fields;
+    context.scope = cacheKey + "#" + std::to_string(slot);
+    ScriptFieldWidgets::DrawFields(fields, script.nameSpace + "." + script.className, context, [&](std::size_t i) {
+        ScriptFieldValue field = fields[i];
+        if (live) runtime->SetEntityFields(status.instance, {field}); // Play edits stay on the managed instance
+        else {
+            auto saved = std::find_if(script.fields.begin(), script.fields.end(), [&](const auto& value) { return SameScriptField(field, value); });
+            if (saved == script.fields.end()) script.fields.push_back(std::move(field)); else *saved = std::move(field);
+            changed = true;
         }
-        case ScriptFieldType::Prefab:
-        case ScriptFieldType::AudioClip:
-        case ScriptFieldType::Texture:
-        case ScriptFieldType::Font:
-        case ScriptFieldType::Material:
-        case ScriptFieldType::Model: {
-            const std::string shown = label.substr(0, label.find("###"));
-            edited = AssetRefField(shown.c_str(), field.assetId, field.type);
-            break;
-        }
-        case ScriptFieldType::DataAsset: {
-            // A ScriptableObject field: the .asset files of the field's class (ScriptFieldWidgets.h).
-            const std::string shown = label.substr(0, label.find("###"));
-            edited = ScriptFieldWidgets::DataAssetRefField(shown.c_str(), field.assetId, field.componentType);
-            break;
-        }
-        case ScriptFieldType::InputAction: {
-            const std::string shown = label.substr(0, label.find("###"));
-            edited = InputActionRefField(shown.c_str(), field.assetId);
-            break;
-        }
-        case ScriptFieldType::List:
-        case ScriptFieldType::Struct: {
-            // Arrays and [Serializable] groups: the shared widgets (ScriptFieldWidgets.h), with
-            // entity / component references allowed, as this is a scene object.
-            const std::string shown = label.substr(0, label.find("###"));
-            edited = ScriptFieldWidgets::DrawValue(field, shown, true);
-            break;
-        }
-        }
-        if (edited && ((field.type == ScriptFieldType::Single && !std::isfinite(field.single)) ||
-                       (field.type == ScriptFieldType::Double && !std::isfinite(field.real)))) edited = false;
-        if (edited) {
-            if (live) runtime->SetEntityFields(status.instance, {field}); // Play edits stay on the managed instance
-            else {
-                auto saved = std::find_if(script.fields.begin(), script.fields.end(), [&](const auto& value) { return SameScriptField(field, value); });
-                if (saved == script.fields.end()) script.fields.push_back(std::move(field)); else *saved = std::move(field);
-                changed = true;
-            }
-        }
-        ImGui::PopID();
-    }
+    });
     ImGui::EndDisabled();
     // [EditorButton] methods (Unity's [ContextMenu]): each runs once on a temporary copy of the
     // script with the fields above, outside Play only (ScriptRuntime::RunEditorButton).
