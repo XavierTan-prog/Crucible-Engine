@@ -7,6 +7,19 @@
 #include <cmath>
 
 namespace Crucible {
+    void AnimatedModelSystem::WarnOnce(const std::string& key, const std::string& text) {
+        if (m_warned.size() < 4096 && m_warned.insert(key).second) CRU_WARN("{}", text);
+    }
+
+    AnimatedModelSystem::PendingParameters* AnimatedModelSystem::PendingFor(uint32_t index, uint32_t generation,
+        const AnimatedModel& animation, const MeshRenderer& renderer, const std::shared_ptr<const AnimatorController>& definition) {
+        auto& pending = m_pending[(uint64_t(generation) << 32) | index];
+        if (pending.model != renderer.modelAsset || pending.controller != animation.controllerAsset ||
+            pending.session != m_playMode.SessionRevision() || pending.definition != definition)
+            pending = {renderer.modelAsset, animation.controllerAsset, m_playMode.SessionRevision(), definition, {}, {}, 0, 0};
+        return &pending;
+    }
+
     bool AnimatedModelSystem::SetParameter(uint32_t index, uint32_t generation, const ScriptAnimatorCommand& command) {
         if (!m_world || !m_playMode.InSession() || command.name.empty() || command.name.size() > 1024 ||
             command.operation < ScriptAnimatorOperation::Bool || command.operation > ScriptAnimatorOperation::ResetTrigger || !std::isfinite(command.number)) return false;
@@ -22,12 +35,19 @@ namespace Crucible {
             command.operation == ScriptAnimatorOperation::Integer ? AnimatorParameterType::Integer : AnimatorParameterType::Trigger;
         if (std::none_of(definition->parameters.begin(), definition->parameters.end(), [&](const auto& parameter) {
                 return parameter.name == command.name && parameter.type == type;
-            })) return false;
-        const uint64_t key = (uint64_t(generation) << 32) | index;
-        auto& pending = m_pending[key];
-        if (pending.model != renderer->modelAsset || pending.controller != animation->controllerAsset ||
-            pending.session != m_playMode.SessionRevision() || pending.definition != definition)
-            pending = {renderer->modelAsset, animation->controllerAsset, m_playMode.SessionRevision(), definition, {}};
+            })) {
+            // Once per controller and name: a typo, or a call meant for another part's controller.
+            static const char* typeNames[] = {"Float", "Integer", "Bool", "Trigger"};
+            const auto other = std::find_if(definition->parameters.begin(), definition->parameters.end(),
+                                            [&](const auto& parameter) { return parameter.name == command.name; });
+            WarnOnce("p:" + std::to_string(animation->controllerAsset) + ":" + std::to_string(int(type)) + ":" + command.name,
+                     "[Animation] Controller '" + m_resources.GetName(animation->controllerAsset) + "' has no " +
+                     typeNames[int(type)] + " parameter '" + command.name + "'" +
+                     (other != definition->parameters.end() ? std::string(" (it is a ") + typeNames[int(other->type)] + ")" : std::string()) +
+                     "; the call was ignored. Said once per controller and parameter.");
+            return false;
+        }
+        auto& pending = *PendingFor(index, generation, *animation, *renderer, definition);
         // Last write wins per parameter, including SetTrigger/ResetTrigger.
         const auto existing = std::find_if(pending.commands.begin(), pending.commands.end(), [&](const auto& value) { return value.name == command.name; });
         if (existing != pending.commands.end()) *existing = command;
@@ -37,6 +57,27 @@ namespace Crucible {
         }
         return true;
     }
+    bool AnimatedModelSystem::Play(uint32_t index, uint32_t generation, const std::string& state, float seconds, float offset) {
+        if (!m_world || !m_playMode.InSession() || state.empty() || state.size() > 1024 || !std::isfinite(seconds) || seconds < 0 ||
+            seconds > 3600 || !std::isfinite(offset) || offset < 0 || offset > 1) return false;
+        const Entity entity{index, generation};
+        if (!m_world->IsAlive(entity)) return false;
+        const auto* animation = m_world->Read<AnimatedModel>(entity);
+        const auto* renderer = m_world->Read<MeshRenderer>(entity);
+        if (!animation || !renderer || !animation->controllerAsset || !renderer->modelAsset) return false;
+        const auto definition = m_resources.GetAnimatorController(animation->controllerAsset);
+        if (!definition) return false;
+        if (std::none_of(definition->states.begin(), definition->states.end(), [&](const auto& s) { return s.name == state; })) {
+            WarnOnce("s:" + std::to_string(animation->controllerAsset) + ":" + state,
+                     "[Animation] Controller '" + m_resources.GetName(animation->controllerAsset) + "' has no state '" + state +
+                     "'; Play / CrossFade was ignored. Said once per controller and state.");
+            return false;
+        }
+        auto& pending = *PendingFor(index, generation, *animation, *renderer, definition);
+        pending.playState = state; pending.playSeconds = seconds; pending.playOffset = offset;
+        return true;
+    }
+
     void AnimatedModelSystem::Describe(SystemDesc& desc) const {
         desc.Uses<ModelQuery>().Affinity(SystemAffinity::MainThread);
     }
@@ -84,15 +125,27 @@ namespace Crucible {
                 }
                 if (definition && !animation.controller.Initialized() && !animation.controllerFailed) {
                     std::string error;
-                    animation.controllerFailed = !animation.controller.Reset(*definition, *model, &error, animation.speed);
+                    std::vector<std::string> warnings;
+                    animation.controllerFailed = !animation.controller.Reset(*definition, *model, &error, animation.speed, &warnings);
                     if (animation.controllerFailed)
                         CRU_WARN("[Animation] Controller {} is incompatible with model {}: {}", animation.controllerAsset, renderer.modelAsset, error);
+                    // Clip binding notes, once per controller and model (every golem shares them).
+                    for (const auto& warning : warnings)
+                        WarnOnce("c:" + std::to_string(animation.controllerAsset) + ":" + std::to_string(renderer.modelAsset) + ":" + warning,
+                                 "[Animation] Controller '" + m_resources.GetName(animation.controllerAsset) + "' on model '" +
+                                 m_resources.GetName(renderer.modelAsset) + "': " + warning);
                 }
                 const auto pending = m_pending.find((uint64_t(entity.generation) << 32) | entity.index);
                 if (pending != m_pending.end() && animation.controller.Initialized() && m_playMode.InSession()) {
                     const auto& values = pending->second;
                     if (values.model == renderer.modelAsset && values.controller == animation.controllerAsset &&
                         values.session == m_playMode.SessionRevision() && values.definition == definition) {
+                        // A state asked for by name first, so parameters set in the same frame apply to it.
+                        if (!values.playState.empty()) {
+                            const auto state = animation.controller.FindState(values.playState);
+                            if (state != InvalidModelIndex)
+                                animation.controller.CrossFade(state, values.playSeconds, values.playOffset, animation.speed);
+                        }
                         for (const auto& command : values.commands) switch (command.operation) {
                         case ScriptAnimatorOperation::Bool: animation.controller.SetBool(command.name, command.integer != 0); break;
                         case ScriptAnimatorOperation::Float: animation.controller.SetFloat(command.name, command.number); break;

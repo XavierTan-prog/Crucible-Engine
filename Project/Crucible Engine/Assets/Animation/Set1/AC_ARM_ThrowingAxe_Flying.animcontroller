@@ -6,6 +6,7 @@
     {
       "name": "SpinLoop",
       "clip": 1,
+      "clipName": "Axe_SpinLoop",
       "speed": 1.0,
       "loop": true
     }

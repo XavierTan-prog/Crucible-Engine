@@ -38,24 +38,28 @@
     {
       "name": "Throw_L",
       "clip": 2,
+      "clipName": "Axe_Throw_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Throw_R",
       "clip": 3,
+      "clipName": "Axe_Throw_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SpinLoop",
       "clip": 1,
+      "clipName": "Axe_SpinLoop",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Catch",
       "clip": 0,
+      "clipName": "Axe_Catch",
       "speed": 1.0,
       "loop": false
     }

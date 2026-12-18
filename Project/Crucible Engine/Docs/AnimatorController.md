@@ -252,6 +252,84 @@ Explicit gameplay CrossFade can interrupt. Controller hot reload follows the exi
 resource limitation: edit the asset and restart. The runtime has no editor dependency.
 
 Milestone 6 now authors these same definitions and inspects these instances through
-the graph panel; see AnimatorGraphEditor.md. Its saves publish definition revisions
+the graph panel; see AnimatorGraphEditor.md. Step 1 of the animation plan (below) adds
+clips by name, interruptible transitions, triggers that reset on a state change and
+the C# questions. Its saves publish definition revisions
 safely and layout-only saves preserve playback. Milestone 7 adds sockets and
 independent modular/weapon playback; see [ModularAnimation.md](ModularAnimation.md).
+
+## Animation plan, step 1 (18 Dec 2026): clips by name, interruption, questions
+
+Nothing here changes a controller that does not use it: a file without the new keys
+loads and plays exactly as before (checked bit for bit, below), and is written back
+without them. The file stays `"version": 1`; an Editor built before this step reads
+the new files and ignores the new keys (it drops them if it saves).
+
+### Clips by name
+
+A state may name its clip: `"clip": 4, "clipName": "LegsBiped_Idle"`. When the
+controller meets its model (`AnimatorInstance::Reset`, `ResolveAnimatorClips`), the
+name wins: a re-export that adds or reorders clips keeps every state on its clip.
+
+| The model has | The state plays | Console |
+|---|---|---|
+| exactly one clip of that name | that clip | a note if the number differs ("save the controller to update the number") |
+| none | the number, if it is in the model | a note; if the number is not in the model either, the controller is refused as before |
+| several | the number if it is one of them, else the first | a note |
+| (no `clipName`) | the number, as before | none |
+
+Notes are said once per controller and model, however many entities use them.
+
+The Animator panel keeps names in step: picking a clip from the list sets both; typing
+a number (no model selected) clears the name; Save with a model known fills in the
+name of every state that has a number only, and moves the number of a state whose
+named clip has moved. The node shows the clip's name, and "Bound by name" under the
+clip says when a state has one. `Tools/make_controllers.py` writes names too.
+
+**Existing controllers:** `Tools/animator_clip_names.py "<engine folder>"` reports,
+and with `--apply` adds, the names for the clips the numbers play today, using the
+scenes and prefabs to find each controller's model. It inserts one line per state and
+changes nothing else. A controller whose numbers have already drifted onto the wrong
+clips must be put right in the Animator first, or left out with `--skip=<path>`:
+naming it would keep the wrong clips. (Run on 18 Dec with three skipped:
+`Player/Mech Legs`, `Zoo/Zoo Fodder` and `Enemy Fodder` play wrong clips today.)
+
+### A transition that may interrupt a blend
+
+Until now no transition was looked at while a crossfade ran: a trigger set during a
+0.2 s blend waited for its end. **Can interrupt a blend** (`"interruptible": true`) on
+a transition lets it start during a crossfade if it leaves Any State or the state being
+faded to; its exit time, if any, is then measured on that state's clock. It blends from
+the pose on screen (as `CrossFade` from a script always has), so there is no jump.
+Transitions from the state being left never interrupt.
+
+### Triggers that reset when the state changes
+
+A trigger stays set until a transition uses it, so one fired when nothing could use it
+goes off later, in another state (the Set 1 README's warning). **Reset when the state
+changes** (`"resetOnStateChange": true`, Trigger only) clears it whenever a state change
+starts (automatic or a script's `CrossFade` / `Play`) if nothing used it by then. A
+trigger set after the change started, during the blend, stands.
+
+### C# (`Animator`)
+
+| Call | What it does |
+|---|---|
+| `Play("State")`, `CrossFade("State", seconds, offset = 0)` | start a state by name; queued, applied before the frame's parameter writes; local only (a network object's state follows its synced parameters) |
+| `StateName`, `NextStateName`, `IsInState("State")`, `IsBlending`, `BlendWeight` | where the animator is |
+| `NormalizedTime` | cycles of the playing state since it was entered (0.5 half way; a one-shot stays at 1 or more once done) |
+| `StateLength("State")` | seconds one pass takes at Speed 1 (clip length / state speed); 0 for the rest pose; -1 for no such state |
+| `HasState("State")`, `HasParameter("Name")` | what the controller has |
+
+The questions answer what the last update left: a `Play` or a parameter set this frame
+shows from the next one. A parameter or state that does not exist is now named in the
+Console, once per controller and name (before, the call returned false silently).
+
+### Tests
+
+`Tools/AnimationTests` (a CMake target): `AnimationTests.exe`, and
+`AnimationTests.exe Assets` to also read and write back every controller in the
+project. Binding by name (re-export, missing, duplicate, by number), the questions,
+interruption (both kinds, from the state being left, on the destination's clock),
+trigger reset, frame-rate independence, and the file. Run after changing the animator
+or the controller file.

@@ -1,0 +1,28 @@
+# AnimationTests (see main.cpp): tests for the animator - Engine/src/Animation/AnimatorController
+# and ModelPose - and for the controller file, Engine/src/Resources/AnimatorControllerIO. A program
+# of its own, like ShaderGraphTests: it builds those few sources itself, because they need neither
+# the engine nor a window - only glm and rapidjson. ENGINE_EXPORTS makes their ENGINE_API mean
+# "defined here" instead of "imported from Engine.dll".
+#
+# Run it after changing anything in the animator or the controller file:
+#     Build/Tools/AnimationTests/Release/AnimationTests.exe
+#     Build/Tools/AnimationTests/Release/AnimationTests.exe Assets     (also every controller in the project)
+# It prints what failed and returns 1 if anything did.
+add_executable(AnimationTests
+    main.cpp
+    ../../Engine/src/Animation/AnimatorController.cpp
+    ../../Engine/src/Animation/AnimatorController.h
+    ../../Engine/src/Animation/ModelPose.cpp
+    ../../Engine/src/Animation/ModelPose.h
+    ../../Engine/src/Resources/AnimatorControllerIO.cpp
+    ../../Engine/src/Resources/AnimatorControllerIO.h
+)
+target_include_directories(AnimationTests PRIVATE ../../Engine/src)
+target_link_libraries(AnimationTests PRIVATE glm rapidjson)
+target_compile_definitions(AnimationTests PRIVATE NOMINMAX ENGINE_EXPORTS)
+target_compile_features(AnimationTests PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(AnimationTests PRIVATE /W4 /permissive-)
+    target_link_options(AnimationTests PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
+endif()
+set_target_properties(AnimationTests PROPERTIES FOLDER "Tools")

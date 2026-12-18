@@ -32,6 +32,10 @@ namespace Crucible {
         uint32_t AddState(AnimatorGraphPoint position);
         uint32_t AddClipState(const ModelResource& model, uint32_t clip, AnimatorGraphPoint position);
         size_t AddMissingClips(const ModelResource& model, AnimatorGraphPoint origin);
+        // Before saving with a known model: every state that plays a clip also gets the clip's name
+        // (if that name is unique in the model), and a state whose name now has another number gets
+        // that number. Not an undo step. Returns how many states changed.
+        size_t BindClipNames(const ModelResource& model);
         uint32_t DuplicateState(uint32_t state);
         void RemoveState(uint32_t state);
         void RemoveParameter(uint32_t parameter);

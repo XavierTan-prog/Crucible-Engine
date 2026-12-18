@@ -109,6 +109,7 @@ add_subdirectory(Tools/ShaderGraphTests)   # tests for Editor/src/ShaderGraph; n
 add_subdirectory(Tools/ScreenEffectsTests)   # tests for Engine/src/Graphics/ScreenEffects; needs only glm
 add_subdirectory(Tools/TrailTests)           # tests for Engine/src/Graphics/Trails/TrailRibbon; needs only glm
 add_subdirectory(Tools/ParticleTests)        # tests for Engine/src/Graphics/Particles/ParticleCurves; needs only glm
+add_subdirectory(Tools/AnimationTests)       # tests for Engine/src/Animation/AnimatorController; needs glm and rapidjson
 
 # ------------------------------------------------------------
 # Packaging (CPack): the PACKAGE target zips the game folder

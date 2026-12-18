@@ -17,18 +17,21 @@
         {
             "name": "Neutral",
             "clip": 6,
+            "clipName": "Canon_Neutral",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Fire",
             "clip": 5,
+            "clipName": "Canon_Fire",
             "speed": 1.0,
             "loop": false
         },
         {
             "name": "Reload",
             "clip": 7,
+            "clipName": "Canon_Reload",
             "speed": 1.0,
             "loop": false
         }

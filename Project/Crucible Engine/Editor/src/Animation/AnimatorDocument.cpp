@@ -152,7 +152,27 @@ namespace Crucible {
         for (size_t suffix = 2; std::any_of(states.begin(), states.end(), [&](const auto& state) { return &state != &states[index] && state.name == name; }); ++suffix)
             name = base + " " + std::to_string(suffix);
         states[index].name = std::move(name); states[index].clip = clip;
+        states[index].clipName = model.animations[clip].name;
         return index;
+    }
+    size_t AnimatorDocument::BindClipNames(const ModelResource& model) {
+        size_t changed = 0;
+        const auto unique = [&](const std::string& name, uint32_t& index) {
+            uint32_t found = 0;
+            for (uint32_t clip = 0; clip < model.animations.size(); ++clip)
+                if (model.animations[clip].name == name) { index = clip; ++found; }
+            return found == 1;
+        };
+        for (auto& state : m_data.controller.states) {
+            uint32_t index = InvalidModelIndex;
+            if (!state.clipName.empty()) {
+                if (unique(state.clipName, index) && state.clip != index) { state.clip = index; ++changed; }
+            } else if (state.clip < model.animations.size() && !model.animations[state.clip].name.empty() &&
+                       unique(model.animations[state.clip].name, index)) {
+                state.clipName = model.animations[state.clip].name; ++changed;
+            }
+        }
+        return changed;
     }
     size_t AnimatorDocument::AddMissingClips(const ModelResource& model, AnimatorGraphPoint origin) {
         if (!ValidPoint(origin)) return 0;
@@ -189,6 +209,7 @@ namespace Crucible {
         auto& c = m_data.controller;
         if (parameter >= c.parameters.size() || type > AnimatorParameterType::Trigger || type == c.parameters[parameter].type) return;
         BeginEdit(); c.parameters[parameter].type = type; c.parameters[parameter].initial = {};
+        if (type != AnimatorParameterType::Trigger) c.parameters[parameter].resetOnStateChange = false;
         for (auto& t : c.transitions) for (auto& condition : t.conditions) if (condition.parameter == parameter) {
             condition.mode = type == AnimatorParameterType::Bool || type == AnimatorParameterType::Trigger ? AnimatorConditionMode::If : AnimatorConditionMode::Greater;
             condition.threshold = {};

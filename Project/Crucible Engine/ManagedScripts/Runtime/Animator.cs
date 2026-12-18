@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (v1.1: Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.1
+* \version       1.2 (18 December 2026: Play, CrossFade and the read-only questions)
 * \brief         C# access to an entity's Animator controller parameters,
 *                and its playback Speed. Part of Crucible.ScriptCore.dll.
 *
@@ -14,7 +14,17 @@
 *    Each call goes to C++ (ManagedAnimatorParameter in Bindings/AnimatorBindings.cpp),
 *    which queues the change for the animation system's next update.
 *    Every setter returns false if the entity has no animator, the
-*    parameter does not exist, or it has a different type.
+*    parameter does not exist, or it has a different type. A parameter or
+*    state that does not exist is also named in the Console, once.
+*
+*    Play / CrossFade start a state by name. They are queued like the
+*    parameters (applied before them in the next update) and stay on this
+*    machine: on a network object the state follows the synced parameters.
+*
+*    The questions (StateName, NormalizedTime, BlendWeight, StateLength ...)
+*    answer what the last update left: something asked for this frame shows
+*    from the next one. Before an animator's first update they answer as if
+*    there were none ("" and 0).
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -72,6 +82,56 @@ namespace Crucible
             get { float v; return GetSpeedInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), out v) != 0 ? v : 1f; }
             set { SetSpeedInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), ref value); }
         }
+        /// <summary>
+        /// Cuts straight to the state named `state` (Unity's Play). Returns false if there is no such state.
+        /// </summary>
+        public bool Play(string state)
+        {
+            return CrossFade(state, 0f, 0f);
+        }
+        /// <summary>
+        /// Blends to the state named `state` over `seconds` (Unity's CrossFadeInFixedTime), starting it
+        /// `offset` of the way into its clip (0..1). Interrupts a blend already running.
+        /// Returns false if there is no such state or a number is out of range.
+        /// </summary>
+        public bool CrossFade(string state, float seconds, float offset = 0f)
+        {
+            if (string.IsNullOrEmpty(state)) return false;
+            return PlayInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), state, seconds, offset) != 0;
+        }
+        /// <summary>The state playing ("" if none). While blending, the state being left.</summary>
+        public string StateName { get { return StateInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), 0) ?? ""; } }
+        /// <summary>The state being blended to ("" when not blending).</summary>
+        public string NextStateName { get { return StateInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), 1) ?? ""; } }
+        /// <summary>True if `state` is playing or being blended to.</summary>
+        public bool IsInState(string state)
+        {
+            return !string.IsNullOrEmpty(state) && (StateName == state || NextStateName == state);
+        }
+        /// <summary>True while a crossfade runs.</summary>
+        public bool IsBlending { get { return NextStateName.Length > 0; } }
+        /// <summary>How far a crossfade has got, 0..1 (0 when not blending).</summary>
+        public float BlendWeight { get { return Query(1, null, 0f); } }
+        /// <summary>
+        /// Cycles of the playing state since it was entered: 0.5 = half way through its clip, 1 = its end
+        /// (a clip that does not loop stays at 1 or more), 2.25 = a quarter into its third loop.
+        /// </summary>
+        public float NormalizedTime { get { return Query(0, null, 0f); } }
+        /// <summary>
+        /// Seconds one pass of `state` takes at Speed 1 (its clip's length / its state speed).
+        /// 0 for the rest pose; -1 if there is no such state.
+        /// </summary>
+        public float StateLength(string state) { return string.IsNullOrEmpty(state) ? -1f : Query(2, state, -1f); }
+        /// <summary>True if the controller has a state named `state`.</summary>
+        public bool HasState(string state) { return !string.IsNullOrEmpty(state) && Query(3, state, 0f) != 0f; }
+        /// <summary>True if the controller has a parameter named `name` (of any type).</summary>
+        public bool HasParameter(string name) { return !string.IsNullOrEmpty(name) && Query(4, name, 0f) != 0f; }
+
+        private float Query(int what, string name, float otherwise)
+        {
+            float v;
+            return QueryInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), what, name, out v) != 0 ? v : otherwise;
+        }
         // Packs the call for C++. `operation` matches ScriptAnimatorOperation:
         // 0 Bool, 1 Float, 2 Integer, 3 Trigger, 4 ResetTrigger.
         private bool Set(string name, int operation, int integer, float number)
@@ -89,5 +149,12 @@ namespace Crucible
         private static extern int GetSpeedInternal(int index, int generation, out float value);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int SetSpeedInternal(int index, int generation, ref float value);
+        // Implemented in C++: ManagedAnimatorPlay, ManagedAnimatorState, ManagedAnimatorQuery, same file.
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int PlayInternal(int index, int generation, string state, float seconds, float offset);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern string StateInternal(int index, int generation, int which);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int QueryInternal(int index, int generation, int what, string name, out float value);
     }
 }

@@ -65,11 +65,12 @@ namespace Crucible {
 
     bool SameAnimatorControllerDefinition(const AnimatorController& a, const AnimatorController& b) {
         return a.entryState == b.entryState &&
-            SameArray(a.parameters, b.parameters, [](const auto& x, const auto& y) { return x.name == y.name && x.type == y.type && SameValue(x.initial, y.initial); }) &&
-            SameArray(a.states, b.states, [](const auto& x, const auto& y) { return x.name == y.name && x.clip == y.clip && SameNumber(x.speed, y.speed) && x.loop == y.loop; }) &&
+            SameArray(a.parameters, b.parameters, [](const auto& x, const auto& y) { return x.name == y.name && x.type == y.type && SameValue(x.initial, y.initial) && x.resetOnStateChange == y.resetOnStateChange; }) &&
+            SameArray(a.states, b.states, [](const auto& x, const auto& y) { return x.name == y.name && x.clip == y.clip && x.clipName == y.clipName && SameNumber(x.speed, y.speed) && x.loop == y.loop; }) &&
             SameArray(a.transitions, b.transitions, [](const auto& x, const auto& y) {
                 return x.from == y.from && x.to == y.to && SameNumber(x.duration, y.duration) && SameNumber(x.offset, y.offset) &&
                     x.hasExitTime == y.hasExitTime && SameNumber(x.exitTime, y.exitTime) && x.canTransitionToSelf == y.canTransitionToSelf &&
+                    x.interruptible == y.interruptible &&
                     SameArray(x.conditions, y.conditions, [](const auto& p, const auto& q) { return p.parameter == q.parameter && p.mode == q.mode && SameValue(p.threshold, q.threshold); });
             });
     }
@@ -89,11 +90,13 @@ namespace Crucible {
                 parameter.name = Text(Required(p, "name"));
                 parameter.type = static_cast<AnimatorParameterType>(Enum(Required(p, "type"), types));
                 if (p.HasMember("default")) parameter.initial = ReadValue(p["default"], parameter.type);
+                if (p.HasMember("resetOnStateChange")) parameter.resetOnStateChange = Boolean(p["resetOnStateChange"]);
                 c.parameters.push_back(std::move(parameter));
             }
             for (const auto& s : Array(doc, "states", 4096).GetArray()) {
                 AnimatorState state;
                 state.name = Text(Required(s, "name")); state.clip = UInt(Required(s, "clip"));
+                if (s.HasMember("clipName")) state.clipName = Text(s["clipName"]);
                 if (s.HasMember("speed")) state.speed = Number(s["speed"]);
                 if (s.HasMember("loop")) state.loop = Boolean(s["loop"]);
                 c.states.push_back(std::move(state));
@@ -110,6 +113,7 @@ namespace Crucible {
                 if (t.HasMember("hasExitTime")) transition.hasExitTime = Boolean(t["hasExitTime"]);
                 if (t.HasMember("exitTime")) transition.exitTime = Number(t["exitTime"]);
                 if (t.HasMember("canTransitionToSelf")) transition.canTransitionToSelf = Boolean(t["canTransitionToSelf"]);
+                if (t.HasMember("interruptible")) transition.interruptible = Boolean(t["interruptible"]);
                 for (const auto& entry : Array(t, "conditions", 64).GetArray()) {
                     AnimatorCondition condition;
                     condition.parameter = UInt(Required(entry, "parameter"));
@@ -145,19 +149,25 @@ namespace Crucible {
         for (const auto& p : c.parameters) {
             w.StartObject(); w.Key("name"); w.String(p.name.c_str(), static_cast<rapidjson::SizeType>(p.name.size()));
             w.Key("type"); w.String(types[static_cast<uint8_t>(p.type)]);
-            w.Key("default"); value(p.initial, p.type); w.EndObject();
+            w.Key("default"); value(p.initial, p.type);
+            if (p.resetOnStateChange && p.type == AnimatorParameterType::Trigger) { w.Key("resetOnStateChange"); w.Bool(true); }
+            w.EndObject();
         }
         w.EndArray(); w.Key("states"); w.StartArray();
         for (const auto& s : c.states) {
             w.StartObject(); w.Key("name"); w.String(s.name.c_str(), static_cast<rapidjson::SizeType>(s.name.size()));
-            w.Key("clip"); w.Uint(s.clip); w.Key("speed"); w.Double(s.speed); w.Key("loop"); w.Bool(s.loop); w.EndObject();
+            w.Key("clip"); w.Uint(s.clip);
+            if (!s.clipName.empty()) { w.Key("clipName"); w.String(s.clipName.c_str(), static_cast<rapidjson::SizeType>(s.clipName.size())); }
+            w.Key("speed"); w.Double(s.speed); w.Key("loop"); w.Bool(s.loop); w.EndObject();
         }
         w.EndArray(); w.Key("transitions"); w.StartArray();
         for (const auto& t : c.transitions) {
             w.StartObject(); w.Key("from"); if (t.from == InvalidModelIndex) w.String("Any"); else w.Uint(t.from);
             w.Key("to"); w.Uint(t.to); w.Key("duration"); w.Double(t.duration); w.Key("offset"); w.Double(t.offset);
             w.Key("hasExitTime"); w.Bool(t.hasExitTime); w.Key("exitTime"); w.Double(t.exitTime);
-            w.Key("canTransitionToSelf"); w.Bool(t.canTransitionToSelf); w.Key("conditions"); w.StartArray();
+            w.Key("canTransitionToSelf"); w.Bool(t.canTransitionToSelf);
+            if (t.interruptible) { w.Key("interruptible"); w.Bool(true); }
+            w.Key("conditions"); w.StartArray();
             for (const auto& condition : t.conditions) {
                 w.StartObject(); w.Key("parameter"); w.Uint(condition.parameter); w.Key("mode"); w.String(modes[static_cast<uint8_t>(condition.mode)]);
                 const auto type = c.parameters[condition.parameter].type;

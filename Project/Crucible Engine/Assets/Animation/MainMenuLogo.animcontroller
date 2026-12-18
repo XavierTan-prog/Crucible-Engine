@@ -33,24 +33,28 @@
         {
             "name": "Logo_StartIdle",
             "clip": 3,
+            "clipName": "Logo_StartIdle",
             "speed": 1.0,
             "loop": false
         },
         {
             "name": "Logo_Explode",
             "clip": 0,
+            "clipName": "Logo_Explode",
             "speed": 1.0,
             "loop": false
         },
         {
             "name": "Logo_Idle",
             "clip": 1,
+            "clipName": "Logo_Idle",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Logo_Start",
             "clip": 2,
+            "clipName": "Logo_Start",
             "speed": 1.0,
             "loop": false
         }

@@ -1,6 +1,6 @@
 # Set 1 animation controllers
 
-Written by `Tools/make_controllers.py`. Naming: `AC_` + the model's file name, so `AC_LEGS_Biped` drives `LEGS_Biped.glb`. Do not edit these in the Animator window: the next run overwrites them. Change the script instead, and run it again after every model re-export (controllers store clip numbers, and the numbers move when a model gains a clip).
+Written by `Tools/make_controllers.py`. Naming: `AC_` + the model's file name, so `AC_LEGS_Biped` drives `LEGS_Biped.glb`. Do not edit these in the Animator window: the next run overwrites them. Change the script instead, and run it again after every model re-export (controllers store clip numbers, and the numbers move when a model gains a clip; each state also names its clip, which the engine uses first).
 
 Scripts only set parameters (`SetTrigger`, `SetBool`, `SetInteger`, `SetFloat`). A part that does not have a parameter returns false and ignores it, so the same calls can be sent to legs, torso, head and weapon alike.
 

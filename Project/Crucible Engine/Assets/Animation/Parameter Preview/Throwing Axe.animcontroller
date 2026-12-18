@@ -12,12 +12,14 @@
         {
             "name": "Neutral",
             "clip": 18,
+            "clipName": "ThrowingAxe_Neutral",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Fire",
             "clip": 17,
+            "clipName": "ThrowingAxe_Fire",
             "speed": 1.0,
             "loop": false
         }

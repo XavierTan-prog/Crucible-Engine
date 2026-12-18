@@ -33,18 +33,21 @@
     {
       "name": "ChargeStart",
       "clip": 1,
+      "clipName": "Cannon_ChargeStart",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "ChargeLoop",
       "clip": 0,
+      "clipName": "Cannon_ChargeLoop",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Fire",
       "clip": 2,
+      "clipName": "Cannon_Fire",
       "speed": 1.0,
       "loop": false
     }

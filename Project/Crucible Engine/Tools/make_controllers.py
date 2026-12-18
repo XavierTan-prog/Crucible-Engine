@@ -2,7 +2,9 @@
 
 Crucible controllers point at clips by NUMBER, and the numbers change every time a model gains or loses a clip.
 This script holds every controller by clip NAME, reads the .glb files in Assets/Models to find today's numbers,
-and writes the .animcontroller files. Run it again after every re-export and nothing drifts.
+and writes the .animcontroller files. Since animation plan step 1 (18 Dec 2026) it also writes each state's
+clip name ("clipName"), which the engine uses before the number, so a re-export no longer needs a run of this
+to keep the right clips; run it again anyway after a re-export, to keep the numbers current.
 
     python make_controllers.py "<repo>/Project/Crucible Engine"             report only, changes nothing
     python make_controllers.py "<repo>/Project/Crucible Engine" --apply     write the controllers
@@ -40,9 +42,10 @@ class Controller:
     def has(self, name):
         return name in [s['name'] for s in self.states]
 
-    def go(self, src, dst, when=(), fade=0.05, exit=None, offset=0.0, again=False):
-        """when: ('Name',) = trigger/bool is set, ('Name', False) = bool is off, ('Name', '>', 1.5) etc."""
-        self.trans.append((src, dst, list(when), fade, exit, offset, again))
+    def go(self, src, dst, when=(), fade=0.05, exit=None, offset=0.0, again=False, cut=False):
+        """when: ('Name',) = trigger/bool is set, ('Name', False) = bool is off, ('Name', '>', 1.5) etc.
+        cut: may start while a crossfade is still running ("Can interrupt a blend", animation plan step 1)."""
+        self.trans.append((src, dst, list(when), fade, exit, offset, again, cut))
 
     def encode(self, clips):
         p_index = {p['name']: i for i, p in enumerate(self.params)}
@@ -50,10 +53,12 @@ class Controller:
         missing = sorted({s['clip'] for s in self.states if s['clip'] is not None and s['clip'] not in clips})
         if missing:
             raise KeyError(f'{self.model}.glb has no clip named {missing}')
-        states = [dict(s, clip=NONE if s['clip'] is None else clips.index(s['clip'])) for s in self.states]
+        states = [{'name': s['name'], 'clip': NONE if s['clip'] is None else clips.index(s['clip']),
+                   **({} if s['clip'] is None else {'clipName': s['clip']}),
+                   **{k: v for k, v in s.items() if k not in ('name', 'clip')}} for s in self.states]
         modes = {'>': 'Greater', '<': 'Less', '==': 'Equals', '!=': 'NotEqual'}
         out = []
-        for src, dst, when, fade, exit_time, offset, again in self.trans:
+        for src, dst, when, fade, exit_time, offset, again, cut in self.trans:
             conds = []
             for w in when:
                 kind = self.params[p_index[w[0]]]['type']
@@ -63,12 +68,16 @@ class Controller:
                                                 'value': int(w[2]) if kind == 'Integer' else float(w[2])})
             t = {'from': ANY if src == ANY else s_index[src], 'to': s_index[dst], 'duration': fade, 'offset': offset,
                  'hasExitTime': exit_time is not None, 'exitTime': 1.0 if exit_time is None else exit_time,
-                 'canTransitionToSelf': again, 'conditions': conds}
+                 'canTransitionToSelf': again, **({'interruptible': True} if cut else {}), 'conditions': conds}
             out.append(t)
         return json.dumps({'version': 1, 'entryState': 0, 'parameters': self.params, 'states': states, 'transitions': out}, indent=2)
 
 # ------------------------------------------------------------------------------------------------ shared pieces
 SIDES = (('L', 0), ('R', 1))
+# The blend into a melee attack. MechPlayer starts an attack only once the body's last move has reached its
+# cancel frame (after its hit), so this blends the new swing in from the last one's follow-through
+# (19 Dec 2026: 0.1 to try; it was 0.05).
+ATTACK_FADE = 0.1
 WEAPON = {'Sword': 1, 'Mace': 2, 'Axe': 3}
 
 def melee_params(c):
@@ -78,12 +87,16 @@ def melee_params(c):
     c.param('Side', 'Integer', 0, 'which arm holds the weapon: 0 = left, 1 = right')
 
 def strike(c, prefix, base, weapon, combo, attack, recover, side, side_value):
-    """Any -> attack -> recover -> base. Firing Attack again (next Combo) cuts in from wherever it is."""
+    """Any -> attack -> recover -> base. Firing Attack again (next Combo, or the other arm) cuts in from wherever
+    it is, a running crossfade included (cut=True): otherwise an attack that comes within the last one's 0.05 s
+    blend waits for it and plays late against a hit timed from the press (the left / right melee trouble, 18 Dec).
+    Since 19 Dec MechPlayer only sends Attack once the last move has reached its cancel frame, so the cut is into
+    its follow-through, never before its hit."""
     a = c.state(f'{attack}_{side}', f'{prefix}{attack}_{side}', loop=False)
     when = [('Attack',), ('Weapon', '==', WEAPON[weapon]), ('Side', '==', side_value)]
     if combo:
         when.append(('Combo', '==', combo))
-    c.go(ANY, a, when, fade=0.05, again=True)
+    c.go(ANY, a, when, fade=ATTACK_FADE, again=True, cut=True)
     if recover:
         r = f'{recover}_{side}'
         if not c.has(r):
@@ -376,7 +389,7 @@ def readme(done):
     out = ['# Set 1 animation controllers', '',
            'Written by `Tools/make_controllers.py`. Naming: `AC_` + the model\'s file name, so `AC_LEGS_Biped` drives `LEGS_Biped.glb`. '
            'Do not edit these in the Animator window: the next run overwrites them. Change the script instead, and run it again after every model re-export '
-           '(controllers store clip numbers, and the numbers move when a model gains a clip).', '',
+           '(controllers store clip numbers, and the numbers move when a model gains a clip; each state also names its clip, which the engine uses first).', '',
            'Scripts only set parameters (`SetTrigger`, `SetBool`, `SetInteger`, `SetFloat`). A part that does not have a parameter '
            'returns false and ignores it, so the same calls can be sent to legs, torso, head and weapon alike.', '',
            '## A melee hit', '',

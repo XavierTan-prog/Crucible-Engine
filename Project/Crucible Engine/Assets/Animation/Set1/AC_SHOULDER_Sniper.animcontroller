@@ -38,24 +38,28 @@
     {
       "name": "ChargeStart",
       "clip": 1,
+      "clipName": "Sniper_ChargeStart",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "ChargeLoop",
       "clip": 0,
+      "clipName": "Sniper_ChargeLoop",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Fire",
       "clip": 2,
+      "clipName": "Sniper_Fire",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Reload",
       "clip": 3,
+      "clipName": "Sniper_Reload",
       "speed": 1.0,
       "loop": false
     }

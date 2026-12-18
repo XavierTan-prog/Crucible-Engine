@@ -47,282 +47,329 @@
     {
       "name": "Neutral",
       "clip": 3,
+      "clipName": "LegsBall_Idle",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Locomotion Walk",
       "clip": 35,
+      "clipName": "LegsBall_Walk",
       "speed": 1.2,
       "loop": true
     },
     {
       "name": "Locomotion Slow",
       "clip": 4,
+      "clipName": "LegsBall_Jog",
       "speed": 0.95,
       "loop": true
     },
     {
       "name": "Locomotion",
       "clip": 4,
+      "clipName": "LegsBall_Jog",
       "speed": 1.25,
       "loop": true
     },
     {
       "name": "Locomotion Fast",
       "clip": 4,
+      "clipName": "LegsBall_Jog",
       "speed": 1.6,
       "loop": true
     },
     {
       "name": "Locomotion Run",
       "clip": 4,
+      "clipName": "LegsBall_Jog",
       "speed": 2.0,
       "loop": true
     },
     {
       "name": "Locomotion Sprint",
       "clip": 4,
+      "clipName": "LegsBall_Jog",
       "speed": 2.4,
       "loop": true
     },
     {
       "name": "Strafe Left Walk",
       "clip": 21,
+      "clipName": "LegsBall_StrafeWalk_L",
       "speed": 1.2,
       "loop": true
     },
     {
       "name": "Strafe Left Slow",
       "clip": 19,
+      "clipName": "LegsBall_StrafeJog_L",
       "speed": 0.95,
       "loop": true
     },
     {
       "name": "Strafe Left",
       "clip": 19,
+      "clipName": "LegsBall_StrafeJog_L",
       "speed": 1.25,
       "loop": true
     },
     {
       "name": "Strafe Left Fast",
       "clip": 19,
+      "clipName": "LegsBall_StrafeJog_L",
       "speed": 1.6,
       "loop": true
     },
     {
       "name": "Strafe Left Run",
       "clip": 19,
+      "clipName": "LegsBall_StrafeJog_L",
       "speed": 2.0,
       "loop": true
     },
     {
       "name": "Strafe Left Sprint",
       "clip": 19,
+      "clipName": "LegsBall_StrafeJog_L",
       "speed": 2.4,
       "loop": true
     },
     {
       "name": "Strafe Right Walk",
       "clip": 22,
+      "clipName": "LegsBall_StrafeWalk_R",
       "speed": 1.2,
       "loop": true
     },
     {
       "name": "Strafe Right Slow",
       "clip": 20,
+      "clipName": "LegsBall_StrafeJog_R",
       "speed": 0.95,
       "loop": true
     },
     {
       "name": "Strafe Right",
       "clip": 20,
+      "clipName": "LegsBall_StrafeJog_R",
       "speed": 1.25,
       "loop": true
     },
     {
       "name": "Strafe Right Fast",
       "clip": 20,
+      "clipName": "LegsBall_StrafeJog_R",
       "speed": 1.6,
       "loop": true
     },
     {
       "name": "Strafe Right Run",
       "clip": 20,
+      "clipName": "LegsBall_StrafeJog_R",
       "speed": 2.0,
       "loop": true
     },
     {
       "name": "Strafe Right Sprint",
       "clip": 20,
+      "clipName": "LegsBall_StrafeJog_R",
       "speed": 2.4,
       "loop": true
     },
     {
       "name": "Boost",
       "clip": 2,
+      "clipName": "LegsBall_Dash",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "BoostStop",
       "clip": 2,
+      "clipName": "LegsBall_Dash",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Jump",
       "clip": 5,
+      "clipName": "LegsBall_JumpAir",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "PowerUp",
       "clip": 18,
+      "clipName": "LegsBall_PowerUp",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash1_Attack_L",
       "clip": 23,
+      "clipName": "LegsBall_SwordSlash1_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash1_Recover_L",
       "clip": 25,
+      "clipName": "LegsBall_SwordSlash1_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Attack_L",
       "clip": 27,
+      "clipName": "LegsBall_SwordSlash2_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Recover_L",
       "clip": 29,
+      "clipName": "LegsBall_SwordSlash2_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Attack_L",
       "clip": 31,
+      "clipName": "LegsBall_SwordThrust3_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Recover_L",
       "clip": 33,
+      "clipName": "LegsBall_SwordThrust3_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Attack_L",
       "clip": 8,
+      "clipName": "LegsBall_MaceSlam1_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Recover_L",
       "clip": 12,
+      "clipName": "LegsBall_MaceSlam1_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Attack_L",
       "clip": 14,
+      "clipName": "LegsBall_MaceSlam2_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Recover_L",
       "clip": 16,
+      "clipName": "LegsBall_MaceSlam2_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_AttackChain_L",
       "clip": 10,
+      "clipName": "LegsBall_MaceSlam1_AttackChain_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "AxeThrow_L",
       "clip": 0,
+      "clipName": "LegsBall_AxeThrow_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash1_Attack_R",
       "clip": 24,
+      "clipName": "LegsBall_SwordSlash1_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash1_Recover_R",
       "clip": 26,
+      "clipName": "LegsBall_SwordSlash1_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Attack_R",
       "clip": 28,
+      "clipName": "LegsBall_SwordSlash2_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Recover_R",
       "clip": 30,
+      "clipName": "LegsBall_SwordSlash2_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Attack_R",
       "clip": 32,
+      "clipName": "LegsBall_SwordThrust3_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Recover_R",
       "clip": 34,
+      "clipName": "LegsBall_SwordThrust3_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Attack_R",
       "clip": 9,
+      "clipName": "LegsBall_MaceSlam1_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Recover_R",
       "clip": 13,
+      "clipName": "LegsBall_MaceSlam1_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Attack_R",
       "clip": 15,
+      "clipName": "LegsBall_MaceSlam2_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Recover_R",
       "clip": 17,
+      "clipName": "LegsBall_MaceSlam2_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_AttackChain_R",
       "clip": 11,
+      "clipName": "LegsBall_MaceSlam1_AttackChain_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "AxeThrow_R",
       "clip": 1,
+      "clipName": "LegsBall_AxeThrow_R",
       "speed": 1.0,
       "loop": false
     }
@@ -331,11 +378,12 @@
     {
       "from": "Any",
       "to": 23,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -361,11 +409,12 @@
     {
       "from": "Any",
       "to": 25,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -391,11 +440,12 @@
     {
       "from": "Any",
       "to": 27,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -421,11 +471,12 @@
     {
       "from": "Any",
       "to": 29,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -451,11 +502,12 @@
     {
       "from": "Any",
       "to": 31,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -481,11 +533,12 @@
     {
       "from": "Any",
       "to": 33,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -511,11 +564,12 @@
     {
       "from": "Any",
       "to": 34,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -536,11 +590,12 @@
     {
       "from": "Any",
       "to": 35,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -566,11 +621,12 @@
     {
       "from": "Any",
       "to": 37,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -596,11 +652,12 @@
     {
       "from": "Any",
       "to": 39,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -626,11 +683,12 @@
     {
       "from": "Any",
       "to": 41,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -656,11 +714,12 @@
     {
       "from": "Any",
       "to": 43,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -686,11 +745,12 @@
     {
       "from": "Any",
       "to": 45,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,
@@ -716,11 +776,12 @@
     {
       "from": "Any",
       "to": 46,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 3,

@@ -8,6 +8,8 @@
 #include "Systems/PlayState.h"
 #include "Scripting/ScriptAnimatorBinding.h"
 #include <map>
+#include <set>
+#include <string>
 
 namespace Crucible {
     class ResourceManager;
@@ -21,6 +23,7 @@ namespace Crucible {
         void Update(World& world, SystemContext& ctx) override;
         void Shutdown() noexcept override { m_pending.clear(); m_world = nullptr; }
         bool SetParameter(uint32_t index, uint32_t generation, const ScriptAnimatorCommand& command) override;
+        bool Play(uint32_t index, uint32_t generation, const std::string& state, float seconds, float offset) override;
     private:
         using ModelQuery = Query<const MeshRenderer, AnimatedModel>;
         ResourceManager& m_resources;
@@ -32,7 +35,15 @@ namespace Crucible {
             uint64_t model = 0, controller = 0, session = 0;
             std::shared_ptr<const AnimatorController> definition;
             std::vector<ScriptAnimatorCommand> commands;
+            std::string playState;           // empty = no Play asked for; the last one wins
+            float playSeconds = 0, playOffset = 0;
         };
         std::map<uint64_t, PendingParameters> m_pending;
+        // Said once each, so a script that calls every frame does not fill the Console.
+        std::set<std::string> m_warned;
+        void WarnOnce(const std::string& key, const std::string& text);
+        // The pending record of an entity's current model and controller (started afresh when they changed).
+        PendingParameters* PendingFor(uint32_t index, uint32_t generation, const AnimatedModel&, const MeshRenderer&,
+                                      const std::shared_ptr<const AnimatorController>&);
     };
 }

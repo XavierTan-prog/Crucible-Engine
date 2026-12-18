@@ -43,48 +43,56 @@
     {
       "name": "Slam1_Attack",
       "clip": 0,
+      "clipName": "Mace_Slam1_Attack",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Slam1_Recover",
       "clip": 2,
+      "clipName": "Mace_Slam1_Recover",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Slam2_Attack",
       "clip": 3,
+      "clipName": "Mace_Slam2_Attack",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Slam2_Recover",
       "clip": 4,
+      "clipName": "Mace_Slam2_Recover",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Slam1_AttackChain",
       "clip": 1,
+      "clipName": "Mace_Slam1_AttackChain",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Spin_Start",
       "clip": 7,
+      "clipName": "Mace_Spin_Start",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Spin_Hit",
       "clip": 6,
+      "clipName": "Mace_Spin_Hit",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Spin_End",
       "clip": 5,
+      "clipName": "Mace_Spin_End",
       "speed": 1.0,
       "loop": false
     }

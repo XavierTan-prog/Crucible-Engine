@@ -1207,10 +1207,11 @@ namespace Crucible.Scripts
         {
             bool left = fireLeftAction.IsPressed(), right = fireRightAction.IsPressed();
             bool q = shoulderLeftAction.IsPressed(), e = shoulderRightAction.IsPressed();
-            if (!gameplay || Input.IsPointerOverUI) { attacksArmed = false; return; }
+            if (!gameplay || Input.IsPointerOverUI) { attacksArmed = false; bufferedMelee = null; return; }
             // The click that captures the mouse must not also attack: arm once everything is released.
             if (!attacksArmed) { attacksArmed = !left && !right && !q && !e; return; }
             if (MechHitStop.BlocksNewActions(Entity)) return;   // Unity's MechCombat.TryAttack during a hit stop
+            UpdateBufferedMelee(now);   // an attack kept until the body was free (MechBodyAnimation.cs)
             foreach (var weapon in Weapons)
             {
                 if (weapon == null) continue;
@@ -1221,11 +1222,20 @@ namespace Crucible.Scripts
             }
         }
 
-        internal bool TryUseWeapon(MechWeapon weapon, float now)
+        // buffer: an attack that must wait for the body (MechBodyAnimation.cs) is kept and started when it is
+        // free. False when it is that kept attack being started.
+        internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true)
         {
             if (!IsStillEquipped(weapon) || Health.IsDead || MechHitStop.BlocksNewActions(Entity)) return false;
             // An assisted swing or a punch sequence occupies the mech's melee attack slot.
             if (weapon.IsMelee && (meleeWeapon != null || punchWeapon != null)) return false;
+            // One body move at a time: a sword, mace or axe attack waits for the body's current move to reach its
+            // cancel frame, from either arm, so it cannot cut a swing whose hit is still to land.
+            if (IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f))
+            {
+                if (buffer) BufferMelee(weapon);
+                return false;
+            }
 
             // The weapon's mechanics (Weapons/Mechanics.cs) decide the shots per attack, the rounds
             // it costs and whether it needs a target in range (the tentacles, the Tesla coil).
@@ -1336,6 +1346,7 @@ namespace Crucible.Scripts
         MechCombatTargets.Target meleeTarget;
         Vector3 meleeForward;
         float meleeDamage, meleeExtension, meleeApproachTime;
+        float meleeCentreAhead;                 // this swing's hit box: how far ahead its middle is (MeleeCentreAhead, MechGroundImpact.cs)
 
         void StartMelee(MechWeapon weapon, Vector3 origin)
         {
@@ -1350,10 +1361,12 @@ namespace Crucible.Scripts
                     mechanic.AfterMeleeSwing(this, weapon, meleeForward, DamageMultiplier);
                 return;
             }
-            meleeExtension = FindMeleeApproach(origin, meleeForward, out meleeTarget);
+            // The mace's box (and its ground impact) is centred where its head lands, straight ahead; other weapons keep meleeCenterZ.
+            meleeCentreAhead = MeleeCentreAhead(weapon, origin);
+            meleeExtension = FindMeleeApproach(origin, meleeForward, out meleeTarget, meleeCentreAhead);
             if (meleeExtension > 0.01f) { meleeWeapon = weapon; meleeApproachTime = 0f; return; }
-            MeleeHit(meleeDamage, origin, meleeForward, 0f);
-            PlayGroundImpact(weapon, origin, meleeForward, 0f);
+            MeleeHit(meleeDamage, origin, meleeForward, 0f, meleeCentreAhead);
+            PlayGroundImpact(weapon, origin, meleeForward, 0f, meleeCentreAhead);
         }
 
         // Each frame after movement (Unity's MeleeAttack.Tick). The swing is lost, hitting nothing,
@@ -1373,18 +1386,19 @@ namespace Crucible.Scripts
             meleeWeapon = null;
             // From where the mech is now (it may have walked a little), along the swing's own direction.
             UseHitSoundOf(swing);
-            MeleeHit(meleeDamage, Transform.WorldPosition, meleeForward, meleeExtension);
-            PlayGroundImpact(swing, Transform.WorldPosition, meleeForward, meleeExtension);
+            MeleeHit(meleeDamage, Transform.WorldPosition, meleeForward, meleeExtension, meleeCentreAhead);
+            PlayGroundImpact(swing, Transform.WorldPosition, meleeForward, meleeExtension, meleeCentreAhead);
             hitSoundPart = null;
         }
 
         // Unity's FindApproach: how far the box must slide forward to reach the current target, or 0
         // for no assist. Uses the same target point as MeleeHit (its centre), so an assisted swing
         // can't miss on a technicality.
-        float FindMeleeApproach(Vector3 origin, Vector3 forward, out MechCombatTargets.Target target)
+        float FindMeleeApproach(Vector3 origin, Vector3 forward, out MechCombatTargets.Target target, float centreAhead = -1f)
         {
             target = null;
             float k = unityScale;
+            if (centreAhead < 0f) centreAhead = meleeCenterZ * k;   // the box's middle, metres ahead
             // No assist without a selected target, or while dashing or in the air (Unity's rules).
             if (maximumMeleeApproach <= 0f || maximumMeleeAssistAngle <= 0f || Targeting == null || Targeting.IsFreeAim
                 || IsQuickBoosting || !IsGrounded) return 0f;
@@ -1404,7 +1418,7 @@ namespace Crucible.Scripts
             // inside the box's width and height; then the gap is how far beyond its front face it is.
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
             if (Math.Abs(Vector3.Dot(offset, right)) > meleeSizeX * 0.5f * k || Math.Abs(offset.Y) > meleeSizeY * 0.5f * k) return 0f;
-            float gap = Vector3.Dot(offset, forward) - (meleeCenterZ + meleeSizeZ * 0.5f) * k;
+            float gap = Vector3.Dot(offset, forward) - (centreAhead + meleeSizeZ * 0.5f * k);
             if (gap <= 0f || gap + 0.03f > budget) return 0f;     // already in reach, or too far for the assist
 
             // Never through a wall (Unity's LineBlocked / LimitApproach): a level collider between
@@ -1422,10 +1436,11 @@ namespace Crucible.Scripts
         // Unity's MeleeAttack box: MechCombat.meleeCenter / meleeSize in the mech's own frame (oriented
         // along forward), slid forward by extension (reach assist), each enemy damaged once per
         // swing. Targets count by their centre (feet + 1 m).
-        void MeleeHit(float damage, Vector3 origin, Vector3 forward, float extension)
+        void MeleeHit(float damage, Vector3 origin, Vector3 forward, float extension, float centreAhead = -1f)
         {
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
             float k = unityScale;
+            if (centreAhead < 0f) centreAhead = meleeCenterZ * k;   // the box's middle, metres ahead
             var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
             foreach (var target in targets)
             {
@@ -1433,7 +1448,7 @@ namespace Crucible.Scripts
                 Vector3 offset = target.Entity.Transform.WorldPosition + Vector3.Up * 1f - origin;
                 float side = Vector3.Dot(offset, right), up = offset.Y, ahead = Vector3.Dot(offset, forward);
                 if (Math.Abs(side) > meleeSizeX * 0.5f * k || Math.Abs(up) > meleeSizeY * 0.5f * k) continue;
-                if (Math.Abs(ahead - (meleeCenterZ * k + extension)) > meleeSizeZ * 0.5f * k) continue;
+                if (Math.Abs(ahead - (centreAhead + extension)) > meleeSizeZ * 0.5f * k) continue;
                 if (ApplyMeleeDamage(target, damage, origin, forward)) ConfirmHit(target.Entity, MechHitKind.Melee);
             }
         }

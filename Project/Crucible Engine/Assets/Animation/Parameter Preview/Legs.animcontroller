@@ -22,30 +22,35 @@
         {
             "name": "Neutral",
             "clip": 2,
+            "clipName": "Fast_Neutral",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Locomotion",
             "clip": 4,
+            "clipName": "Heavy_Walk",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Boost",
             "clip": 0,
+            "clipName": "Fast_Boost",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "BoostStop",
             "clip": 1,
+            "clipName": "Fast_BoostStop",
             "speed": 1.0,
             "loop": false
         },
         {
             "name": "Jump",
             "clip": 3,
+            "clipName": "Heavy_Jump",
             "speed": 1.0,
             "loop": false
         }

@@ -32,156 +32,182 @@
     {
       "name": "Idle",
       "clip": 2,
+      "clipName": "HeadSpecialist_Idle",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "SwordSlash1_Attack_L",
       "clip": 14,
+      "clipName": "HeadSpecialist_SwordSlash1_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash1_Recover_L",
       "clip": 16,
+      "clipName": "HeadSpecialist_SwordSlash1_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Attack_L",
       "clip": 18,
+      "clipName": "HeadSpecialist_SwordSlash2_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Recover_L",
       "clip": 20,
+      "clipName": "HeadSpecialist_SwordSlash2_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Attack_L",
       "clip": 22,
+      "clipName": "HeadSpecialist_SwordThrust3_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Recover_L",
       "clip": 24,
+      "clipName": "HeadSpecialist_SwordThrust3_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Attack_L",
       "clip": 3,
+      "clipName": "HeadSpecialist_MaceSlam1_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Recover_L",
       "clip": 7,
+      "clipName": "HeadSpecialist_MaceSlam1_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Attack_L",
       "clip": 9,
+      "clipName": "HeadSpecialist_MaceSlam2_Attack_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Recover_L",
       "clip": 11,
+      "clipName": "HeadSpecialist_MaceSlam2_Recover_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_AttackChain_L",
       "clip": 5,
+      "clipName": "HeadSpecialist_MaceSlam1_AttackChain_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "AxeThrow_L",
       "clip": 0,
+      "clipName": "HeadSpecialist_AxeThrow_L",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash1_Attack_R",
       "clip": 15,
+      "clipName": "HeadSpecialist_SwordSlash1_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash1_Recover_R",
       "clip": 17,
+      "clipName": "HeadSpecialist_SwordSlash1_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Attack_R",
       "clip": 19,
+      "clipName": "HeadSpecialist_SwordSlash2_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSlash2_Recover_R",
       "clip": 21,
+      "clipName": "HeadSpecialist_SwordSlash2_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Attack_R",
       "clip": 23,
+      "clipName": "HeadSpecialist_SwordThrust3_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordThrust3_Recover_R",
       "clip": 25,
+      "clipName": "HeadSpecialist_SwordThrust3_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Attack_R",
       "clip": 4,
+      "clipName": "HeadSpecialist_MaceSlam1_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_Recover_R",
       "clip": 8,
+      "clipName": "HeadSpecialist_MaceSlam1_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Attack_R",
       "clip": 10,
+      "clipName": "HeadSpecialist_MaceSlam2_Attack_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam2_Recover_R",
       "clip": 12,
+      "clipName": "HeadSpecialist_MaceSlam2_Recover_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MaceSlam1_AttackChain_R",
       "clip": 6,
+      "clipName": "HeadSpecialist_MaceSlam1_AttackChain_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "AxeThrow_R",
       "clip": 1,
+      "clipName": "HeadSpecialist_AxeThrow_R",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "PowerUp",
       "clip": 13,
+      "clipName": "HeadSpecialist_PowerUp",
       "speed": 1.0,
       "loop": false
     }
@@ -190,11 +216,12 @@
     {
       "from": "Any",
       "to": 1,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -220,11 +247,12 @@
     {
       "from": "Any",
       "to": 3,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -250,11 +278,12 @@
     {
       "from": "Any",
       "to": 5,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -280,11 +309,12 @@
     {
       "from": "Any",
       "to": 7,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -310,11 +340,12 @@
     {
       "from": "Any",
       "to": 9,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -340,11 +371,12 @@
     {
       "from": "Any",
       "to": 11,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -370,11 +402,12 @@
     {
       "from": "Any",
       "to": 12,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -395,11 +428,12 @@
     {
       "from": "Any",
       "to": 13,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -425,11 +459,12 @@
     {
       "from": "Any",
       "to": 15,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -455,11 +490,12 @@
     {
       "from": "Any",
       "to": 17,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -485,11 +521,12 @@
     {
       "from": "Any",
       "to": 19,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -515,11 +552,12 @@
     {
       "from": "Any",
       "to": 21,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -545,11 +583,12 @@
     {
       "from": "Any",
       "to": 23,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -575,11 +614,12 @@
     {
       "from": "Any",
       "to": 24,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,

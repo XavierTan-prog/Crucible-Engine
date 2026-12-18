@@ -59,6 +59,16 @@
 *    which stands still while a hit stop holds the mech's animations, so a
 *    hit that lands does not put the ones after it ahead of their clips.
 *
+*    One body move at a time (19 Dec 2026). The legs, torso and head are
+*    shared by both arms, so a sword, mace or axe attack from either arm
+*    waits until the body's current move reaches its cancel frame (after its
+*    hit): bodyMoveFreeAt, on the body's clock. A press that comes earlier is
+*    kept (meleeBufferSeconds) and starts then, so the new swing blends in
+*    from the last one's follow-through and its hit is timed from its own
+*    start. Before, the other arm's attack started at once and cut the swing
+*    whose hit was still to land: its damage, sparks and cracks then came
+*    with no swing on screen. The Spinner's mace combo keeps itself going.
+*
 *    Melee trails. A weapon's trails are on only for the fast part of a swing
 *    (trailLeadSeconds before the hit to trailTailSeconds after it): the
 *    particle emitters "Trail 1..3" and every ribbon (a Trail component) under
@@ -96,6 +106,10 @@ namespace Crucible.Scripts
         // and hits whatever is, or comes, within reach in that time, each target once. The clip's hit
         // frame is 12 and its disc spins until frame 24 (3 turns): 12 frames = 0.4 s. 0 = one moment only.
         public float swordSpinHitSeconds = 0.4f;
+        // A sword, mace or axe attack pressed while the body is still in its last move (before that move's
+        // cancel frame) is kept this long and starts as soon as the body is free; one pressed earlier than this
+        // before the body is free is dropped (hold the button instead: arm weapons repeat while held). 0 = no keeping.
+        public float meleeBufferSeconds = 0.5f;
 
         Entity torsoRig;                // the spawned torso rig (Spinner), or null with the authored torso
         Entity authoredTorso;           // with a rig: the mech's own torso entity (hidden), whose mounts hold the starting parts
@@ -120,6 +134,11 @@ namespace Crucible.Scripts
         // The Spinner's sword hit 3 while its hit area is active (see swordSpinHitSeconds).
         MechWeapon allRoundWeapon; MechPart allRoundPart; int allRoundAttack; float allRoundUntil;
         readonly List<Entity> allRoundHit = new List<Entity>();
+
+        // One body move at a time: when the body's current move reaches its cancel frame (body clock), whose
+        // move it is, and the one attack kept until then (with when it was pressed, body clock).
+        float bodyMoveFreeAt = -100f; MechWeapon bodyMoveWeapon;
+        MechWeapon bufferedMelee; float bufferedMeleeAt;
 
         sealed class PendingMelee { public MechWeapon Weapon; public float Due; public bool AllRound; }
         readonly List<PendingMelee> pendingMelee = new List<PendingMelee>();
@@ -377,6 +396,7 @@ namespace Crucible.Scripts
                     weapon.SetReadyIn(now, Math.Max(0f, maceCombo.NextAcceptFrom - bodyClock));
                     maceHeldUntil = now + Math.Max(0f, maceCombo.ContinueBy - bodyClock);
                     torsoBusyUntil = now + Math.Max(0f, maceCombo.RestAt(maceCombo.ContinueBy) - bodyClock);
+                    bodyMoveWeapon = weapon; bodyMoveFreeAt = maceCombo.RestAt(maceCombo.ContinueBy);   // the other arm waits for the wind-down
                 }
                 else
                 {
@@ -416,6 +436,7 @@ namespace Crucible.Scripts
                 bool allRound = torsoRig != null && kind == 1 && combo == 3;
                 DelayQueuedMelee(weapon, hitAfter, allRound);
                 weapon.SetReadyIn(now, freeAfter);     // and the next attack is free at its cancel frame
+                bodyMoveWeapon = weapon; bodyMoveFreeAt = bodyClock + freeAfter;   // for either arm (BodyMoveBlocks)
                 lastBodyInterval = freeAfter;
                 // The trail stays on for as long as the hit area does (hit 3 keeps spinning after its hit frame).
                 float hitFor = allRound ? Math.Max(0f, swordSpinHitSeconds) : 0f;
@@ -458,6 +479,43 @@ namespace Crucible.Scripts
             else if (kind == 2)        { h = 25; c = 31; }     // all three slams
             hit = h / 30f; free = c / 30f;
             return c > 0;
+        }
+
+        // A sword, mace or axe on an arm: an attack that moves the whole body (AnimateBodyAttack).
+        bool IsBodyMoveWeapon(MechWeapon weapon)
+        {
+            return weapon != null && weapon.Def != null && (weapon.Socket == MechSocket.ArmL || weapon.Socket == MechSocket.ArmR)
+                   && BodyWeaponKind(weapon.Def) != 0;
+        }
+
+        // TryUseWeapon: true while the body's current move has not reached its cancel frame, so this attack
+        // must wait (it would cut a swing whose hit is still to land). The Spinner's mace combo is continued
+        // by its own weapon. Off without meleeFollowsAnimation (no clip timing) and during Spin.
+        bool BodyMoveBlocks(MechWeapon weapon)
+        {
+            if (!meleeFollowsAnimation || spinning || !IsBodyMoveWeapon(weapon)) return false;
+            if (maceHeld && weapon == bodyMoveWeapon) return false;
+            return bodyClock < bodyMoveFreeAt;
+        }
+
+        // TryUseWeapon, for an attack that has to wait: kept (one at a time, the latest press wins).
+        void BufferMelee(MechWeapon weapon)
+        {
+            if (meleeBufferSeconds <= 0f) return;
+            if (bufferedMelee != weapon) { bufferedMelee = weapon; bufferedMeleeAt = bodyClock; }
+        }
+
+        // UpdateAttacks, every frame before the attack buttons: the kept attack starts once the body and its
+        // weapon are free, or is dropped when it has waited longer than meleeBufferSeconds (body clock, so a
+        // hit stop does not use it up).
+        void UpdateBufferedMelee(float now)
+        {
+            MechWeapon weapon = bufferedMelee;
+            if (weapon == null) return;
+            if (bodyClock - bufferedMeleeAt > meleeBufferSeconds || !IsStillEquipped(weapon)) { bufferedMelee = null; return; }
+            if (BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f) return;
+            bufferedMelee = null;
+            TryUseWeapon(weapon, now, false);
         }
 
         // ResolveHit: a melee attack was accepted. It lands at once unless AnimateBodyAttack (later in the same
@@ -644,6 +702,7 @@ namespace Crucible.Scripts
                     // the mace cannot attack, so the next combo's hits are in step with its clips.
                     float rest = Math.Max(0f, maceCombo.RestAt(clock) - clock);
                     torsoBusyUntil = now + rest;
+                    if (bodyMoveWeapon == maceHeldWeapon) bodyMoveFreeAt = clock + rest;
                     if (maceHeldWeapon != null) maceHeldWeapon.SetReadyIn(now, rest);
                     maceCombo.Stop();
                 }

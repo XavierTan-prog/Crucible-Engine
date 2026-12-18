@@ -123,6 +123,7 @@ namespace Crucible {
                 : "Clip source model is missing. Select a model entity or change the source under Advanced.";
             return false;
         }
+        if (model) m_document.BindClipNames(*model);   // states keep their clip by name across re-exports
         if (!ValidateAnimatorController(m_document.Data().controller, m_error, model.get())) return false;
         return m_document.Serialize(text, m_error, sourceModel);
     }
@@ -247,7 +248,11 @@ namespace Crucible {
             if (p.type == AnimatorParameterType::Float) ImGui::DragFloat("##DefaultFloat", &p.initial.number, .01f);
             else if (p.type == AnimatorParameterType::Integer) ImGui::InputInt("##DefaultInteger", &p.initial.integer);
             else if (p.type == AnimatorParameterType::Bool) ImGui::Checkbox("Default", &p.initial.boolean);
-            else ImGui::TextDisabled("Trigger starts unset");
+            else {
+                ImGui::TextDisabled("Trigger starts unset");
+                ImGui::Checkbox("Reset when the state changes", &p.resetOnStateChange);
+                ImGui::SetItemTooltip("Cleared when any state change starts, if no transition used it by then, so a trigger fired at the wrong moment does not go off later in another state.");
+            }
             ImGui::TextDisabled("Authored default");
             ImGui::TextWrapped("Deleting a parameter also removes conditions that reference it. Undo restores both.");
             if (ImGui::Button("Delete parameter")) { m_document.RemoveParameter(static_cast<uint32_t>(m_parameter)); m_parameter = -1; }
@@ -383,7 +388,8 @@ namespace Crucible {
             draw->PushClipRect(Add(p, {7, 3}), Sub(bottom, {6, 3}), true);
             const char* name = i < 0 ? "Any State" : c.states[i].name.c_str();
             draw->AddText(ImGui::GetFont(), ImGui::GetFontSize() * m_zoom, Add(p, {10 * m_zoom, 9 * m_zoom}), IM_COL32(245, 246, 249, 255), name);
-            std::string info = i < 0 ? "Source only" : c.states[i].clip == InvalidModelIndex ? "Rest pose" : "Clip " + std::to_string(c.states[i].clip);
+            std::string info = i < 0 ? "Source only" : c.states[i].clip == InvalidModelIndex && c.states[i].clipName.empty() ? "Rest pose" :
+                !c.states[i].clipName.empty() ? c.states[i].clipName : "Clip " + std::to_string(c.states[i].clip);
             if (i >= 0 && static_cast<uint32_t>(i) == c.entryState) info += " | Entry";
             if (active) info += " | Current"; if (destination) info += " | Next";
             draw->AddText(ImGui::GetFont(), ImGui::GetFontSize() * .85f * m_zoom, Add(p, {10 * m_zoom, 43 * m_zoom}), IM_COL32(210, 215, 224, 255), info.c_str());
@@ -466,11 +472,12 @@ namespace Crucible {
             if (model) {
                 const auto clipName = [&](uint32_t index) { return index == InvalidModelIndex ? std::string("Rest pose") : index < model->animations.size() ? std::to_string(index) + ": " + model->animations[index].name : std::string("Invalid clip index"); };
                 if (ImGui::BeginCombo("Clip", clipName(s.clip).c_str())) {
-                    if (ImGui::Selectable("Rest pose", s.clip == InvalidModelIndex)) s.clip = InvalidModelIndex;
-                    for (uint32_t i = 0; i < model->animations.size(); ++i) { ImGui::PushID(static_cast<int>(i)); if (ImGui::Selectable(clipName(i).c_str(), s.clip == i)) s.clip = i; ImGui::PopID(); }
+                    if (ImGui::Selectable("Rest pose", s.clip == InvalidModelIndex)) { s.clip = InvalidModelIndex; s.clipName.clear(); }
+                    for (uint32_t i = 0; i < model->animations.size(); ++i) { ImGui::PushID(static_cast<int>(i)); if (ImGui::Selectable(clipName(i).c_str(), s.clip == i)) { s.clip = i; s.clipName = model->animations[i].name; } ImGui::PopID(); }
                     ImGui::EndCombo();
                 }
-            } else { int clip = s.clip == InvalidModelIndex ? -1 : static_cast<int>(s.clip); if (ImGui::InputInt("Clip (-1 rest)", &clip)) s.clip = clip < 0 ? InvalidModelIndex : static_cast<uint32_t>(clip); }
+            } else { int clip = s.clip == InvalidModelIndex ? -1 : static_cast<int>(s.clip); if (ImGui::InputInt("Clip (-1 rest)", &clip)) { s.clip = clip < 0 ? InvalidModelIndex : static_cast<uint32_t>(clip); s.clipName.clear(); } }
+            if (!s.clipName.empty()) { ImGui::TextDisabled("Bound by name: %s", s.clipName.c_str()); ImGui::SetItemTooltip("The state finds its clip by this name, so a re-export that adds or reorders clips keeps it. The number is the fallback."); }
             ImGui::DragFloat("Speed", &s.speed, .01f); ImGui::Checkbox("Loop", &s.loop);
             if (ImGui::Button("Set entry")) c.entryState = static_cast<uint32_t>(m_state);
             if (ImGui::Button("Create transition")) { m_connectFrom = static_cast<uint32_t>(m_state); m_connecting = true; }
@@ -483,6 +490,8 @@ namespace Crucible {
             ImGui::SliderFloat("Offset", &t.offset, 0, 1); ImGui::Checkbox("Has exit time", &t.hasExitTime);
             if (t.hasExitTime) ImGui::DragFloat("Exit cycles", &t.exitTime, .01f, 0, 10000, "%.3f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::Checkbox("Allow self transition", &t.canTransitionToSelf);
+            ImGui::Checkbox("Can interrupt a blend", &t.interruptible);
+            ImGui::SetItemTooltip("May start while a crossfade is still running, if it leaves Any State or the state being faded to. Off: it waits for the blend to finish.");
             ImGui::SeparatorText("Conditions (AND)");
             int remove = -1;
             for (int i = 0; i < static_cast<int>(t.conditions.size()); ++i) {

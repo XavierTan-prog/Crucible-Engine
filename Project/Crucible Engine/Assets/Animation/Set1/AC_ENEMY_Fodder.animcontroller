@@ -52,108 +52,126 @@
     {
       "name": "Idle",
       "clip": 8,
+      "clipName": "Fodder_Idle",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Walk",
       "clip": 18,
+      "clipName": "Fodder_Walk",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Jog",
       "clip": 9,
+      "clipName": "Fodder_Jog",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "StrafeWalkLeft",
       "clip": 13,
+      "clipName": "Fodder_StrafeWalk_L",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "StrafeWalkRight",
       "clip": 14,
+      "clipName": "Fodder_StrafeWalk_R",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "StrafeJogLeft",
       "clip": 11,
+      "clipName": "Fodder_StrafeJog_L",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "StrafeJogRight",
       "clip": 12,
+      "clipName": "Fodder_StrafeJog_R",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "HitFront",
       "clip": 5,
+      "clipName": "Fodder_HitReact_Front",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "HitBack",
       "clip": 4,
+      "clipName": "Fodder_HitReact_Back",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "HitLeft",
       "clip": 6,
+      "clipName": "Fodder_HitReact_Left",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "HitRight",
       "clip": 7,
+      "clipName": "Fodder_HitReact_Right",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "CannonChargeStart",
       "clip": 2,
+      "clipName": "Fodder_CannonChargeStart",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "CannonChargeLoop",
       "clip": 1,
+      "clipName": "Fodder_CannonChargeLoop",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "CannonFire",
       "clip": 3,
+      "clipName": "Fodder_CannonFire",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "MeleeSlash",
       "clip": 10,
+      "clipName": "Fodder_MeleeSlash",
       "speed": 1.19,
       "loop": false
     },
     {
       "name": "SwordSlash_L",
       "clip": 16,
+      "clipName": "Fodder_SwordSlash_L",
       "speed": 1.19,
       "loop": false
     },
     {
       "name": "SwordSlash_R",
       "clip": 17,
+      "clipName": "Fodder_SwordSlash_R",
       "speed": 1.19,
       "loop": false
     },
     {
       "name": "SwordSlam",
       "clip": 15,
+      "clipName": "Fodder_SwordSlam",
       "speed": 1.19,
       "loop": false
     }
