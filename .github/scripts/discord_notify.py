@@ -6,6 +6,10 @@ Run by .github/workflows/discord.yml. It handles three GitHub events:
   pull_request_review  approved, changes requested, or a review with a comment
   workflow_run (CI)    passed, or failed with the first error from the ci-reports artifact
 
+Mentions: the PR's author on everything after "opened", and the watchers (repository variable
+DISCORD_WATCHERS) on everything including "opened". Nobody is mentioned for their own action, and
+only people whose GitHub username is in the repository variable DISCORD_USER_MAP can be mentioned.
+
 The Discord thread's id is remembered in a comment the workflow leaves on the PR
 (<!-- crucible-discord-thread:ID -->), so later events post into the same thread.
 Standard library only, so the runner needs nothing installed.
@@ -32,6 +36,27 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "")
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 TOKEN = os.environ.get("GH_TOKEN", "")
 WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+
+
+def load_user_map():
+    """GitHub username -> Discord user ID, from the repository variable DISCORD_USER_MAP (JSON).
+    A username that isn't in it is shown without a ping."""
+    raw = os.environ.get("DISCORD_USER_MAP", "").strip()
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+        return {str(k).lower(): str(v).strip() for k, v in data.items() if str(v).strip().isdigit()}
+    except (ValueError, AttributeError):
+        print("::warning::DISCORD_USER_MAP is not valid JSON, so nobody is pinged. "
+              'Expected: {"GitHubName": "DiscordUserID", ...}')
+        return {}
+
+
+USER_MAP = load_user_map()
+# GitHub usernames pinged on every PR into main (comma-separated), from the repository variable
+# DISCORD_WATCHERS. They need an entry in DISCORD_USER_MAP too.
+WATCHERS = [w.strip() for w in os.environ.get("DISCORD_WATCHERS", "").split(",") if w.strip()]
 EVENT = os.environ.get("GITHUB_EVENT_NAME", "")
 
 
@@ -96,17 +121,35 @@ def find_thread(number):
         page += 1
 
 
-def post(pr, embed=None):
-    """Posts embed into the PR's thread. A PR with no thread yet gets one, starting with the
-    "opened" message (embed=None posts only that)."""
+def ping_for(pr, text, actor=None, author=True):
+    """Mentions the PR's author (unless author=False) and every watcher with text. Nobody is
+    pinged for their own action (actor), and anyone without an ID in USER_MAP is left out."""
+    people = ([pr["user"]["login"]] if author else []) + WATCHERS
+    ids = []
+    for login in people:
+        discord_id = USER_MAP.get(login.lower())
+        if discord_id and discord_id not in ids and not (actor and actor.lower() == login.lower()):
+            ids.append(discord_id)
+    if not ids:
+        return None
+    mentions = " ".join(f"<@{i}>" for i in ids)
+    return {"content": f"{mentions} {text}", "allowed_mentions": {"parse": [], "users": ids}}
+
+
+def post(pr, embed=None, ping=None):
+    """Posts embed into the PR's thread, with ping (from ping_for) above it. A PR with no thread yet
+    gets one, starting with the "opened" message (embed=None posts only that)."""
     thread = find_thread(pr["number"])
     if thread is None:
-        message = discord({"thread_name": f"#{pr['number']} {pr['title']}"[:100], "embeds": [opened_embed(pr)]})
+        first = {"thread_name": f"#{pr['number']} {pr['title']}"[:100], "embeds": [opened_embed(pr)]}
+        if embed is None:   # the "opened" message itself carries the ping
+            first.update(ping or {})
+        message = discord(first)
         thread = message["channel_id"]
         gh(f"/issues/{pr['number']}/comments", "POST", {
             "body": f"Updates for this pull request are posted in its Discord thread.\n<!-- {MARKER}:{thread} -->"})
     if embed is not None:
-        discord({"embeds": [embed]}, thread)
+        discord({"embeds": [embed], **(ping or {})}, thread)
 
 
 # ---------------------------------------------------------------- messages
@@ -192,18 +235,22 @@ def on_pull_request(payload):
     action, who = payload["action"], payload["sender"]["login"]
     n = pr["number"]
     if action == "opened":
-        post(pr)
+        post(pr, None, ping_for(pr, f"new pull request #{n} from {pr['user']['login']}.", who, author=False))
     elif action == "reopened":
-        post(pr, simple(pr, f"#{n} reopened", BLUE, f"Reopened by **{who}**", timestamp=pr["updated_at"]))
+        post(pr, simple(pr, f"#{n} reopened", BLUE, f"Reopened by **{who}**", timestamp=pr["updated_at"]),
+             ping_for(pr, f"#{n} was reopened by {who}.", who))
     elif action == "ready_for_review":
-        post(pr, simple(pr, f"#{n} is ready for review", BLUE, f"**{who}** marked it ready for review", timestamp=pr["updated_at"]))
+        post(pr, simple(pr, f"#{n} is ready for review", BLUE, f"**{who}** marked it ready for review", timestamp=pr["updated_at"]),
+             ping_for(pr, f"#{n} is ready for review.", who))
     elif action == "closed" and pr.get("merged"):
         merged_by = (pr.get("merged_by") or {}).get("login", who)
         ok = approvers(pr)
         text = f"Merged by **{merged_by}**" + (f" · approved by {', '.join(ok)}" if ok else " · no approvals")
-        post(pr, simple(pr, f"#{n} merged into {BASE_BRANCH}", PURPLE, text, timestamp=pr["merged_at"]))
+        post(pr, simple(pr, f"#{n} merged into {BASE_BRANCH}", PURPLE, text, timestamp=pr["merged_at"]),
+             ping_for(pr, f"#{n} was merged into {BASE_BRANCH} 🎉", merged_by))
     elif action == "closed":
-        post(pr, simple(pr, f"#{n} closed without merging", GRAY, f"Closed by **{who}**", timestamp=pr["closed_at"]))
+        post(pr, simple(pr, f"#{n} closed without merging", GRAY, f"Closed by **{who}**", timestamp=pr["closed_at"]),
+             ping_for(pr, f"#{n} was closed without merging.", who))
 
 
 def on_review(payload):
@@ -215,13 +262,16 @@ def on_review(payload):
     quote = "\n\n> " + clip(body, 500).replace("\n", "\n> ") if body else ""
     if state == "approved":
         embed = simple(pr, f"✅ #{n} approved", GREEN, f"Approved by **{who}**{quote}", review["html_url"], review["submitted_at"])
+        ping = ping_for(pr, f"#{n} was approved by {who}.", who)
     elif state == "changes_requested":
         embed = simple(pr, f"✏️ Changes requested on #{n}", AMBER, f"**{who}** requested changes{quote}", review["html_url"], review["submitted_at"])
+        ping = ping_for(pr, f"{who} requested changes on #{n}.", who)
     elif state == "commented" and body:
         embed = simple(pr, f"💬 #{n} reviewed", GRAY, f"**{who}** left a review comment{quote}", review["html_url"], review["submitted_at"])
+        ping = ping_for(pr, f"{who} left a review comment on #{n}.", who)
     else:
         return   # an empty "comment" review: the line comments are on GitHub
-    post(pr, embed)
+    post(pr, embed, ping)
 
 
 def on_ci(payload):
@@ -250,6 +300,7 @@ def on_ci(payload):
                        "\n".join(results) + "\nBuild, ShaderGraphTests and Cook passed on both.",
                        run["html_url"], run["updated_at"])
         embed["footer"] = {"text": f"Commit {sha} · ready for review"}
+        ping = ping_for(pr, f"CI passed on #{n}. It's ready for review.")
     else:
         text = "\n".join(results)
         if snippet:
@@ -257,7 +308,8 @@ def on_ci(payload):
         text += f"\n[View run summary]({run['html_url']})"
         embed = simple(pr, f"❌ CI failed on #{n}", RED, text, run["html_url"], run["updated_at"])
         embed["footer"] = {"text": f"Commit {sha}"}
-    post(pr, embed)
+        ping = ping_for(pr, f"CI failed on #{n}.")
+    post(pr, embed, ping)
 
 
 def main():

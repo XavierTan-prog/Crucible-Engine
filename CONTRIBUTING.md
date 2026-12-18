@@ -55,6 +55,39 @@ Set up once (repo owner and a Discord admin):
 3. Optional: to get Dependabot's PRs in Discord too, add the same secret under the **Dependabot**
    tab on that page. GitHub doesn't give Dependabot's PRs the normal Actions secrets.
 
+### Discord mentions
+
+The bot pings a PR's author when something happens to their PR: CI passed or failed, approved,
+changes requested, review comment, reopened, merged or closed. **Watchers** are pinged on every PR into
+`main`, from the moment it's opened. Nobody is pinged for their own actions. To be pinged, your GitHub
+username has to be linked to your Discord user ID:
+
+1. **Find your Discord user ID:** in Discord, turn on Settings → Advanced → **Developer Mode**, then
+   right-click your name → **Copy User ID** (a long number like `412345678901234567`).
+2. **Send it to the repo owner** with your GitHub username.
+3. **The repo owner adds it** in GitHub: Settings → Secrets and variables → Actions → **Variables**
+   tab → `DISCORD_USER_MAP` → edit. The value is JSON, GitHub username → Discord user ID:
+
+   ```json
+   {
+     "XavierTan-prog": "DISCORD_ID",
+     "PhanHungVu": "DISCORD_ID",
+     "kwan-c": "DISCORD_ID"
+   }
+   ```
+
+   Usernames can be in any letter case. Wrap the IDs in quotes, and don't put a comma after the last
+   entry. Anyone who isn't listed is shown by GitHub name without a ping. If the JSON is broken,
+   nobody is pinged, and the run's log shows a warning. The change applies from the next event; no
+   commit is needed.
+
+**Watchers** are set in the same place, in a second variable, `DISCORD_WATCHERS`: GitHub usernames
+separated by commas, for example `XavierTan-prog` or `XavierTan-prog,kwan-c`. A watcher also needs an
+entry in `DISCORD_USER_MAP`.
+
+It's a variable rather than a file in the repo because the repo is public: a file would publish
+everyone's Discord IDs.
+
 The workflow is `.github/workflows/discord.yml`, and the script it runs is `.github/scripts/discord_notify.py`.
 
 ## Keeping CI in step with team PCs

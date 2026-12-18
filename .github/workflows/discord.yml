@@ -4,6 +4,7 @@
 #   1. In Discord, make a forum channel and, in its settings, a webhook (Integrations > Webhooks).
 #   2. On GitHub, add the webhook URL as the repository secret DISCORD_WEBHOOK_URL
 #      (Settings > Secrets and variables > Actions).
+#   3. Optional, for mentions: the repository variable DISCORD_USER_MAP (see CONTRIBUTING.md).
 name: Discord PR notifications
 
 on:
@@ -46,4 +47,9 @@ jobs:
         run: python3 .github/scripts/discord_notify.py
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # GitHub username -> Discord user ID, for mentions. A repository *variable*, not a file,
+          # so the IDs aren't published in this public repo. See CONTRIBUTING.md.
+          DISCORD_USER_MAP: ${{ vars.DISCORD_USER_MAP }}
+          # GitHub usernames pinged on every PR into main, comma-separated (e.g. XavierTan-prog).
+          DISCORD_WATCHERS: ${{ vars.DISCORD_WATCHERS }}
           GH_TOKEN: ${{ github.token }}
