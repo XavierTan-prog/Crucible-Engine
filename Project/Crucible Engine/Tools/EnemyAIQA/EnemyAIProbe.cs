@@ -558,6 +558,9 @@ namespace Crucible.Scripts
 
         IEnumerable<float> Mixed()
         {
+            // This checks the horde (grounded, many attacking), not the player surviving 21 golems that
+            // empty whole magazines: kept alive, so a death and respawn far away doesn't end the test early.
+            player.Health.SetMaximum(100000, true);
             Put(0, -6);
             var roots = new List<Entity>();
             for (int i = 0; i < 21; i++)
@@ -584,6 +587,7 @@ namespace Crucible.Scripts
                     max = Math.Max(max, ms);
                 }
                 frames++;
+                if (player.Health.Current < 50000f) player.Health.SetMaximum(100000, true);
                 yield return 0;
             }
             bool grounded = true;

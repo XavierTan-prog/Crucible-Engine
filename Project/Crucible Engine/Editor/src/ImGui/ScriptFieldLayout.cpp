@@ -96,8 +96,47 @@ namespace {
 	}
 }
 
+Crucible::ScriptFieldValue const* Crucible::ScriptFieldWidgets::ClassDefault(std::string const& className) {
+	return className.empty() ? nullptr : ElementDefault(ScriptElementTag(ScriptFieldType::Struct, className));
+}
+
+bool Crucible::ScriptFieldWidgets::SubclassPicker(ScriptFieldValue& field, std::string const& label, ScriptClassUi const& base) {
+	auto const shortName = [](std::string const& full) { return MemberLabel(full.substr(full.rfind('.') + 1)); };
+	std::string const current = field.text.empty() ? std::string("None") : shortName(field.text);
+	bool changed = false;
+	if (ImGui::BeginCombo(label.c_str(), current.c_str())) {
+		if (ImGui::Selectable("None", field.text.empty()) && !field.text.empty()) { field.text.clear(); field.elements.clear(); changed = true; }
+		for (std::string const& subclass : base.subclasses) {
+			bool const selected = subclass == field.text;
+			if (ImGui::Selectable(shortName(subclass).c_str(), selected) && !selected) {
+				ScriptFieldValue const* made = ClassDefault(subclass);
+				field.elements = made ? made->elements : std::vector<ScriptFieldValue>{};
+				field.text = subclass;
+				changed = true;
+			}
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", subclass.c_str());
+		}
+		if (base.subclasses.empty()) ImGui::TextDisabled("No [Serializable] subclasses yet");
+		ImGui::EndCombo();
+	}
+	return changed;
+}
+
 Crucible::ScriptFieldValue Crucible::ScriptFieldWidgets::WithSchema(ScriptFieldValue const& schema, ScriptFieldValue const& saved) {
 	if (saved.type == ScriptFieldType::Struct) {
+		if (!saved.text.empty()) {
+			// A polymorphic group: laid over the defaults of the subclass it was saved as.
+			ScriptFieldValue const* own = ClassDefault(saved.text);
+			if (!own || saved.elements.empty()) return saved;
+			ScriptFieldValue result = saved;
+			result.elements = own->elements;
+			for (auto& member : result.elements) {
+				auto const found = std::find_if(saved.elements.begin(), saved.elements.end(),
+				                                [&](ScriptFieldValue const& value) { return SameMember(member, value); });
+				if (found != saved.elements.end()) member = WithSchema(member, *found);
+			}
+			return result;
+		}
 		if (saved.elements.empty() || schema.elements.empty()) return saved;   // a class field saved as none
 		ScriptFieldValue result = schema;
 		for (auto& member : result.elements) {
@@ -113,9 +152,11 @@ Crucible::ScriptFieldValue Crucible::ScriptFieldWidgets::WithSchema(ScriptFieldV
 		std::string itemClass;
 		if (!ParseScriptElementTag(saved.componentType, itemType, itemClass) || itemType != ScriptFieldType::Struct) return result;
 		ScriptFieldValue const* item = ElementDefault(saved.componentType);
-		if (!item) return result;
-		for (auto& element : result.elements)
-			if (element.type == ScriptFieldType::Struct && !element.elements.empty()) element = WithSchema(*item, element);
+		for (auto& element : result.elements) {
+			if (element.type != ScriptFieldType::Struct || element.elements.empty()) continue;
+			if (!element.text.empty()) element = WithSchema(element, element);   // its own subclass's defaults
+			else if (item) element = WithSchema(*item, element);
+		}
 		return result;
 	}
 	return saved;

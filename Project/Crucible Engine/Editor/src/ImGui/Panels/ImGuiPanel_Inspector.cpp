@@ -15,6 +15,7 @@
 #include "ImGui/Panels/ImGuiPanel_Animator.h"
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"   // ping: show an asset field's file
 #include "ImGui/Panels/ImGuiPanel_InputActions.h"   // kInputActionPayload: actions dragged out of that window
+#include "ImGui/Panels/ImGuiPanel_StateGraph.h"     // a StateGraph field's Open
 #include "ImGui/EditorWidgets.h"
 #include "ImGui/CurveWidgets.h"   // GRADIENT and CURVE fields
 #include "ImGui/EditorTheme.h"
@@ -774,6 +775,35 @@ namespace {
 		return changed;
 	}
 
+	// Picker for a script's `public StateGraph` field (Crucible.StateGraph): the .stategraph list of the
+	// StateGraphAgent component's own picker (drop one from the Asset Browser too), then Open, which
+	// shows it in the State Graph window - also while the fields are read-only (Play), like the
+	// behaviour tree's Run Subgraph picker. The guid is stored, so renaming the file keeps the link.
+	bool StateGraphRefField(char const* label, std::uint64_t& id) {
+		ImGui::PushID(label);
+		float const spacing   = ImGui::GetStyle().ItemInnerSpacing.x;
+		float const openWidth = ImGui::CalcTextSize("Open").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+		ImGui::SetNextItemWidth(std::max(40.0f, ImGui::CalcItemWidth() - openWidth - spacing));
+		bool const changed = AssetRefField("##Graph", Crucible::ResourceKind::StateGraph, id);
+		ImGui::SameLine(0.0f, spacing);
+		bool const disabled = ImGui::GetItemFlags() & ImGuiItemFlags_Disabled;   // read-only fields: step out for Open
+		if (disabled) ImGui::EndDisabled();
+		ImGui::BeginDisabled(id == 0);
+		if (ImGui::Button("Open")) {
+			if (auto panel = Crucible::EditorManager::GetInstance().GetPanel<Crucible::StateGraphPanel>(ImguiPanels::STATEGRAPH))
+				panel->RequestOpen(id);
+		}
+		ImGui::SetItemTooltip(id != 0 ? "Show this graph in the State Graph window" : "Pick a .stategraph first");
+		ImGui::EndDisabled();
+		if (disabled) ImGui::BeginDisabled(true);
+		if (label[0] != '#' || label[1] != '#') {   // "##...": no label (a cell of an inline row)
+			ImGui::SameLine(0.0f, spacing);
+			ImGui::TextUnformatted(label);
+		}
+		ImGui::PopID();
+		return changed;
+	}
+
 	// Picker for a script's `public InputActionReference` field (Unity's InputActionReference): a
 	// dropdown of every "Map/Action" in Game.inputactions. The action's id is stored, not its name,
 	// so renaming the action or its map in the Input Actions window keeps the link. An id no action
@@ -983,10 +1013,11 @@ namespace {
 		Crucible::ScriptAssemblyHandle assembly;
 		if (runtime && runtime->LoadAssembly(ProjectScriptAssembly, assembly) && runtime->GetElementDefault(assembly, list.componentType, item))
 			return true;
-		// No scripts (or not a known type): a bare value of the tagged type.
+		// No scripts (or not a known type): a bare value of the tagged type. A list of an abstract
+		// class: an item with no type picked yet (its row offers the subclasses).
 		item = Crucible::ScriptFieldValue{};
-		return Crucible::ParseScriptElementTag(list.componentType, item.type, item.componentType) &&
-		       item.type != Crucible::ScriptFieldType::Struct;
+		if (!Crucible::ParseScriptElementTag(list.componentType, item.type, item.componentType)) return false;
+		return item.type != Crucible::ScriptFieldType::Struct || Crucible::ScriptFieldWidgets::ClassUi(item.componentType).isAbstract;
 	}
 
 	// A struct's field by name, or null.
@@ -1218,6 +1249,11 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 		edited = DataAssetRefField(label.c_str(), field.assetId, field.componentType);
 		ImGui::PopID();
 		break;
+	case ScriptFieldType::StateGraph:
+		ImGui::PushID(field.name.c_str());
+		edited = StateGraphRefField(label.c_str(), field.assetId);
+		ImGui::PopID();
+		break;
 	case ScriptFieldType::InputAction:   // an action of Game.inputactions, by id (not a scene reference)
 		ImGui::PushID(field.name.c_str());
 		edited = InputActionRefField(label.c_str(), field.assetId);
@@ -1229,6 +1265,22 @@ bool Crucible::ScriptFieldWidgets::DrawValue(ScriptFieldValue& field, std::strin
 		bool drawn = false;
 		edited = DrawCompactStruct(field, id, drawn);
 		if (drawn) break;
+		// A polymorphic group (an abstract class): a dropdown of its subclasses, then the picked
+		// one's fields under it. Adding a subclass in C# adds it to the dropdown.
+		if (ScriptClassUi const& base = ClassUi(field.componentType); base.isAbstract) {
+			ImGui::PushID(id.c_str());
+			edited = SubclassPicker(field, label, base);
+			if (ui && !ui->tooltip.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", ui->tooltip.c_str());
+			if (!field.text.empty() && !field.elements.empty()) {
+				ImGui::Indent();
+				FieldContext inner = context;
+				inner.scope += "/" + field.name;
+				DrawFields(field.elements, field.text, inner, [&](std::size_t) { edited = true; });
+				ImGui::Unindent();
+			}
+			ImGui::PopID();
+			break;
+		}
 		ImGui::PushID(id.c_str());
 		if (field.elements.empty()) {   // a class field holding null: offer to make one
 			ImGui::TextDisabled("%s: none", label.c_str());

@@ -1,0 +1,20 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "QAGraphHolder",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.QAGraphHolder",
+            "name": "Behaviour",
+            "type": "StateGraph",
+            "boolean": false,
+            "integer": 0,
+            "single": 0,
+            "real": 0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 8368320002347871704,
+            "componentType": ""
+        }
+    ]
+}
