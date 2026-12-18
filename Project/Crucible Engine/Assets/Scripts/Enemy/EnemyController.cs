@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Crucible;
 
 namespace Crucible.Scripts
@@ -479,6 +480,18 @@ namespace Crucible.Scripts
             if (IsRanged)
                 return distanceToTarget >= minimumAttackDistance && (!retreating || Cornered) && TryAttack();
             return (minimumRange <= 0f || distanceToTarget >= minimumRange) && TryAttack();
+        }
+
+        /// <summary>RequestAttack for one move (the graph's Use Move): the same distance rules, that move only.</summary>
+        public bool RequestMove(int index) { return MayAttackFromHere() && TryMove(index); }
+
+        /// <summary>RequestAttack among some moves, weighted (the graph's Pick Move).</summary>
+        public bool RequestMoves(IList<int> among, IList<float> weights) { return MayAttackFromHere() && TryMoves(among, weights); }
+
+        bool MayAttackFromHere()
+        {
+            if (IsRanged) return distanceToTarget >= minimumAttackDistance && (!retreating || Cornered);
+            return minimumRange <= 0f || distanceToTarget >= minimumRange;
         }
 
         void Move(Intent intent) { Move(intent, Vector3.Zero, 1f); }

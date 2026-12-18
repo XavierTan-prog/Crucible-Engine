@@ -12,14 +12,17 @@
 * (ScriptRuntime::ClearDataAssets), so the next Play reads the new values.
 *
 * Preview: if the class has a public `void DrawPreview(float deltaTime)`, the window splits in two -
-* a 3D view on the left, the fields on the right. A C# object of the class holds the values being
+* a 3D view on the left, the fields on the right (drag the bar between them to resize; each keeps
+* its share as the window is resized). If the script asks for settings of its own (Preview.Choice,
+* Number, Button), they show in a third column left of the view. A C# object of the class holds the values being
 * edited (unsaved ones too) and is called every frame; what it draws with Crucible.Preview
 * (models, spheres, lines, the camera's focus - Scripting/PreviewDraw.h) is shown in the view.
-* Drag to turn the camera, scroll to zoom; Pause, Restart (a fresh object) and a speed slider sit
+* Drag to turn the camera, scroll to zoom; Pause, Restart (a fresh object) and a speed field sit
 * under it.
 */
 #include "ImGui/ImGuiManager.h"
 #include "Scripting/ScriptTypes.h"
+#include "Scripting/PreviewDraw.h"
 #include "Graphics/ViewportPanel.h"
 #include "Graphics/MaterialHandle.h"
 #include "Graphics/MeshHandle.h"
@@ -45,9 +48,14 @@ namespace Crucible {
 		bool IsOpen() const { return m_open; }
 		void SetOpen(bool open) { m_open = open; }
 
+		// For the Menu's quit prompt (closing the Editor with unsaved edits here).
+		bool IsDirty() const { return m_dirty && !m_path.empty(); }
+		std::string const& Path() const { return m_path; }
+		std::string const& LastError() const { return m_error; }
+		bool Save();                                   // writes m_file; false (m_error) if it can't
+
 	private:
 		bool Load(std::string const& virtualPath);   // reads the file; false (m_error) if it can't
-		bool Save();                                   // writes m_file; false (m_error) if it can't
 		void Undo();                                   // Ctrl+Z: the fields as they were before the last edit
 		void Redo();                                   // Ctrl+Y / Ctrl+Shift+Z
 		void RefreshSchema();                          // the class's fields and defaults, from the scripts
@@ -57,6 +65,7 @@ namespace Crucible {
 		bool PreparePreview();                         // the C# object exists and has the current values; false = no preview
 		void ReleasePreview();                         // drops the object (Restart, another file, scripts reloaded)
 		void DrawPreviewPane(float dt);                // calls DrawPreview, renders its frame, draws the image and controls
+		void DrawPreviewControls();                    // the script's own settings (Preview.Choice / Number / Button), left of the view
 		void SubmitPreviewFrame();                     // the collected Preview.* commands -> the renderer, at kPreviewPlace
 		MaterialHandle ColourMaterial(glm::vec4 const& colour);
 		MeshHandle PrimitiveMesh(char const* name);
@@ -78,6 +87,7 @@ namespace Crucible {
 		std::string                    m_schemaError;
 		std::uint64_t                  m_schemaReload = ~0ull;   // ScriptRuntime::ReloadCount it was read at
 		std::string                    m_pendingOpen;   // asked to open while the current one has unsaved edits
+		bool                           m_closeAsked = false;   // the window's X with unsaved edits: Save / Don't Save / Cancel first
 
 		ViewportPanel                  m_view;           // the preview's own camera and image
 		std::uint64_t                  m_previewObject = 0;      // ScriptObjectHandle value; 0 = none
@@ -88,6 +98,9 @@ namespace Crucible {
 		std::vector<ScriptFieldValue>  m_previewFields;  // the values last written into the object
 		float                          m_previewRefresh = 0.0f;  // seconds until the values are written again
 		bool                           m_paused = false;
+		float                          m_fieldsShare = 0.38f;    // the fields' share of the window's width (the drag bar)
+		float                          m_controlsShare = 0.18f;  // the preview settings' share (left column; only when the script has some)
+		std::vector<PreviewControl>    m_controls;               // the settings the script asked for last frame
 		float                          m_speed = 1.0f;
 		float                          m_yaw = -35.0f, m_pitch = 30.0f, m_zoom = 1.0f;
 		std::map<std::uint32_t, MaterialHandle> m_colourMaterials;   // one per colour (RGBA8)

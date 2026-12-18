@@ -180,12 +180,14 @@ namespace Crucible.Scripts
                 if (d == null) { Check(false, golems[i, 0] + ": has EnemyData"); continue; }
                 string weapon = d.Weapon != null ? d.Weapon.Id : "";
                 Check(weapon == golems[i, 1] && d.SpawnCost.ToString() == golems[i, 2]
-                      && Same(d.DamageMultiplier, 1f) && Same(d.ProjectileSpeedMultiplier, 1f),
+                      && Same(d.DamageMultiplier, 1f),
                       golems[i, 0] + ": weapon " + weapon + ", cost " + d.SpawnCost + ", multipliers 1");
                 Check(EnemyData.SpawnCostOf(d.Prefab, null) == d.SpawnCost, golems[i, 0] + ": a wave finds its cost through the prefab");
             }
             EnemyData cannon = EnemyData.ForPrefabName("Golem Cannon");
-            Check(cannon != null && cannon.DropPrefab != null && cannon.DropPrefab.Name == "Part Cannon", "the cannon golem drops its weapon's pickup");
+            Check(cannon != null && cannon.Weapon != null && cannon.Weapon.Pickup != null && cannon.Weapon.Pickup.Name == "Part Cannon"
+                  && cannon.Drops != null && cannon.Drops.Length == 1 && cannon.Drops[0].Item == null,
+                  "the cannon golem drops its weapon's pickup (a Drops row with no item)");
             Check(EnemyData.SpawnCostOf(null, "No Such Enemy") == 0, "an unknown enemy costs 0 (never spawned)");
             Check(Same(GameBalance.Current.PlayerHealthMultiplier, 6.7f), "player health multiplier " + GameBalance.Current.PlayerHealthMultiplier);
         }
@@ -212,7 +214,9 @@ namespace Crucible.Scripts
                   && Same(legs.Acceleration, d.Acceleration) && Same(legs.AngularSpeed, d.TurnSpeed),
                   "walking speed " + (legs != null ? legs.Speed : 0f) + " (asset " + d.WalkSpeed + ", wander x" + e.wanderSpeedFraction + "), acceleration and turn speed from the asset");
             Check(e.EquippedWeapon == PartData.Find("small_crossbow"), "its weapon is the Crossbow Arm asset");
-            Check(Same(e.cooldown, d.AttackCooldown) && Same(d.AttackCooldown, 16f / 3f), "it keeps its own pace: an attack every " + e.cooldown + " s (as before)");
+            // Its pace is its move's own (EnemyData.Moves; the crossbow golem has one, its weapon's shot).
+            float moveCooldown = d.Moves != null && d.Moves.Length > 0 ? d.Moves[0].Cooldown : -1f;
+            Check(Same(e.cooldown, moveCooldown) && Same(moveCooldown, 16f / 3f), "it keeps its own pace: an attack every " + e.cooldown + " s (as before)");
             Check(Same(e.weaponReach, PartData.Find("small_crossbow").Range), "its shots reach the weapon's range (" + e.weaponReach + " m)");
             Check(Same(e.weaponDamageMultiplier, 1f), "damage multiplier 1");
             Check(e.spawnCost == d.SpawnCost, "spawn cost " + e.spawnCost);

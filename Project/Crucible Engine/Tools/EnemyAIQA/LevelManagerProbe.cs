@@ -132,7 +132,7 @@ namespace Crucible.Scripts
                 armed++;
                 PartData def = PartData.Find(info.WeaponId);
                 if (def != null && Near(info.AttackDamage, def.Damage * info.Enemy.weaponDamageMultiplier) && Near(info.CurrentHealth, info.Enemy.CurrentHealth)
-                    && Near(info.DropChancePercent, info.Enemy.dropChancePercent)) right++;
+                    && Near(info.DropChancePercent, info.Enemy.WeaponDropChancePercent)) right++;
             }
             Check(armed > 0 && right == armed, "per-enemy HP, drop chance and weapon damage match the enemies (" + right + "/" + armed + ")");
 

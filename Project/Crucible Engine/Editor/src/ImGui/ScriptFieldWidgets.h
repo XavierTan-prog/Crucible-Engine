@@ -63,6 +63,15 @@ namespace Crucible::ScriptFieldWidgets {
 	/// saved with only some of its fields still shows all of them (the rest at their defaults).
 	ScriptFieldValue WithSchema(ScriptFieldValue const& schema, ScriptFieldValue const& saved);
 
+	/// A [Serializable] class's fields at their C# defaults (elements of a Struct value), read from
+	/// the scripts and cached; null if the class can't be made (abstract, unknown, no scripts).
+	ScriptFieldValue const* ClassDefault(std::string const& className);
+
+	/// The type dropdown of a polymorphic group (a field or list item whose type is an abstract
+	/// [Serializable] class): None, or one of its subclasses; picking one fills the fields with that
+	/// class's defaults (`field.text` = the subclass). True when changed.
+	bool SubclassPicker(ScriptFieldValue& field, std::string const& label, ScriptClassUi const& base);
+
 	/// Should this field show, given its [ShowIf] / [HideIf] and the other fields of its object?
 	bool IsShown(ScriptFieldValue const& field, std::vector<ScriptFieldValue> const& siblings);
 

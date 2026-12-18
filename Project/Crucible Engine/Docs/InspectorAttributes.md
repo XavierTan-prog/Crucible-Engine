@@ -45,6 +45,39 @@ public class Settings : ScriptableObject
 }
 ```
 
+## Fields of an abstract class (a type dropdown)
+
+A field (or list) whose type is an abstract `[Serializable]` class holds any of its
+`[Serializable]` subclasses, Unity's `[SerializeReference]` with a type picker.
+
+- **In the Inspector:** it shows a dropdown: None, or one of the subclasses. Picking one shows
+  that class's own fields under it.
+- **Adding a subclass:** add one in C# and it appears in the dropdown automatically. There is
+  nothing to register.
+
+```csharp
+[Serializable] public abstract class Effect { public abstract void Apply(Entity target); }
+[Serializable] public sealed class Heal : Effect { public float Amount = 10f; public override void Apply(Entity t) { ... } }
+[Serializable] public sealed class Burn : Effect { public float Seconds = 3f; public override void Apply(Entity t) { ... } }
+
+public Effect OnPickup;       // dropdown: None / Heal / Burn
+public Effect[] OnHit;        // a list, each item its own type
+```
+
+The value saves the subclass's name (in `ScriptFieldValue::text`) with its fields. A class that
+was renamed or deleted loads as None, with a warning in the console.
+
+Fields nest up to 12 levels (`MaxFieldDepth` in `ScriptRuntime.cpp`; each list item and each group is
+one level). It was 6. Data such as "a list of groups whose items hold polymorphic groups with lists
+of their own" needs about 9. For example, a boss phase's move whose attack is a combo of steps.
+Anything deeper than 12 is not saved.
+
+Engine side:
+- `SerializableClassOf` accepts abstract classes.
+- Reading and writing fields use the object's own class.
+- `ScriptRuntime::GetClassUi` reports `isAbstract` and the subclasses.
+- The Editor's `ScriptFieldWidgets::SubclassPicker` draws the dropdown.
+
 ## Curve
 
 `Crucible.Curve` (`ManagedScripts/Runtime/Curve.cs`) is a value that changes over time.

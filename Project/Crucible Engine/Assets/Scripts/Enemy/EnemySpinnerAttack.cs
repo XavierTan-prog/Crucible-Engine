@@ -1,3 +1,16 @@
+/*************************************************************************
+* \file:         EnemySpinnerAttack.cs
+* \brief         The charge (part of Enemy): a Charge move (EnemyAbilities.cs)
+*                winds up, dashes along a lane and hits what it runs into.
+*
+* \details
+*    The Spinner's charge, for any enemy with a Charge move. Its numbers come
+*    from the move as it starts (BeginCharge). previewSpinnerWindup is the
+*    Spinner's AI: it positions for a clear lane (the Request Spinner Charge
+*    node, the horde) and its prefab fields below are the charge it gets when
+*    its EnemyData has no moves.
+*
+**************************************************************************/
 using System;
 
 namespace Crucible.Scripts
@@ -5,6 +18,7 @@ namespace Crucible.Scripts
     public sealed partial class Enemy
     {
         public bool previewSpinnerWindup;
+        // The Spinner's charge with no EnemyData moves (else the Charge move's numbers replace these):
         public float spinnerWindup = 0.9f;
         public float spinnerRecovery = 0.8f;
         public float spinnerCooldown = 3.5f;
@@ -31,8 +45,28 @@ namespace Crucible.Scripts
             return RequestAttack();
         }
 
-        bool PrepareSpinner(Entity victim)
+        ChargeAttack chargeMove;          // the Charge move being played, or null
+        float chargeAge;
+        bool chargeSpins;
+
+        // A Charge move's numbers, onto the charge fields (the telegraph and the horde read them).
+        void UseChargeNumbers(ChargeAttack attack)
         {
+            chargeSpeed = attack.Speed;
+            chargeDuration = attack.DashSeconds;
+            contactRadius = attack.HitRadius;
+            knockbackSpeed = attack.KnockbackSpeed;
+            knockbackDuration = attack.KnockbackSeconds;
+            spinnerRecovery = attack.RecoverySeconds;
+            chargeDamage = HitDamage;
+        }
+
+        // As a Charge move starts: a clear, supported lane to the target and the special-attack slot.
+        internal bool BeginCharge(ChargeAttack attack)
+        {
+            if (attackTarget == null) return false;
+            UseChargeNumbers(attack);
+            Entity victim = attackTarget.Entity;
             if (!CanHoldForSpecial() || !MechMath.Finite(chargeSpeed * chargeDuration)
                 || !(chargeSpeed > 0f && chargeDuration > 0f && contactRadius > 0f)) return false;
             Vector3 offset = Flat(victim.Transform.WorldPosition - Position);
@@ -45,7 +79,18 @@ namespace Crucible.Scripts
             attemptedContact = false;
             if (body != null) { bodyRest = body.Transform.Position; bodyRotation = body.Transform.Rotation; }
             SpinnerStage = SpinnerPhase.Windup;
+            chargeMove = attack;
+            chargeSpins = attack.Spin;
             return true;
+        }
+
+        // The release: the dash starts.
+        internal void StartCharge()
+        {
+            if (chargeMove == null) return;
+            SpinnerStage = SpinnerPhase.Charge;
+            chargeAge = 0f;
+            StartDirectedMovement(chargeDirection, chargeSpeed, chargeDuration);
         }
 
         internal bool HasChargeLaneFrom(Vector3 from)
@@ -66,28 +111,22 @@ namespace Crucible.Scripts
             else Move(laneBlocked ? Intent.Chase : Intent.HoldFacing);
         }
 
-        void TickSpinner(float dt)
+        // Every frame of a Charge move: the spin during the wind-up, then the dash and the recovery.
+        // True while the dash or the recovery is still going.
+        internal bool TickCharge(float dt, bool released)
         {
-            if (attackTarget == null || !attackTarget.Entity.IsAlive || !attackTarget.Entity.IsActive || attackTarget.IsDead)
-            { CancelAttack(); return; }
-            age += dt;
+            if (chargeMove == null) return false;
             switch (SpinnerStage)
             {
                 case SpinnerPhase.Windup:
                     CurrentAction = "Telegraph charge";
-                    float progress = Math.Min(1f, age / Math.Max(.001f, spinnerWindup));
-                    SpinVisual(720f * progress * progress);
-                    UpdateAttackSound(age, age >= spinnerWindup);   // EnemyAudio.cs: the charge sound, if one is assigned
-                    if (age < spinnerWindup) return;
-                    SpinnerStage = SpinnerPhase.Charge;
-                    released = true;
-                    Releases++;
-                    age = 0f;
-                    StartDirectedMovement(chargeDirection, chargeSpeed, chargeDuration);
-                    goto case SpinnerPhase.Charge;
+                    float progress = Math.Min(1f, age / Math.Max(.001f, ReleaseTime));
+                    if (chargeSpins) SpinVisual(720f * progress * progress);
+                    return false;
                 case SpinnerPhase.Charge:
                     CurrentAction = "Charge";
-                    SpinVisual(age * 1200f);
+                    chargeAge += dt;
+                    if (chargeSpins) SpinVisual(chargeAge * 1200f);
                     Vector3 from, to;
                     bool moving = AdvanceDirectedMovement(dt, out from, out to);
                     if (TryChargeContact(from, to) || !moving)
@@ -96,15 +135,25 @@ namespace Crucible.Scripts
                         ReleaseSpecialAttack();
                         RestoreSpinVisual();
                         SpinnerStage = SpinnerPhase.Recovery;
-                        age = 0f;
+                        chargeAge = 0f;
                     }
-                    break;
+                    return true;
                 case SpinnerPhase.Recovery:
                     CurrentAction = "Charge recovery";
-                    if (age >= spinnerRecovery) CancelAttack();
-                    break;
+                    chargeAge += dt;
+                    return chargeAge < spinnerRecovery;
             }
+            return false;
         }
+
+        internal void EndCharge()
+        {
+            if (SpinnerStage != SpinnerPhase.Idle) EndSpinner();
+            chargeMove = null;
+        }
+
+        /// <summary>A Charge move is being played (its lane is the warning).</summary>
+        public bool Charging { get { return chargeMove != null && attacking; } }
 
         // The character motor is not reliably returned by Jolt body queries. Sweep the
         // measured path against its vertical capsule, just as projectiles test their target.

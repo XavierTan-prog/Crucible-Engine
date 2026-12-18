@@ -23,6 +23,17 @@
 *    Positions are in the preview's own space (the Editor draws it far from
 *    the scene). Calls outside a preview do nothing visible.
 *
+*    Settings of the preview itself (not saved in the asset): Choice, Number
+*    and Button show in a column left of the view. Call them every frame;
+*    each returns its current value. The Editor keeps the values by label
+*    for the session (Restart and other assets keep them), so the same
+*    label in two previews shares its value. Outside the Editor they return
+*    their defaults (Button: false).
+*
+*            int motion = Preview.Choice("Target Motion", 0, new[] { "Still", "Strafe" });
+*            float speed = Preview.Number("Target Speed", 3f, 0f, 50f);
+*            if (Preview.Button("Reset Position")) ResetTarget();
+*
 **************************************************************************/
 using System.Runtime.CompilerServices;
 
@@ -55,6 +66,33 @@ namespace Crucible
             FocusInternal(ref centre, radius);
         }
 
+        /// <summary>A drop-down of options; returns the index picked (defaultIndex at first).</summary>
+        public static int Choice(string label, int defaultIndex, string[] options, string tooltip = null)
+        {
+            if (string.IsNullOrEmpty(label) || options == null || options.Length == 0) return defaultIndex;
+            return ChoiceInternal(label, string.Join("\n", options), defaultIndex, tooltip);
+        }
+
+        /// <summary>A number field (typed, with - / + steps), kept between min and max; returns its value.</summary>
+        public static float Number(string label, float defaultValue, float min = 0f, float max = 1e6f, string tooltip = null)
+        {
+            if (string.IsNullOrEmpty(label)) return defaultValue;
+            return NumberInternal(label, defaultValue, min, max, tooltip);
+        }
+
+        /// <summary>A button; true on the frame after it was pressed, once per press.</summary>
+        public static bool Button(string label, string tooltip = null)
+        {
+            if (string.IsNullOrEmpty(label)) return false;
+            return ButtonInternal(label, tooltip) != 0;
+        }
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        static extern int ChoiceInternal(string label, string options, int defaultIndex, string tooltip);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        static extern float NumberInternal(string label, float defaultValue, float min, float max, string tooltip);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        static extern int ButtonInternal(string label, string tooltip);
         [MethodImpl(MethodImplOptions.InternalCall)]
         static extern void ModelInternal(int idLow, int idHigh, ref Vector3 position, float yaw, float scale);
         [MethodImpl(MethodImplOptions.InternalCall)]

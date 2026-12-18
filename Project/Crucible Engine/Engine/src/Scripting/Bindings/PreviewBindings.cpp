@@ -8,6 +8,7 @@
 #include "Scripting/PreviewDraw.h"
 #include "Scripting/ScriptBindings.h"
 #include "Scripting/ScriptInterop.h"
+#include <algorithm>
 #include <cmath>
 #if CRUCIBLE_WITH_MONO
 #include <mono/metadata/loader.h>
@@ -25,7 +26,20 @@ namespace Crucible
 	{
 		PreviewFrame& frame = CurrentPreviewFrame();
 		frame.commands.clear();
+		frame.controls.clear();
 		frame.hasFocus = false;
+	}
+
+	std::unordered_map<std::string, float>& PreviewControlValues()
+	{
+		static std::unordered_map<std::string, float> values;
+		return values;
+	}
+
+	std::unordered_set<std::string>& PreviewButtonPresses()
+	{
+		static std::unordered_set<std::string> presses;
+		return presses;
 	}
 }
 
@@ -83,6 +97,92 @@ namespace Crucible::ScriptBindings
 			CurrentPreviewFrame().commands.push_back(command);
 		}
 
+		// ---- controls (the Editor's column left of the view) -----------------------------------
+
+		constexpr std::size_t MaxPreviewControls = 64;
+
+		bool Text(MonoString* value, std::string& text)
+		{
+			text.clear();
+			if (!value) return true;
+			GcRoot root(reinterpret_cast<MonoObject*>(value));
+			return FromManagedString(reinterpret_cast<MonoString*>(root.Get()), text);
+		}
+
+		// Adds the control (once per label a frame); false = no room or no label.
+		bool AddControl(PreviewControl control)
+		{
+			PreviewFrame& frame = CurrentPreviewFrame();
+			if (control.label.empty() || frame.controls.size() >= MaxPreviewControls) return false;
+			for (PreviewControl const& seen : frame.controls)
+				if (seen.label == control.label) return true;
+			frame.controls.push_back(std::move(control));
+			return true;
+		}
+
+		int32_t ManagedPreviewChoice(MonoString* label, MonoString* options, int32_t fallback, MonoString* tooltip) noexcept
+		{
+			try
+			{
+				PreviewControl control;
+				control.kind = PreviewControl::Kind::Choice;
+				std::string joined;
+				if (!Text(label, control.label) || !Text(options, joined) || !Text(tooltip, control.tooltip) || control.label.empty())
+					return fallback;
+				std::size_t start = 0;
+				while (start <= joined.size())
+				{
+					std::size_t const end = joined.find('\n', start);
+					control.options.push_back(joined.substr(start, end == std::string::npos ? std::string::npos : end - start));
+					if (end == std::string::npos) break;
+					start = end + 1;
+				}
+				int32_t const count = static_cast<int32_t>(control.options.size());
+				float& value = PreviewControlValues().try_emplace(control.label, static_cast<float>(fallback)).first->second;
+				int32_t index = static_cast<int32_t>(value);
+				if (index < 0 || index >= count) index = std::clamp(fallback, 0, std::max(0, count - 1));
+				value = static_cast<float>(index);
+				AddControl(std::move(control));
+				return index;
+			}
+			catch (...) { return fallback; }
+		}
+
+		float ManagedPreviewNumber(MonoString* label, float fallback, float min, float max, MonoString* tooltip) noexcept
+		{
+			try
+			{
+				PreviewControl control;
+				control.kind = PreviewControl::Kind::Number;
+				if (!Text(label, control.label) || !Text(tooltip, control.tooltip) || control.label.empty() || !std::isfinite(fallback))
+					return fallback;
+				control.min = std::isfinite(min) ? min : -1e9f;
+				control.max = std::isfinite(max) ? std::max(control.min, max) : 1e9f;
+				float& value = PreviewControlValues().try_emplace(control.label, fallback).first->second;
+				if (!std::isfinite(value)) value = fallback;
+				value = std::clamp(value, control.min, control.max);
+				float const result = value;
+				AddControl(std::move(control));
+				return result;
+			}
+			catch (...) { return fallback; }
+		}
+
+		int32_t ManagedPreviewButton(MonoString* label, MonoString* tooltip) noexcept
+		{
+			try
+			{
+				PreviewControl control;
+				control.kind = PreviewControl::Kind::Button;
+				if (!Text(label, control.label) || !Text(tooltip, control.tooltip) || control.label.empty())
+					return 0;
+				bool const pressed = PreviewButtonPresses().erase(control.label) > 0;
+				AddControl(std::move(control));
+				return pressed ? 1 : 0;
+			}
+			catch (...) { return 0; }
+		}
+
 		void ManagedPreviewFocus(const ScriptVec3* centre, float radius) noexcept
 		{
 			if (!Finite(centre) || !std::isfinite(radius) || radius <= 0.0f)
@@ -100,6 +200,9 @@ namespace Crucible::ScriptBindings
 		mono_add_internal_call("Crucible.Preview::SphereInternal", reinterpret_cast<const void*>(ManagedPreviewSphere));
 		mono_add_internal_call("Crucible.Preview::LineInternal", reinterpret_cast<const void*>(ManagedPreviewLine));
 		mono_add_internal_call("Crucible.Preview::FocusInternal", reinterpret_cast<const void*>(ManagedPreviewFocus));
+		mono_add_internal_call("Crucible.Preview::ChoiceInternal", reinterpret_cast<const void*>(ManagedPreviewChoice));
+		mono_add_internal_call("Crucible.Preview::NumberInternal", reinterpret_cast<const void*>(ManagedPreviewNumber));
+		mono_add_internal_call("Crucible.Preview::ButtonInternal", reinterpret_cast<const void*>(ManagedPreviewButton));
 	}
 }
 #endif

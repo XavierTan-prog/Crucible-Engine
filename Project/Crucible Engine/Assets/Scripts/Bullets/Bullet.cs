@@ -148,7 +148,7 @@ namespace Crucible.Scripts
 
         [Section("Homing")]
         [Tooltip("Turns toward the target")] public bool UseHoming;
-        [Range(0f, 1f)] [Tooltip("At spawn: 0 = as fired, 1 = facing the target")] public float FaceTargetAtSpawn;
+        [Min(0f)] [Tooltip("At spawn: 0 = as fired, 1 = facing the target (0 to 1)")] public float FaceTargetAtSpawn;
         [Min(0f)] [Tooltip("Degrees per second it turns toward the target")] public float HomingSpeed = 120f;
         [Min(0f)] [Tooltip("Seconds before it starts homing")] public float HomingDelay;
         [Tooltip("x Homing Speed over its life")] public Curve HomingOverLife = Curve.Constant(1f);

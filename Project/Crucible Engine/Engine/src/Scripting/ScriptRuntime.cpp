@@ -838,16 +838,20 @@ namespace Crucible
 
 		/*********************************************************************
 		 \brief  Lists and structs nest; this bounds how deep (a class holding a
-		         field of its own type would otherwise go on forever).
+		         field of its own type would otherwise go on forever). Each list
+		         item and each group is one level: 12 leaves room for data such as
+		         a list of groups whose items hold polymorphic groups with lists.
 		 *********************************************************************/
-		constexpr int MaxFieldDepth = 6;
+		constexpr int MaxFieldDepth = 12;
 
 		/*********************************************************************
 		 \brief  true for a [Serializable] class or struct whose public fields the
 		         Inspector can show as a group (ScriptFieldType::Struct), and for
-		         ScriptCore's Vector2 / Vector3 / Color. Not for scripts, data
-		         assets, generics, abstract classes or classes with no public
-		         no-argument constructor (they could not be made).
+		         ScriptCore's Vector2 / Vector3 / Color. An abstract [Serializable]
+		         class is a polymorphic group: its value is one of its subclasses,
+		         named in ScriptFieldValue::text. Not for scripts, data assets,
+		         generics or (non-abstract) classes with no public no-argument
+		         constructor (they could not be made).
 		 *********************************************************************/
 		MonoClass* SerializableClassOf(MonoType* type)
 		{
@@ -870,7 +874,7 @@ namespace Crucible
 					return klass;   // Crucible.Curve: its points and settings, drawn as a graph by the Editor
 			}
 			const auto flags = mono_class_get_flags(klass);
-			if (!(flags & MONO_TYPE_ATTR_SERIALIZABLE) || (flags & MONO_TYPE_ATTR_ABSTRACT) ||
+			if (!(flags & MONO_TYPE_ATTR_SERIALIZABLE) ||
 			    HasGenericParameters(mono_class_get_image(klass), mono_class_get_type_token(klass), false))
 				return nullptr;
 			const char* image = mono_image_get_name(mono_class_get_image(klass));
@@ -882,9 +886,52 @@ namespace Crucible
 				if (std::strcmp(mono_class_get_name(current), "EntityScript") == 0 &&
 				    std::strcmp(mono_class_get_namespace(current), "Crucible") == 0)
 					return nullptr;
-			if (!mono_class_is_valuetype(klass) && !DefaultConstructor(klass))
+			// An abstract class is a group whose value is one of its subclasses (the concrete class is
+			// saved in ScriptFieldValue::text): it is never made itself, so it needs no constructor.
+			if (!mono_class_is_valuetype(klass) && !(flags & MONO_TYPE_ATTR_ABSTRACT) && !DefaultConstructor(klass))
 				return nullptr;
 			return klass;
+		}
+
+		/*********************************************************************
+		 \brief  A class by "Namespace.Class", in any assembly loaded in the
+		         domain (the scripts, ScriptCore), or nullptr.
+		 *********************************************************************/
+		MonoClass* FindLoadedClass(const std::string& fullName)
+		{
+			struct Search { std::string nameSpace, name; MonoClass* found = nullptr; } search;
+			const auto dot = fullName.rfind('.');
+			search.nameSpace = dot == std::string::npos ? std::string() : fullName.substr(0, dot);
+			search.name = dot == std::string::npos ? fullName : fullName.substr(dot + 1);
+			mono_assembly_foreach([](void* assembly, void* user) {
+				auto* s = static_cast<Search*>(user);
+				if (s->found || !assembly)
+					return;
+				if (MonoImage* image = mono_assembly_get_image(static_cast<MonoAssembly*>(assembly)))
+					s->found = mono_class_from_name(image, s->nameSpace.c_str(), s->name.c_str());
+			}, &search);
+			return search.found;
+		}
+
+		/*********************************************************************
+		 \brief  The class a group value is written as: `declared` (the field's
+		         or list's type), or the subclass named by `concrete` (a
+		         polymorphic group's ScriptFieldValue::text). nullptr when the
+		         name is not a usable subclass of `declared`, or when
+		         `declared` is abstract and no subclass is named.
+		 *********************************************************************/
+		MonoClass* GroupClassFor(MonoClass* declared, const std::string& concrete)
+		{
+			if (!declared)
+				return nullptr;
+			const bool isAbstract = (mono_class_get_flags(declared) & MONO_TYPE_ATTR_ABSTRACT) != 0;
+			if (concrete.empty() || concrete == FullClassName(declared))
+				return isAbstract ? nullptr : declared;
+			MonoClass* found = FindLoadedClass(concrete);
+			if (!found || found == declared || !mono_class_is_subclass_of(found, declared, false) ||
+			    (mono_class_get_flags(found) & MONO_TYPE_ATTR_ABSTRACT) || !DefaultConstructor(found))
+				return nullptr;
+			return found;
 		}
 
 		/*********************************************************************
@@ -910,6 +957,8 @@ namespace Crucible
 				value.type = ScriptFieldType::Material;
 			else if (IsScriptCoreClass(fieldType, "Model"))
 				value.type = ScriptFieldType::Model;
+			else if (IsScriptCoreClass(fieldType, "StateGraph"))
+				value.type = ScriptFieldType::StateGraph;
 			else if (MonoClass* dataClass = DataAssetClassOf(fieldType))
 			{
 				value.type = ScriptFieldType::DataAsset;
@@ -1120,6 +1169,7 @@ namespace Crucible
 			case ScriptFieldType::Font:
 			case ScriptFieldType::Material:
 			case ScriptFieldType::Model:
+			case ScriptFieldType::StateGraph:
 			case ScriptFieldType::DataAsset:   // ScriptableObject keeps its guid in `assetId` too
 			case ScriptFieldType::InputAction: // its `assetId` holds the action's id
 			{
@@ -1163,6 +1213,18 @@ namespace Crucible
 					                          : mono_field_get_value_object(domain, slot.field, slot.owner));
 				else
 					group = GcRoot(slot.GetReference());   // null class = its fields at their defaults
+				value.text.clear();
+				if (group.Get() && !mono_class_is_valuetype(klass))
+				{
+					// A polymorphic group (an abstract class, or a subclass held by a base-class field):
+					// its fields are the object's own class's, and that class is saved by name.
+					MonoClass* actual = mono_object_get_class(group.Get());
+					if (actual && actual != klass)
+					{
+						value.text = FullClassName(actual);
+						klass = actual;
+					}
+				}
 				if (group.Get() && !ReadFieldsDeep(domain, group.Get(), klass, value.elements, depth + 1, path, error))
 					return false;
 				break;
@@ -1323,8 +1385,9 @@ namespace Crucible
 			case ScriptFieldType::Font:
 			case ScriptFieldType::Material:
 			case ScriptFieldType::Model:
+			case ScriptFieldType::StateGraph:
 			{
-				// Asset guid -> new managed Prefab / AudioClip / Texture / Font / Material / Model;
+				// Asset guid -> new managed Prefab / AudioClip / Texture / Font / Material / Model / StateGraph;
 				// unassigned or missing -> null.
 				namespace Ctx = ScriptBindings::EntityContext;
 				const bool exists = value.type == ScriptFieldType::Prefab    ? Ctx::IsPrefabAsset(value.assetId)
@@ -1332,12 +1395,14 @@ namespace Crucible
 				                    : value.type == ScriptFieldType::Texture   ? Ctx::IsTextureAsset(value.assetId)
 				                    : value.type == ScriptFieldType::Material  ? Ctx::IsMaterialAsset(value.assetId)
 				                    : value.type == ScriptFieldType::Model     ? Ctx::IsModelAsset(value.assetId)
+				                    : value.type == ScriptFieldType::StateGraph ? Ctx::IsStateGraphAsset(value.assetId)
 				                                                               : Ctx::IsFontAsset(value.assetId);
 				const char* kind = value.type == ScriptFieldType::Prefab      ? "a prefab"
 				                   : value.type == ScriptFieldType::AudioClip ? "an audio clip"
 				                   : value.type == ScriptFieldType::Texture   ? "a texture"
 				                   : value.type == ScriptFieldType::Material  ? "a material"
 				                   : value.type == ScriptFieldType::Model     ? "a model"
+				                   : value.type == ScriptFieldType::StateGraph ? "a state graph"
 				                                                              : "a font";
 				GcRoot asset;
 				if (value.assetId != 0)
@@ -1433,7 +1498,20 @@ namespace Crucible
 						mono_field_set_value(slot.owner, slot.field, mono_object_unbox(box.Get()));
 					break;
 				}
+				// A polymorphic group: the class it was saved as (ScriptFieldValue::text). An abstract
+				// field with no class picked (or a class that no longer exists) holds nothing.
+				MonoClass* declared = klass;
+				klass = GroupClassFor(declared, value.text);
+				if (!klass)
+				{
+					if (!value.text.empty())
+						CRU_USER_WARN("[Script] {}: '{}' is not a {} any more - left empty", path, value.text, FullClassName(declared));
+					slot.SetReference(nullptr);
+					break;
+				}
 				GcRoot group(slot.array ? nullptr : slot.GetReference());
+				if (group.Get() && mono_object_get_class(group.Get()) != klass)
+					group = GcRoot(nullptr);   // it holds another class: replaced by the saved one
 				if (!group.Get())
 				{
 					MonoMethod* constructor = DefaultConstructor(klass);
@@ -3298,6 +3376,30 @@ namespace Crucible
 		MonoClass* flatten = attribute("FlattenAttribute");
 		if (!header || !section || !showIf)
 			return data.Fail("The Inspector attributes are unavailable; rebuild ScriptCore");
+
+		// An abstract [Serializable] class: the subclasses a field of it can hold.
+		ui.isAbstract = (mono_class_get_flags(type) & MONO_TYPE_ATTR_ABSTRACT) != 0;
+		if (ui.isAbstract)
+			for (ScriptAssemblyHandle handle : {assembly, core})
+			{
+				auto* loaded = handle ? data.GetAssembly(handle) : nullptr;
+				if (!loaded || !loaded->image)
+					continue;
+				const int rows = mono_image_get_table_rows(loaded->image, MONO_TABLE_TYPEDEF);
+				for (int row = 1; row <= rows; ++row)
+				{
+					MonoClass* candidate = mono_class_get(loaded->image, MONO_TOKEN_TYPE_DEF | static_cast<uint32_t>(row));
+					if (!candidate || candidate == type || !mono_class_is_subclass_of(candidate, type, false))
+						continue;
+					const auto flags = mono_class_get_flags(candidate);
+					if ((flags & MONO_TYPE_ATTR_ABSTRACT) || !(flags & MONO_TYPE_ATTR_SERIALIZABLE) || !DefaultConstructor(candidate))
+						continue;
+					std::string subclass = FullClassName(candidate);
+					if (std::find(ui.subclasses.begin(), ui.subclasses.end(), subclass) == ui.subclasses.end())
+						ui.subclasses.push_back(std::move(subclass));
+				}
+			}
+		std::sort(ui.subclasses.begin(), ui.subclasses.end());
 
 		ManagedCallScope scope;   // attribute constructors run (ShowIf converts its values)
 		if (MonoCustomAttrInfo* own = mono_custom_attrs_from_class(type))

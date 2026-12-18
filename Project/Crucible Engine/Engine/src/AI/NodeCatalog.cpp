@@ -3,17 +3,19 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          5 November 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                Asking C# for the node types, and reading its answer.
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       Choices: a [Choices] field's values, from C#
 *
 **************************************************************************/
 #include "NodeCatalog.h"
 
 // STL
+#include <algorithm>   // std::min
 #include <variant>
 
 // rapidjson
@@ -100,6 +102,7 @@ namespace Crucible {
                     field.value = String(in, "value");
                     field.link  = String(in, "link");
                     if (const auto linkable = in.FindMember("linkable"); linkable != in.MemberEnd() && linkable->value.IsBool()) field.linkable = linkable->value.GetBool();
+                    if (const auto choices = in.FindMember("choices"); choices != in.MemberEnd() && choices->value.IsBool()) field.choices = choices->value.GetBool();
                     if (const auto options = in.FindMember("options"); options != in.MemberEnd() && options->value.IsArray()) {
                         for (const rapidjson::Value& option : options->value.GetArray()) if (option.IsString()) field.options.emplace_back(option.GetString());
                     }
@@ -115,5 +118,31 @@ namespace Crucible {
         return true;
 
     }   // NodeCatalog::Refresh()
+
+    std::vector<std::string> NodeCatalog::Choices(ScriptRuntime& runtime, std::string_view typeId,
+                                                  std::string_view field, std::uint64_t graphAsset) const {
+
+        std::vector<std::string> values;
+        if (!runtime.IsRunning()) return values;
+        ScriptAssemblyHandle core{};
+        if (!runtime.LoadAssembly(kScriptCoreAssembly, core)) return values;
+
+        ScriptValue result;
+        const std::vector<ScriptValue> arguments{ std::string(typeId), std::string(field), std::to_string(graphAsset) };
+        if (!runtime.InvokeStatic(core, "Crucible.AI", "NodeHost", "Choices", arguments, result)) {
+            CRU_WARN("NodeCatalog: NodeHost.Choices failed: {}", runtime.LastError());
+            return values;
+        }
+        const std::string* text = std::get_if<std::string>(&result);
+        if (!text) return values;
+        // One value per line.
+        for (std::size_t at = 0; at < text->size();) {
+            const std::size_t end = std::min(text->find('\n', at), text->size());
+            if (end > at) values.emplace_back(text->substr(at, end - at));
+            at = end + 1;
+        }
+        return values;
+
+    }   // NodeCatalog::Choices()
 
 }   // NAMESPACE CRUCIBLE
