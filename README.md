@@ -5,7 +5,7 @@
 A C++23 / Vulkan 1.3 game engine and editor, built by **Team Medium-Well** for DigiPen's GAM300.
 The engine is being developed alongside its game, **Lithomachia**, a co-op horde shooter.
 
-> **Platform:** Windows x64 only (Visual Studio 2022 + Vulkan).
+> **Platform:** Windows x64 only (Visual Studio 2022 + Vulkan)
 
 ---
 
