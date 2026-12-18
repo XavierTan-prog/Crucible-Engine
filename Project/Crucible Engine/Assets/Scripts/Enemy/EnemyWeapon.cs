@@ -413,7 +413,7 @@ namespace Crucible.Scripts
             // A ground shot flies at the point one shell radius above the committed ground point, so
             // the shell's sphere touches the ground right there instead of grazing it short.
             Vector3 shotTarget = groundTargeted && equippedWeapon != null
-                ? aim + Vector3.Up * Math.Max(0f, equippedWeapon.ProjectileSize) : aim;
+                ? aim + Vector3.Up * Math.Max(0f, equippedWeapon.ShotSize) : aim;
             Vector3 direction = (shotTarget - start).Normalized;
             if (direction.Length < 0.5f) direction = strikeFacing;
 
@@ -448,7 +448,7 @@ namespace Crucible.Scripts
             {
                 capsuleRadius = victim.CharacterController.Radius;
             }
-            float shell = equippedWeapon != null ? Math.Max(0f, equippedWeapon.ProjectileSize) : 0.3f;
+            float shell = equippedWeapon != null ? Math.Max(0f, equippedWeapon.ShotSize) : 0.3f;
             float offset = groundImpactOffset >= 0f ? groundImpactOffset : capsuleRadius + shell + 0.15f;
 
             Vector3 toShooter = Flat(Position - centre);
@@ -817,14 +817,21 @@ namespace Crucible.Scripts
             splashThickness = 2f * half * splashBoxUp.Y;   // measured across the box, not straight up
         }
 
+        // How the weapon's shot flies: its Bullet's main bullet (or the plain default).
+        BulletSpec ShotSpec()
+        {
+            Bullet bullet = equippedWeapon != null ? equippedWeapon.Bullet : null;
+            return bullet != null && bullet.Main != null ? bullet.Main : Bullet.Default.Main;
+        }
+
         // Seconds the shell of the shot being wound up will fly, from the muzzle to its committed point.
         float ShellFlightSeconds()
         {
             if (equippedWeapon == null) return 0f;
             Vector3 from = weaponMuzzle != null ? weaponMuzzle.Transform.WorldPosition
                 : Position + Vector3.Up * 0.5f + strikeFacing * 1.5f;
-            Vector3 to = aim + Vector3.Up * Math.Max(0f, equippedWeapon.ProjectileSize);
-            return (to - from).Length / Math.Max(0.01f, equippedWeapon.ProjectileSpeed * projectileSpeedMultiplier);
+            Vector3 to = aim + Vector3.Up * Math.Max(0f, ShotSpec().Size);
+            return (to - from).Length / Math.Max(0.01f, ShotSpec().Speed * projectileSpeedMultiplier);
         }
 
         // FireBolt: a ground shot's shell has just left, with this far to fly. Its circle goes on from
@@ -835,7 +842,7 @@ namespace Crucible.Scripts
             splashShellOut = true;
             splashFrom = MechMath.Clamp01(splashProgress);
             splashLeftAt = Time.ElapsedTime;
-            splashFlight = metres / Math.Max(0.01f, equippedWeapon.ProjectileSpeed * projectileSpeedMultiplier);
+            splashFlight = metres / Math.Max(0.01f, ShotSpec().Speed * projectileSpeedMultiplier);
         }
 
         // The outline: four thin bars round the WHOLE lane (near, far, left, right), there from the first

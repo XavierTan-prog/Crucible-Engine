@@ -86,8 +86,8 @@ namespace Crucible.Scripts
             result.Ammo            = RollCount(source.Ammo, random);
             result.Reload          = Roll(source.Reload, random);
             result.RangeGolems     = Roll(source.RangeGolems, random);
-            result.ProjectileSpeed = Roll(source.ProjectileSpeed, random);
-            result.ProjectileSize  = Roll(source.ProjectileSize, random);
+            Factor(random);   // projectile speed and size were rolled here; they are the Bullet's now. The
+            Factor(random);   // two draws stay so a seed still rolls exactly the same part as before.
             result.SplashRadius    = Roll(source.SplashRadius, random);
             result.FireRate        = Roll(source.FireRate, random);
             result.SplashDamage    = Roll(source.SplashDamage, random);
@@ -130,8 +130,6 @@ namespace Crucible.Scripts
             Add(text, "AMMO", b.Ammo, rolled.Ammo);
             Add(text, "RELOAD", b.Reload, rolled.Reload);
             Add(text, "RANGE", b.RangeGolems, rolled.RangeGolems);
-            Add(text, "PROJ SPD", b.ProjectileSpeed, rolled.ProjectileSpeed);
-            Add(text, "PROJ SIZE", b.ProjectileSize, rolled.ProjectileSize);
             Add(text, "SPLASH R", b.SplashRadius, rolled.SplashRadius);
             Add(text, "RATE", b.FireRate, rolled.FireRate);
             Add(text, "SPLASH DMG", b.SplashDamage, rolled.SplashDamage);

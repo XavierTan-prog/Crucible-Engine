@@ -10,50 +10,17 @@ using System.Collections.Generic;
 
 namespace Crucible.Scripts
 {
-    /// <summary>Several pellets in a random cone per pull; the damage is split between them.</summary>
-    public sealed class ShotgunMechanic : WeaponMechanic
-    {
-        public int Pellets = 6;
-        public float SpreadDegrees = 8f;      // the cone's half angle
+    // The shotgun's pellets and the mortar's arc are their Bullet assets now
+    // (Assets/Data/Bullets/Weapons: a Random volley of 6, Lob To Target).
 
-        public override int ShotCount(MechWeapon weapon) { return Math.Max(1, Pellets); }
-        public override float DamagePerShot(float damage, int shots) { return shots > 1 ? damage / shots : damage; }
-        public override void ShapeShot(int index, int count, Quaternion frame, Random random, ref Vector3 start, ref Vector3 heading)
-        {
-            double azimuth = random.NextDouble() * 2 * Math.PI;
-            float radius = (float)(Math.Sqrt(random.NextDouble()) * Math.Tan(SpreadDegrees * Math.PI / 180));
-            var offset = new Vector3((float)Math.Cos(azimuth) * radius, (float)Math.Sin(azimuth) * radius, -1);
-            heading = (frame * offset).Normalized;
-        }
-    }
-
-    /// <summary>Katyusha: the whole magazine at once, in a two-row grid fanned left to right.</summary>
+    /// <summary>
+    /// Katyusha: an attack uses every loaded rocket. The rockets themselves (how many, how they
+    /// launch and home in) are its Bullet, whose pattern repeats once per round used.
+    /// </summary>
     public sealed class SalvoMechanic : WeaponMechanic
     {
-        public float FanDegrees = 8f;         // from the first rocket's heading to the last's
-        public float Spacing = 0.3f;          // metres between rockets in the launch grid
-
         public override int ShotCount(MechWeapon weapon) { return Math.Max(1, weapon.UsesAmmo ? weapon.MagazineRounds : 1); }
         public override int AmmoCost(MechWeapon weapon, int shots) { return shots; }
-        public override void ShapeShot(int index, int count, Quaternion frame, Random random, ref Vector3 start, ref Vector3 heading)
-        {
-            int columns = (count + 1) / 2;
-            int rows = count > 1 ? 2 : 1;
-            var offset = new Vector3(index % columns - (columns - 1) * .5f, index / columns - (rows - 1) * .5f, 0);
-            start += frame * (offset * Spacing);
-            float angle = count > 1 ? (index / (float)(count - 1) - .5f) * FanDegrees : 0f;
-            heading = Quaternion.AngleAxis(angle, Vector3.Up) * heading;
-        }
-    }
-
-    /// <summary>Mortar: the shell arcs onto the aim point, no further than the weapon's range.</summary>
-    public sealed class ArcMechanic : WeaponMechanic
-    {
-        public override Vector3? ArcTarget(PartData part, Vector3 muzzle, Vector3 aimPoint)
-        {
-            Vector3 offset = aimPoint - muzzle;
-            return muzzle + MechMath.ClampLength(MechMath.Flat(offset), part.Range) + Vector3.Up * offset.Y;
-        }
     }
 
     /// <summary>Hook: when the shot catches something, the mech is pulled to it.</summary>

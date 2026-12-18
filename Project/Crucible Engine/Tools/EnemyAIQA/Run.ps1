@@ -63,6 +63,21 @@ if ($Probe -eq "PlaytestFixesProbe") {
     $fixture += ',{"id":"AB3485F80CDEA131","components":{"EntityName":{"name":"QA slope"},"Transform":{"positions":{"x":-85,"y":0.4,"z":-20},"rotation":{"x":0.130526,"y":0,"z":0,"w":0.991445},"scale":{"x":1,"y":1,"z":1}},"Collider":{"type":"Box","size":{"x":10,"y":2,"z":10},"layer":"NonMoving","isTrigger":false}}}'
     $fixture += ',{"id":"AB3485F80CDEA133","components":{"EntityName":{"name":"QA low wall"},"Transform":{"positions":{"x":-120,"y":-30,"z":-120},"scale":{"x":1,"y":1,"z":1}},"Collider":{"type":"Box","size":{"x":8,"y":1.4,"z":0.6},"layer":"NonMoving","isTrigger":false}}}'
 }
+if ($Probe -eq "ZooPatternWeaponsProbe" -or $Probe -eq "WeaponMigrationProbe") {
+    # Two targets, registered by the probe and placed in front of the player.
+    foreach ($letter in @('A','B')) {
+        $target = [ordered]@{
+            id = "AB3485F80CDEA14$letter"
+            components = @{
+                EntityName = @{name="QA target $letter"}
+                Transform = @{positions=@{x=-70;y=2;z=-70};scale=@{x=1;y=1;z=1}}
+                Collider = @{type="Box";size=@{x=1;y=1.6;z=1};center=@{x=0;y=.25;z=0};layer="Enemy"}
+                ScriptComponent = @{enabled=$true;assembly="Managed/Crucible.Scripts.dll";namespace="Crucible.Scripts";class="CombatHealth";fields=@()}
+            }
+        }
+        $fixture += ',' + ($target | ConvertTo-Json -Depth 8 -Compress)
+    }
+}
 if ($Probe -eq "WeaponPortSmoke") {
     $cannon = Get-Content -Raw -LiteralPath (Join-Path $root 'Assets/Prefabs/Golem Cannon.cprefab') | ConvertFrom-Json
     $cannonWeapon = $cannon.entities | Where-Object { $_.components.EntityName.name -eq 'Weapon Model' }

@@ -67,16 +67,22 @@ public PartData[] Loot;              // a list of data assets
 | Asset | Folder | Class | Holds |
 |---|---|---|---|
 | Parts (all 31: weapons, heads, torsos, legs) | `Data/Parts` | `PartData` | Stats, icon, pickup prefab, mechanic slots, ability. |
-| Weapon mechanics | `Data/Mechanics` | `ShotgunMechanic`, `HookMechanic`, ... | The numbers for what a weapon does beyond its stats (pellets, pull speed, chain range). |
+| Weapon mechanics | `Data/Mechanics` | `HookMechanic`, `SalvoMechanic`, ... | The numbers for what a weapon does beyond its stats and its Bullet (pull speed, chain range). |
 | Enemy types | `Data/Enemies` | `EnemyData` | Health, senses, walking speed, ranges, attack pace and timing, weapon (a `PartData`) and multipliers, drops, spawn cost. |
 | Balance | `Data/Game Balance.asset` | `GameBalance` | `PlayerHealthMultiplier`. |
 
 ### Weapons: composition
 
 A part has two mechanic slots (`Mechanic`, `ExtraMechanic`). Each points at a mechanic asset, a
-C# class with its own numbers and behaviour (`Assets/Scripts/Weapons/Mechanics.cs`). A shotgun
-part points at `Shotgun.asset`. A shotgun that also heals would put `Lifesteal.asset` in the
-second slot; no new code. New behaviour = a new mechanic class plus one asset of it.
+C# class with its own numbers and behaviour (`Assets/Scripts/Weapons/Mechanics.cs`). The hook
+part points at `Hook.asset`. A weapon that also heals would put `Lifesteal.asset` in the second
+slot; no new code. New behaviour = a new mechanic class plus one asset of it.
+
+A ranged weapon's shot itself is its `Bullet` (below): how fast and how big, how many bullets, in
+what layout, piercing, spin. Mechanics only add what the Bullet doesn't cover:
+- how much ammo an attack uses (the Salvo: every loaded round);
+- what a hit sets off (the Hook's pull);
+- special attacks, melee follow-ups, lifesteal, shields.
 
 The player and enemies both fire through `WeaponShots.Fire` and talk to mechanics through
 `IWeaponUser`, so neither references the other. Enemies can't use mechanics that need a mech
@@ -98,6 +104,115 @@ ragdoll, telegraph, the state graph, strafe and retreat, elite and spinner setti
 - **Target:** the enemy chooses its own target. Other systems only *suggest* one
   (`enemy.SuggestTarget(target, this)`; `null` withdraws it). Without a suggestion it goes for the
   nearest player.
+
+### Bullets (Assets/Data/Bullets)
+
+A weapon part's `Bullet` field names a **Bullet** asset (`Assets/Scripts/Bullets/Bullet.cs`): one
+asset that says everything about what the weapon shoots, BulletPro-style. Empty = the part's
+ordinary straight shot.
+
+**The main bullet.** Its settings are shown directly, the simple ones first:
+
+- **Look:** Visual prefab (empty = the weapon's projectile), Preview Model, Size (the hit radius),
+  Tint, Spin.
+- **Flight:** Speed, Lifetime, Range (0 = the weapon's), Gravity.
+- **Volley:** how many bullets leave at once (Count) and how:
+  - Layout: Spread, Ring, Line or a Random cone;
+  - Aim: at the target or straight ahead;
+  - Speed Step, and angle / speed jitter.
+- **Damage:** Damage Multiplier (x the part's Damage), Piercing, and Rehit Seconds: a piercing
+  bullet hits the same target again after that long.
+
+**Modules**, each with an on/off box and a tab (green while on):
+
+- **Movement:** Speed, Turn and Size over its life, as curves.
+  - Reverse makes it go out, stop and come back.
+  - A Cosine turn curve weaves it left and right.
+  - Return To Shooter: once its speed goes below zero it flies back to whoever fired it and is
+    caught there (a boomerang).
+- **Homing:** how much it faces the target as it spawns, homing speed, a delay, and a curve.
+- **Events:** On Fire / On Hit / On Expire / Every N seconds, each doing one of:
+  - Play Sound;
+  - Spawn Effect;
+  - Splash (the weapon's own Splash Damage within its Splash Radius, set off here);
+  - Fire Child.
+- **Pattern:** how the weapon fires it over time, as steps:
+  - Fire, Fire Child, Wait;
+  - Turn (at once or over some seconds);
+  - Aim At Target / Forward / Random;
+  - Repeat ... End Repeat;
+  - Play Sound.
+
+  Without a pattern, an attack is one volley. A pattern follows its shooter as it moves.
+
+**Children** are more bullets kept in the same asset, each with a Name and all the same settings.
+Events and pattern steps pick them from a dropdown:
+- a shell that bursts into shards;
+- a bullet that sheds sparks;
+- a pattern that alternates two bullets.
+
+Bullets that fire bullets stop 4 deep.
+
+**Preview:** double-click a Bullet asset. The window shows the player facing an enemy, firing it on
+a loop with trails, and it updates as you edit (before saving):
+- hits flash;
+- splashes show their radius;
+- children and boomerangs play out.
+
+Drag to turn the view and scroll to zoom; Pause, Restart and Speed are under it. The stage itself is
+`Data/Bullets/Preview Stage.asset` (class `BulletPreviewStage`, optional): the figures' models, the
+distance, a strafing enemy, or the enemy firing at the player.
+
+**Real weapons.** Every ranged weapon fires a Bullet asset in `Assets/Data/Bullets/Weapons`.
+- **The part** decides the numbers players see, which pickups roll: Damage (per bullet), Splash
+  Damage and Radius, fire rate, ammo, magazine, reload and range.
+- **The Bullet** decides everything about the shot: speed, size, piercing, spin, how many bullets,
+  the layout, the pattern, homing and events.
+
+The part has no Projectile Speed, Projectile Size or Piercing any more, and the projectile prefab no
+spin. A weapon without a Bullet fires `Bullet.Default` (a plain 25 m/s bullet). The swap card shows
+the per-bullet damage times the bullets an attack fires (the shotgun: "25 x 6").
+
+- **Started as exactly their classic shot:** Blaster, Cannon, Crossbow Arm (small crossbow), Fishing
+  Line, Metal Blades, Minigun, Sniper (large crossbow), Throwing Axe and Hook. Each uses the part's
+  speed and size and one bullet. The Hook keeps its Hook mechanic, whose pull runs when the bullet
+  touches something.
+- **Shotgun:** 6 pellets in a random 16 degree cone. The part's Damage is per pellet now (25; it
+  was 150 split six ways), and it has no Shotgun mechanic.
+- **Katyusha:** one rocket per loaded round, 0.08 s apart. The pattern's Repeat has Times From
+  Ammo, so a rolled 9-round magazine fires 9. Each rocket launches 60 degrees up (Up Angle), with
+  some random spread, then homes in on the target after 0.3 s. Its Salvo mechanic makes an attack
+  use every loaded round.
+- **Mortar:** Lob To Target, an arc that lands on the aim point (40 m/s across the ground, gravity
+  25, the old arc's numbers). It has no Arc mechanic.
+
+The Sniper's piercing and the axe's 720 degree/s spin are in their Bullets.
+
+The player's Throwing Axe still throws its boomerang (MechAxeBoomerang); enemies throwing axes fire
+its Bullet. The enemy Cannon's committed ground shot works on the Bullet path too.
+
+`Tools/EnemyAIQA/WeaponMigrationProbe.cs` fires each weapon the old way and through its Bullet and
+compares the results:
+- hits, damage, splash, timing, the range limit and the ground shot;
+- the shotgun's total;
+- the rockets all landing, after rising first;
+- the mortar landing at the same moment;
+- the hook's pull.
+
+**Pooling.** Projectiles are reused instead of spawned and destroyed for every shot
+(`Assets/Scripts/Bullets/ProjectilePool.cs`):
+- a finished projectile is switched off and kept, up to 256 per prefab;
+- the next shot of that prefab switches one back on.
+
+A new projectile costs about 0.27 ms plus its script starting up the next frame; a reused one about
+0.03 ms (Debug build). This covers weapon shots, Bullet volleys and child bullets. Nothing changes for
+how they fly or hit (`ProjectilePoolProbe`; the migration probe passes with projectiles reused
+across every weapon). A scene change destroys the idle copies, and the pool simply makes new ones.
+
+The examples are Spiral, Triple Burst, Ring Waves, Cluster Shell, Homing Pair, Weaver and Sparkler.
+The Zoo's test weapons are Pattern Axe (a boomerang) and Pattern Cannon (pickups in the Zoo only,
+assets in `Assets/Data/Zoo`). Both are checked by `Tools/EnemyAIQA/BulletPatternProbe.cs` and
+`ZooPatternWeaponsProbe.cs`.
 
 ### Scenes keep copies
 

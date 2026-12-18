@@ -866,6 +866,8 @@ namespace Crucible
 				const char* name = mono_class_get_name(klass);
 				if (std::strcmp(name, "Vector2") == 0 || std::strcmp(name, "Vector3") == 0 || std::strcmp(name, "Color") == 0)
 					return klass;   // engine value types edited field by field (X, Y, Z / R, G, B, A)
+				if (std::strcmp(name, "Curve") == 0)
+					return klass;   // Crucible.Curve: its points and settings, drawn as a graph by the Editor
 			}
 			const auto flags = mono_class_get_flags(klass);
 			if (!(flags & MONO_TYPE_ATTR_SERIALIZABLE) || (flags & MONO_TYPE_ATTR_ABSTRACT) ||
@@ -2710,6 +2712,47 @@ namespace Crucible
 	/*********************************************************************
 	 \brief  See ScriptRuntime.h. Frees the GC handle; does not call OnDestroy.
 	 *********************************************************************/
+	bool ScriptRuntime::SetObjectFields(ScriptObjectHandle object, const std::vector<ScriptFieldValue>& fields)
+	{
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		const auto found = data.objects.find(object.value);
+		if (found == data.objects.end())
+			return data.Fail("Unknown or stale managed object handle");
+		std::string failure;
+		if (!WriteFields(data.Domain(), mono_gchandle_get_target(found->second.handle), found->second.type, fields, failure))
+			return data.Fail(failure);
+		return true;
+#else
+		(void)object;
+		(void)fields;
+		return false;
+#endif
+	}
+
+	bool ScriptRuntime::HasMethod(ScriptObjectHandle object, const std::string& method, int parameterCount)
+	{
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		const auto found = data.objects.find(object.value);
+		if (found == data.objects.end())
+			return false;
+		for (MonoClass* klass = found->second.type; klass; klass = mono_class_get_parent(klass))
+			if (mono_class_get_method_from_name(klass, method.c_str(), parameterCount))
+				return true;
+		return false;
+#else
+		(void)object;
+		(void)method;
+		(void)parameterCount;
+		return false;
+#endif
+	}
+
 	bool ScriptRuntime::DestroyObject(ScriptObjectHandle& object)
 	{
 		auto& data = *m_impl;
@@ -3152,6 +3195,169 @@ namespace Crucible
 		(void)assembly;
 		(void)nameSpace;
 		(void)name;
+		return false;
+#endif
+	}
+
+#if CRUCIBLE_WITH_MONO
+	namespace
+	{
+		// Members of an attribute object (InspectorAttributes.cs keeps them as public readonly fields).
+		MonoClassField* AttributeMember(MonoObject* attribute, const char* member)
+		{
+			return attribute ? mono_class_get_field_from_name(mono_object_get_class(attribute), member) : nullptr;
+		}
+
+		std::string AttributeString(MonoObject* attribute, const char* member)
+		{
+			MonoClassField* field = AttributeMember(attribute, member);
+			MonoString* text = nullptr;
+			if (field)
+				mono_field_get_value(attribute, field, &text);
+			if (!text)
+				return {};
+			char* utf8 = mono_string_to_utf8(text);
+			std::string result = utf8 ? utf8 : "";
+			mono_free(utf8);
+			return result;
+		}
+
+		template <typename T>
+		T AttributeNumber(MonoObject* attribute, const char* member)
+		{
+			MonoClassField* field = AttributeMember(attribute, member);
+			T value{};
+			if (field)
+				mono_field_get_value(attribute, field, &value);
+			return value;
+		}
+
+		std::vector<int32_t> AttributeInts(MonoObject* attribute, const char* member)
+		{
+			MonoClassField* field = AttributeMember(attribute, member);
+			MonoArray* array = nullptr;
+			if (field)
+				mono_field_get_value(attribute, field, &array);
+			std::vector<int32_t> values;
+			if (array)
+				for (uintptr_t i = 0, count = mono_array_length(array); i < count; ++i)
+					values.push_back(mono_array_get(array, int32_t, i));
+			return values;
+		}
+
+		// The attribute of class `type` in `attributes` (created by Mono), or null.
+		MonoObject* FindAttribute(MonoCustomAttrInfo* attributes, MonoClass* type)
+		{
+			if (!attributes || !type || !mono_custom_attrs_has_attr(attributes, type))
+				return nullptr;
+			return mono_custom_attrs_get_attr(attributes, type);
+		}
+	}
+#endif
+
+	/*********************************************************************
+	 \brief  See ScriptRuntime.h.
+	 *********************************************************************/
+	bool ScriptRuntime::GetClassUi(ScriptAssemblyHandle assembly, const std::string& fullName, ScriptClassUi& ui)
+	{
+		ui = ScriptClassUi{};
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		ScriptAssemblyHandle core;
+		if (!LoadAssembly("Managed/Crucible.ScriptCore.dll", core))
+			return false;
+		auto* framework = data.GetAssembly(core);
+		if (!framework)
+			return false;
+		const auto dot = fullName.rfind('.');
+		const std::string nameSpace = dot == std::string::npos ? std::string() : fullName.substr(0, dot);
+		const std::string name = dot == std::string::npos ? fullName : fullName.substr(dot + 1);
+		MonoClass* type = nullptr;
+		for (ScriptAssemblyHandle handle : {assembly, core})
+			if (auto* loaded = handle ? data.GetAssembly(handle) : nullptr)
+				if ((type = mono_class_from_name(loaded->image, nameSpace.c_str(), name.c_str())) != nullptr)
+					break;
+		if (!type)
+			return data.Fail("No class called " + fullName);
+
+		const auto attribute = [&](const char* className) { return data.GetClass(*framework, "Crucible", className); };
+		MonoClass* header = attribute("HeaderAttribute");
+		MonoClass* tooltip = attribute("TooltipAttribute");
+		MonoClass* section = attribute("SectionAttribute");
+		MonoClass* endSection = attribute("EndSectionAttribute");
+		MonoClass* tabs = attribute("SectionTabsAttribute");
+		MonoClass* showIf = attribute("ShowIfAttribute");
+		MonoClass* hideIf = attribute("HideIfAttribute");
+		MonoClass* range = attribute("RangeAttribute");
+		MonoClass* minimum = attribute("MinAttribute");
+		MonoClass* stepper = attribute("StepperAttribute");
+		MonoClass* inlined = attribute("InlineAttribute");
+		MonoClass* pickFrom = attribute("PickFromAttribute");
+		MonoClass* flatten = attribute("FlattenAttribute");
+		if (!header || !section || !showIf)
+			return data.Fail("The Inspector attributes are unavailable; rebuild ScriptCore");
+
+		ManagedCallScope scope;   // attribute constructors run (ShowIf converts its values)
+		if (MonoCustomAttrInfo* own = mono_custom_attrs_from_class(type))
+		{
+			ui.sectionTabs = FindAttribute(own, tabs) != nullptr;
+			ui.inlineRows = FindAttribute(own, inlined) != nullptr;
+			mono_custom_attrs_free(own);
+		}
+		for (const auto& entry : InspectableFields(type))
+		{
+			MonoCustomAttrInfo* attributes = mono_custom_attrs_from_field(mono_field_get_parent(entry.field), entry.field);
+			if (!attributes)
+				continue;
+			ScriptFieldUi field;
+			field.name = entry.value.name;
+			bool any = false;
+			if (MonoObject* found = FindAttribute(attributes, header)) { field.header = AttributeString(found, "Text"); any = true; }
+			if (MonoObject* found = FindAttribute(attributes, tooltip)) { field.tooltip = AttributeString(found, "Text"); any = true; }
+			if (MonoObject* found = FindAttribute(attributes, section)) { field.section = AttributeString(found, "Title"); any = true; }
+			if (FindAttribute(attributes, endSection)) { field.endSection = true; any = true; }
+			MonoObject* shown = FindAttribute(attributes, showIf);
+			MonoObject* hidden = shown ? nullptr : FindAttribute(attributes, hideIf);
+			if (MonoObject* found = shown ? shown : hidden)
+			{
+				field.showIf = AttributeString(found, "Field");
+				field.showIfValues = AttributeInts(found, "Values");
+				field.hideIf = hidden != nullptr;
+				any = true;
+			}
+			if (MonoObject* found = FindAttribute(attributes, range))
+			{
+				field.hasRange = true;
+				field.rangeMin = AttributeNumber<float>(found, "Min");
+				field.rangeMax = AttributeNumber<float>(found, "Max");
+				any = true;
+			}
+			if (MonoObject* found = FindAttribute(attributes, minimum)) { field.hasMin = true; field.min = AttributeNumber<float>(found, "Value"); any = true; }
+			if (MonoObject* found = FindAttribute(attributes, stepper))
+			{
+				field.stepSmall = AttributeNumber<int32_t>(found, "Small");
+				field.stepBig = AttributeNumber<int32_t>(found, "Big");
+				any = true;
+			}
+			if (FindAttribute(attributes, inlined)) { field.inlineRows = true; any = true; }
+			if (FindAttribute(attributes, flatten)) { field.flatten = true; any = true; }
+			if (MonoObject* found = FindAttribute(attributes, pickFrom))
+			{
+				field.pickFrom = AttributeString(found, "List");
+				field.pickName = AttributeString(found, "NameField");
+				any = true;
+			}
+			mono_custom_attrs_free(attributes);
+			if (any)
+				ui.fields.push_back(std::move(field));
+		}
+		data.error.clear();
+		return true;
+#else
+		(void)assembly;
+		(void)fullName;
 		return false;
 #endif
 	}

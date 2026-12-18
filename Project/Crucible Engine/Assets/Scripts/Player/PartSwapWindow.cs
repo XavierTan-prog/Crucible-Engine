@@ -308,7 +308,17 @@ namespace Crucible.Scripts
 
             if (def.IsWeapon)
             {
-                if (def.Damage > 0f)       add("Damage", Num(def.Damage));
+                if (def.Damage > 0f)
+                {
+                    // Per bullet; an attack that fires several says how many ("25 x 6": a shotgun's pellets).
+                    int bullets = 1;
+                    if (def.Bullet != null)
+                    {
+                        var weapon = new MechWeapon(def);
+                        bullets = Math.Max(1, def.Bullet.BulletsPerAttack(WeaponMechanic.AmmoFor(weapon, WeaponMechanic.ShotsFor(weapon))));
+                    }
+                    add("Damage", bullets > 1 ? Num(def.Damage) + " x " + bullets : Num(def.Damage));
+                }
                 if (def.SplashDamage > 0f) add("Splash", Num(def.SplashDamage));
                 if (def.Magazine > 0)      add("Mag size", def.Magazine.ToString());
                 if (def.FireRate > 0f)     add("Fire rate", Num(def.FireRate) + "/s");

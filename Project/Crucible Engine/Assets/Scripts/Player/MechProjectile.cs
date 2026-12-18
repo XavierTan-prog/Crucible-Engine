@@ -16,7 +16,7 @@
 *
 *        Projectile Bolt   Script: MechProjectile   (no collider of its own)
 *        '- Visual         MeshRenderer: the model (CrossbowBolt / ThrowingAxe /
-*                          a sphere for the cannon); spun by spinDegreesPerSecond
+*                          a sphere for the cannon); spun by its Bullet's Spin
 *
 *    MechPlayer spawns it at the weapon's muzzle and calls Launch. Each frame
 *    it raycasts the step ahead (raycasts ignore triggers, so pickup zones do
@@ -41,7 +41,6 @@ namespace Crucible.Scripts
 {
     public sealed class MechProjectile : EntityScript
     {
-        public float spinDegreesPerSecond = 0f;   // Unity's angularVelocity.x on the visual (the axe: 720)
         public float targetRadius = 0.9f;         // how close to a target's centre counts as a hit
         // The burst where a Splash shot lands (Docs/Effects.md, "The cannon's explosion"): one effect
         // prefab for a player's shell and one for an enemy's. Decoration only: it is spawned on each
@@ -57,16 +56,29 @@ namespace Crucible.Scripts
         Action<Entity, Vector3> onContact;
         MechPart hitSoundPart;    // the player's part that fired this (its hit sound), or null
         int hitSoundAttack;       // and which of its attacks, so a shotgun / piercing bolt plays it once
-        Vector3 direction, arcVelocity;
-        float speed, radius, remaining, arcTime, damageScale;
+        Vector3 direction;
+        float radius, remaining, damageScale;
         bool groundShot;
         bool shieldable;          // an enemy's shot: a Shield head's dome stops it (MechProjectileShields)
         bool enemyShot;           // an enemy fired it: its streak and its burst are in the enemy's colour
-        const float ArcGravity = 25f;
-        List<ulong> pierced;
+        Dictionary<ulong, float> pierced;   // piercing: who it went through, and when
         RaycastHit[] piercingHits;
         bool live;
         Transform visual;
+        Vector3 visualScale;      // the visual's own scale (Size Over Life scales it; a reused projectile starts from it again)
+        bool visualScaleKnown;
+        // The Bullet it flies by (Bullets/Bullet.cs: the one it was fired with, else its part's, else
+        // Bullet.Default): its rules move it (BulletFlight) and it runs its events.
+        BulletFlight flight;
+        float[] everyTimers;      // its Every events' clocks
+        Prefab selfPrefab;        // what its child bullets are made of when they have no Visual
+        int generation;           // how many bullets deep (bullets that fire bullets stop at MaxGenerations)
+        bool endedOnHit;
+        float baseDamageScale;
+        float rehitSeconds;       // piercing: hits the same target again after this long (0 = once)
+        Func<Vector3?> aimTarget; // the shooter's target (its aim point or locked enemy): what a Bullet homes on and lobs at
+        const int MaxGenerations = 4;
+        static readonly Random childRandom = new Random();
 
         // Prefab scripts may run OnCreate after the firing script returns.
         sealed class PendingLaunch
@@ -77,10 +89,15 @@ namespace Crucible.Scripts
             public float DamageScale, SpeedMultiplier;
             public CombatHealth EnemyTarget;
             public Action<Entity, Vector3> OnContact;
-            public Vector3? ArcTarget;
             public Vector3? GroundTarget;
             public MechPart HitSoundPart;
             public int HitSoundAttack;
+            public Bullet Asset;
+            public BulletSpec Spec;
+            public float BulletSpeed;
+            public Prefab Self;
+            public int Generation;
+            public Func<Vector3?> AimTarget;
         }
 
         static readonly Dictionary<ulong, PendingLaunch> pending = new Dictionary<ulong, PendingLaunch>();
@@ -93,16 +110,20 @@ namespace Crucible.Scripts
 
         public static void Fire(Entity shot, PartData definition, Entity shooter, Vector3 shotDirection, float damageScale,
                                 float speedMultiplier = 1f, CombatHealth enemyTarget = null,
-                                Action<Entity, Vector3> onContact = null, Vector3? arcTarget = null,
-                                Vector3? groundTarget = null, MechPart hitSoundPart = null, int hitSoundAttack = 0)
+                                Action<Entity, Vector3> onContact = null,
+                                Vector3? groundTarget = null, MechPart hitSoundPart = null, int hitSoundAttack = 0,
+                                Bullet bullet = null, BulletSpec spec = null, float bulletSpeed = 0f, Prefab self = null, int generation = 0,
+                                Func<Vector3?> aimTarget = null)
         {
             if (shot == null) return;
             var launch = new PendingLaunch
             {
                 Definition = definition, Owner = shooter, Direction = shotDirection, DamageScale = damageScale,
-                SpeedMultiplier = speedMultiplier, EnemyTarget = enemyTarget, OnContact = onContact, ArcTarget = arcTarget,
+                SpeedMultiplier = speedMultiplier, EnemyTarget = enemyTarget, OnContact = onContact,
                 GroundTarget = enemyTarget != null ? groundTarget : null,
-                HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack
+                HitSoundPart = hitSoundPart, HitSoundAttack = hitSoundAttack,
+                Asset = bullet, Spec = spec ?? (bullet != null ? bullet.Main : null), BulletSpeed = bulletSpeed, Self = self, Generation = generation,
+                AimTarget = aimTarget
             };
             MechProjectile ready = shot.GetComponent<MechProjectile>();
             if (ready != null) ready.Launch(launch);
@@ -142,67 +163,94 @@ namespace Crucible.Scripts
             enemyShot = enemyTarget != null || (owner != null && owner.IsAlive && CombatHealth.Find(owner) is Enemy);
             damageScale = Math.Max(0f, launch.DamageScale);
             direction = launch.Direction.Normalized;
-            speed = Math.Max(0.01f, definition.ProjectileSpeed * launch.SpeedMultiplier);
-            radius = Math.Max(0.01f, definition.ProjectileSize);
             remaining = definition.Range;
             groundShot = launch.GroundTarget.HasValue;
             if (groundShot) remaining = Math.Min(remaining, (launch.GroundTarget.Value - Transform.WorldPosition).Length + 0.05f);
-            arcTime = 0f;
-            pierced = definition.Piercing ? new List<ulong>() : null;
-            piercingHits = definition.Piercing ? new RaycastHit[64] : null;
-            if (launch.ArcTarget.HasValue)
-            {
-                Vector3 offset = launch.ArcTarget.Value - Transform.WorldPosition;
-                arcTime = Math.Max(0.55f, MechMath.Flat(offset).Length / speed);
-                arcVelocity = offset * (1f / arcTime) + Vector3.Up * (0.5f * ArcGravity * arcTime);
-            }
+            // What it flies by: the Bullet it was fired with, else its part's, else the plain default.
+            Bullet asset = launch.Asset ?? (launch.Spec == null ? definition.Bullet : null) ?? (launch.Spec == null ? Bullet.Default : null);
+            BulletSpec spec = launch.Spec ?? (asset != null && asset.Main != null ? asset.Main : Bullet.Default.Main);
+            bool piercing = spec.Piercing;
+            pierced = piercing ? new Dictionary<ulong, float>() : null;
+            piercingHits = piercing ? new RaycastHit[64] : null;
+            rehitSeconds = piercing ? Math.Max(0f, spec.RehitSeconds) : 0f;
+            baseDamageScale = damageScale;
+            flight = null;
+            everyTimers = null;
+            endedOnHit = false;
+            selfPrefab = launch.Self;
+            generation = launch.Generation;
+            aimTarget = launch.AimTarget;
+            // The bullet's own speed, size, damage share and flight.
+            damageScale *= Math.Max(0f, spec.DamageMultiplier);
+            radius = Math.Max(0.01f, spec.Size);
+            float launchSpeed = launch.BulletSpeed > 0f ? launch.BulletSpeed : spec.Speed * launch.SpeedMultiplier;
+            flight = new BulletFlight(asset, spec, Transform.WorldPosition, direction, launchSpeed, definition.Range, TargetPoint());
+            direction = flight.Direction;
+            if (spec.UseEvents && spec.Events != null) everyTimers = new float[spec.Events.Length];
+            // A ground shot flies no farther than its committed point and bursts there (below).
+            if (groundShot) flight.MaxRange = flight.MaxRange > 0f ? Math.Min(flight.MaxRange, remaining) : remaining;
             live = MechMath.SqrLength(direction) > 0f;
             if (live) Transform.WorldRotation = Quaternion.LookRotation(direction, Vector3.Up);
             // A weapon whose shot leaves a streak (the Sniper): from here to where this flight would
             // end, in the shooter's colour. Every shot comes through here, the player's and the golems'.
-            if (live && definition.ShotBeam && arcTime <= 0f)
-                ShotBeam.Fire(Transform.WorldPosition, direction, remaining, enemyShot, owner);
+            if (live && definition.ShotBeam && generation == 0 && !spec.LobToTarget)
+                ShotBeam.Fire(Transform.WorldPosition, direction, flight.MaxRange > 0f ? flight.MaxRange : remaining, enemyShot, owner);
             Entity child = Entity.FindChild("Visual");
             visual = child != null ? child.Transform : null;
-            if (!live) Destroy(Entity);
+            if (visual != null)
+            {
+                if (!visualScaleKnown) { visualScale = visual.Scale; visualScaleKnown = true; }
+                else visual.Scale = visualScale;
+            }
+            if (!live) { Retire(); return; }
+            RunEvents(BulletTrigger.OnFire, Transform.WorldPosition);
         }
 
         public override void OnUpdate(float deltaTime)
         {
             if (!live || deltaTime <= 0f) return;
-            if (visual != null && spinDegreesPerSecond != 0f)
-                visual.Rotation = visual.Rotation * Quaternion.AngleAxis(spinDegreesPerSecond * deltaTime, new Vector3(1f, 0f, 0f));
+            float spin = flight.Spec.Spin;   // degrees a second the visual tumbles (the axe: 720)
+            if (visual != null && spin != 0f)
+                visual.Rotation = visual.Rotation * Quaternion.AngleAxis(spin * deltaTime, new Vector3(1f, 0f, 0f));
 
-            if (arcTime > 0f)
             {
-                float time = Math.Min(deltaTime, arcTime);
-                Vector3 displacement = arcVelocity * time - Vector3.Up * (0.5f * ArcGravity * time * time);
-                arcVelocity -= Vector3.Up * (ArcGravity * time);
-                arcTime -= time;
-                float length = displacement.Length;
+                // The bullet's rules move it; the step between there and here is swept for hits, and a
+                // bullet barely moving (hanging in the air) touches what is around it.
+                bool flying = flight.Step(deltaTime, TargetPoint(), Home());
+                radius = Math.Max(0.01f, flight.CurrentSize);
+                if (visual != null && flight.Spec.UseMovement && flight.Spec.Size > 0f)
+                    visual.Scale = visualScale * (flight.CurrentSize / flight.Spec.Size);
+                Vector3 from = Transform.WorldPosition;
+                Vector3 move = flight.Position - from;
+                float length = move.Length;
                 if (length > 0.0001f)
                 {
-                    direction = displacement * (1f / length);
-                    Transform.WorldRotation = Quaternion.LookRotation(direction, Vector3.Up);
+                    direction = move * (1f / length);
+                    Transform.WorldRotation = Quaternion.LookRotation(flight.Direction, Vector3.Up);
                     Advance(length);
                 }
-                if (live && arcTime <= 0f)
+                if (live && length < radius * 0.5f) TouchAround();
+                if (live && !flying && (groundShot || flight.Landed))
                 {
+                    // An enemy's committed ground shot that reached its point without touching anything:
+                    // it bursts where the warning was shown (as the classic path).
                     Impact(null, Transform.WorldPosition);
+                    RunEvents(BulletTrigger.OnHit, Transform.WorldPosition);
+                    endedOnHit = true;
                     Finish();
+                    return;
                 }
-                return;
-            }
-
-            float step = Math.Min(speed * deltaTime, remaining);
-            Advance(step);
-            remaining -= step;
-            if (live && remaining <= 0f)
-            {
-                // A ground shot that reached its committed point without touching anything (no
-                // ground there): it bursts where the warning was shown.
-                if (groundShot) Impact(null, Transform.WorldPosition);
-                Finish();
+                if (live && everyTimers != null)
+                    for (int e = 0; e < everyTimers.Length; e++)
+                    {
+                        BulletEvent ev = flight.Spec.Events[e];
+                        if (ev == null || ev.When != BulletTrigger.Every) continue;
+                        everyTimers[e] += deltaTime;
+                        if (everyTimers[e] < Math.Max(0.02f, ev.Seconds)) continue;
+                        everyTimers[e] = 0f;
+                        DoEvent(ev, Transform.WorldPosition);
+                    }
+                if (live && !flying) Finish();
             }
         }
 
@@ -225,11 +273,14 @@ namespace Crucible.Scripts
             {
                 Entity target = Damageable(hit);
                 bool passThrough = pierced != null && target != null && !WasPierced(target);
-                if (passThrough) pierced.Add(Key(target));
+                if (passThrough) pierced[Key(target)] = Time.ElapsedTime;
                 Impact(hit, point);
+                RunEvents(BulletTrigger.OnHit, point);
+                if (!live) return;
                 if (!passThrough)
                 {
                     Transform.WorldPosition = point;
+                    endedOnHit = true;
                     Finish();
                     return;
                 }
@@ -328,12 +379,45 @@ namespace Crucible.Scripts
             return along >= 0f && along < limit && (offset - direction * along).Length <= targetRadius + radius;
         }
 
+        // Already went through it (and, with Rehit Seconds, not long enough ago to hit it again).
         bool WasPierced(Entity entity)
         {
             if (pierced == null) return false;
             for (Entity part = entity; part != null; part = part.Transform.Parent)
-                if (pierced.Contains(Key(part))) return true;
+                if (pierced.TryGetValue(Key(part), out float when))
+                    return rehitSeconds <= 0f || Time.ElapsedTime - when < rehitSeconds;
             return false;
+        }
+
+        // A bullet hanging in the air (a boomerang at the end of its throw) sweeps no path: it hits
+        // the targets it is touching.
+        void TouchAround()
+        {
+            Vector3 at = Transform.WorldPosition;
+            if (enemyTarget != null)
+            {
+                Entity victim = enemyTarget.Entity;
+                if (!enemyTarget.IsDead && victim != null && victim.IsActive && !WasPierced(victim)
+                    && (EnemyAimCentre(victim) - at).Length <= targetRadius + radius)
+                    TouchHit(victim, at);
+                return;
+            }
+            foreach (var target in new List<MechCombatTargets.Target>(MechCombatTargets.All))
+            {
+                if (!live) return;
+                if (target.Entity == null || !target.Entity.IsAlive || !target.Entity.IsActive || MechCombatTargets.Same(target.Entity, owner)
+                    || WasPierced(target.Entity) || (target.AimPosition - at).Length > targetRadius + radius) continue;
+                TouchHit(target.Entity, at);
+            }
+        }
+
+        void TouchHit(Entity victim, Vector3 at)
+        {
+            bool passThrough = pierced != null;
+            if (passThrough) pierced[Key(victim)] = Time.ElapsedTime;
+            Impact(victim, at);
+            RunEvents(BulletTrigger.OnHit, at);
+            if (!passThrough && live) { endedOnHit = true; Finish(); }
         }
 
         Entity Damageable(Entity entity)
@@ -395,6 +479,110 @@ namespace Crucible.Scripts
             return health != null && health.IsDead;
         }
 
+        // What a bullet aims and homes at: the enemy's target, or for the player's bullets the
+        // nearest target ahead of it.
+        Vector3? TargetPoint()
+        {
+            Vector3? shooters = aimTarget != null ? aimTarget() : null;
+            if (shooters.HasValue) return shooters;
+            if (enemyTarget != null)
+                return enemyTarget.IsDead || enemyTarget.Entity == null || !enemyTarget.Entity.IsActive
+                    ? (Vector3?)null : EnemyAimCentre(enemyTarget.Entity);
+            Vector3 at = Transform.WorldPosition;
+            Vector3? best = null;
+            float bestDistance = 60f;
+            foreach (var target in MechCombatTargets.All)
+            {
+                if (target.Entity == null || !target.Entity.IsActive || MechCombatTargets.Same(target.Entity, owner)) continue;
+                Vector3 offset = target.AimPosition - at;
+                float distance = offset.Length;
+                if (distance >= bestDistance || Vector3.Dot(offset, flight != null ? flight.Direction : direction) < 0f) continue;
+                best = target.AimPosition;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        // Where a returning bullet goes back to: its shooter's chest.
+        Vector3? Home()
+        {
+            return owner != null && owner.IsAlive ? owner.Transform.WorldPosition + Vector3.Up * 1.0f : (Vector3?)null;
+        }
+
+        // ---- Events (Bullet.cs: BulletEvent) -------------------------------------------------
+
+        void RunEvents(BulletTrigger when, Vector3 at)
+        {
+            if (flight == null || !flight.Spec.UseEvents || flight.Spec.Events == null) return;
+            foreach (BulletEvent ev in flight.Spec.Events)
+                if (ev != null && ev.When == when) DoEvent(ev, at);
+        }
+
+        void DoEvent(BulletEvent ev, Vector3 at)
+        {
+            switch (ev.Do)
+            {
+                case BulletAction.PlaySound:
+                    if (ev.Sound != null) Audio.PlayClipAtPoint(ev.Sound, at, 1f, AudioBus.SFX);
+                    break;
+                case BulletAction.SpawnEffect:
+                    if (ev.Effect != null) ev.Effect.Instantiate(at, Quaternion.LookRotation(direction, Vector3.Up));
+                    break;
+                case BulletAction.Splash:
+                    // The weapon's own splash (its Splash Damage within its Splash Radius), set off here.
+                    SplashAt(at, definition.SplashRadius, definition.SplashDamage * baseDamageScale);
+                    break;
+                case BulletAction.FireChild:
+                    FireChild(ev.Child, at);
+                    break;
+            }
+        }
+
+        // Damages every target within radius of at (the enemy's victim, for an enemy's bullet).
+        void SplashAt(Vector3 at, float splashRadius, float damage)
+        {
+            if (splashRadius <= 0f || damage <= 0f) return;
+            if (enemyTarget != null)
+            {
+                Entity victim = enemyTarget.Entity;
+                if (!enemyTarget.IsDead && victim != null && victim.IsActive && (EnemyAimCentre(victim) - at).Length <= splashRadius + targetRadius)
+                    enemyTarget.ApplyDamage(damage);
+                return;
+            }
+            MechPlayer shooter = owner != null && owner.IsAlive ? owner.GetComponent<MechPlayer>() : null;
+            Vector3 from = owner != null && owner.IsAlive ? owner.Transform.WorldPosition : at - direction;
+            int kills = 0;
+            foreach (var target in new List<MechCombatTargets.Target>(MechCombatTargets.All))
+            {
+                if (target.Entity == null || !target.Entity.IsAlive || !target.Entity.IsActive || MechCombatTargets.Same(target.Entity, owner)) continue;
+                if ((target.AimPosition - at).Length > splashRadius + targetRadius) continue;
+                bool wasDead = IsDead(target.Entity);
+                target.OnDamage(damage, from);
+                if (!wasDead && IsDead(target.Entity)) kills++;
+                shooter?.ConfirmHit(target.Entity, MechHitKind.Blast, hitSoundPart, hitSoundAttack);
+            }
+            shooter?.ConfirmExplosion(at, kills);
+        }
+
+        // A volley of a child bullet of the same asset, from here: new projectiles of the child's
+        // Visual (or this projectile's prefab), MaxGenerations deep at most.
+        void FireChild(string name, Vector3 at)
+        {
+            BulletSpec child = flight != null && flight.Asset != null ? flight.Asset.Child(name) : null;
+            if (child == null || generation + 1 >= MaxGenerations) return;
+            var spawns = new List<BulletSpawn>();
+            Volley.Emit(flight.Asset, child, at, Volley.AimOf(child, at, direction, TargetPoint()), childRandom, spawns);
+            foreach (BulletSpawn s in spawns)
+            {
+                Prefab prefab = s.Spec.Visual ?? selfPrefab;
+                if (prefab == null) continue;
+                Entity shot = ProjectilePool.Spawn(prefab, s.Position, Quaternion.LookRotation(s.Direction, Vector3.Up));   // reused if one is idle
+                Fire(shot, definition, owner, s.Direction, baseDamageScale, enemyTarget: enemyTarget, onContact: onContact,
+                     hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack,
+                     bullet: s.Asset, spec: s.Spec, bulletSpeed: s.Speed, self: prefab, generation: generation + 1, aimTarget: aimTarget);
+            }
+        }
+
         // The burst of a Splash shot, in the colour of whoever fired it. The effect plays and removes
         // itself (EffectLife on the prefab). Ground close under the impact takes it, so that its ring
         // lies on the ground; a hit high up bursts where it is.
@@ -426,8 +614,25 @@ namespace Crucible.Scripts
 
         void Finish()
         {
+            if (!live) return;
             live = false;
-            Destroy(Entity);
+            if (!endedOnHit) RunEvents(BulletTrigger.OnExpire, Transform.WorldPosition);
+            Retire();
+        }
+
+        // Back to the pool to be fired again (ProjectilePool.cs), or destroyed if it isn't the pool's.
+        // What it held on to is dropped either way.
+        void Retire()
+        {
+            live = false;
+            owner = null;
+            enemyTarget = null;
+            onContact = null;
+            aimTarget = null;
+            flight = null;
+            hitSoundPart = null;
+            pierced = null;
+            if (!ProjectilePool.Release(Entity)) Destroy(Entity);
         }
     }
 }

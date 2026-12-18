@@ -140,6 +140,7 @@ namespace Crucible.Scripts
         public override void OnUpdate(float deltaTime)
         {
             ChooseTarget();                   // EnemyStats.cs: a suggested target, or the nearest player
+            if (!IsDead) volleys?.Update(deltaTime);   // a Bullet firing still going (BulletVolleys)
             if (!useHordeCoordination || (PressureTarget != null && EnemyHordeCoordinator.Active == null)) ClearPressure();
             if (meleeHost != null && (!useHordeCoordination || meleeHost != EnemyHordeCoordinator.Active)) ReleaseMeleeAttack();
             if (!useRangedPositioning && HasRangedPosition) ranged.Clear();
@@ -224,6 +225,7 @@ namespace Crucible.Scripts
         protected override void OnDied()
         {
             MechCombatTargets.Unregister(Entity);   // a toppling golem can't be locked on to or hit
+            volleys?.Clear();                 // a pattern it was firing stops with it
             ClearPush();                      // a corpse is not slid; the topple owns its motion now
 
             // No animation on a corpse: there is no death clip, and the controller would keep

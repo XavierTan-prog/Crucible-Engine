@@ -56,6 +56,8 @@ namespace Crucible.Scripts
         bool StartPunchCombo(MechWeapon weapon, PunchComboMechanic combo, Vector3 direction, float damageScale);
         /// <summary>Which of the effects above this wielder can carry out (Shield, Hook... need a mech body).</summary>
         bool SupportsLastingEffects { get; }
+        /// <summary>The Bullet firings this wielder has going (PartData.Bullet); it updates them every frame.</summary>
+        BulletVolleys Volleys { get; }
     }
 
     /// <summary>Base class of weapon mechanics. See the file header.</summary>
@@ -69,16 +71,13 @@ namespace Crucible.Scripts
 
         // ---- Shots (projectile weapons) -----------------------------------------------
 
-        /// <summary>Projectiles per attack (shotgun pellets, a salvo's rockets).</summary>
+        // How the shot flies, how many bullets and in what layout is the part's Bullet (Bullet.cs);
+        // mechanics only add to it: how much ammo an attack uses, and what a hit sets off.
+
+        /// <summary>Shots one attack counts for its ammo (a salvo: every loaded rocket).</summary>
         public virtual int ShotCount(MechWeapon weapon) { return 1; }
         /// <summary>Rounds one attack uses up.</summary>
         public virtual int AmmoCost(MechWeapon weapon, int shots) { return 1; }
-        /// <summary>One projectile's damage when an attack fires several.</summary>
-        public virtual float DamagePerShot(float damage, int shots) { return damage; }
-        /// <summary>Moves / turns projectile i of count away from the aimed line (frame looks along it).</summary>
-        public virtual void ShapeShot(int index, int count, Quaternion frame, Random random, ref Vector3 start, ref Vector3 heading) {}
-        /// <summary>A point the projectile arcs onto instead of flying straight (mortar), or null.</summary>
-        public virtual Vector3? ArcTarget(PartData part, Vector3 muzzle, Vector3 aimPoint) { return null; }
         /// <summary>A projectile of this weapon touched something (a hook catching).</summary>
         public virtual void OnShotContact(IWeaponUser user, MechWeapon weapon, Entity hit, Vector3 point) {}
 
@@ -155,42 +154,77 @@ namespace Crucible.Scripts
     public static class WeaponShots
     {
         /// <summary>
-        /// Spawns \`count\` projectiles of the weapon from muzzle along direction. damageScale
-        /// multiplies the part's damage (the wielder's buffs, an enemy's multiplier). Returns
-        /// false if none could be spawned.
+        /// Fires the weapon's Bullet (PartData.Bullet; a part without one fires Bullet.Default) from
+        /// muzzle toward aimPoint: one volley, or its pattern over time (BulletVolleys). damageScale
+        /// multiplies the part's damage (the wielder's buffs, an enemy's multiplier). shots: the
+        /// mechanics' ShotsFor - the rounds the attack uses (a Repeat with Times From Ammo fires that
+        /// many). random is not used any more (kept for the callers). False if it could not fire.
         /// </summary>
         public static bool Fire(IWeaponUser user, MechWeapon weapon, Prefab projectile, Vector3 muzzle, Vector3 direction,
-                                Vector3 aimPoint, int count, float damageScale, Random random,
+                                Vector3 aimPoint, int shots, float damageScale, Random random,
                                 float speedMultiplier = 1f, CombatHealth enemyTarget = null, Vector3? groundTarget = null,
                                 MechPart hitSoundPart = null, int hitSoundAttack = 0)
         {
-            PartData part = weapon.Def;
-            Quaternion frame = Quaternion.LookRotation(direction, Vector3.Up);
-            float damage = damageScale;
-            Vector3? arc = null;
+            PartData part = weapon != null ? weapon.Def : null;
+            if (part == null || projectile == null || user == null || user.Volleys == null) return false;
+            int rounds = WeaponMechanic.AmmoFor(weapon, shots);
+            return FireBullet(user, weapon, part, projectile, muzzle, direction, aimPoint, damageScale, speedMultiplier,
+                              enemyTarget, groundTarget, hitSoundPart, hitSoundAttack, rounds);
+        }
+
+        // The part's Bullet, started on the wielder's volleys. A pattern keeps firing for a while, so
+        // its muzzle and aim ride along with the wielder: both are kept in the wielder's own frame
+        // (right, up, facing) and turned with it. It aims where the classic shot would (the aim point),
+        // following the target while it lives: the enemy's victim, or the player's locked-on target
+        // (the aim point is then exactly its aim position - no snapping to targets near the crosshair).
+        // groundTarget: an enemy's committed ground shot (the Heavy Cannon), as in the classic path.
+        static bool FireBullet(IWeaponUser user, MechWeapon weapon, PartData part, Prefab projectile, Vector3 muzzle, Vector3 direction,
+                                Vector3 aimPoint, float damageScale, float speedMultiplier, CombatHealth enemyTarget,
+                                Vector3? groundTarget, MechPart hitSoundPart, int hitSoundAttack, int rounds)
+        {
+            Vector3 origin = user.AttackOrigin;
+            Vector3 facing = user.AttackFacing;
+            Vector3 muzzleLocal = ToLocal(muzzle - origin, facing);
+            Vector3 aimLocal = ToLocal(direction, facing);
+
+            Func<Vector3?> target;
+            if (enemyTarget != null)
+            {
+                Vector3 offset = aimPoint - enemyTarget.Entity.Transform.WorldPosition;
+                target = () => enemyTarget.IsDead || enemyTarget.Entity == null || !enemyTarget.Entity.IsActive
+                    ? (Vector3?)null : enemyTarget.Entity.Transform.WorldPosition + offset;
+            }
+            else
+            {
+                MechCombatTargets.Target locked = user.FindWeaponTarget(aimPoint, 0.05f, null, null);
+                target = () => locked != null && locked.Entity != null && locked.Entity.IsAlive && locked.Entity.IsActive
+                    ? locked.AimPosition : (Vector3?)aimPoint;
+            }
+            // The mechanics' hit effects (the Hook's pull) still run when a Bullet touches something.
             Action<Entity, Vector3> contact = null;
             foreach (WeaponMechanic mechanic in WeaponMechanic.Of(part))
             {
-                damage = mechanic.DamagePerShot(damage, count);
-                if (arc == null) arc = mechanic.ArcTarget(part, muzzle, aimPoint);
                 WeaponMechanic m = mechanic;
                 contact += (hit, point) => m.OnShotContact(user, weapon, hit, point);
             }
+            return user.Volleys.Start(part, projectile, damageScale,
+                () => user.AttackOrigin + ToWorld(muzzleLocal, user.AttackFacing),
+                () => ToWorld(aimLocal, user.AttackFacing).Normalized,
+                target, enemyTarget, speedMultiplier, hitSoundPart, hitSoundAttack, groundTarget, contact, rounds);
+        }
 
-            bool spawned = false;
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 start = muzzle, heading = direction;
-                foreach (WeaponMechanic mechanic in WeaponMechanic.Of(part))
-                    mechanic.ShapeShot(i, count, frame, random, ref start, ref heading);
-                Entity shot = projectile.Instantiate(start, Quaternion.LookRotation(heading, Vector3.Up));
-                if (shot == null) continue;
-                MechProjectile.Fire(shot, part, user.Entity, heading, damage, speedMultiplier: speedMultiplier,
-                    onContact: contact, arcTarget: arc, enemyTarget: enemyTarget, groundTarget: groundTarget,
-                    hitSoundPart: hitSoundPart, hitSoundAttack: hitSoundAttack);
-                spawned = true;
-            }
-            return spawned;
+        static Vector3 ToLocal(Vector3 v, Vector3 facing)
+        {
+            Vector3 f = MechMath.Flat(facing).Normalized;
+            Vector3 right = Vector3.Cross(Vector3.Up, f).Normalized;
+            return new Vector3(Vector3.Dot(v, right), v.Y, Vector3.Dot(v, f));
+        }
+
+        static Vector3 ToWorld(Vector3 local, Vector3 facing)
+        {
+            Vector3 f = MechMath.Flat(facing).Normalized;
+            Vector3 right = Vector3.Cross(Vector3.Up, f).Normalized;
+            return right * local.X + Vector3.Up * local.Y + f * local.Z;
         }
     }
 }

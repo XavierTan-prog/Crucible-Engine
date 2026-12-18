@@ -57,7 +57,8 @@ namespace Crucible.Scripts
 
         void CheckParts()
         {
-            PartData[] all = PartData.All;
+            // Zoo-only test parts (Assets/Data/Zoo, ids "zoo_...") are not in the old catalogue.
+            PartData[] all = Array.FindAll(PartData.All, p => p.Id == null || !p.Id.StartsWith("zoo_"));
             Check(all.Length == OldCatalogue.parts.Length, "one asset per catalogue part (" + all.Length + " / " + OldCatalogue.parts.Length + ")");
             int exact = 0;
             foreach (OldPartDef o in OldCatalogue.parts)
@@ -70,7 +71,9 @@ namespace Crucible.Scripts
                 if (p.Attack != o.Attack) wrong.Add("Attack");
                 if (!Same(p.Health, o.Health)) wrong.Add("Health");
                 if (!Same(p.Speed, o.Speed)) wrong.Add("Speed");
-                if (!Same(p.Damage, o.Damage)) wrong.Add("Damage");
+                // Moved to Bullet assets on purpose: the shotgun's damage is per pellet now (150 / 6).
+                float oldDamage = o.Id == "shotgun" ? o.Damage / 6f : o.Damage;
+                if (!Same(p.Damage, oldDamage)) wrong.Add("Damage");
                 if (!Same(p.SplashDamage, o.SplashDamage)) wrong.Add("SplashDamage");
                 if (!Same(p.SplashRadius, o.SplashRadius)) wrong.Add("SplashRadius");
                 if (p.Ammo != o.Ammo) wrong.Add("Ammo");
@@ -78,16 +81,27 @@ namespace Crucible.Scripts
                 if (!Same(p.FireRate, o.FireRate)) wrong.Add("FireRate");
                 if (!Same(p.Reload, o.Reload)) wrong.Add("Reload");
                 if (!Same(p.RangeGolems, o.RangeGolems)) wrong.Add("RangeGolems");
-                if (!Same(p.ProjectileSpeed, o.ProjectileSpeed)) wrong.Add("ProjectileSpeed");
-                if (!Same(p.ProjectileSize, o.ProjectileSize)) wrong.Add("ProjectileSize");
-                if (p.Piercing != o.Piercing) wrong.Add("Piercing");
+                // The shot's speed, size and piercing are its Bullet now (Data/Bullets/Weapons). The katyusha's
+                // rockets fly slower on purpose (45 m/s, so they can turn onto the target after climbing).
+                if (o.ProjectileSpeed > 0f)
+                {
+                    BulletSpec shot = p.Bullet != null ? p.Bullet.Main : null;
+                    if (shot == null) wrong.Add("Bullet (none)");
+                    else
+                    {
+                        if (!Same(shot.Speed, o.Id == "katyusha" ? 45f : o.ProjectileSpeed)) wrong.Add("Bullet Speed");
+                        if (!Same(shot.Size, o.ProjectileSize)) wrong.Add("Bullet Size");
+                        if (shot.Piercing != o.Piercing) wrong.Add("Bullet Piercing");
+                    }
+                }
                 if (!Same(p.MeleeWidth, o.MeleeWidth)) wrong.Add("MeleeWidth");
                 if (p.Ability != o.Ability) wrong.Add("Ability");
                 if (!Same(p.AbilityCooldown, o.AbilityCooldown)) wrong.Add("AbilityCooldown");
                 if (!Same(p.AbilityPower, o.AbilityPower)) wrong.Add("AbilityPower");
                 if (!Same(p.AbilityDuration, o.AbilityDuration)) wrong.Add("AbilityDuration");
                 if (p.CooldownAfterEffect != o.CooldownAfterEffect) wrong.Add("CooldownAfterEffect");
-                string expected = MechanicClassFor(o.Mechanic);
+                // The shotgun's pellets and the mortar's arc are their Bullet assets now (no mechanic).
+                string expected = o.Id == "shotgun" || o.Id == "mortar" ? null : MechanicClassFor(o.Mechanic);
                 string actual = p.Mechanic != null ? p.Mechanic.GetType().Name : null;
                 if (expected != actual) wrong.Add("Mechanic (" + (actual ?? "none") + ", wanted " + (expected ?? "none") + ")");
                 if (p.ExtraMechanic != null) wrong.Add("ExtraMechanic");
@@ -105,10 +119,14 @@ namespace Crucible.Scripts
 
         void CheckMechanics()
         {
-            var shotgun = WeaponMechanic.Find<ShotgunMechanic>(PartData.Find("shotgun"));
-            Check(shotgun != null && shotgun.Pellets == 6 && Same(shotgun.SpreadDegrees, 8f), "Shotgun: 6 pellets in an 8 degree cone");
+            // The shotgun's pellets are its Bullet asset now: 6 in a 16 degree cone (the old 8 degree half angle).
+            PartData shotgunPart = PartData.Find("shotgun");
+            Check(shotgunPart.Mechanic == null && shotgunPart.Bullet != null && shotgunPart.Bullet.Main.Count == 6
+                  && shotgunPart.Bullet.Main.Layout == VolleyLayout.Random && Same(shotgunPart.Bullet.Main.Spread, 16f),
+                  "Shotgun: 6 pellets in a 16 degree cone (its Bullet), 25 damage each");
             var salvo = WeaponMechanic.Find<SalvoMechanic>(PartData.Find("katyusha"));
-            Check(salvo != null && Same(salvo.FanDegrees, 8f) && Same(salvo.Spacing, .3f), "Salvo: 8 degree fan, 0.3 m grid");
+            Check(salvo != null && PartData.Find("katyusha").Bullet.BulletsPerAttack(10) == 10,
+                  "Salvo: the katyusha's attack is the loaded rockets (its Bullet fires one per round: 10 of 10)");
             var hook = WeaponMechanic.Find<HookMechanic>(PartData.Find("hook"));
             Check(hook != null && Same(hook.PullSeconds, 2f) && Same(hook.MaxPullSpeed, 24f) && Same(hook.StopDistance, 2f), "Hook: 2 s pull, 24 m/s, stops 2 m short");
             var shield = WeaponMechanic.Find<ShieldMechanic>(PartData.Find("shield"));
@@ -124,9 +142,9 @@ namespace Crucible.Scripts
             var punch = WeaponMechanic.Find<PunchComboMechanic>(PartData.Find("punchy_arm"));
             Check(punch != null && punch.FollowUpPunches == 2 && Same(punch.MaxSpacing, .2f), "Punchy arm: 2 follow-up punches");
 
-            // What the old switch gave: shotgun 6 shots for 1 round, katyusha the magazine for the magazine.
+            // What the old switch gave: shotgun 1 round an attack, katyusha the magazine for the magazine.
             var shotgunWeapon = new MechWeapon(PartData.Find("shotgun"));
-            Check(WeaponMechanic.ShotsFor(shotgunWeapon) == 6 && WeaponMechanic.AmmoFor(shotgunWeapon, 6) == 1, "shotgun: 6 shots, 1 round");
+            Check(WeaponMechanic.AmmoFor(shotgunWeapon, WeaponMechanic.ShotsFor(shotgunWeapon)) == 1, "shotgun: 1 round an attack");
             var salvoWeapon = new MechWeapon(PartData.Find("katyusha"));
             int shots = WeaponMechanic.ShotsFor(salvoWeapon);
             Check(shots == 10 && WeaponMechanic.AmmoFor(salvoWeapon, shots) == 10, "katyusha: the 10-round magazine at once (" + shots + ")");

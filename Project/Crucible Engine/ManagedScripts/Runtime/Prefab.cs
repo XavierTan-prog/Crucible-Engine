@@ -90,6 +90,19 @@ namespace Crucible
             return "Prefab " + Name;
         }
 
+        /// <summary>Two Prefab references are equal when they name the same prefab file (so a
+        /// Prefab can key a Dictionary, e.g. one pool of spawned copies per prefab).</summary>
+        public override bool Equals(object other)
+        {
+            var prefab = other as Prefab;
+            return prefab != null && prefab.assetId == assetId;
+        }
+
+        public override int GetHashCode()
+        {
+            return assetId.GetHashCode();
+        }
+
         private Entity Spawn(Entity parent)
         {
             int index, generation;

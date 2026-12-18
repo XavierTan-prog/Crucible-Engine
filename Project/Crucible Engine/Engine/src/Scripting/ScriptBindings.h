@@ -178,6 +178,7 @@ namespace Crucible
 		void RegisterUIBindings();        // Bindings/UIBindings.cpp        (C# UIText, UIImage, UISlider, UIButton, UIRect, UICanvas, UI)
 		void RegisterEnableBindings();    // Bindings/EnableBindings.cpp    (C# SetEnabled<T>, SetActive, EntityScript.Enabled)
 		void RegisterDataAssetBindings(); // end of ScriptRuntime.cpp       (C# ScriptableObject: data assets)
+		void RegisterPreviewBindings();   // Bindings/PreviewBindings.cpp   (C# Preview: Editor previews)
 		void RegisterColliderBindings();  // Bindings/ColliderBindings.cpp  (C# Collider)
 		void RegisterMeshRendererBindings(); // Bindings/MeshRendererBindings.cpp (C# MeshRenderer, MaterialParams, Material, Model)
 		void RegisterPlayerControllerBindings(); // Bindings/PlayerControllerBindings.cpp (C# PlayerController)

@@ -121,6 +121,8 @@ namespace Crucible.Scripts
         Vector3 IWeaponUser.AttackOrigin { get { return Position + Vector3.Up * 0.5f; } }
         Vector3 IWeaponUser.AttackFacing { get { return Facing; } }
         bool IWeaponUser.SupportsLastingEffects { get { return false; } }
+        BulletVolleys IWeaponUser.Volleys { get { return volleys ?? (volleys = new BulletVolleys(Entity)); } }
+        BulletVolleys volleys;   // a Bullet firing (PartData.Bullet) still going
         MechCombatTargets.Target IWeaponUser.FindWeaponTarget(Vector3 origin, float range, MechCombatTargets.Target preferred,
                                                               List<MechCombatTargets.Target> excluded) { return null; }
         bool IWeaponUser.HasWeaponLine(Vector3 origin, Vector3 point)
