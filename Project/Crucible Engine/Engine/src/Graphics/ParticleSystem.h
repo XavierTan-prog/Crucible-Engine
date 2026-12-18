@@ -168,6 +168,7 @@ namespace Crucible {
             float     size = 0.1f;        // starting width
             float     rotation = 0.0f;    // radians
             float     spin = 0.0f;        // radians per second
+            float     random = 0.0f;      // its own number, 0..1, for a material's surface (ParticleMotion::BirthRandom)
         };
 
         // One emitter entity's private state.
@@ -181,6 +182,7 @@ namespace Crucible {
             bool                  burstDone = false;
             bool                  wasPlaying = false;
             std::uint32_t         rng = 1;
+            std::uint32_t         births = 0;          // particles born so far (wraps): what each one's own random number is made from
             // Where the emitter was last frame and how fast it is moving (world space), for the
             // velocity new particles inherit (ParticleEmitter::inheritVelocity).
             glm::vec3             lastPosition{ 0.0f };

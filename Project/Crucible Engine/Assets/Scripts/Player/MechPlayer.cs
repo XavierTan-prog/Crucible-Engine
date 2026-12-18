@@ -1353,6 +1353,7 @@ namespace Crucible.Scripts
             meleeExtension = FindMeleeApproach(origin, meleeForward, out meleeTarget);
             if (meleeExtension > 0.01f) { meleeWeapon = weapon; meleeApproachTime = 0f; return; }
             MeleeHit(meleeDamage, origin, meleeForward, 0f);
+            PlayGroundImpact(weapon, origin, meleeForward, 0f);
         }
 
         // Each frame after movement (Unity's MeleeAttack.Tick). The swing is lost, hitting nothing,
@@ -1373,6 +1374,7 @@ namespace Crucible.Scripts
             // From where the mech is now (it may have walked a little), along the swing's own direction.
             UseHitSoundOf(swing);
             MeleeHit(meleeDamage, Transform.WorldPosition, meleeForward, meleeExtension);
+            PlayGroundImpact(swing, Transform.WorldPosition, meleeForward, meleeExtension);
             hitSoundPart = null;
         }
 

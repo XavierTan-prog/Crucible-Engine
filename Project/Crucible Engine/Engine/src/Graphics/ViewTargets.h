@@ -71,6 +71,7 @@ namespace Crucible {
         vk::raii::ImageView                              sceneCopyView = nullptr;
         VulkanImage                                      depthCopy;               // the depth image's format
         vk::raii::ImageView                              depthCopyView = nullptr;
+        bool                                             sceneCopyReady = false;  // the same for the colour copy (read through set 0's kSceneColourBinding)
         bool                                             depthCopyReady = false;  // put in the layout it is read in (ScenePass, once after each Create)
         vk::raii::DescriptorSet                          waterSet = nullptr;      // sceneCopy + depthCopy, for the water pass
     };

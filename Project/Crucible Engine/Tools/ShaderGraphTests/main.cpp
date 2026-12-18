@@ -29,6 +29,7 @@
 #include "ShaderGraph/ShaderGraphEdit.h"
 #include "ShaderGraph/ShaderGraphGenerator.h"
 #include "ShaderGraph/ShaderGraphNodes.h"
+#include "ShaderGraph/ShaderGraphPreviewSetup.h"
 #include "ShaderGraph/ShaderGraphSubgraphs.h"
 
 #include <algorithm>
@@ -88,7 +89,7 @@ namespace {
 		CHECK(FindNodeType("NoSuchNode") == nullptr);
 		CHECK(FindNodeType("Split")->FindOutput("xyz") == 5);
 		CHECK(FindNodeType("Split")->FindInput("xyz") == -1);
-		CHECK(NodeTypes().size() == 104);
+		CHECK(NodeTypes().size() == 109);
 		CHECK(IsMaterialFactorNode("MaterialTint") && IsMaterialFactorNode("MaterialEmissive") && !IsMaterialFactorNode("Parameter") && !IsMaterialFactorNode("Material"));
 		for (const NodeType& type : NodeTypes()) { CHECK(IsMaterialFactorNode(type.name) == (std::string_view(type.name).substr(0, 8) == "Material")); }
 	}
@@ -1079,6 +1080,44 @@ namespace {
 
 	// ---- Drawing on the scene inside a volume (projected materials: the warnings on uneven ground) ------
 
+	void TestParticleNodes() {
+		std::printf("particle nodes\n");
+		// What a surface drawn on a particle is told (Surface.slang's SurfaceInput): one row each, under Particle.
+		const struct { const char* name; const char* pin; ValueType type; const char* into; const char* code; } rows[] = {
+			{ "ParticleLife",     "out",   ValueType::Float,  "alpha",    "float n2_out = s.particleLife;" },
+			{ "ParticleColour",   "rgb",   ValueType::Float3, "emissive", "float3 n2_rgb = s.vertexColour;" },
+			{ "ParticleColour",   "alpha", ValueType::Float,  "alpha",    "float n2_alpha = s.vertexAlpha;" },
+			{ "ParticleRandom",   "out",   ValueType::Float,  "alpha",    "float n2_out = s.effectSeed;" },
+			{ "ParticleVelocity", "out",   ValueType::Float3, "emissive", "float3 n2_out = s.particleVelocity;" },
+			{ "ParticleVelocity", "speed", ValueType::Float,  "alpha",    "float n2_speed = length(s.particleVelocity);" },
+		};
+		for (const auto& row : rows) {
+			const NodeType* type = FindNodeType(row.name);
+			CHECK(type != nullptr && std::string_view(type->category) == "Particle" && type->inputs.empty());
+			if (type == nullptr) { continue; }
+			const int pin = type->FindOutput(row.pin);
+			CHECK(pin >= 0 && type->outputs[static_cast<size_t>(pin)].type == row.type && type->outputs[static_cast<size_t>(pin)].vertexCode == nullptr);
+			Trial trial = MakeTrial(row.name, row.pin, row.into, nullptr, nullptr, nullptr);
+			const Generated result = Generate(trial.graph);
+			CHECK(result.ok && Contains(result.source, row.code));
+			// None of them reads the material's push block: they are there for a vertex offset too.
+			CHECK(!Contains(row.code, "pc."));
+		}
+		// A graph for particles is an ordinary surface graph: it ends in the mesh shader's template, whose
+		// last part draws the same surface on a particle (ParticleStage.slang).
+		Trial trial = MakeTrial("ParticleLife", "out", "alpha", nullptr, nullptr, nullptr);
+		const Generated result = Generate(trial.graph);
+		CHECK(result.ok && Contains(result.source, "#include \"SurfaceTemplate.slang\"") && !result.movesVertices);
+		// The four are a menu of their own, after the inputs.
+		size_t particle = 0, lastInput = 0, firstParticle = 0;
+		for (size_t i = 0; i < NodeTypes().size(); ++i) {
+			const std::string_view category = NodeTypes()[i].category;
+			if (category == "Input") { lastInput = i; }
+			if (category == "Particle") { if (particle == 0) { firstParticle = i; } ++particle; }
+		}
+		CHECK(particle == 4 && firstParticle == lastInput + 1);
+	}
+
 	void TestProjection() {
 		std::printf("projection\n");
 		// The row: where the scene is in the object's own space, and what a graph needs to draw there.
@@ -1800,6 +1839,234 @@ namespace {
 		ClearSubgraphs();
 	}
 
+	// Step 10a: what the Shader Graph window's preview can be set to (ShaderGraphPreviewSetup.h).
+	void TestPreviewSetup() {
+		std::printf("preview setup\n");
+		namespace PS = PreviewSetup;
+
+		// Each blend is a material's tick boxes; anything else is solid.
+		CHECK(!PS::FlagsOf(PS::kSolid).additive && !PS::FlagsOf(PS::kSolid).transparent && !PS::FlagsOf(PS::kSolid).unlit);
+		CHECK(PS::FlagsOf(PS::kAdditive).additive && !PS::FlagsOf(PS::kAdditive).transparent && !PS::FlagsOf(PS::kAdditive).unlit);
+		CHECK(!PS::FlagsOf(PS::kTransparent).additive && PS::FlagsOf(PS::kTransparent).transparent && !PS::FlagsOf(PS::kTransparent).unlit);
+		CHECK(!PS::FlagsOf(PS::kTransparentUnlit).additive && PS::FlagsOf(PS::kTransparentUnlit).transparent && PS::FlagsOf(PS::kTransparentUnlit).unlit);
+		CHECK(!PS::FlagsOf(-1).additive && !PS::FlagsOf(99).transparent);
+		CHECK(PS::kBlendNames.size() == 4 && std::string_view(PS::kBlendNames[PS::kAdditive]) == "Additive");
+
+		// The sky is no sheet; the three greys are in order, and none blooms.
+		CHECK(PS::BackdropLevel(PS::kSky) < 0.0f && PS::BackdropLevel(77) < 0.0f);
+		CHECK(PS::BackdropLevel(PS::kDark) >= 0.0f && PS::BackdropLevel(PS::kDark) < PS::BackdropLevel(PS::kGrey));
+		CHECK(PS::BackdropLevel(PS::kGrey) < PS::BackdropLevel(PS::kLight) && PS::BackdropLevel(PS::kLight) <= 1.0f);
+
+		// The sheet, for cameras all round a mesh of any size, zoomed in and out: behind the
+		// whole mesh, square to the camera, facing it, and wider than the view where it stands.
+		bool behind = true, square = true, facing = true, covers = true, inFront = true, finite = true;
+		uint32_t seed = 12345u;
+		const auto random = [&seed]() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.0f; };
+		for (int i = 0; i < 2000; ++i) {
+			const float yaw = random() * 6.2831853f, pitch = (random() - 0.5f) * 2.9f;
+			const std::array<float, 3> forward{ std::cos(pitch) * std::sin(yaw), std::sin(pitch), -std::cos(pitch) * std::cos(yaw) };
+			const std::array<float, 3> right{ std::cos(yaw), 0.0f, std::sin(yaw) };
+			const std::array<float, 3> up{ right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0] };
+			const std::array<float, 3> place{ random() * 10.0f - 5.0f, 5000.0f, random() * 10.0f - 5.0f };
+			const float radius = std::pow(10.0f, random() * 5.0f - 3.0f);   // a millimetre to a hundred metres
+			const float fov = 35.0f;
+			const float distance = radius / std::sin(fov * 0.5f * 3.14159265f / 180.0f) * 1.1f * (0.4f + random() * 3.6f);
+			const std::array<float, 16> m = PS::BackdropPlacement(place, forward, right, up, radius, distance, fov);
+			const auto dot = [](const float* a, const std::array<float, 3>& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+			for (const float value : m) { finite = finite && std::isfinite(value); }
+
+			// Its middle, along the camera's line, past the far side of the mesh.
+			const float offset[3]{ m[12] - place[0], m[13] - place[1], m[14] - place[2] };
+			const float along = dot(offset, forward);
+			behind = behind && along > radius * 1.2f && std::abs(dot(offset, right)) < radius * 0.01f + 0.001f && std::abs(dot(offset, up)) < radius * 0.01f + 0.001f;
+			// Its own x and z lie across the view; its face (own +y) looks back at the camera.
+			square = square && std::abs(dot(&m[0], forward)) < 1e-3f * (distance + radius) && std::abs(dot(&m[8], forward)) < 1e-3f * (distance + radius);
+			facing = facing && dot(&m[4], forward) < -0.999f;
+			// Half its side against half the view's height at that depth (the view is square).
+			const float depth = distance + along;
+			const float halfView = depth * std::tan(fov * 0.5f * 3.14159265f / 180.0f);
+			const float halfX = std::sqrt(dot(&m[0], { m[0], m[1], m[2] })) * 0.5f, halfZ = std::sqrt(dot(&m[8], { m[8], m[9], m[10] })) * 0.5f;
+			covers = covers && halfX > halfView * 1.3f && halfZ > halfView * 1.3f;
+			// The camera's planes hold the mesh and the sheet.
+			const PS::Planes planes = PS::PlanesFor(radius, distance);
+			inFront = inFront && planes.nearZ > 0.0f && planes.nearZ < distance - radius && planes.farZ > depth * 1.2f && planes.farZ >= 200.0f;
+		}
+		CHECK(finite);
+		CHECK(behind);
+		CHECK(square);
+		CHECK(facing);
+		CHECK(covers);
+		CHECK(inFront);
+
+		// Nothing to stand behind: still a sheet with a size, no bad number.
+		const std::array<float, 16> none = PS::BackdropPlacement({ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, 0.0f, 0.0f, 35.0f);
+		CHECK(none[0] > 0.0f && none[9] > 0.0f && none[15] == 1.0f);
+	}
+
+	// Step 10b: the preview showing ONE node's output (Options::previewNode, NodeAsSurface, PreviewPinType).
+	void TestShowNode() {
+		std::printf("show one node\n");
+		const auto shows = [](const Graph& graph, uint32_t node, const char* pin = "") {
+			Options options;
+			options.previewNode = node;
+			options.previewPin  = pin;
+			return Generate(graph, options);
+		};
+		const auto code = [](uint32_t node, const char* pin) { return "n" + std::to_string(node) + "_" + pin; };
+
+		// Clouds -> Gradient -> the Output's albedo, with a UV, a Vertex Colour and a texture beside them.
+		Graph graph = NewGraph();
+		const uint32_t output = OutputNodeOf(graph);
+		const uint32_t clouds = graph.AddNode("Clouds");
+		const uint32_t gradient = graph.AddNode("Gradient");
+		const uint32_t uv = graph.AddNode("UV");
+		const uint32_t painted = graph.AddNode("VertexColour");
+		graph.parameters.push_back({ "picture", ParameterType::Texture, {}, 0.0f, 1.0f, true, "white" });
+		const uint32_t picture = AddNode(graph, kParameterNode, 0.0f, 0.0f, "picture");
+		const uint32_t sample = graph.AddNode("SampleTexture");
+		Connect(graph, clouds, "out", gradient, "t");
+		Connect(graph, gradient, "out", output, "albedo");
+		Connect(graph, picture, "out", sample, "texture");
+		const Generated whole = Generate(graph);
+		if (!whole.ok) { PrintProblems(graph, whole); }
+		CHECK(whole.ok && !whole.showsNode && output != 0 && picture != 0);
+		const Graph before = graph;
+
+		// A node in the middle: its value is the emissive, and what comes after it is not written.
+		const Generated one = shows(graph, clouds);
+		CHECK(one.ok && one.showsNode && one.source != whole.source);
+		CHECK(Contains(one.source, code(clouds, "out")) && !Contains(one.source, code(gradient, "out")) && Contains(one.source, "o.emissive"));
+		CHECK(Save(graph) == Save(before));   // the graph itself is not touched
+		// A node the Output does not use at all can be shown.
+		const Generated loose = shows(graph, uv);
+		CHECK(loose.ok && loose.showsNode && Contains(loose.source, code(uv, "out")) && !Contains(loose.source, code(clouds, "out")));
+		// A pin by name, and the first pin when none is named.
+		const Generated alpha = shows(graph, painted, "alpha");
+		const Generated first = shows(graph, painted);
+		CHECK(alpha.ok && alpha.showsNode && Contains(alpha.source, code(painted, "alpha")) && !Contains(alpha.source, code(painted, "out")));
+		CHECK(first.ok && first.showsNode && Contains(first.source, code(painted, "out")) && !Contains(first.source, code(painted, "alpha")));
+		// A float4 is cut to its first three; one of a texture's outputs works like any other.
+		const Generated four = shows(graph, sample, "rgba");
+		CHECK(four.ok && four.showsNode && Contains(four.source, code(sample, "rgba")) && Contains(four.source, "MATERIAL_TEXTURE(0, gTex_picture)"));
+		CHECK(shows(graph, sample, "g").showsNode);
+
+		// What cannot be shown gives the graph as it is: nothing, the Output, a node that is
+		// not there, a pin that is not there, a texture.
+		CHECK(!shows(graph, 0).showsNode && shows(graph, 0).source == whole.source);
+		CHECK(!shows(graph, output).showsNode && shows(graph, output).source == whole.source);
+		CHECK(!shows(graph, 9999).showsNode && shows(graph, 9999).source == whole.source);
+		CHECK(!shows(graph, clouds, "nosuchpin").showsNode && shows(graph, clouds, "nosuchpin").source == whole.source);
+		CHECK(!shows(graph, picture).showsNode && shows(graph, picture).ok);
+		std::string pin;
+		ValueType type = ValueType::Any;
+		CHECK(PreviewPinType(graph, whole, clouds, pin, type) && pin == "out" && type == ValueType::Float);
+		pin = "alpha";
+		CHECK(PreviewPinType(graph, whole, painted, pin, type) && pin == "alpha" && type == ValueType::Float);
+		pin.clear();
+		CHECK(PreviewPinType(graph, whole, uv, pin, type) && type == ValueType::Float2);
+		pin.clear();
+		CHECK(!PreviewPinType(graph, whole, picture, pin, type) && !PreviewPinType(graph, whole, output, pin, type) && !PreviewPinType(graph, whole, 9999, pin, type));
+		pin = "rgba";
+		CHECK(PreviewPinType(graph, whole, sample, pin, type) && type == ValueType::Float4);
+
+		// The graph it is made into: one Output, a new one, wearing the pin as its emissive.
+		const Graph surface = NodeAsSurface(graph, clouds, "out", ValueType::Float);
+		const uint32_t shown = OutputNodeOf(surface);
+		CHECK(shown != 0 && shown != output && shown >= graph.nextId && !surface.FindNode(output) && surface.nextId > shown);
+		CHECK(std::count_if(surface.nodes.begin(), surface.nodes.end(), [](const Node& node) { return node.type == kOutputNode; }) == 1);
+		const Link* into = surface.FindLinkInto(shown, "emissive");
+		CHECK(into && into->fromNode == clouds && into->fromPin == "out" && !surface.FindLinkInto(shown, "albedo"));
+		CHECK(surface.FindNode(shown)->inputs.at("albedo")[0] == 0.0f && surface.FindNode(shown)->inputs.at("roughness")[0] == 1.0f && surface.FindNode(shown)->inputs.at("alpha")[0] == 1.0f);
+		CHECK(surface.FindNode(gradient) && surface.FindLinkInto(gradient, "t"));   // the rest of the graph is as it was
+		// Two numbers are widened and four are cut, on the way into the same pin.
+		const Graph two = NodeAsSurface(graph, uv, "out", ValueType::Float2), four4 = NodeAsSurface(graph, sample, "rgba", ValueType::Float4);
+		const Link* twoIn = two.FindLinkInto(OutputNodeOf(two), "emissive");
+		const Link* fourIn = four4.FindLinkInto(OutputNodeOf(four4), "emissive");
+		CHECK(twoIn && two.FindNode(twoIn->fromNode)->type == "AppendZ" && two.FindLinkInto(twoIn->fromNode, "xy")->fromNode == uv);
+		CHECK(fourIn && fourIn->fromPin == "xyz" && four4.FindNode(fourIn->fromNode)->type == "Split" && four4.FindLinkInto(fourIn->fromNode, "in")->fromNode == sample);
+		CHECK(!two.FindLinkInto(OutputNodeOf(two), "albedo") && !four4.FindLinkInto(OutputNodeOf(four4), "albedo"));
+		// A pin that looks fine until it is used (the y of a Split with one number coming in): the graph as it is, still a shader.
+		Graph narrow = graph;
+		const uint32_t split = narrow.AddNode("Split");
+		const Generated narrowWhole = Generate(narrow), narrowY = shows(narrow, split, "y");
+		CHECK(narrowWhole.ok && narrowY.ok && !narrowY.showsNode && narrowY.source == narrowWhole.source && shows(narrow, split, "x").showsNode);
+
+		// Live constants: the new Output's are its own (black albedo), never the graph's Output's -
+		// the window fills a hidden parameter from the graph's node of that id, and must find none.
+		Options live;
+		live.liveConstants = true;
+		live.previewNode = clouds;
+		const Generated lively = Generate(graph, live);
+		CHECK(lively.ok && lively.showsNode && !lively.liveConstants.empty());
+		bool ownOutput = true, blackAlbedo = false, cloudScale = false;
+		for (const Generated::LiveConstant& constant : lively.liveConstants) {
+			ownOutput = ownOutput && constant.node != output;
+			if (!graph.FindNode(constant.node) && constant.pin == "albedo") { blackAlbedo = constant.value[0] == 0.0f && constant.value[1] == 0.0f && constant.value[2] == 0.0f; }
+			if (constant.node == clouds && constant.pin == "scale") { cloudScale = constant.value[0] == 4.0f; }
+		}
+		CHECK(ownOutput);
+		CHECK(blackAlbedo);
+		CHECK(cloudScale);   // the shown node's own constants still follow the graph's node
+
+		// A graph that moves its vertices keeps doing so while one node is shown.
+		Graph moving = graph;
+		const uint32_t normal = moving.AddNode("WorldNormal");
+		Connect(moving, normal, "out", output, kVertexOffsetPin);
+		CHECK(Generate(moving).movesVertices && shows(moving, clouds).showsNode && shows(moving, clouds).movesVertices);
+		CHECK(!shows(graph, clouds).movesVertices);
+
+		// A problem elsewhere does not stop a node being shown; a problem on the way to it does.
+		Graph broken = graph;
+		const uint32_t gone = AddNode(broken, kParameterNode, 0.0f, 0.0f, "picture");
+		broken.FindNode(gone)->settings[kParameterSetting] = "noSuchParameter";
+		const uint32_t after = broken.AddNode("Multiply");
+		Connect(broken, gone, "out", after, "a");
+		Connect(broken, after, "out", output, "emissive");
+		CHECK(!Generate(broken).ok);
+		const Generated around = shows(broken, clouds);
+		CHECK(around.ok && around.showsNode && Contains(around.source, code(clouds, "out")));
+		CHECK(!shows(broken, gone).ok && !shows(broken, gone).showsNode);
+		CHECK(!shows(broken, after).showsNode);
+		// With no Output at all (a graph being started) a node can still be shown.
+		Graph headless = graph;
+		std::erase_if(headless.nodes, [output](const Node& node) { return node.id == output; });
+		std::erase_if(headless.links, [output](const Link& link) { return link.toNode == output; });
+		CHECK(!Generate(headless).ok && shows(headless, clouds).ok && shows(headless, clouds).showsNode);
+
+		// A sub-graph's own nodes, in the sub-graph's window.
+		const Graph glow = GlowSubgraph();
+		uint32_t fresnel = 0;
+		for (const Node& node : glow.nodes) { if (node.type == "Fresnel") { fresnel = node.id; } }
+		const Generated inside = shows(glow, fresnel);
+		CHECK(fresnel != 0 && inside.ok && inside.showsNode && Contains(inside.source, "GraphFresnel("));
+
+		// Every row of the table, alone in a graph: whatever PreviewPinType says can be shown, is.
+		int rows = 0, pins = 0;
+		bool everyPin = true;
+		for (const NodeType& nodeType : NodeTypes()) {
+			Graph alone = NewGraph();
+			const uint32_t id = alone.AddNode(nodeType.name);
+			if (id == 0 || std::string_view(nodeType.name) == kOutputNode) { continue; }
+			const Generated check = Generate(alone);
+			bool any = false;
+			for (const OutputPin& out : nodeType.outputs) {
+				std::string name = out.name;
+				ValueType pinType = ValueType::Any;
+				if (!PreviewPinType(alone, check, id, name, pinType)) { continue; }
+				const Generated result = shows(alone, id, out.name);
+				// (Split alone has a single number coming in, which has no y: those pins fall back to the whole graph.)
+				if ((!result.ok || !result.showsNode) && std::string_view(nodeType.name) != "Split") { everyPin = false; std::printf("  %s.%s could not be shown\n", nodeType.name, out.name); }
+				if (!result.showsNode) { CHECK(result.source == check.source); continue; }
+				any = true;
+				++pins;
+			}
+			rows += any ? 1 : 0;
+		}
+		CHECK(everyPin);
+		CHECK(rows >= 95 && pins >= 110);
+		std::printf("  %d rows, %d pins shown alone\n", rows, pins);
+	}
+
 }   // anonymous namespace
 
 int main(int argc, char** argv) {
@@ -1824,10 +2091,13 @@ int main(int argc, char** argv) {
 	TestVertexAlpha();
 	TestSceneDepth();
 	TestProjection();
+	TestParticleNodes();
 	TestVertexOffset();
 	TestReroutesAndComments();
 	TestSubgraphs(writeTo);
 	TestSubgraphEditing(writeTo);
+	TestPreviewSetup();
+	TestShowNode();
 
 	if (g_failed != 0) {
 		std::printf("\n%d of %d checks FAILED\n", g_failed, g_checks);

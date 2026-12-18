@@ -6,6 +6,15 @@
   \details
     Also holds the frame's submitted particles, sorts them for each view,
     uploads them, and owns the per-texture descriptor sets and pipelines.
+
+    A batch whose emitter has a MATERIAL is drawn with that material's
+    surface instead of a texture (ParticleStage.slang, the end of every
+    mesh shader's source): with a pipeline built from the material's shader
+    by BuildSurfacePipeline() - kept by MaterialShaders with the shader's
+    other pipelines - the material's own textures as set 1, and the mesh
+    pipeline's push block filled for a particle. A material whose shader
+    has no particle entry points, or whose pipeline is not built yet, is
+    drawn as an ordinary batch.
 *************************************************************************/
 #pragma once
 
@@ -23,6 +32,7 @@ namespace Crucible {
 
     class VulkanContext;
     class RenderResources;
+    class MaterialShaders;
     class Camera;
 
     class ParticlePass {
@@ -44,11 +54,33 @@ namespace Crucible {
          \param[in] context           The VulkanContext to create them through.
          \param[in] frameSetLayout    Layout of set 0 (the per-frame data).
          \param[in] textureSetLayout  Layout of set 1 (one sampled texture).
+         \param[in] materialSetLayout Layout of the mesh pipeline's set 1 (a
+                                      material's textures): set 1 of a batch
+                                      drawn with a material's surface.
          \param[in] colourFormat      Format of the HDR scene image.
          \param[in] depthFormat       Format of the scene's depth image.
          *********************************************************************/
         void Create(VulkanContext& context, vk::DescriptorSetLayout frameSetLayout, vk::DescriptorSetLayout textureSetLayout,
-                    vk::Format colourFormat, vk::Format depthFormat);
+                    vk::DescriptorSetLayout materialSetLayout, vk::Format colourFormat, vk::Format depthFormat);
+
+        /*********************************************************************
+         \brief  Builds one MSAA level's pipeline for particles drawn with a
+                 material's surface, from that material's shader: the same
+                 state as the built-in particle pipeline, the entry points
+                 particleVert and particleFrag, and a layout of set 0 + the
+                 material's set + the mesh pipeline's push block. After
+                 Create(). Called by MaterialShaders on its background
+                 thread: it only reads what Create() left.
+         \param[in] context    The VulkanContext to create it through.
+         \param[in] shader     A module with both particle entry points.
+         \param[in] msaaIndex  Which level (RenderLayouts::MsaaIndex).
+         \param[out] pipeline  Receives the pipeline.
+         *********************************************************************/
+        void BuildSurfacePipeline(VulkanContext& context, vk::ShaderModule shader, uint32_t msaaIndex, vk::raii::Pipeline& pipeline) const;
+
+        /// Where the pipelines BuildSurfacePipeline() made are kept, for Prepare() and Record().
+        /// Call once, before the first frame; `shaders` must outlive this object.
+        void UseMaterialShaders(const MaterialShaders& shaders) { m_shaders = &shaders; }
 
         /*********************************************************************
          \brief  Creates one particle buffer per frame in flight and the pool
@@ -107,8 +139,24 @@ namespace Crucible {
         void Record(vk::CommandBuffer cmd, uint32_t samples, vk::DescriptorSet frameSet, const std::vector<ParticleBatch>& batches) const;
 
     private:
+        // What a particle pipeline draws: squares made from the vertex index, or a mesh's own
+        // vertices once per particle - glowing (no depth written) or solid (depth written).
+        enum class Shape { Squares, MeshGlowing, MeshSolid };
+
+        // One particle pipeline: `layout`, the two entry points of `shader`, `samples` per pixel.
+        vk::raii::Pipeline MakePipeline(VulkanContext& context, vk::ShaderModule shader, const char* vertexEntry, const char* fragmentEntry,
+                                        vk::PipelineLayout layout, vk::SampleCountFlagBits samples, Shape shape = Shape::Squares) const;
+
         std::array<vk::raii::Pipeline, 3> m_particlePipelines{ nullptr, nullptr, nullptr };   // 1, 2, 4 samples
+        // Mesh particles (ParticleDrawDesc::mesh): Particle.spv's particleMeshVert / particleMeshFrag,
+        // the built-in particle's layout. [0] glowing (Blend Additive), [1] solid (Blend Alpha).
+        std::array<std::array<vk::raii::Pipeline, 3>, 2> m_meshPipelines{ { { nullptr, nullptr, nullptr }, { nullptr, nullptr, nullptr } } };
         vk::raii::PipelineLayout          m_particleLayout = nullptr;
+        // Particles drawn with a material's surface: set 0 + the material's set + PushConstants.
+        vk::raii::PipelineLayout          m_surfaceLayout = nullptr;
+        vk::Format                        m_colourFormat = vk::Format::eUndefined;   // of the targets (Create)
+        vk::Format                        m_depthFormat  = vk::Format::eUndefined;
+        const MaterialShaders*            m_shaders = nullptr;                        // UseMaterialShaders
 
         VulkanContext&         m_context;
         const RenderResources& m_resources;

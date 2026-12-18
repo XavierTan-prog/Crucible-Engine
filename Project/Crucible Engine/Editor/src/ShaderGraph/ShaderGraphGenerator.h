@@ -98,6 +98,10 @@ namespace Crucible::ShaderGraph {
 		/// EvaluateVertexOffset and defines SURFACE_MOVES_VERTICES (Surface.slang), so it has
 		/// to be compiled with the extra entry points of a shader that moves vertices.
 		bool movesVertices = false;
+		/// Options::previewNode was asked for and `source` shows that node's pin (NodeAsSurface).
+		/// False when nothing was asked, or when the node could not be shown and `source` is the
+		/// whole graph's after all.
+		bool showsNode = false;
 	};
 
 	struct Options {
@@ -111,10 +115,32 @@ namespace Crucible::ShaderGraph {
 		/// For a sub-graph (domain "subgraph"): which of its outputs a preview shows - it goes into
 		/// the Output's albedo (ShaderGraphSubgraphs.h, SubgraphAsSurface).
 		size_t previewOutput = 0;
+		/// For a preview of ONE node: the shader shows this node's output pin, unlit, in place of
+		/// the graph's surface (NodeAsSurface). 0 = the graph as it is. `previewPin` empty = the
+		/// node's first pin that can be shown. A node that cannot be shown (the Output, a node
+		/// with a problem, a texture pin) gives the graph as it is: see Generated::showsNode.
+		/// A problem elsewhere in the graph does not stop it, only one on the way to the node.
+		uint32_t    previewNode = 0;
+		std::string previewPin;
 	};
 
 	/// Checks `graph` and writes its shader. See the file comment.
 	Generated Generate(const Graph& graph, const Options& options = {});
+
+	/// Whether a node's output pin can be shown by itself in a preview, and its type. `check` is
+	/// what Generate(graph) said (its node results give the pins' types). `pin` empty asks for
+	/// the node's first pin that can be shown and is filled with its name. False for a node that
+	/// is not there, the Output, a node whose inputs have a problem, a pin that is not there and
+	/// a texture pin.
+	bool PreviewPinType(const Graph& graph, const Generated& check, uint32_t node, std::string& pin, ValueType& type);
+
+	/// `graph` (a surface graph) changed to SHOW one node's pin: its Output is taken out and a
+	/// new one put in, with the pin (widened or cut to a float3; `type` is the pin's type) as
+	/// the emissive over a black, rough, non-metal surface with alpha 1 - so the preview shows
+	/// the value itself, not a lit surface made of it. What was linked into the old Output's
+	/// vertex offset is linked into the new one's, so the mesh keeps the graph's shape. The new
+	/// nodes have ids of their own (from the graph's nextId up).
+	Graph NodeAsSurface(const Graph& graph, uint32_t node, std::string_view pin, ValueType type);
 
 	/// "_n7_b": the hidden parameter for node 7's constant on pin "b". Starts with '_', which a
 	/// graph's own parameter can too - so tell them apart with ParseLiveConstantName.

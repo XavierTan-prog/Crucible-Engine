@@ -49,6 +49,15 @@
     the built-in shader. Without ErrorShader.spv the built-in shader stands
     in for the error shader too.
 
+    A shader that can also be drawn ON PARTICLES has two more entry points,
+    particleVert and particleFrag (ParticleStage.slang, the end of
+    SurfaceTemplate.slang; the Editor compiles every shader graph with
+    them). For such a shader one more pipeline is built with each scene
+    set, by ParticlePass (ParticleBuilder), and swapped in with it: what a
+    Particle Emitter with a material of that shader is drawn with
+    (ParticlePipeline). A shader without them is not drawn on particles:
+    the emitter's particles are then the ordinary ones.
+
     Everything except the background thread's own work is frame-thread only.
 *************************************************************************/
 #pragma once
@@ -69,6 +78,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace Crucible {
@@ -92,6 +102,11 @@ namespace Crucible {
             "depthNormalVert", "depthNormalFrag", "depthNormalCutoutVert", "depthNormalCutoutFrag",
             "maskVert", "maskFrag", "maskCutoutVert", "maskCutoutFrag" };
 
+        /// The entry points a shader that can be drawn on particles has as well (ParticleStage.slang).
+        /// A shader has both or neither.
+        static constexpr const char* kParticleVertexEntry   = "particleVert";
+        static constexpr const char* kParticleFragmentEntry = "particleFrag";
+
         /*********************************************************************
          \brief  Builds one MSAA level's two scene pipelines from a shader
                  module: ScenePass::BuildMeshPipelines. Called on the
@@ -109,6 +124,14 @@ namespace Crucible {
                  thread, like Builder.
          *********************************************************************/
         using DepthBuilder = std::function<void(vk::ShaderModule shader, DepthPass pass, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout)>;
+
+        /*********************************************************************
+         \brief  Builds one MSAA level's particle pipeline from the module of
+                 a shader that has the particle entry points:
+                 ParticlePass::BuildSurfacePipeline. Called on the background
+                 thread, like Builder.
+         *********************************************************************/
+        using ParticleBuilder = std::function<void(vk::ShaderModule shader, uint32_t level, vk::raii::Pipeline& particle)>;
 
         MaterialShaders() = default;
         ~MaterialShaders();   // stops the background thread (waits for a build that is running)
@@ -133,6 +156,15 @@ namespace Crucible {
          *********************************************************************/
         void Init(VulkanContext& context, Builder builder, DepthBuilder depthBuilder, std::string defaultName, std::vector<uint32_t> defaultSpirv,
                   std::vector<uint32_t> errorSpirv = {});
+
+        /*********************************************************************
+         \brief  Says how a shader's particle pipeline is built. Call once,
+                 after Init() and before the first Update() (nothing is
+                 built in the background before that): the builder is read
+                 by the background thread from then on. Without one, no
+                 shader is drawn on particles.
+         *********************************************************************/
+        void SetParticleBuilder(ParticleBuilder builder) { m_particleBuilder = std::move(builder); }
 
         /// The built-in shader's handle (what an Invalid handle is drawn with).
         static MaterialShaderHandle Default() { return MaterialShaderHandle{ 0 }; }
@@ -217,6 +249,11 @@ namespace Crucible {
                  (ScenePass).
          *********************************************************************/
         bool ReadsSceneDepth(MaterialShaderHandle shader) const;
+        /// Whether the shader's fragment code reads the scene's colour copy (the Scene Colour
+        /// node): the scene pass then copies the colour as well as the depth. Such a shader also
+        /// counts as reading the scene's depth (ReadsSceneDepth is true for it), so that it is
+        /// drawn after the copy with the other late see-through materials.
+        bool ReadsSceneColour(MaterialShaderHandle shader) const;
 
         /*********************************************************************
          \brief  The pipeline a depth-only pass draws a material with when its
@@ -228,6 +265,24 @@ namespace Crucible {
          \param[in] cutout  true for cut-out materials (alphaCutoff > 0).
          *********************************************************************/
         vk::Pipeline MovedPipeline(MaterialShaderHandle shader, DepthPass pass, bool cutout) const;
+
+        /*********************************************************************
+         \brief  Whether a shader's newest code can be drawn on particles (it
+                 has the particle entry points). False for the built-in
+                 shader, a shader without code and a handle that is not ours.
+         *********************************************************************/
+        bool DrawsParticles(MaterialShaderHandle shader) const;
+
+        /*********************************************************************
+         \brief  The pipeline a batch of particles is drawn with when its
+                 emitter has a material of this shader - or a null handle:
+                 the shader cannot be drawn on particles, has no code, or
+                 its pipelines for this level are not built yet. The batch
+                 is then drawn as ordinary particles.
+         \param[in] shader  MaterialData::shader (Invalid = built-in: null).
+         \param[in] level   MSAA level of the target being drawn into.
+         *********************************************************************/
+        vk::Pipeline ParticlePipeline(MaterialShaderHandle shader, uint32_t level) const;
 
         /// How many shaders there are; their handles are 0 .. Count() - 1.
         uint32_t Count() const { return static_cast<uint32_t>(m_entries.size()); }
@@ -257,8 +312,12 @@ namespace Crucible {
          \param[out] readsSceneDepth  If given: whether its fragment entry
                                     point uses the scene depth copy (set 0,
                                     kSceneDepthBinding).
+         \param[out] drawsParticles  If given: whether it also has the two
+                                    particle entry points. Having only one
+                                    of them is an error.
          *********************************************************************/
-        static bool CheckCode(std::span<const uint32_t> spirv, std::string& error, bool* movesVertices = nullptr, bool* readsSceneDepth = nullptr);
+        static bool CheckCode(std::span<const uint32_t> spirv, std::string& error, bool* movesVertices = nullptr, bool* readsSceneDepth = nullptr,
+                              bool* drawsParticles = nullptr, bool* readsSceneColour = nullptr);   // readsSceneColour: its fragment entry point uses set 0's kSceneColourBinding
 
     private:
         using Code = std::shared_ptr<const std::vector<uint32_t>>;
@@ -275,6 +334,7 @@ namespace Crucible {
             vk::raii::Pipeline cutout = nullptr;   // the same with kCutout on
             vk::raii::Pipeline additive = nullptr; // kAdditive on: unlit, added to what is behind it, no depth write
             vk::raii::Pipeline transparent = nullptr; // kTransparent on: lit, laid over what is behind it by its alpha, no depth write
+            vk::raii::Pipeline particle = nullptr; // built with them, when the code has the particle entry points (ParticleBuilder)
             Moved    moved;                        // built with them, when the code moves vertices
             bool     hasMoved  = false;
             uint32_t built     = 0;                // version of the code these were built from (0 = none)
@@ -287,6 +347,8 @@ namespace Crucible {
             uint32_t    failed  = 0;               // newest version whose build failed (not retried)
             bool        movesVertices = false;     // the code has kMovedEntries
             bool        readsSceneDepth = false;   // the code's fragment entry point uses the scene depth copy
+            bool        readsSceneColour = false;  // ...or the scene colour copy
+            bool        drawsParticles = false;    // the code has the particle entry points
             MaterialShaderParams params;           // its own parameters and textures (empty = none)
             std::array<Level, kLevels> levels;
         };
@@ -300,6 +362,7 @@ namespace Crucible {
             vk::raii::Pipeline cutout = nullptr;
             vk::raii::Pipeline additive = nullptr;
             vk::raii::Pipeline transparent = nullptr;
+            vk::raii::Pipeline particle = nullptr;
             Moved              moved;
             bool               hasMoved = false;
             std::string        error;              // empty = built
@@ -308,12 +371,13 @@ namespace Crucible {
         static bool Broken(const Entry& entry) { return !entry.code || entry.failed == entry.version; }
 
         void Build(std::span<const uint32_t> spirv, uint32_t level, vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout,
-                   vk::raii::Pipeline& additive, vk::raii::Pipeline& transparent, Moved& moved, bool& hasMoved) const;
+                   vk::raii::Pipeline& additive, vk::raii::Pipeline& transparent, vk::raii::Pipeline& particle, Moved& moved, bool& hasMoved) const;
         void WorkerMain();
 
         VulkanContext*     m_context = nullptr;
         Builder            m_builder;
         DepthBuilder       m_depthBuilder;
+        ParticleBuilder    m_particleBuilder;      // SetParticleBuilder: set once, before anything is built in the background
         uint32_t           m_levelInUse = 0;       // Update()'s: the level the depth-only passes' pipelines are taken from
         std::deque<Entry>  m_entries;              // by handle id; 0 = the built-in shader. Frame thread only.
         std::array<Level, kLevels> m_error;        // the error shader's pipelines, every level (Init)

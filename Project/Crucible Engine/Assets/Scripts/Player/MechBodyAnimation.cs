@@ -493,7 +493,7 @@ namespace Crucible.Scripts
                 if (trail == null || !trail.HasComponent<ParticleEmitter>()) continue;
                 if (on) trail.ParticleEmitter.Play(); else trail.ParticleEmitter.Stop();
             }
-            Trail.SetEmittingAll(part.Entity, on);   // the ribbons: every Trail component under the part
+            CombatVfx.SwingTrail(part.Entity, on);   // the ribbons: every Trail component under the part
         }
 
         // Gives the run's ribbons the swing's hit area, so their tip is drawn at its edge: how far ahead

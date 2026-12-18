@@ -93,6 +93,11 @@ namespace Crucible {
 				if (ShaderGraphFile graph; FindShaderGraph(m_core.GetAssets(), watch.name, graph)) {
 					const std::string name = watch.name;
 					watch.label = graph.label;
+					// A shader graph's material can also be put on a Particle Emitter: its shader is compiled
+					// with the two entry points that draw a particle with its surface as well (the end of
+					// SurfaceTemplate.slang). The engine sees them in the compiled module (MaterialShaders).
+					watch.entryPoints.push_back(MaterialShaders::kParticleVertexEntry);
+					watch.entryPoints.push_back(MaterialShaders::kParticleFragmentEntry);
 					watch.generatedFrom = [this, name]() {
 						ShaderGraphFile now;   // looked up each time: the file may have been moved
 						return FindShaderGraph(m_core.GetAssets(), name, now) ? now.file : std::filesystem::path();

@@ -824,6 +824,24 @@ namespace Crucible::ShaderGraph {
 			}
 			return result;
 		}
+		// One node shown by itself: the graph as it is says what the node's pins are; then the
+		// graph with that pin as its surface. Anything in the way gives the graph as it is.
+		if (options.previewNode != 0) {
+			Options whole = options;
+			whole.previewNode = 0;
+			whole.previewPin.clear();
+			Generated asItIs = Generate(graph, whole);
+			std::string pin = options.previewPin;
+			ValueType type = ValueType::Float;
+			if (PreviewPinType(graph, asItIs, options.previewNode, pin, type)) {
+				Generated shown = Generate(NodeAsSurface(graph, options.previewNode, pin, type), whole);
+				if (shown.ok) {
+					shown.showsNode = true;
+					return shown;
+				}
+			}
+			return asItIs;
+		}
 		Generated result;
 		const Flattened flat = Flatten(graph);
 		Builder(flat, result, options).Run();
@@ -836,6 +854,70 @@ namespace Crucible::ShaderGraph {
 			result.movesVertices = false;
 		}
 		return result;
+	}
+
+	bool PreviewPinType(const Graph& graph, const Generated& check, uint32_t node, std::string& pin, ValueType& type) {
+		const Node* found = graph.FindNode(node);
+		if (!found || found->type == kOutputNode) { return false; }
+		const NodeType* nodeType = TypeOfNode(graph, *found);
+		if (!nodeType) { return false; }
+		const auto result = std::find_if(check.nodes.begin(), check.nodes.end(), [node](const Generated::NodeResult& r) { return r.node == node; });
+		if (result == check.nodes.end() || !result->valid) { return false; }
+		const auto numeric = [](ValueType t) { return t == ValueType::Float || t == ValueType::Float2 || t == ValueType::Float3 || t == ValueType::Float4; };
+		for (size_t i = 0; i < nodeType->outputs.size() && i < result->outputs.size(); ++i) {
+			if (!pin.empty() && pin != nodeType->outputs[i].name) { continue; }
+			if (!numeric(result->outputs[i])) {
+				if (!pin.empty()) { return false; }   // the pin asked for is a texture
+				continue;
+			}
+			pin  = nodeType->outputs[i].name;
+			type = result->outputs[i];
+			return true;
+		}
+		return false;
+	}
+
+	Graph NodeAsSurface(const Graph& graph, uint32_t node, std::string_view pin, ValueType type) {
+		Graph surface = graph;
+		uint32_t next = (std::max)(surface.nextId, 1u);
+		for (const Node& each : surface.nodes) { next = (std::max)(next, each.id + 1); }
+		for (const Comment& comment : surface.comments) { next = (std::max)(next, comment.id + 1); }
+
+		// The Outputs there are go, with every link into them - but what moved the vertices is kept.
+		Link moves;
+		std::set<uint32_t> outputs;
+		for (const Node& each : surface.nodes) { if (each.type == kOutputNode) { outputs.insert(each.id); } }
+		for (const Link& link : surface.links) {
+			if (outputs.count(link.toNode) != 0 && link.toPin == kVertexOffsetPin && moves.fromNode == 0) { moves = link; }
+		}
+		std::erase_if(surface.links, [&](const Link& link) { return outputs.count(link.toNode) != 0; });
+		std::erase_if(surface.nodes, [&](const Node& each) { return outputs.count(each.id) != 0; });
+
+		// The new Output: the value as light, on a surface that adds nothing of its own.
+		const uint32_t output = next++;
+		Node shows{ output, kOutputNode, 0.0f, 0.0f, {}, {} };
+		shows.inputs["albedo"]    = { 0.0f, 0.0f, 0.0f, 0.0f };
+		shows.inputs["metallic"]  = { 0.0f, 0.0f, 0.0f, 0.0f };
+		shows.inputs["roughness"] = { 1.0f, 0.0f, 0.0f, 0.0f };
+		shows.inputs["alpha"]     = { 1.0f, 0.0f, 0.0f, 0.0f };
+		surface.nodes.push_back(std::move(shows));
+		const std::string from(pin);
+		if (type == ValueType::Float2) {
+			const uint32_t widen = next++;
+			surface.nodes.push_back({ widen, "AppendZ", 0.0f, 0.0f, {}, {} });
+			surface.links.push_back({ node, from, widen, "xy" });
+			surface.links.push_back({ widen, "out", output, "emissive" });
+		} else if (type == ValueType::Float4) {
+			const uint32_t split = next++;
+			surface.nodes.push_back({ split, "Split", 0.0f, 0.0f, {}, {} });
+			surface.links.push_back({ node, from, split, "in" });
+			surface.links.push_back({ split, "xyz", output, "emissive" });
+		} else {
+			surface.links.push_back({ node, from, output, "emissive" });   // a float is widened
+		}
+		if (moves.fromNode != 0) { surface.links.push_back({ moves.fromNode, moves.fromPin, output, kVertexOffsetPin }); }
+		surface.nextId = next;
+		return surface;
 	}
 
 	std::string LiveConstantName(uint32_t node, std::string_view pin) {

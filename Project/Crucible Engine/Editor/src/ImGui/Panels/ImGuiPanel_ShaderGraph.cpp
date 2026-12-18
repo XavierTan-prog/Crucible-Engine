@@ -13,9 +13,11 @@
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
 
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"
+#include "ImGui/EditorWidgets.h"
 #include "ShaderGraph/ShaderGraphAsset.h"
 #include "ShaderGraph/ShaderGraphEdit.h"
 #include "ShaderGraph/ShaderGraphNodes.h"
+#include "ShaderGraph/ShaderGraphPreviewSetup.h"
 #include "ShaderGraph/ShaderGraphSubgraphs.h"
 #include "Shaders/ShaderHotReload.h"
 
@@ -28,6 +30,7 @@
 #include "misc/cpp/imgui_stdlib.h"   // ImGui::InputText(std::string*)
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
 #include <array>
@@ -80,7 +83,28 @@ namespace Crucible {
 		constexpr double kPreviewLife = 5.0;
 		constexpr float  kPreviewSeed = 0.37f;
 		constexpr double kLiveDelay = 0.3;   // seconds after the last change before the graph is compiled again
-		constexpr std::array<const char*, 3> kPreviewMeshes{ "Sphere", "Cube", "Plane" };   // the renderer's primitive meshes
+		constexpr const char* kPreviewMeshDefault = "Sphere";   // the mesh shown until another is chosen
+		constexpr const char* kBackdropMesh       = "Plane";    // the sheet a backdrop is drawn on
+
+		// "Models/VFX/VFX_SlashArc.cmodel" -> "VFX_SlashArc": an asset's name short enough for a narrow combo.
+		std::string ShortAssetName(const std::string& name) {
+			const size_t slash = name.find_last_of("/\\");
+			const size_t from  = slash == std::string::npos ? 0 : slash + 1;
+			const size_t dot   = name.rfind('.');
+			return name.substr(from, dot != std::string::npos && dot > from ? dot - from : std::string::npos);
+		}
+
+		// The path of an asset dropped from the Asset Browser on the item just drawn, or "".
+		std::string DroppedAssetPath() {
+			std::string path;
+			if (ImGui::BeginDragDropTarget()) {
+				if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EditorWidgets::kAssetPayload)) {
+					path = static_cast<const char*>(payload->Data);
+				}
+				ImGui::EndDragDropTarget();
+			}
+			return path;
+		}
 
 		struct TypeChoice { ParameterType type; const char* label; };
 		constexpr std::array<TypeChoice, 6> kParameterTypes{ {
@@ -616,28 +640,56 @@ namespace Crucible {
 		if (side < 32.0f) { return; }
 		m_preview.Resize(static_cast<uint32_t>(side), static_cast<uint32_t>(side));
 
-		// The mesh, parked far above the scene, and the preview's camera turning round it.
-		MeshHandle mesh;
+		// The mesh, parked far above the scene, and the preview's camera turning round it. The
+		// mesh is the one chosen (any mesh or model of the project), else the built-in Sphere.
+		ResourceManager& resources = m_core.GetResources();
+		m_choicesOf[m_asset] = m_choices;   // kept for this graph while the Editor runs
+		MeshHandle mesh = m_choices.mesh != 0 ? resources.GetMesh(m_choices.mesh) : MeshHandle{};
+		MeshHandle sheet;
 		for (const MeshHandle primitive : renderer.GetPrimitiveMeshes()) {
-			if (renderer.GetMeshName(primitive) == kPreviewMeshes[static_cast<size_t>(m_previewMesh)]) { mesh = primitive; }
+			if (!mesh.IsValid() && renderer.GetMeshName(primitive) == kPreviewMeshDefault) { mesh = primitive; }
+			if (renderer.GetMeshName(primitive) == kBackdropMesh) { sheet = primitive; }
 		}
 		if (m_preview.IsValid() && mesh.IsValid() && m_previewMaterial.IsValid()) {
 			glm::vec3 low(-0.5f), high(0.5f);
 			renderer.GetMeshBounds(mesh, low, high);
 			const glm::vec3 centre = (low + high) * 0.5f;
-			const float radius = (std::max)(glm::length(high - low) * 0.5f, 0.01f);
+			const float radius = (std::max)(glm::length(high - low) * 0.5f, 0.0001f);
 			const float age = static_cast<float>(std::fmod(ImGui::GetTime(), kPreviewLife));
 			renderer.Submit(mesh, m_previewMaterial, glm::translate(glm::mat4(1.0f), kPreviewPlace - centre),
 			                glm::vec4(1.0f, 0.0f, 0.0f, 0.0f), false, glm::vec2(age, kPreviewSeed));
 
 			Camera& camera = m_preview.GetCamera();
 			camera.fovY  = 35.0f;
-			camera.nearZ = 0.05f;
-			camera.farZ  = 200.0f;
 			camera.yaw   = m_orbitYaw;
 			camera.pitch = m_orbitPitch;
 			const float distance = radius / std::sin(glm::radians(camera.fovY * 0.5f)) * 1.1f * m_orbitZoom;
+			const PreviewSetup::Planes planes = PreviewSetup::PlanesFor(radius, distance);
+			camera.nearZ = planes.nearZ;   // a chosen mesh may be a centimetre across, or a whole level piece
+			camera.farZ  = planes.farZ;
 			camera.position = kPreviewPlace - camera.Forward() * distance;
+
+			// The backdrop: a sheet of one grey square to the camera, behind the mesh. Black
+			// albedo and the grey as its emissive, so the sun and the shade do not change it.
+			const float level = PreviewSetup::BackdropLevel(m_choices.backdrop);
+			if (level >= 0.0f && sheet.IsValid()) {
+				if (!m_backdropMaterial.IsValid() || level != m_backdropLevel) {
+					MaterialData data;
+					data.factors.albedoTint      = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+					data.factors.emissiveFactor  = glm::vec3(level);
+					data.factors.metallicFactor  = 0.0f;
+					data.factors.roughnessFactor = 1.0f;
+					data.doubleSided = true;
+					if (m_backdropMaterial.IsValid()) { renderer.UpdateMaterial(m_backdropMaterial, data); }
+					else                              { m_backdropMaterial = renderer.CreateMaterial(data); }
+					m_backdropLevel = level;
+				}
+				const glm::vec3 forward = camera.Forward(), right = camera.Right(), up = camera.Up();
+				const std::array<float, 16> placement = PreviewSetup::BackdropPlacement(
+					{ kPreviewPlace.x, kPreviewPlace.y, kPreviewPlace.z }, { forward.x, forward.y, forward.z },
+					{ right.x, right.y, right.z }, { up.x, up.y, up.z }, radius, distance, camera.fovY);
+				if (m_backdropMaterial.IsValid()) { renderer.Submit(sheet, m_backdropMaterial, glm::make_mat4(placement.data())); }
+			}
 		}
 
 		// The image, with an invisible button over it for the mouse.
@@ -672,10 +724,28 @@ namespace Crucible {
 			ImGui::SetItemTooltip("The output the preview shows, as the surface's colour. Every input is at its default.");
 			ImGui::SameLine();
 		}
-		ImGui::SetNextItemWidth(110.0f);
-		ImGui::Combo("##mesh", &m_previewMesh, kPreviewMeshes.data(), static_cast<int>(kPreviewMeshes.size()));
-		ImGui::SetItemTooltip("What the preview shows the graph on. Drag the picture to turn it, the wheel zooms.\n"
-		                      "An Effect Age node runs from 0 to 5 seconds here, again and again.");
+		// The mesh: every built-in shape and every model of the project, or one dropped from the Asset Browser.
+		ImGui::SetNextItemWidth(130.0f);
+		const std::string meshName = m_choices.mesh != 0 ? resources.GetName(m_choices.mesh) : std::string(kPreviewMeshDefault);
+		const bool meshOpen = ImGui::BeginCombo("##mesh", ShortAssetName(meshName).c_str());
+		if (!meshOpen) {
+			ImGui::SetItemTooltip("%s\nWhat the preview shows the graph on: pick a shape or a model, or drop one here from the\n"
+			                      "Asset Browser (a model of several parts shows its first). Drag the picture to turn it,\n"
+			                      "the wheel zooms. An Effect Age node runs from 0 to 5 seconds here, again and again.", meshName.c_str());
+			if (const std::string dropped = DroppedAssetPath(); !dropped.empty()) {
+				const AssetId id = resources.GetIdForPath(dropped);
+				if (id != 0 && resources.GetMesh(id).IsValid()) { m_choices.mesh = id; }
+				else { SetMessage("'" + dropped + "' is not a mesh or a model the preview can show", true); }
+			}
+		} else {
+			for (const ResourceInfo& info : resources.List(ResourceKind::Mesh)) {
+				ImGui::PushID(static_cast<int>(info.id ^ (info.id >> 32)));
+				const bool isDefault = m_choices.mesh == 0 && info.builtin && info.name == kPreviewMeshDefault;
+				if (ImGui::Selectable(info.name.c_str(), isDefault || info.id == m_choices.mesh)) { m_choices.mesh = info.id; }
+				ImGui::PopID();
+			}
+			ImGui::EndCombo();
+		}
 
 		// What the preview is showing, when it is not simply the graph as it is.
 		const ShaderHotReload* hotReload = ShaderHotReload::Active();
@@ -683,7 +753,7 @@ namespace Crucible {
 		if (!hotReload) {
 			WrappedColored(kWarningText, "no shader compiler");
 			ImGui::SetItemTooltip("slangc was not found on this machine (the Vulkan SDK), so nothing can be previewed.");
-		} else if (!m_document.Check().ok) {
+		} else if (!m_document.Check().ok && !(m_showNode && m_previewShowsNode)) {
 			WrappedColored(kErrorText, "the last graph that worked");
 			ImGui::SetItemTooltip("The graph has a problem that stops its shader. The preview keeps the last version that worked.");
 		} else if (hotReload->HasErrors(kPreviewShader)) {
@@ -692,8 +762,122 @@ namespace Crucible {
 			ImGui::TextColored(kWarningText, "updating...");
 		} else {
 			ImGui::TextDisabled("live");
-			ImGui::SetItemTooltip("Parameters show their defaults here, and textures the default each one names.");
+			ImGui::SetItemTooltip("Parameters show their defaults here. Textures show what Preview setup gives them,\n"
+			                      "or the default each one names.");
 		}
+
+		// One node by itself: the selected node's output as the preview's colour.
+		const auto sendAgain = [this]() { m_liveDue = true; m_liveAt = ImGui::GetTime(); };
+		if (ImGui::Checkbox("Show selected node", &m_showNode)) {
+			if (!m_showNode) { m_holdNode = false; m_shownNode = 0; m_shownPin.clear(); }
+			sendAgain();
+		}
+		ImGui::SetItemTooltip("Ticked: the preview shows what the selected node gives, as plain colour with no lighting,\n"
+		                      "in place of the whole graph - click through the nodes to see where a graph goes wrong.\n"
+		                      "A single number shows as grey, two numbers as red and green; above 1 it glows, below 0 it is black.\n"
+		                      "With no node selected, or the Output, the preview shows the whole graph.");
+		if (m_showNode) {
+			ImGui::SameLine();
+			ImGui::Checkbox("Hold", &m_holdNode);
+			ImGui::SetItemTooltip("Keeps showing this node while other nodes are selected:\nto watch one node while changing the ones before it.");
+
+			const Graph& graph = m_document.GetGraph();
+			const uint32_t wanted = m_holdNode ? m_shownNode : m_view.SelectedNode();
+			if (wanted != m_shownNode || (m_shownNode != 0 && !graph.FindNode(m_shownNode))) {
+				m_shownNode = graph.FindNode(wanted) ? wanted : 0;
+				m_shownPin.clear();
+				if (m_shownNode == 0) { m_holdNode = false; }
+				sendAgain();
+			}
+
+			// Which of its pins, when it has more than one that can be shown.
+			const Node* node = m_shownNode != 0 ? graph.FindNode(m_shownNode) : nullptr;
+			const NodeType* type = node ? TypeOfNode(graph, *node) : nullptr;
+			std::vector<std::string> pins;
+			if (type) {
+				for (const OutputPin& output : type->outputs) {
+					std::string pin = output.name;
+					ValueType pinType = ValueType::Float;
+					if (PreviewPinType(graph, m_document.Check(), m_shownNode, pin, pinType)) { pins.push_back(std::move(pin)); }
+				}
+			}
+			const std::string pinShown = !m_shownPin.empty() ? m_shownPin : pins.empty() ? std::string() : pins.front();
+			if (pins.size() > 1) {
+				ImGui::SetNextItemWidth(110.0f);
+				if (ImGui::BeginCombo("Pin", pinShown.c_str())) {
+					for (const std::string& pin : pins) {
+						if (ImGui::Selectable(pin.c_str(), pin == pinShown) && pin != pinShown) {
+							m_shownPin = pin;
+							sendAgain();
+						}
+					}
+					ImGui::EndCombo();
+				}
+				ImGui::SetItemTooltip("Which of the node's outputs the preview shows.");
+			}
+
+			if (!node || node->type == kOutputNode) {
+				WrappedDisabled("%s", !node ? "Select one node to show it. Showing the whole graph." : "The Output is the whole graph.");
+			} else if (pins.empty()) {
+				WrappedColored(kWarningText, "%s cannot be shown: it has a problem, or gives only a texture. Showing the whole graph.", Title(node->type).c_str());
+			} else if (m_previewShowsNode && !m_liveDue) {
+				WrappedColored(kFineText, "Showing node: %s%s%s", Title(node->type).c_str(), pins.size() > 1 ? " . " : "", pins.size() > 1 ? pinShown.c_str() : "");
+			} else if (!m_liveDue) {
+				WrappedColored(kWarningText, "This pin cannot be shown: something on the way to it has a problem. Showing the whole graph.");
+			}
+		}
+
+		DrawPreviewSetup();
+	}
+
+	void ShaderGraphPanel::DrawPreviewSetup() {
+		if (!ImGui::TreeNode("Preview setup")) { return; }
+		Renderer& renderer = m_core.GetRenderer();
+		ResourceManager& resources = m_core.GetResources();
+		ImGui::PushItemWidth(150.0f);
+
+		ImGui::Combo("Blend", &m_choices.blend, PreviewSetup::kBlendNames.data(), static_cast<int>(PreviewSetup::kBlendNames.size()));
+		ImGui::SetItemTooltip("The kind of material the preview wears: set it to what this graph's material will tick.\n"
+		                      "Solid: lit, and the Output's alpha is not used.\n"
+		                      "Additive: albedo x alpha + emissive is ADDED to what is behind (a glow).\n"
+		                      "Transparent: lit, and laid over what is behind by the alpha.\n"
+		                      "Transparent, Unlit: albedo + emissive as they are, laid over by the alpha.\n"
+		                      "Only the preview changes: a material's own tick boxes are in its Inspector.");
+		ImGui::Checkbox("Double sided", &m_choices.doubleSided);
+		ImGui::SetItemTooltip("Draws the mesh's back faces too, as a material with Double Sided ticked does.");
+		ImGui::Combo("Backdrop", &m_choices.backdrop, PreviewSetup::kBackdropNames.data(), static_cast<int>(PreviewSetup::kBackdropNames.size()));
+		ImGui::SetItemTooltip("What stands behind the mesh: the scene's sky, or a sheet of one grey.\n"
+		                      "Dark shows a glow as it looks over a dark scene; Light shows what a see-through material covers.");
+
+		// One row for each texture the graph's shader has (as it was last compiled).
+		const MaterialShaderParams& list = renderer.GetMaterialShaderParams(m_previewShader);
+		for (const MaterialTextureDesc& texture : list.textures) {
+			ImGui::PushID(texture.name.c_str());
+			std::uint64_t& chosen = m_choices.textures[texture.name];
+			const std::string shown = chosen != 0 ? ShortAssetName(resources.GetName(chosen)) : std::string("(default)");
+			const bool open = ImGui::BeginCombo(texture.name.c_str(), shown.c_str());
+			if (!open) {
+				ImGui::SetItemTooltip("The texture the preview gives this parameter: pick one, or drop one here from the Asset\n"
+				                      "Browser. (default) = what the parameter's \"When empty\" says. Only the preview changes.");
+				if (const std::string dropped = DroppedAssetPath(); !dropped.empty()) {
+					if (resources.GetTextureByPath(dropped, texture.srgb).IsValid()) { chosen = resources.GetIdForPath(dropped); }
+					else { SetMessage("'" + dropped + "' is not a texture that could be loaded", true); }
+				}
+			} else {
+				if (ImGui::Selectable("(default)", chosen == 0)) { chosen = 0; }
+				for (const ResourceInfo& info : resources.List(ResourceKind::Texture)) {
+					ImGui::PushID(static_cast<int>(info.id ^ (info.id >> 32)));
+					if (ImGui::Selectable(info.name.c_str(), info.id == chosen)) { chosen = info.id; }
+					ImGui::PopID();
+				}
+				ImGui::EndCombo();
+			}
+			ImGui::PopID();
+		}
+
+		ImGui::PopItemWidth();
+		WrappedDisabled("Kept for this graph while the Editor is open. Depth Fade, Scene Colour and Projection have only the backdrop behind them here: judge those in a scene.");
+		ImGui::TreePop();
 	}
 
 	void ShaderGraphPanel::UpdateLive() {
@@ -715,18 +899,34 @@ namespace Crucible {
 		// The graph again, once the changes have stopped coming and the gesture has ended.
 		if (!m_liveDue || m_pendingCommit || ImGui::GetTime() < m_liveAt) { return; }
 		const Generated& check = m_document.Check();
-		if (!check.ok) {
+		const bool wantsNode = m_showNode && m_shownNode != 0;
+		if (!check.ok && !wantsNode) {
 			m_liveDue = false;   // nothing to send: what worked last keeps drawing
 			return;
 		}
 
-		// The preview: constants as hidden parameters, so dragging one needs no compile.
+		// The preview: constants as hidden parameters, so dragging one needs no compile. With
+		// "Show selected node" it is that node's output - which a problem elsewhere in the
+		// graph does not stop.
 		Options live;
 		live.liveConstants = true;
 		live.previewOutput = static_cast<size_t>((std::max)(m_previewOutput, 0));   // a sub-graph: the output it shows
+		if (wantsNode) {
+			live.previewNode = m_shownNode;
+			live.previewPin  = m_shownPin;
+		}
 		const Generated preview = Generate(m_document.GetGraph(), live);
-		if (!preview.ok || !hotReload->SetLive(kPreviewShader, preview.source, preview.paramsJson)) { return; }   // not watched yet: next frame
+		if (!preview.ok) {
+			m_liveDue = false;   // the graph has a problem and the node cannot be shown either
+			return;
+		}
+		if (!hotReload->SetLive(kPreviewShader, preview.source, preview.paramsJson)) { return; }   // not watched yet: next frame
 		m_previewLines = preview.lineNodes;
+		m_previewShowsNode = preview.showsNode;
+		if (!check.ok) {
+			m_liveDue = false;   // only the node could be sent: the scene keeps what worked last
+			return;
+		}
 
 		// The scene's materials on this graph: the graph as it is while it differs from its
 		// file, the file's own again once it does not (saved, or undone back to it).
@@ -776,6 +976,32 @@ namespace Crucible {
 			}
 			if (data.params[i] != value) {
 				data.params[i] = value;
+				changed = true;
+			}
+		}
+
+		// The kind of material the preview is set to be (Preview setup).
+		const PreviewSetup::BlendFlags flags = PreviewSetup::FlagsOf(m_choices.blend);
+		if (data.additive != flags.additive || data.transparent != flags.transparent || data.unlit != flags.unlit || data.doubleSided != m_choices.doubleSided) {
+			data.additive    = flags.additive;
+			data.transparent = flags.transparent;
+			data.unlit       = flags.unlit;
+			data.doubleSided = m_choices.doubleSided;
+			changed = true;
+		}
+
+		// Its textures, by NAME like the values above: the one chosen for a texture parameter,
+		// else none (the shader's list then gives the default the parameter names).
+		ResourceManager& resources = m_core.GetResources();
+		if (data.shaderTextures.size() != list.textures.size()) {
+			data.shaderTextures.resize(list.textures.size());
+			changed = true;
+		}
+		for (size_t i = 0; i < list.textures.size(); ++i) {
+			const auto chosen = m_choices.textures.find(list.textures[i].name);
+			const TextureHandle texture = chosen != m_choices.textures.end() && chosen->second != 0 ? resources.GetTexture(chosen->second, list.textures[i].srgb) : TextureHandle{};
+			if (data.shaderTextures[i].id != texture.id) {
+				data.shaderTextures[i] = texture;
 				changed = true;
 			}
 		}
@@ -871,6 +1097,10 @@ namespace Crucible {
 		m_hasDocument = true;
 		m_parameter   = -1;
 		m_previewOutput = 0;
+		m_choices     = {};   // a new graph: the preview as it starts
+		m_showNode = m_holdNode = false;
+		m_shownNode = 0;
+		m_shownPin.clear();
 		m_view.ClearSelection();
 		AfterRebuild();
 		m_view.FrameAll(m_document.GetGraph());
@@ -899,6 +1129,10 @@ namespace Crucible {
 		m_hasDocument = true;
 		m_parameter   = -1;
 		m_previewOutput = 0;
+		m_choices     = m_choicesOf[asset];   // the preview as it was left for this graph
+		m_showNode = m_holdNode = false;
+		m_shownNode = 0;
+		m_shownPin.clear();
 		m_view.ClearSelection();
 		AfterRebuild();
 		m_view.FrameAll(m_document.GetGraph());
