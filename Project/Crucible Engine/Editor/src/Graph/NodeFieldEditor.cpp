@@ -3,13 +3,14 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       2.0
+* \version       2.1
 * \brief
 *                Field widgets and summaries for the C# nodes.
 *
 * \history
 *    -v1.0       first version (RTTR)
 *    -v2.0       driven by NodeCatalog; values as text
+*    -v2.1       [Choices] fields: the game's list, as a dropdown
 *
 **************************************************************************/
 #include "NodeFieldEditor.h"
@@ -22,6 +23,7 @@
 #include <filesystem>
 #include <format>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 // ImGui
@@ -30,6 +32,7 @@
 
 // Crucible engine
 #include "AI/BehaviorNode.h"
+#include "AI/NodeCatalog.h"   // Choices: a [Choices] field's list
 #include "AI/Blackboard.h"
 #include "AssetPipe/Assetmanager.h"
 #include "Core.h"
@@ -46,6 +49,14 @@ namespace Crucible::NodeFieldEditor {
         // Draw's readOnly, for the one widget (the graph picker's Open) that steps
         // out of the read-only block and must step back into it the same way.
         bool s_readOnly = false;
+
+        // SetGraph's file, and the type of the node being drawn: what a [Choices] list is asked for.
+        std::uint64_t s_graph = 0;
+        std::string   s_typeId;
+
+        // Each [Choices] field's list (by node type, field and graph), asked for each time its
+        // dropdown opens; kept so a value no longer offered can be shown in red while it's shut.
+        std::unordered_map<std::string, std::vector<std::string>> s_choices;
 
         // --- Text <-> values (the format NodeHost.cs reads) ----------------- //
 
@@ -153,10 +164,49 @@ namespace Crucible::NodeFieldEditor {
 
         }   // DrawGraphPicker()
 
+        /*
+            A [Choices] string field: a dropdown of what the node's C# method
+            lists for this graph (NodeCatalog::Choices), asked for as it opens.
+            A value no longer offered stays, in red, until another is picked;
+            an empty list leaves a text box (nothing to pick from yet).
+        */
+        bool DrawChoices(const char* label, const NodeFieldInfo& info, std::string& text) {
+
+            Core* core = EditorManager::GetInstance().GetCore();
+            const std::string& field = info.label.empty() ? info.name : info.label;
+            std::vector<std::string>& choices = s_choices[s_typeId + "/" + field + "/" + std::to_string(s_graph)];
+            bool changed = false;
+            const bool missing = !text.empty() && !choices.empty() && std::find(choices.begin(), choices.end(), text) == choices.end();
+            if (missing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.35f, 1.0f));
+            const bool open = ImGui::BeginCombo(label, text.empty() ? "(choose)" : text.c_str(), ImGuiComboFlags_HeightLarge);
+            if (missing) ImGui::PopStyleColor();
+            if (!open) {
+                if (missing) ImGui::SetItemTooltip("'%s' isn't in the list any more", text.c_str());
+                return false;
+            }
+            if (ImGui::IsWindowAppearing())
+                choices = core ? NodeCatalog::Instance().Choices(core->GetScriptRuntime(), s_typeId, field, s_graph) : std::vector<std::string>{};
+            for (std::size_t i = 0; i < choices.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                const bool selected = choices[i] == text;
+                if (ImGui::Selectable(choices[i].c_str(), selected) && !selected) { text = choices[i]; changed = true; }
+                ImGui::PopID();
+            }
+            if (choices.empty()) {
+                ImGui::TextDisabled(s_graph == 0 ? "Nothing to pick yet - save the graph first" : "Nothing to pick for this graph yet");
+                ImGui::SetNextItemWidth(200.0f);
+                if (ImGui::InputText("##typed", &text)) changed = true;
+            }
+            ImGui::EndCombo();
+            return changed;
+
+        }   // DrawChoices()
+
         // A plain value's widget. True if `text` changed.
         bool DrawValue(const char* label, const NodeFieldInfo& info, std::string& text) {
 
             if (info.type == "BehaviorGraph") return DrawGraphPicker(label, text);
+            if (info.type == "string" && info.choices) return DrawChoices(label, info, text);
             if (info.type == "bool") {
                 bool v = text == "true";
                 if (ImGui::Checkbox(label, &v)) { text = v ? "true" : "false"; return true; }
@@ -269,6 +319,7 @@ namespace Crucible::NodeFieldEditor {
 
         bool changed = false;
         s_readOnly = readOnly;
+        s_typeId   = node.TypeId();
         ImGui::BeginDisabled(readOnly);
         for (const NodeFieldInfo& fieldInfo : info->fields) {
 
@@ -286,6 +337,8 @@ namespace Crucible::NodeFieldEditor {
         return changed;
 
     }   // Draw()
+
+    void SetGraph(std::uint64_t asset) { s_graph = asset; }
 
     std::string Summary(const BehaviorNode& node) {
 

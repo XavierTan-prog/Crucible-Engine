@@ -29,6 +29,7 @@
 
 // Crucible editor
 #include "Graph/NodeCatalogSync.h"
+#include "Graph/NodeFieldEditor.h"     // SetGraph: the file a [Choices] list is for
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"
 #include "ImGui/Panels/ImGuiPanel_Inspector.h"   // which enemy is selected (live view)
 
@@ -46,6 +47,7 @@ namespace Crucible {
     void BehaviorGraphPanel::Update(float) {
 
         if (!m_visible) return;
+        NodeFieldEditor::SetGraph(m_asset);           // what a [Choices] field lists is asked for this file
         SyncNodeCatalog(m_core.GetScriptRuntime());   // the C# node types, fresh after a script reload
 
         ImGui::SetNextWindowSize({ 1150.0f, 650.0f }, ImGuiCond_FirstUseEver);

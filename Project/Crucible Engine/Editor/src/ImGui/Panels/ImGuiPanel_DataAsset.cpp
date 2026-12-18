@@ -47,6 +47,66 @@ void Crucible::DataAssetPanel::ReleasePreview() {
 	m_previewObject = 0;
 	m_previewFields.clear();
 	m_previewError.clear();
+	m_controls.clear();
+}
+
+namespace {
+	// A drag bar between two columns, as tall as height. Returns how far it was dragged this frame.
+	float Splitter(char const* id, float height, char const* tooltip) {
+		constexpr float kWidth = 6.0f;
+		ImGui::InvisibleButton(id, ImVec2(kWidth, std::max(1.0f, height)));
+		bool const hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive();
+		if (hovered || active) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+		ImVec2 const barMin = ImGui::GetItemRectMin(), barMax = ImGui::GetItemRectMax();
+		float const barX = std::floor((barMin.x + barMax.x) * 0.5f);
+		ImGui::GetWindowDrawList()->AddLine(ImVec2(barX, barMin.y), ImVec2(barX, barMax.y),
+			ImGui::GetColorU32(active ? ImGuiCol_SeparatorActive : hovered ? ImGuiCol_SeparatorHovered : ImGuiCol_Separator),
+			active || hovered ? 2.0f : 1.0f);
+		if (hovered && !active) ImGui::SetTooltip("%s", tooltip);
+		return active ? ImGui::GetIO().MouseDelta.x : 0.0f;
+	}
+}
+
+// The preview's own settings (Preview.Choice / Number / Button), laid out like the fields: the value,
+// then its label. Their values live in PreviewControlValues for the session, not in the asset.
+void Crucible::DataAssetPanel::DrawPreviewControls() {
+	ImGui::TextDisabled("Preview settings");
+	ImGui::Separator();
+	std::unordered_map<std::string, float>& values = PreviewControlValues();
+	for (PreviewControl const& control : m_controls) {
+		ImGui::PushID(control.label.c_str());
+		float const width = std::max(60.0f, ImGui::GetContentRegionAvail().x * 0.55f);
+		switch (control.kind) {
+		case PreviewControl::Kind::Choice: {
+			float& value = values[control.label];
+			int const count = static_cast<int>(control.options.size());
+			int index = std::clamp(static_cast<int>(value), 0, std::max(0, count - 1));
+			ImGui::SetNextItemWidth(width);
+			if (ImGui::BeginCombo(control.label.c_str(), count > 0 ? control.options[index].c_str() : "")) {
+				for (int i = 0; i < count; ++i) {
+					bool const chosen = i == index;
+					if (ImGui::Selectable(control.options[i].c_str(), chosen)) value = static_cast<float>(i);
+					if (chosen) ImGui::SetItemDefaultFocus();
+				}
+				ImGui::EndCombo();
+			}
+			break;
+		}
+		case PreviewControl::Kind::Number: {
+			float& value = values[control.label];
+			ImGui::SetNextItemWidth(width);
+			// A number field with - / + steps (no slider: an exact value can be typed).
+			if (ImGui::InputFloat(control.label.c_str(), &value, 0.5f, 1.0f, "%.2f"))
+				value = std::clamp(value, control.min, control.max);
+			break;
+		}
+		case PreviewControl::Kind::Button:
+			if (ImGui::Button(control.label.c_str(), ImVec2(-FLT_MIN, 0.0f))) PreviewButtonPresses().insert(control.label);
+			break;
+		}
+		if (!control.tooltip.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", control.tooltip.c_str());
+		ImGui::PopID();
+	}
 }
 
 bool Crucible::DataAssetPanel::PreparePreview() {
@@ -194,6 +254,7 @@ void Crucible::DataAssetPanel::DrawPreviewPane(float dt) {
 			m_previewError = runtime.LastError();   // shown under the view; Restart tries again
 	}
 	PreviewFrame const& frame = CurrentPreviewFrame();
+	m_controls = frame.controls;   // drawn in the settings column next frame (it sits left of this view)
 	SubmitPreviewFrame();
 
 	if (m_view.IsValid()) {
@@ -234,7 +295,9 @@ void Crucible::DataAssetPanel::DrawPreviewPane(float dt) {
 	if (ImGui::Button("Restart")) ReleasePreview();   // a fresh object next frame: the preview starts over
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(std::min(160.0f, ImGui::GetContentRegionAvail().x));
-	ImGui::SliderFloat("Speed", &m_speed, 0.1f, 2.0f, "x%.2f");
+	// A number field with - / + steps (no slider: an exact speed can be typed).
+	ImGui::InputFloat("Speed", &m_speed, 0.25f, 0.5f, "%.2f");
+	m_speed = std::clamp(m_speed, 0.05f, 4.0f);
 }
 
 void Crucible::DataAssetPanel::Init() {
@@ -354,7 +417,11 @@ void Crucible::DataAssetPanel::Update(float dt) {
 	if (m_makeFocus) { ImGui::SetNextWindowFocus(); m_makeFocus = false; }
 	ImGui::SetNextWindowSize(ImVec2(1050.0f, 620.0f), ImGuiCond_FirstUseEver);   // room for a preview beside the fields
 	std::string const title = std::string(m_dirty ? "Data Asset*" : "Data Asset") + "###" + m_panelName;
-	if (!ImGui::Begin(title.c_str(), &m_open, m_flags)) { ImGui::End(); return; }
+	bool const shown = ImGui::Begin(title.c_str(), &m_open, m_flags);
+	// The X with unsaved edits: stay open and ask first (the prompt below), as the scene and the
+	// Animator do. A file that has gone from Assets can't be saved, so it just closes.
+	if (!m_open && m_dirty && !m_path.empty() && m_core.GetAssets().Find(m_path)) { m_open = true; m_closeAsked = true; }
+	if (!shown) { ImGui::End(); return; }
 
 	if (m_path.empty()) {
 		ImGui::TextWrapped("Double-click a .asset in the Asset Browser to edit it, or right-click in the Asset Browser "
@@ -418,12 +485,42 @@ void Crucible::DataAssetPanel::Update(float dt) {
 		                   m_file.className.c_str(), m_schemaError.c_str());
 	}
 	if (m_error.empty() || !m_file.className.empty()) {
-		// With a preview (the class has DrawPreview): the 3D view on the left, the fields on the right.
+		// With a preview (the class has DrawPreview): the preview's own settings on the left (if its
+		// script asks for any: Preview.Choice / Number / Button), the 3D view in the middle, the fields
+		// on the right. The bars between them drag; each column keeps its share of the width as the
+		// window is resized, so a wider window widens all of them.
 		if (m_error.empty() && PreparePreview()) {
-			float const fieldsWidth = std::clamp(ImGui::GetContentRegionAvail().x * 0.38f, 260.0f, 480.0f);
-			if (ImGui::BeginChild("##previewPane", ImVec2(ImGui::GetContentRegionAvail().x - fieldsWidth, 0.0f))) DrawPreviewPane(dt);
+			constexpr float kSplitter = 6.0f, kMinPreview = 120.0f, kMinFields = 200.0f, kMinControls = 150.0f;
+			float const total = ImGui::GetContentRegionAvail().x;
+			bool const side = !m_controls.empty();
+			float controlsWidth = 0.0f;
+			if (side) {
+				float const mostControls = std::max(kMinControls, total - 2.0f * kSplitter - kMinPreview - kMinFields);
+				controlsWidth = std::clamp(total * m_controlsShare, kMinControls, mostControls);
+				if (ImGui::BeginChild("##controlsPane", ImVec2(controlsWidth, 0.0f))) DrawPreviewControls();
+				ImGui::EndChild();
+				float const height = ImGui::GetItemRectSize().y;
+				ImGui::SameLine(0.0f, 0.0f);
+				float const moved = Splitter("##splitControls", height, "Drag to resize the preview settings and the preview");
+				if (moved != 0.0f && total > 0.0f) {
+					controlsWidth = std::clamp(controlsWidth + moved, kMinControls, mostControls);
+					m_controlsShare = controlsWidth / total;
+				}
+				ImGui::SameLine(0.0f, 0.0f);
+			}
+			float const rest = total - (side ? controlsWidth + kSplitter : 0.0f);
+			float const mostFields = std::max(kMinFields, rest - kSplitter - kMinPreview);
+			float fieldsWidth = std::clamp(total * m_fieldsShare, kMinFields, mostFields);
+			if (ImGui::BeginChild("##previewPane", ImVec2(std::max(1.0f, rest - fieldsWidth - kSplitter), 0.0f))) DrawPreviewPane(dt);
 			ImGui::EndChild();
-			ImGui::SameLine();
+			float const height = ImGui::GetItemRectSize().y;
+			ImGui::SameLine(0.0f, 0.0f);
+			float const moved = Splitter("##split", height, "Drag to resize the preview and the fields");
+			if (moved != 0.0f && total > 0.0f) {
+				fieldsWidth = std::clamp(fieldsWidth - moved, kMinFields, mostFields);
+				m_fieldsShare = fieldsWidth / total;
+			}
+			ImGui::SameLine(0.0f, 0.0f);
 			if (ImGui::BeginChild("##fieldsPane", ImVec2(0.0f, 0.0f))) DrawFields();
 			ImGui::EndChild();
 		}
@@ -448,21 +545,34 @@ void Crucible::DataAssetPanel::Update(float dt) {
 	}
 	m_dirty = m_file.fields != m_savedFields;   // undoing back to the file clears the *
 
-	// Another file was double-clicked while this one has unsaved edits.
-	if (!m_pendingOpen.empty()) ImGui::OpenPopup("Unsaved data asset");
+	// Unsaved edits and the window is being closed (its X), or another file was double-clicked:
+	// Save / Don't Save / Cancel, like the scene's and the Animator's prompts.
+	if (!m_pendingOpen.empty() || m_closeAsked) ImGui::OpenPopup("Unsaved data asset");
+	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 	if (ImGui::BeginPopupModal("Unsaved data asset", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-		ImGui::Text("%s has unsaved changes.", std::filesystem::path(m_path).filename().string().c_str());
+		ImGui::Text("'%s' has unsaved changes.", std::filesystem::path(m_path).filename().string().c_str());
+		ImGui::TextUnformatted(m_closeAsked ? "Save before closing?" : "Save before opening the other asset?");
+		if (!m_error.empty()) ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.4f, 1.0f), "%s", m_error.c_str());   // a failed Save stays here
+		ImGui::Separator();
 		bool done = false;
-		if (ImGui::Button("Save")) { done = Save(); }
+		if (ImGui::Button("Save", ImVec2(120.0f, 0.0f))) { done = Save(); }
 		ImGui::SameLine();
-		if (ImGui::Button("Discard")) { m_dirty = false; done = true; }
+		if (ImGui::Button("Don't Save", ImVec2(120.0f, 0.0f))) {
+			m_dirty = false;
+			m_error.clear();
+			if (m_closeAsked) Load(m_path);   // back to the file: reopening it shows what is saved, with a fresh history
+			done = true;
+		}
 		ImGui::SameLine();
-		if (ImGui::Button("Cancel")) { m_pendingOpen.clear(); ImGui::CloseCurrentPopup(); }
+		if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) { m_pendingOpen.clear(); m_closeAsked = false; ImGui::CloseCurrentPopup(); }
 		if (done) {
-			std::string const next = std::move(m_pendingOpen);
-			m_pendingOpen.clear();
-			Load(next);
 			ImGui::CloseCurrentPopup();
+			if (m_closeAsked) { m_closeAsked = false; m_open = false; }
+			else {
+				std::string const next = std::move(m_pendingOpen);
+				m_pendingOpen.clear();
+				Load(next);
+			}
 		}
 		ImGui::EndPopup();
 	}

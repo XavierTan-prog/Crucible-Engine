@@ -92,7 +92,7 @@ to the attached class and are cleared on a new assignment.
 
 Supported fields are public mutable instance bool, int, float, double, string,
 `Entity` and component (`Transform`, `RigidBody`, ...) fields, plus asset
-fields (`Prefab`, `AudioClip`, `Texture`, `Font`, `Material`, `Model`),
+fields (`Prefab`, `AudioClip`, `Texture`, `Font`, `Material`, `Model`, `StateGraph`),
 including inherited fields. Private/protected fields,
 static/const/readonly fields, [NonSerialized] fields, properties, enums, arrays
 and other custom/object types are excluded. This does not yet implement private [SerializeField] or arbitrary
@@ -469,6 +469,30 @@ C++ side: `Bindings/ColliderBindings.cpp`. Collider (Hugo's
 C++ side: `Bindings/MeshRendererBindings.cpp` (uses the ResourceManager from
 `ScriptEngineConnection::resources` for slot counts). Test:
 `Assets/Scripts/MeshRendererTest.cs`.
+
+### Enemy brains: StateGraph fields and StateGraphAgent.Graph
+
+- New field type `StateGraph` (a .stategraph): `public StateGraph Behaviour;`
+  in a script or a data asset. The Inspector and the Data Asset window show the
+  list of .stategraph files (or drop one from the Asset Browser), X to clear,
+  and **Open**, which shows it in the State Graph window - also during Play.
+  Saved as the file's guid; `.Name`, `.Id`, `StateGraph.FromAssetId(id)`.
+- `StateGraphAgent.Graph`: the graph the enemy runs, read or set. Setting it
+  during Play swaps the brain on the next frame (the old graph is cut short; the
+  new one starts with its own variables). `null` = no brain. A file that isn't a
+  .stategraph is refused with a warning.
+- `[Choices(nameof(Method))]` on a node's or condition's `string` field
+  (`Crucible.AI`): the graph editor shows a dropdown of what
+  `static string[] Method(ulong graphId)` on the node's class returns - graphId
+  is the file the node is in (0 = not saved yet), so a game can list, say, the
+  moves of every enemy that uses that graph. A value no longer listed stays,
+  shown in red. Asked for each time the dropdown opens (`NodeHost.Choices`,
+  `NodeCatalog::Choices`).
+
+C++ side: `ScriptFieldType::StateGraph` (ScriptTypes.h, saved as "StateGraph";
+last in the enum), `Bindings/StateGraphBindings.cpp` (Get/SetGraphInternal),
+`Editor/src/Graph/NodeFieldEditor.cpp` (DrawChoices, SetGraph). Test:
+`Tools/EnemyAIQA/StateGraphFieldsProbe.cs`.
 
 ### Keybinds (InputSettings) and PlayerController
 

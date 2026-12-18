@@ -1,0 +1,188 @@
+{
+    "version": 1,
+    "entry": 0,
+    "variables": [
+        {
+            "name": "Self",
+            "type": "Entity"
+        },
+        {
+            "name": "Target",
+            "type": "Entity"
+        }
+    ],
+    "states": [
+        {
+            "name": "Poke State",
+            "singleNode": false,
+            "editor": [
+                0,
+                0
+            ],
+            "tree": {
+                "root": 0,
+                "nodes": [
+                    {
+                        "id": 0,
+                        "type": "start",
+                        "editor": [
+                            0,
+                            0
+                        ],
+                        "fields": {
+                            "repeat": true
+                        },
+                        "children": [
+                            1
+                        ]
+                    },
+                    {
+                        "id": 1,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            0,
+                            140
+                        ],
+                        "fields": {
+                            "move": "Poke"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "Big State",
+            "singleNode": false,
+            "editor": [
+                300,
+                0
+            ],
+            "tree": {
+                "root": 0,
+                "nodes": [
+                    {
+                        "id": 0,
+                        "type": "start",
+                        "editor": [
+                            0,
+                            0
+                        ],
+                        "fields": {
+                            "repeat": true
+                        },
+                        "children": [
+                            1
+                        ]
+                    },
+                    {
+                        "id": 1,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            0,
+                            140
+                        ],
+                        "fields": {
+                            "move": "Big"
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "Pick State",
+            "singleNode": false,
+            "editor": [
+                600,
+                0
+            ],
+            "tree": {
+                "root": 0,
+                "nodes": [
+                    {
+                        "id": 0,
+                        "type": "start",
+                        "editor": [
+                            0,
+                            0
+                        ],
+                        "fields": {
+                            "repeat": true
+                        },
+                        "children": [
+                            1
+                        ]
+                    },
+                    {
+                        "id": 1,
+                        "type": "enemy_pick_move",
+                        "editor": [
+                            0,
+                            140
+                        ],
+                        "fields": {},
+                        "children": [
+                            2,
+                            3
+                        ]
+                    },
+                    {
+                        "id": 2,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            -120,
+                            280
+                        ],
+                        "fields": {
+                            "move": "Poke",
+                            "weight": 3,
+                            "whileMoving": true
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": 3,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            120,
+                            280
+                        ],
+                        "fields": {
+                            "move": "Big",
+                            "weight": 1,
+                            "whileMoving": true
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        }
+    ],
+    "transitions": [
+        {
+            "from": 0,
+            "to": 1,
+            "conditions": [
+                {
+                    "type": "enemy_health_below",
+                    "fields": {
+                        "percent": 50
+                    }
+                }
+            ]
+        },
+        {
+            "from": 1,
+            "to": 2,
+            "conditions": [
+                {
+                    "type": "enemy_health_below",
+                    "fields": {
+                        "percent": 20
+                    }
+                }
+            ]
+        }
+    ]
+}

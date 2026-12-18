@@ -43,9 +43,6 @@ namespace Crucible.Scripts
         [Tooltip("Where shots leave the shooter, metres up")] public float MuzzleHeight = 1.6f;
         [Tooltip("Where shots aim on the target, metres up")] public float TargetHeight = 1.2f;
         [Min(0.1f)] [Tooltip("How close counts as a hit")] public float TargetRadius = 0.9f;
-        [Tooltip("The enemy walks side to side (shows homing and aiming)")] public bool TargetStrafes = true;
-        [ShowIf("TargetStrafes")] [Min(0f)] public float StrafeWidth = 5f;
-        [ShowIf("TargetStrafes")] [Min(0f)] public float StrafeSpeed = 3f;
         [Tooltip("Swap: the enemy fires at the player")] public bool EnemyShoots;
         public bool Trails = true;
         [Min(0f)] [Tooltip("Seconds between one run and the next")] public float LoopPause = 0.8f;
@@ -101,10 +98,15 @@ namespace Crucible.Scripts
         readonly List<BulletSpawn> spawns = new List<BulletSpawn>();
         readonly Random random = new Random(12345);
         FiringRun run;
-        float time, runAge, pauseLeft, strafeClock;
+        float time, runAge, pauseLeft;
+        // How the target moves: the preview settings column (Target Motion, Speed, Width, Reset Target Position).
+        readonly PreviewMotion motion = new PreviewMotion("Target", PreviewMotionKind.StrafeSideToSide, 3f);
         int runs;
 
         public BulletPreview(Bullet asset) { this.asset = asset; }
+
+        /// <summary>How the target moves (for tests).</summary>
+        public PreviewMotion Motion { get { return motion; } }
         public BulletPreview(BulletPreviewStage stage) { stageOverride = stage; asset = Demo; }
 
         BulletPreviewStage Stage { get { return stageOverride ?? BulletPreviewStage.Current; } }
@@ -125,15 +127,15 @@ namespace Crucible.Scripts
         {
             BulletPreviewStage stage = Stage;
             time += dt;
-            strafeClock += dt;
 
-            // The player at the origin facing +z, the enemy down range.
-            float strafe = stage.TargetStrafes && stage.StrafeWidth > 0f && stage.StrafeSpeed > 0f
-                ? stage.StrafeWidth * (float)Math.Sin(strafeClock * stage.StrafeSpeed / stage.StrafeWidth) : 0f;
-            Vector3 player = Vector3.Zero;
-            Vector3 enemy = new Vector3(strafe, 0f, Math.Max(2f, stage.TargetDistance));
-            Vector3 shooterAt = stage.EnemyShoots ? enemy : player;
-            Vector3 targetAt = stage.EnemyShoots ? player : enemy;
+            // The player at the origin facing +z, the enemy down range. Whoever is shot at moves (the
+            // settings column); the shooter stays put.
+            float distance = Math.Max(2f, stage.TargetDistance);
+            Vector3 playerHome = Vector3.Zero, enemyHome = new Vector3(0f, 0f, distance);
+            Vector3 shooterAt = stage.EnemyShoots ? enemyHome : playerHome;
+            Vector3 targetAt = motion.Update(dt, stage.EnemyShoots ? playerHome : enemyHome, shooterAt, 2f, distance * 2f, 5f);
+            Vector3 player = stage.EnemyShoots ? targetAt : playerHome;
+            Vector3 enemy = stage.EnemyShoots ? enemyHome : targetAt;
             Vector3 forward = Flat(targetAt - shooterAt);
             Vector3 muzzle = shooterAt + Vector3.Up * stage.MuzzleHeight + forward * 0.8f;
             Vector3 aimPoint = targetAt + Vector3.Up * stage.TargetHeight;
@@ -142,7 +144,7 @@ namespace Crucible.Scripts
             Fly(dt, aimPoint, muzzle, stage);
 
             // ---- draw
-            Vector3 middle = (player + enemy) * 0.5f;
+            Vector3 middle = (playerHome + enemyHome) * 0.5f;   // the camera stays put while the target moves
             Preview.Focus(middle + Vector3.Up * 2f, Math.Max(6f, stage.TargetDistance * 0.65f + 3f));
             DrawGrid(middle, stage.TargetDistance);
             DrawFigure(stage.Shooter, player, Flat(enemy - player), new Color(.3f, .55f, 1f, 1f));
@@ -276,7 +278,7 @@ namespace Crucible.Scripts
             if (b.Trail.Count > 0) Preview.Line(b.Trail[b.Trail.Count - 1], f.Position, faded);
         }
 
-        static void DrawGrid(Vector3 middle, float distance)
+        internal static void DrawGrid(Vector3 middle, float distance)
         {
             float half = Math.Max(12f, distance * 0.75f + 6f);
             var colour = new Color(.32f, .34f, .38f, 1f);
@@ -288,7 +290,7 @@ namespace Crucible.Scripts
         }
 
         // The figure's models, or a stand-in: a body, a head and a nose showing which way it faces.
-        static void DrawFigure(PreviewPart[] parts, Vector3 feet, Vector3 facing, Color colour)
+        internal static void DrawFigure(PreviewPart[] parts, Vector3 feet, Vector3 facing, Color colour)
         {
             float yaw = (float)(Math.Atan2(facing.X, facing.Z) * 180.0 / Math.PI);
             bool drawn = false;

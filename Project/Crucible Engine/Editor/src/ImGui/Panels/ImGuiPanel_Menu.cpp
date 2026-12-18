@@ -21,6 +21,7 @@
 #include "ImGui/Panels/ImGuiPanel_Network.h"
 #include "ImGui/Panels/ImGuiPanel_Profiler.h"
 #include "ImGui/Panels/ImGuiPanel_InputActions.h"
+#include "ImGui/Panels/ImGuiPanel_DataAsset.h"
 #include "ImGui/EditorTheme.h"
 #include "ImGui/Panels/ImGuiPanel_GameView.h"
 #include "ImGui/Panels/ImGuiPanel_FontImporter.h"
@@ -435,12 +436,17 @@ void Crucible::Menu::Update(float) {
 		ImGui::OpenPopup("Unsaved Input Actions##Quit");
 		m_openInputActionsQuitPopup = false;
 	}
+	if (m_openDataAssetQuitPopup) {
+		ImGui::OpenPopup("Unsaved Data Asset##Quit");
+		m_openDataAssetQuitPopup = false;
+	}
 
 	DrawOpenScenePopup();
 	DrawSaveAsPopup();
 	DrawUnsavedChangesPopup();
 	DrawAnimatorQuitPopup();
 	DrawInputActionsQuitPopup();
+	DrawDataAssetQuitPopup();
 	DrawProjectSettingsPopup();
 
 	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
@@ -665,7 +671,7 @@ void Crucible::Menu::DrawAnimatorQuitPopup()
 	{
 		ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
-		FinishQuit();   // the Input Actions prompt next, if it has unsaved edits
+		FinishQuit();   // the Data Asset and Input Actions prompts next, if they have unsaved edits
 		return;
 	}
 
@@ -695,7 +701,7 @@ void Crucible::Menu::DrawAnimatorQuitPopup()
 		if (saved)
 		{
 			ImGui::CloseCurrentPopup();
-			FinishQuit();   // the Input Actions prompt next, if it has unsaved edits
+			FinishQuit();   // the Data Asset and Input Actions prompts next, if they have unsaved edits
 		}
 		else
 		{
@@ -707,7 +713,7 @@ void Crucible::Menu::DrawAnimatorQuitPopup()
 	{
 		// Nothing to discard: the Editor is closing, so the edits simply aren't written.
 		ImGui::CloseCurrentPopup();
-		FinishQuit();   // the Input Actions prompt next, if it has unsaved edits
+		FinishQuit();   // the Data Asset and Input Actions prompts next, if they have unsaved edits
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f)))
@@ -718,9 +724,71 @@ void Crucible::Menu::DrawAnimatorQuitPopup()
 	ImGui::EndPopup();
 }
 
-// After the scene's and the Animator's prompts: the Input Actions window's unsaved edits get
+// After the scene's and the Animator's prompts: the Data Asset and then the Input Actions windows' unsaved edits get
 // the last prompt, or the Editor closes now. (Hugo, 11 December 2026)
 void Crucible::Menu::FinishQuit()
+{
+	// The Data Asset window's unsaved edits first, then the Input Actions'.
+	auto dataAsset = EditorManager::GetInstance().GetPanel<DataAssetPanel>(ImguiPanels::DATAASSET);
+	if (dataAsset && dataAsset->IsDirty()) { m_dataAssetQuitError.clear(); m_openDataAssetQuitPopup = true; }
+	else AskInputActionsOrQuit();
+}
+
+// The prompt for the Data Asset window's unsaved edits on Exit, drawn by the Menu for the same
+// reason as the Animator's (see the header).
+void Crucible::Menu::DrawDataAssetQuitPopup()
+{
+	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (!ImGui::BeginPopupModal("Unsaved Data Asset##Quit", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+
+	auto dataAsset = EditorManager::GetInstance().GetPanel<DataAssetPanel>(ImguiPanels::DATAASSET);
+
+	// Saved some other way meanwhile (or the panel is gone): nothing left to ask, carry on.
+	if (!dataAsset || !dataAsset->IsDirty())
+	{
+		ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+		AskInputActionsOrQuit();
+		return;
+	}
+
+	ImGui::Text("Data asset '%s' has unsaved changes.", std::filesystem::path(dataAsset->Path()).filename().string().c_str());
+	ImGui::TextUnformatted("Save before closing?");
+	// A failed save stays here with the reason: the user can retry, choose Don't Save, or Cancel.
+	if (!m_dataAssetQuitError.empty())
+		ImGui::TextColored(EditorTheme::GetPalette().warning, "%s", m_dataAssetQuitError.c_str());
+	ImGui::Separator();
+
+	if (ImGui::Button("Save", ImVec2(120.0f, 0.0f)))
+	{
+		if (dataAsset->Save())
+		{
+			ImGui::CloseCurrentPopup();
+			AskInputActionsOrQuit();
+		}
+		else
+		{
+			m_dataAssetQuitError = dataAsset->LastError();
+		}
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Don't Save", ImVec2(120.0f, 0.0f)))
+	{
+		// The Editor is closing, so the edits simply aren't written.
+		ImGui::CloseCurrentPopup();
+		AskInputActionsOrQuit();
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f)))
+	{
+		m_dataAssetQuitError.clear();
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndPopup();
+}
+
+void Crucible::Menu::AskInputActionsOrQuit()
 {
 	auto input = EditorManager::GetInstance().GetPanel<InputActionsPanel>(ImguiPanels::INPUTACTIONS);
 	if (input && input->IsDirty()) { m_inputActionsQuitError.clear(); m_openInputActionsQuitPopup = true; }

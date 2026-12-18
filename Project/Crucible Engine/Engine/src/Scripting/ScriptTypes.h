@@ -29,7 +29,7 @@ namespace Crucible
 	 \brief  C# field types that can be shown in the Inspector and saved
 	         in scenes (bool, int, float, double, string, Crucible.Entity,
 	         Crucible.Prefab, Crucible.AudioClip, Crucible.Texture,
-	         Crucible.Font, Crucible.Material, Crucible.Model,
+	         Crucible.Font, Crucible.Material, Crucible.Model, Crucible.StateGraph,
 	         Crucible.InputActionReference, and the
 	         component wrappers in kScriptComponentTypes).
 	 *********************************************************************/
@@ -61,9 +61,11 @@ namespace Crucible
 		             // items are `elements`, each a full ScriptFieldValue of the element type;
 		             // componentType is the element type's tag (ScriptElementTag), e.g. "Float",
 		             // "DataAsset:Crucible.Scripts.PartData" or "Struct:Crucible.Scripts.BulletStep"
-		Struct       // a [Serializable] class or struct with public fields of the types above (and
+		Struct,      // a [Serializable] class or struct with public fields of the types above (and
 		             // Crucible.Vector2 / Vector3 / Color): its fields are `elements`, matched by
 		             // name like a script's; componentType is its class ("Namespace.Class")
+		StateGraph   // a .stategraph asset (Crucible.StateGraph: an enemy's brain), saved as its asset
+		             // guid. Last, so the numbers of the types above stay as they were
 	};
 
 	/*********************************************************************
@@ -74,7 +76,7 @@ namespace Crucible
 	inline constexpr const char* kScriptFieldTypeNames[] = {
 	    "Bool",     "Int",       "Float",     "Double", "String",    "Entity",      "Prefab",
 	    "AudioClip", "Texture",  "Font",      "Material", "Model",   "Component",   "DataAsset",
-	    "Enum",     "InputAction", "List",    "Struct"};
+	    "Enum",     "InputAction", "List",    "Struct",    "StateGraph"};
 
 	inline const char* ScriptFieldTypeName(ScriptFieldType type)
 	{
@@ -120,13 +122,13 @@ namespace Crucible
 		int32_t integer = 0;
 		float single = 0;
 		double real = 0;
-		std::string text;
+		std::string text;          // String; and a polymorphic Struct (an abstract [Serializable] class): the subclass it holds, "" = none
 		bool stringIsNull = false; // distinguishes a null string from ""
 		uint64_t entityId = 0;     // Entity / Component: the target's scene id (Scene::EnsureId); 0 = none
 		std::string componentType; // Component: which one, e.g. "Transform" (see kScriptComponentTypes);
 		                           // DataAsset: the field's class, e.g. "Crucible.Scripts.PartData";
 		                           // Enum: the enum's class, e.g. "Crucible.Scripts.MechPartKind"
-		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model / DataAsset: the asset guid (from its .meta);
+		uint64_t assetId = 0;      // Prefab / AudioClip / Texture / Font / Material / Model / DataAsset / StateGraph: the asset guid (from its .meta);
 		                           // InputAction: the action's id in Game.inputactions; 0 = none
 		std::vector<ScriptFieldValue> elements; // List: the items (no names); Struct: its fields (named).
 		                                        // Not written to files when empty.
@@ -213,6 +215,8 @@ namespace Crucible
 	{
 		bool sectionTabs = false;            // [SectionTabs]: one section at a time, picked by buttons
 		bool inlineRows = false;             // [Inline] on the class: lists of it draw one row per item
+		bool isAbstract = false;             // an abstract [Serializable] class: a field of it holds one of...
+		std::vector<std::string> subclasses; // ...these ("Namespace.Class"), picked in the Inspector
 		std::vector<ScriptFieldUi> fields;   // only fields with at least one attribute
 
 		const ScriptFieldUi* Field(const std::string& fieldName) const
