@@ -1,5 +1,5 @@
 # Posts pull requests into main to Discord: one forum thread per PR, holding its updates
-# (opened, CI result, approvals and change requests, merged or closed).
+# (opened, new commits, CI result, behind/conflicting with main, reviews, merged or closed).
 # The work is done by .github/scripts/discord_notify.py. Set up once:
 #   1. In Discord, make a forum channel and, in its settings, a webhook (Integrations > Webhooks).
 #   2. On GitHub, add the webhook URL as the repository secret DISCORD_WEBHOOK_URL
@@ -8,14 +8,20 @@
 name: Discord PR notifications
 
 on:
-  pull_request:
+  # pull_request_target, not pull_request: it also runs when a PR has a merge conflict (pull_request
+  # doesn't, which is how PR #10's later commits went unnoticed). It runs this file and the script
+  # from main and only reads the PR through GitHub's API, so the PR's own code is never run here.
+  pull_request_target:
     branches: [main]
-    types: [opened, reopened, ready_for_review, closed]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
   pull_request_review:
     types: [submitted]
   workflow_run:
     workflows: [CI]
     types: [completed]
+  # After every merge into main: warn open PRs that now conflict or have fallen behind.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -25,22 +31,27 @@ permissions:
 
 # One PR's notifications run one at a time, so two events can't both create its thread.
 concurrency:
-  group: discord-pr-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.run_id }}
+  group: discord-pr-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.ref }}
   cancel-in-progress: false
 
 jobs:
   notify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # CI runs: only those for a pull request that finished (not cancelled by a newer push).
+    # CI runs: those for a pull request, and those on main (stable updated, or main is red), that
+    # finished (not cancelled by a newer push).
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'pull_request' &&
+      ((github.event.workflow_run.event == 'pull_request' ||
+        (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')) &&
        github.event.workflow_run.conclusion != 'cancelled' &&
        github.event.workflow_run.conclusion != 'skipped')
     steps:
+      # Always main's copy of the script, never the PR's (pull_request_target already checks out
+      # main; the ref makes that explicit for the other events too).
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/scripts
 
       - name: Post to Discord

@@ -37,13 +37,43 @@ Typical causes:
 | ShaderGraphTests | A change in `Editor/src/ShaderGraph` broke a test. Run it locally: `Build/Tools/ShaderGraphTests/Release/ShaderGraphTests.exe` |
 | Cook assets (strict) | A model, texture or shader graph is broken or missing its compiled file. The run summary and `cook.log` say which |
 
+## Submissions, playtests and the `stable` branch
+
+**Always build playtests and zip submissions from `stable`, never from `main`.**
+
+`stable` is the newest commit of `main` that passed CI as a whole: built with VS 2026 and VS 2022,
+ShaderGraphTests passed and Cook succeeded. After every merge into `main`, CI runs on the result.
+If it passes, CI moves `stable` to that commit. If it fails, `stable` stays on the last good
+commit, and Discord posts a 🚨 alert in the thread of the PR that broke it.
+
+To make a submission zip: on GitHub, switch the branch dropdown to **`stable`**, then go to
+**Code → Download ZIP**. The zip holds only the repo's files, with none of your local `Build/` or
+`.vs/` folders. For a playtest build, `git checkout stable`, then build in Release.
+
+Nobody pushes to `stable` by hand: a ruleset blocks everyone except CI's deploy key.
+
 ## Discord updates
 
-Every pull request into `main` gets its own thread in the team's Discord forum channel, named
-after the PR (`#42 Throwing axe logic ...`). Its updates are posted there: opened, CI passed or
-failed (with the first error and a link to the run), approvals, change requests, review comments,
-and merged or closed. The PR also gets a short comment from the workflow; that comment is how it
-finds the PR's thread again, so leave it in place.
+Every pull request into `main` gets its own thread in the team's Discord forum channel, named after
+the PR (`#42 Throwing axe logic ...`). The bot posts there:
+
+| When | What the thread shows |
+|---|---|
+| PR opened | the PR, its branch and size (plus a warning if it already conflicts with `main`) |
+| Commits pushed to the PR | the new commits, and whether the branch is up to date with `main`, behind it, or in conflict |
+| CI finished | **passed and up to date**: ready for review; **passed but behind `main`**: update first; **failed**: the first error and a link to the run |
+| Something merged into `main` | a warning on every open PR that now **conflicts**, and a note on any that has just fallen **behind** |
+| Reviews | approvals, change requests and review comments |
+| Merged or closed | who merged it and who approved it |
+
+**Only start a review once the thread says "CI passed" with no warning under it.** A green CI run
+on an older commit doesn't count: when a PR conflicts with `main`, CI can't run on it at all, so
+the thread's warning is the only sign. To fix "behind", merge `main` into your branch (or press
+**Update branch** on the PR). To fix a conflict, merge `main` into your branch locally, resolve the
+conflicts, build, and push.
+
+The PR also gets a short comment from the workflow; that comment is how it finds the PR's thread
+(and remembers whether it already warned you), so leave it in place.
 
 Set up once (repo owner and a Discord admin):
 
@@ -98,9 +128,27 @@ opens a PR once a month when the GitHub Actions themselves have updates.
 
 ## One-time repo setup (repo owner)
 
-On GitHub, go to **Settings → Branches → Add branch ruleset** (or *Branch protection rule*) for `main`:
+### Protect `main`
 
-- Require a pull request before merging (1 approval)
-- Require status checks to pass: **Build & test (VS 2026)** and **Build & test (VS 2022)**
-  (they appear in the list after CI has run once)
-- Block force pushes
+Settings → Rules → Rulesets: the two `main` rulesets ("main: reviews", "main: CI").
+
+### Let CI update `stable`
+
+1. **Make a deploy key.** On your PC, in a folder *outside* the repo, run:
+   ```bat
+   ssh-keygen -t ed25519 -C "crucible-stable" -f stable_deploy_key -N ""
+   ```
+   It writes `stable_deploy_key` (private) and `stable_deploy_key.pub` (public).
+2. **Add the public half to the repo:** Settings → Deploy keys → **Add deploy key**. Title
+   `CI: update stable`, paste the contents of `stable_deploy_key.pub`, and tick **Allow write access**.
+3. **Add the private half as a secret:** Settings → Secrets and variables → Actions → New repository
+   secret, named `STABLE_DEPLOY_KEY`. Paste the *whole* contents of `stable_deploy_key`, including the
+   `-----BEGIN` and `-----END` lines.
+4. **Delete both key files** from your PC. GitHub has what it needs.
+5. **Protect `stable`:** Settings → Rules → Rulesets → New branch ruleset, named `stable`:
+   - Enforcement status: **Active**
+   - Bypass list: **Add bypass → Deploy keys**, set to **Always allow**
+   - Target branches: Add target → Include by pattern → `stable`
+   - Rules: **Restrict creations**, **Restrict updates**, **Restrict deletions**, **Block force pushes**
+
+`stable` appears after the next merge into `main` that passes CI.

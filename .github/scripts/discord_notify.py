@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """Posts pull requests into main to a Discord forum channel, one thread per PR.
 
-Run by .github/workflows/discord.yml. It handles three GitHub events:
-  pull_request         opened (creates the PR's thread), reopened, ready for review, merged or closed
+Run by .github/workflows/discord.yml. It handles these GitHub events:
+  pull_request_target  opened (creates the PR's thread), new commits pushed, reopened, ready for
+                       review, merged or closed. pull_request_target (not pull_request) so it also
+                       runs when the PR has a merge conflict. It only reads the PR through the API and
+                       never runs the PR's code.
   pull_request_review  approved, changes requested, or a review with a comment
-  workflow_run (CI)    passed, or failed with the first error from the ci-reports artifact
+  workflow_run (CI)    on a PR: passed (ready for review only if the branch is up to date with
+                       main), or failed with the first error from the ci-reports artifact.
+                       On main: stable updated, or main failed and stable is holding.
+  push to main         checks every open PR: warns when one now conflicts with main (ping), and
+                       notes when one has fallen behind (no ping)
 
 Mentions: the PR's author on everything after "opened", and the watchers (repository variable
-DISCORD_WATCHERS) on everything including "opened". Nobody is mentioned for their own action, and
-only people whose GitHub username is in the repository variable DISCORD_USER_MAP can be mentioned.
+DISCORD_WATCHERS) on everything including "opened". Nobody is mentioned for their own action,
+except for merge-conflict warnings. Only people whose GitHub username is in the repository variable
+DISCORD_USER_MAP can be mentioned.
 
-The Discord thread's id is remembered in a comment the workflow leaves on the PR
-(<!-- crucible-discord-thread:ID -->), so later events post into the same thread.
-Standard library only, so the runner needs nothing installed.
+Each PR's Discord thread and its last known state against main (clean, behind or conflict) are
+kept in a comment the workflow leaves on the PR, so later events post into the same thread and a
+PR isn't warned twice about the same state. Standard library only, so the runner needs nothing installed.
 """
 import json
 import os
@@ -27,6 +35,7 @@ from pathlib import Path
 
 BASE_BRANCH = "main"
 MARKER = "crucible-discord-thread"
+STATE_MARKER = "crucible-discord-state"
 # CI job name -> its reports artifact (see ci.yml)
 ARTIFACTS = {"VS 2026": "ci-reports-windows-2025", "VS 2022": "ci-reports-windows-2022"}
 
@@ -108,17 +117,30 @@ def discord(payload, thread_id=None):
 
 # ---------------------------------------------------------------- the PR's thread
 
-def find_thread(number):
+def find_marker(number):
+    """(comment id, thread id, last state) from the PR's marker comment, or (None, None, None)."""
     page = 1
     while True:
         comments = gh(f"/issues/{number}/comments?per_page=100&page={page}")
         for c in comments:
-            m = re.search(rf"<!-- {MARKER}:(\d+) -->", c.get("body") or "")
+            body = c.get("body") or ""
+            m = re.search(rf"<!-- {MARKER}:(\d+) -->", body)
             if m:
-                return m.group(1)
+                st = re.search(rf"<!-- {STATE_MARKER}:(\w+) -->", body)
+                return c["id"], m.group(1), st.group(1) if st else "unknown"
         if len(comments) < 100:
-            return None
+            return None, None, None
         page += 1
+
+
+def marker_body(thread, state):
+    return (f"Updates for this pull request are posted in its Discord thread.\n"
+            f"<!-- {MARKER}:{thread} -->\n<!-- {STATE_MARKER}:{state} -->")
+
+
+def save_state(comment_id, thread, old, new):
+    if comment_id and new != old:
+        gh(f"/issues/comments/{comment_id}", "PATCH", {"body": marker_body(thread, new)})
 
 
 def ping_for(pr, text, actor=None, author=True):
@@ -138,18 +160,48 @@ def ping_for(pr, text, actor=None, author=True):
 
 def post(pr, embed=None, ping=None):
     """Posts embed into the PR's thread, with ping (from ping_for) above it. A PR with no thread yet
-    gets one, starting with the "opened" message (embed=None posts only that)."""
-    thread = find_thread(pr["number"])
+    gets one, starting with the "opened" message (embed=None posts only that, with the ping).
+    Returns (marker comment id, thread id, last saved state)."""
+    comment_id, thread, state = find_marker(pr["number"])
     if thread is None:
         first = {"thread_name": f"#{pr['number']} {pr['title']}"[:100], "embeds": [opened_embed(pr)]}
-        if embed is None:   # the "opened" message itself carries the ping
+        if embed is None:
             first.update(ping or {})
-        message = discord(first)
-        thread = message["channel_id"]
-        gh(f"/issues/{pr['number']}/comments", "POST", {
-            "body": f"Updates for this pull request are posted in its Discord thread.\n<!-- {MARKER}:{thread} -->"})
+        thread = discord(first)["channel_id"]
+        comment = gh(f"/issues/{pr['number']}/comments", "POST", {"body": marker_body(thread, "unknown")})
+        comment_id, state = comment["id"], "unknown"
     if embed is not None:
         discord({"embeds": [embed], **(ping or {})}, thread)
+    return comment_id, thread, state
+
+
+# ---------------------------------------------------------------- the PR against main
+
+def main_status(pr):
+    """("conflict" | "behind" | "clean", commits behind main). GitHub works out whether a PR can be
+    merged in the background, so its answer may take a few seconds to appear."""
+    mergeable = pr.get("mergeable")
+    for _ in range(6):
+        if mergeable is not None:
+            break
+        time.sleep(5)
+        pr = gh(f"/pulls/{pr['number']}")
+        mergeable = pr.get("mergeable")
+    behind = gh(f"/compare/{BASE_BRANCH}...{pr['head']['sha']}?per_page=1").get("behind_by", 0)
+    if mergeable is False:
+        return "conflict", behind
+    return ("behind" if behind else "clean"), behind
+
+
+def status_line(state, behind, branch):
+    if state == "conflict":
+        return (f"⚠️ **Merge conflict with `{BASE_BRANCH}`.** CI can't run until `{BASE_BRANCH}` is merged into "
+                f"`{branch}` and the conflicts are resolved.")
+    if state == "behind":
+        s = "s" if behind != 1 else ""
+        return (f"⬇️ **{behind} commit{s} behind `{BASE_BRANCH}`.** Update before review: merge `{BASE_BRANCH}` "
+                f"into `{branch}`, or press **Update branch** on the PR.")
+    return f"✅ Up to date with `{BASE_BRANCH}`."
 
 
 # ---------------------------------------------------------------- messages
@@ -233,9 +285,33 @@ def error_snippet(run_id, job_label, failed_step):
 def on_pull_request(payload):
     pr = gh(f"/pulls/{payload['pull_request']['number']}")
     action, who = payload["action"], payload["sender"]["login"]
-    n = pr["number"]
+    n, branch = pr["number"], pr["head"]["ref"]
     if action == "opened":
-        post(pr, None, ping_for(pr, f"new pull request #{n} from {pr['user']['login']}.", who, author=False))
+        comment_id, thread, old = post(pr, None, ping_for(pr, f"new pull request #{n} from {pr['user']['login']}.", who, author=False))
+        state, behind = main_status(pr)
+        if state == "conflict":   # CI won't run, so say so now
+            post(pr, simple(pr, f"⚠️ #{n} has a merge conflict with {BASE_BRANCH}", AMBER, status_line(state, behind, branch)),
+                 ping_for(pr, f"#{n} has a merge conflict with {BASE_BRANCH}, so CI can't run."))
+        save_state(comment_id, thread, old, state)
+    elif action == "synchronize":
+        commits, total = [], None
+        try:
+            compared = gh(f"/compare/{payload['before']}...{payload['after']}")
+            commits, total = compared.get("commits", []), compared.get("total_commits")
+        except RuntimeError:
+            pass   # a force push can make the old commit unreachable
+        lines = [f"`{c['sha'][:7]}` {clip(c['commit']['message'].splitlines()[0], 90)}" for c in commits[-10:]]
+        if total and total > 10:
+            lines.insert(0, f"… and {total - 10} earlier")
+        count = f"{total} new commit{'s' if total != 1 else ''}" if total else "new commits"
+        state, behind = main_status(pr)
+        text = f"**{who}** pushed {count} to `{branch}`\n" + "\n".join(lines) + "\n\n" + status_line(state, behind, branch)
+        if state != "conflict":
+            text += "\nCI is running for VS 2026 and VS 2022…"
+        embed = simple(pr, f"📥 New commits on #{n}", AMBER if state == "conflict" else BLUE, text, timestamp=pr["updated_at"])
+        ping = ping_for(pr, f"#{n} now has a merge conflict with {BASE_BRANCH}, so CI can't run.") if state == "conflict" else None
+        comment_id, thread, old = post(pr, embed, ping)
+        save_state(comment_id, thread, old, state)
     elif action == "reopened":
         post(pr, simple(pr, f"#{n} reopened", BLUE, f"Reopened by **{who}**", timestamp=pr["updated_at"]),
              ping_for(pr, f"#{n} was reopened by {who}.", who))
@@ -274,18 +350,11 @@ def on_review(payload):
     post(pr, embed, ping)
 
 
-def on_ci(payload):
-    run = payload["workflow_run"]
-    if not run.get("pull_requests"):
-        return
-    pr = gh(f"/pulls/{run['pull_requests'][0]['number']}")
-    if pr["base"]["ref"] != BASE_BRANCH:
-        return
-    n, sha = pr["number"], run["head_sha"][:7]
-    jobs = gh(f"/actions/runs/{run['id']}/jobs?per_page=50")["jobs"]
-
+def job_results(run, jobs):
+    """One line per build job (VS 2026 first), and the first error of the first failed one."""
     results, snippet = [], None
-    for job in sorted(jobs, key=lambda j: j["name"], reverse=True):     # VS 2026 first
+    builds = [j for j in jobs if j["name"].startswith("Build & test")]
+    for job in sorted(builds, key=lambda j: j["name"], reverse=True):
         label = next((k for k in ARTIFACTS if k in job["name"]), job["name"])
         if job["conclusion"] == "success":
             results.append(f"**{label}:** ✅ passed")
@@ -294,22 +363,141 @@ def on_ci(payload):
         results.append(f"**{label}:** ❌ {failed + ' failed' if failed else job['conclusion']}")
         if snippet is None:
             snippet = error_snippet(run["id"], label, failed)
+    return results, snippet
 
+
+def code_block(snippet):
+    return "\n```\n" + clip(snippet, 900).replace("```", "'''") + "\n```"
+
+
+def stable_sha():
+    try:
+        return gh("/branches/stable")["commit"]["sha"]
+    except RuntimeError:
+        return None
+
+
+def on_main_ci(run):
+    """CI finished on main: say whether stable moved, or warn that main is red and stable is holding.
+    Posted in the thread of the PR whose merge started the run."""
+    sha = run["head_sha"]
+    merged = [p for p in gh(f"/commits/{sha}/pulls") if p["base"]["ref"] == BASE_BRANCH and p.get("merged_at")]
+    if not merged:
+        print(f"No merged pull request leads to {sha[:7]}; nothing posted.")
+        return
+    pr = gh(f"/pulls/{merged[0]['number']}")
+    n = pr["number"]
+    jobs = gh(f"/actions/runs/{run['id']}/jobs?per_page=50")["jobs"]
+    promote = next((j for j in jobs if j["name"] == "Update stable"), None)
+
+    # Was main red before this run? Then a pass means it's green again (worth a ping).
+    runs = gh(f"/actions/workflows/{run['workflow_id']}/runs?branch={BASE_BRANCH}&event=push&status=completed&per_page=10")
+    previous = [r for r in runs["workflow_runs"]
+                if r["id"] != run["id"] and r["conclusion"] in ("success", "failure") and r["created_at"] < run["created_at"]]
+    was_red = bool(previous) and previous[0]["conclusion"] == "failure"
+
+    stable = stable_sha()
+    if run["conclusion"] == "success" and promote and promote["conclusion"] == "success" and stable == sha:
+        text = (f"`{BASE_BRANCH}` passed CI after #{n} was merged, so `stable` now points to `{sha[:7]}`.\n"
+                f"Zip `stable` for playtests and submissions.")
+        title = f"✅ {BASE_BRANCH} is green again: stable updated" if was_red else "✅ stable updated"
+        embed = simple(pr, title, GREEN, text, run["html_url"], run["updated_at"])
+        ping = ping_for(pr, f"{BASE_BRANCH} is green again and stable is updated to {sha[:7]}.", author=False) if was_red else None
+    elif run["conclusion"] == "success":
+        why = ("the Update stable job failed: is the deploy key set up?"
+               if promote and promote["conclusion"] == "failure" else "it wasn't moved")
+        text = (f"`{BASE_BRANCH}` passed CI after #{n} was merged, but `stable` wasn't updated ({why}). "
+                f"It's still at `{(stable or 'none')[:7]}`.")
+        embed = simple(pr, "⚠️ stable not updated", AMBER, text, run["html_url"], run["updated_at"])
+        ping = ping_for(pr, f"stable couldn't be updated after #{n} was merged.", author=False)
+    else:
+        results, snippet = job_results(run, jobs)
+        text = f"CI failed on `{BASE_BRANCH}` after #{n} was merged.\n" + "\n".join(results)
+        if snippet:
+            text += code_block(snippet)
+        holding = (f"`stable` is holding at `{stable[:7]}`, the last commit that passed."
+                   if stable else "There's no `stable` yet.")
+        text += (f"\n\n{holding} Don't zip `{BASE_BRANCH}` for a submission until it's green again.\n"
+                 f"[View run summary]({run['html_url']})")
+        embed = simple(pr, f"🚨 {BASE_BRANCH} failed CI after #{n}", RED, text, run["html_url"], run["updated_at"])
+        ping = ping_for(pr, f"{BASE_BRANCH} failed CI after #{n} was merged. stable is holding at the last good commit.")
+    embed["footer"] = {"text": f"Commit {sha[:7]} on {BASE_BRANCH}"}
+    post(pr, embed, ping)
+
+
+def on_ci(payload):
+    run = payload["workflow_run"]
+    if run.get("event") == "push":
+        return on_main_ci(run)
+    if not run.get("pull_requests"):
+        return
+    pr = gh(f"/pulls/{run['pull_requests'][0]['number']}")
+    if pr["base"]["ref"] != BASE_BRANCH:
+        return
+    n, sha = pr["number"], run["head_sha"][:7]
+    if run["head_sha"] != pr["head"]["sha"]:
+        print(f"CI run is for {sha}, but #{n} has newer commits; their own run will report.")
+        return
+    jobs = gh(f"/actions/runs/{run['id']}/jobs?per_page=50")["jobs"]
+    results, snippet = job_results(run, jobs)
+
+    state = None
     if run["conclusion"] == "success":
-        embed = simple(pr, f"✅ CI passed on #{n}", GREEN,
-                       "\n".join(results) + "\nBuild, ShaderGraphTests and Cook passed on both.",
-                       run["html_url"], run["updated_at"])
-        embed["footer"] = {"text": f"Commit {sha} · ready for review"}
-        ping = ping_for(pr, f"CI passed on #{n}. It's ready for review.")
+        # Ready for review only if the branch also has everything on main (main may have moved
+        # while CI ran, or the PR may have been behind already).
+        state, behind = main_status(pr)
+        text = "\n".join(results) + "\nBuild, ShaderGraphTests and Cook passed on both."
+        if state == "clean":
+            embed = simple(pr, f"✅ CI passed on #{n}", GREEN, text, run["html_url"], run["updated_at"])
+            embed["footer"] = {"text": f"Commit {sha} · ready for review"}
+            ping = ping_for(pr, f"CI passed on #{n}. It's ready for review.")
+        else:
+            text += "\n\n" + status_line(state, behind, pr["head"]["ref"])
+            embed = simple(pr, f"✅ CI passed on #{n}, but update with {BASE_BRANCH} first", AMBER, text,
+                           run["html_url"], run["updated_at"])
+            embed["footer"] = {"text": f"Commit {sha} · not ready for review yet"}
+            what = f"{behind} commit{'s' if behind != 1 else ''} behind {BASE_BRANCH}" if state == "behind" \
+                else f"now conflicts with {BASE_BRANCH}"
+            ping = ping_for(pr, f"CI passed on #{n}, but the branch is {what}. Update it before review.")
     else:
         text = "\n".join(results)
         if snippet:
-            text += "\n```\n" + clip(snippet, 900).replace("```", "'''") + "\n```"
+            text += code_block(snippet)
         text += f"\n[View run summary]({run['html_url']})"
         embed = simple(pr, f"❌ CI failed on #{n}", RED, text, run["html_url"], run["updated_at"])
         embed["footer"] = {"text": f"Commit {sha}"}
         ping = ping_for(pr, f"CI failed on #{n}.")
-    post(pr, embed, ping)
+    comment_id, thread, old = post(pr, embed, ping)
+    if state:
+        save_state(comment_id, thread, old, state)
+
+
+def on_main_push(payload):
+    """Something landed on main: check every open PR into main against it. A PR that now conflicts
+    gets a warning with a ping; one that has just fallen behind gets a note without a ping. A PR
+    whose state hasn't changed gets nothing, so a long-lived PR isn't warned on every merge."""
+    first_line = ((payload.get("head_commit") or {}).get("message") or "").splitlines()
+    first_line = first_line[0] if first_line else ""
+    merged = re.match(r"Merge pull request #(\d+)", first_line)
+    cause = f"#{merged.group(1)} was merged into `{BASE_BRANCH}`" if merged else \
+        f"`{BASE_BRANCH}` got new commits ({clip(first_line, 80)})"
+    open_prs = gh(f"/pulls?state=open&base={BASE_BRANCH}&per_page=100")
+    for item in open_prs:
+        pr = gh(f"/pulls/{item['number']}")
+        n, branch = pr["number"], pr["head"]["ref"]
+        comment_id, thread, old = find_marker(n)
+        state, behind = main_status(pr)
+        if state == old:
+            continue
+        if state == "conflict":
+            embed = simple(pr, f"⚠️ #{n} now has a merge conflict with {BASE_BRANCH}", AMBER,
+                           f"{cause}.\n\n" + status_line(state, behind, branch))
+            ping = ping_for(pr, f"#{n} now conflicts with {BASE_BRANCH} ({cause}). CI can't run until it's resolved.")
+            comment_id, thread, old = post(pr, embed, ping)
+        elif state == "behind" and old in ("clean", "unknown"):
+            embed = simple(pr, f"⬇️ #{n} is now behind {BASE_BRANCH}", GRAY, f"{cause}.\n\n" + status_line(state, behind, branch))
+            comment_id, thread, old = post(pr, embed)
+        save_state(comment_id, thread, old, state)
 
 
 def main():
@@ -318,7 +506,8 @@ def main():
         print("DISCORD_WEBHOOK_URL is not available to this run; nothing posted.")
         return 0
     payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    handler = {"pull_request": on_pull_request, "pull_request_review": on_review, "workflow_run": on_ci}.get(EVENT)
+    handler = {"pull_request_target": on_pull_request, "pull_request": on_pull_request,
+               "pull_request_review": on_review, "workflow_run": on_ci, "push": on_main_push}.get(EVENT)
     if handler is None:
         print(f"Event {EVENT} is not handled.")
         return 0
