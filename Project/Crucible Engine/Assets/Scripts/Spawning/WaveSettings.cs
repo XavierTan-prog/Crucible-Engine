@@ -23,7 +23,7 @@
 *      LeashDistance       members further than this from the owner's
 *                          anchor are removed and refunded (0 = off)
 *      Enemies             what it can spawn, each with a relative weight
-*                          and its cost (EnemyTable)
+*                          and its cost (the enemy's EnemyData.SpawnCost)
 *
 * \history
 *    -v1.0       Unity's WaveData fields
@@ -39,7 +39,7 @@ namespace Crucible.@Scripts
         public Prefab Prefab;      // what to spawn (null in offline tests)
         public string Name;        // the prefab's name, for logs and the cost lookup
         public float Weight;       // chance relative to the wave's other enemies
-        public int Cost;           // from EnemyTable; 0 = never spawned
+        public int Cost;           // the enemy's EnemyData.SpawnCost; 0 = never spawned
     }
 
     public sealed class WaveSettings
@@ -54,10 +54,12 @@ namespace Crucible.@Scripts
         public float LeashDistance = 0f;
         public readonly List<WaveEnemy> Enemies = new List<WaveEnemy>();
 
-        // Adds an enemy entry, its cost looked up in EnemyTable by name.
+        // Adds an enemy entry. Its cost is the enemy's own (EnemyData.SpawnCost): found through
+        // the prefab, or the prefab's name in offline tests.
         public WaveEnemy Add(Prefab prefab, string name, float weight)
         {
-            var e = new WaveEnemy { Prefab = prefab, Name = name ?? string.Empty, Weight = Math.Max(0f, weight), Cost = EnemyTable.CostOf(name) };
+            var e = new WaveEnemy { Prefab = prefab, Name = name ?? string.Empty, Weight = Math.Max(0f, weight),
+                                    Cost = EnemyData.SpawnCostOf(prefab, name) };
             Enemies.Add(e);
             return e;
         }

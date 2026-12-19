@@ -1,0 +1,34 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "LifestealMechanic",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.WeaponMechanic",
+            "name": "DisplayName",
+            "type": "String",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "Lifesteal",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.LifestealMechanic",
+            "name": "Fraction",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.1,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        }
+    ]
+}

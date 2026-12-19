@@ -51,6 +51,43 @@ namespace Crucible.AI
             return json.ToString();
         }
 
+        /// <summary>
+        /// The values a [Choices] string field offers, for the graph file with asset id
+        /// <paramref name="graphId"/> (decimal text; "0" = unsaved), one per line. "" if the type,
+        /// field or method is unknown, or the method threw (logged).
+        /// </summary>
+        public static string Choices(string typeId, string field, string graphId)
+        {
+            Type type;
+            if (typeId == null || (!Types().TryGetValue(typeId, out type) && !Rescan(typeId, out type))) return "";
+            FieldInfo info = null;
+            foreach (FieldInfo candidate in EditableFields(type))
+                if (string.Equals(candidate.Name, field, StringComparison.OrdinalIgnoreCase)) { info = candidate; break; }
+            var choices = info != null ? (ChoicesAttribute)Attribute.GetCustomAttribute(info, typeof(ChoicesAttribute)) : null;
+            if (choices == null) return "";
+            MethodInfo method = type.GetMethod(choices.Method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy,
+                                               null, new[] { typeof(ulong) }, null);
+            if (method == null || method.ReturnType != typeof(string[]))
+            {
+                Log.Warning("[AI] " + type.Name + "." + info.Name + ": [Choices(\"" + choices.Method + "\")] needs a static string[] " + choices.Method + "(ulong graphId) on " + type.Name);
+                return "";
+            }
+            ulong id;
+            ulong.TryParse(graphId ?? "", NumberStyles.Integer, CultureInfo.InvariantCulture, out id);
+            string[] values;
+            try { values = (string[])method.Invoke(null, new object[] { id }); }
+            catch (Exception e) { Log.Error("[AI] " + type.Name + "." + choices.Method + " threw: " + (e.InnerException ?? e)); return ""; }
+            if (values == null) return "";
+            var text = new StringBuilder();
+            foreach (string value in values)
+            {
+                if (string.IsNullOrEmpty(value)) continue;
+                if (text.Length > 0) text.Append('\n');
+                text.Append(value.Replace('\n', ' ').Replace('\r', ' '));
+            }
+            return text.ToString();
+        }
+
         // ================================================================== //
         // Building a tree
         // ================================================================== //
@@ -438,6 +475,8 @@ namespace Crucible.AI
                     .Append(",\"linkable\":").Append(typeof(BlackboardVariable).IsAssignableFrom(field.FieldType) ? "true" : "false")
                     .Append(",\"value\":").Append(Quote(Format(value)))
                     .Append(",\"link\":").Append(Quote(variable != null && variable.IsLinked ? variable.LinkedVariable : ""));
+                if (field.FieldType == typeof(string) && Attribute.IsDefined(field, typeof(ChoicesAttribute)))
+                    json.Append(",\"choices\":true");   // the editor asks Choices() for the list
                 if (valueType.IsEnum)
                 {
                     json.Append(",\"options\":[");

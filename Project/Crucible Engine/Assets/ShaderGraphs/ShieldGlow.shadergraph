@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "domain": "surface",
+  "nextId": 20,
+  "parameters": [
+    { "name": "colour", "type": "colour", "default": [0.3, 0.75, 1.0] },
+    { "name": "contact", "type": "float", "default": 0.6, "min": 0.05, "max": 4.0 },
+    { "name": "rim", "type": "float", "default": 3.0, "min": 0.5, "max": 8.0 },
+    { "name": "body", "type": "float", "default": 0.06, "min": 0.0, "max": 1.0 },
+    { "name": "glow", "type": "float", "default": 4.0, "min": 0.0, "max": 16.0 }
+  ],
+  "nodes": [
+    { "id": 1, "type": "Output", "x": 1900.0, "y": 0.0 },
+    { "id": 2, "type": "Parameter", "x": 0.0, "y": -260.0, "settings": { "parameter": "colour" } },
+    { "id": 3, "type": "Parameter", "x": 0.0, "y": 0.0, "settings": { "parameter": "contact" } },
+    { "id": 4, "type": "DepthFade", "x": 260.0, "y": 0.0 },
+    { "id": 5, "type": "OneMinus", "x": 520.0, "y": 0.0 },
+    { "id": 6, "type": "Power", "x": 780.0, "y": 0.0, "inputs": { "exponent": 2.0 } },
+    { "id": 7, "type": "Parameter", "x": 260.0, "y": 240.0, "settings": { "parameter": "rim" } },
+    { "id": 8, "type": "Fresnel", "x": 520.0, "y": 240.0 },
+    { "id": 9, "type": "Add", "x": 1040.0, "y": 100.0 },
+    { "id": 10, "type": "Parameter", "x": 780.0, "y": 380.0, "settings": { "parameter": "body" } },
+    { "id": 11, "type": "Add", "x": 1300.0, "y": 180.0 },
+    { "id": 12, "type": "Saturate", "x": 1560.0, "y": 180.0 },
+    { "id": 13, "type": "Parameter", "x": 1300.0, "y": 380.0, "settings": { "parameter": "glow" } },
+    { "id": 14, "type": "Multiply", "x": 1560.0, "y": 340.0 },
+    { "id": 15, "type": "Multiply", "x": 1560.0, "y": -160.0 }
+  ],
+  "links": [
+    { "from": [3, "out"], "to": [4, "distance"] },
+    { "from": [4, "out"], "to": [5, "in"] },
+    { "from": [5, "out"], "to": [6, "base"] },
+    { "from": [7, "out"], "to": [8, "power"] },
+    { "from": [6, "out"], "to": [9, "a"] },
+    { "from": [8, "out"], "to": [9, "b"] },
+    { "from": [9, "out"], "to": [11, "a"] },
+    { "from": [10, "out"], "to": [11, "b"] },
+    { "from": [11, "out"], "to": [12, "in"] },
+    { "from": [12, "out"], "to": [14, "a"] },
+    { "from": [13, "out"], "to": [14, "b"] },
+    { "from": [2, "out"], "to": [15, "a"] },
+    { "from": [14, "out"], "to": [15, "b"] },
+    { "from": [2, "out"], "to": [1, "albedo"] },
+    { "from": [12, "out"], "to": [1, "alpha"] },
+    { "from": [15, "out"], "to": [1, "emissive"] }
+  ]
+}

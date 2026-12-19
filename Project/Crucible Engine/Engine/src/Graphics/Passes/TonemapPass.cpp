@@ -31,7 +31,7 @@ namespace Crucible {
     }   // TonemapPass::Create()
 
     void TonemapPass::Record(vk::CommandBuffer cmd, const PostTargets& t, vk::Extent2D extent,
-                             const PostSettings& settings, const EnvironmentSettings& env, float time) const {
+                             const PostSettings& settings, const EnvironmentSettings& env, const ScreenEffectState& screen, float time) const {
 
         cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *m_tonemapPipeline);
         cmd.setViewport(0, vk::Viewport(0.0f, 0.0f, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0f, 1.0f));
@@ -51,8 +51,16 @@ namespace Crucible {
         // less blue); the colour filter multiplies on top.
         const float     warmth = glm::clamp(env.temperature, -1.0f, 1.0f) * 0.25f;
         const glm::vec3 white  = glm::max(env.colourFilter, glm::vec3(0.0f)) * glm::vec3(1.0f + warmth, 1.0f, 1.0f - warmth);
-        push.c = glm::vec4(glm::clamp(env.contrast, 0.0f, 3.0f), glm::clamp(env.saturation, 0.0f, 3.0f), glm::clamp(env.filmGrain, 0.0f, 1.0f), 0.0f);
-        push.d = glm::vec4(white, glm::clamp(env.chromaticAberration, 0.0f, 1.0f) * 0.01f);
+        // The player's own screen effects ride on the same push constant. Draining colour scales
+        // the scene's saturation and extra fringing adds to the scene's, so neither needs a field
+        // of its own; the edge glow (e, with its softness in c.w) and the wash (f) do. The shader
+        // divides by the softness, hence its floor.
+        const float saturation = glm::clamp(env.saturation, 0.0f, 3.0f) * (1.0f - glm::clamp(screen.desaturate, 0.0f, 1.0f));
+        const float fringing   = glm::clamp(env.chromaticAberration, 0.0f, 1.0f) + glm::clamp(screen.chromaticAberration, 0.0f, 1.0f);
+        push.c = glm::vec4(glm::clamp(env.contrast, 0.0f, 3.0f), saturation, glm::clamp(env.filmGrain, 0.0f, 1.0f), glm::clamp(screen.edgeSoftness, 0.05f, 1.0f));
+        push.d = glm::vec4(white, fringing * 0.01f);
+        push.e = glm::clamp(screen.edge, 0.0f, 1.0f);
+        push.f = glm::clamp(screen.wash, 0.0f, 1.0f);
         cmd.pushConstants<PostPush>(*m_tonemapLayout, vk::ShaderStageFlagBits::eFragment, 0, push);
         cmd.draw(3, 1, 0, 0);
 

@@ -29,11 +29,17 @@ namespace Crucible.Scripts
     //   "Health Bar Missing" - optional: a second thin cube drawn over the lost part of the bar;
     //                  its MeshRenderer colour is the missing-health colour (per prefab, so no
     //                  shared material changes every enemy at once)
-    //   "Telegraph"  - a flat cube (MeshRenderer) shown on the ground during a wind-up; its
-    //                  material and colour say which kind of attack it is (see EnemyWeapon.cs)
-    //   "Telegraph Splash" - optional: a disc shown at a splash weapon's committed impact point
+    //   "Telegraph"  - a cube (MeshRenderer) laid over the ground during a wind-up, with a projected
+    //                  material that draws the warning on the ground inside it; its material and
+    //                  colour say which kind of attack it is (see EnemyWeapon.cs)
+    //   "Telegraph Splash" - optional: a cube the same way, at a splash weapon's committed impact point
     public sealed partial class Enemy : CombatHealth
     {
+        // This enemy type's stats (Assets/Data/Enemies): health, senses, speed, ranges, weapon,
+        // drops and spawn cost. Copied in at spawn (EnemyStats.cs); the fields they fill are not
+        // shown on the prefab. The prefab keeps what is about this model: the fields below.
+        public EnemyData data;
+
         // Hit flash (EnemyCombatFeedback).
         public bool hitFlash = true;
         public float hitFlashDuration = 0.08f;
@@ -64,12 +70,23 @@ namespace Crucible.Scripts
         public float toppleTorque = 6000f;    // newton-metres for toppleTwistSeconds: enough to lift a 200 kg golem over its edge (gravity resists with about 1700)
         public float toppleTwistSeconds = 0.25f;
 
-        // Part drop (EnemyPartDrop): a chance to spawn a loose part when it dies.
-        public Prefab dropPrefab;
-        public float dropChancePercent = 25f;
-        // A second, rarer drop (the Dome head). Rolled first; when it drops, the usual part does not.
-        public Prefab rareDropPrefab;
-        public float rareDropChancePercent = 0f;
+        // Drops (EnemyData.Drops / RareDrops): rows of an item and its chance, rolled when it dies.
+        [NonSerialized] public DropChance[] drops;
+        [NonSerialized] public DropChance[] rareDrops;     // rolled first; if any drops, the usual rows don't
+        [NonSerialized] public Prefab dropPrefab;          // its weapon's pickup: what a row with no item drops (an elite's alternative weapon changes it)
+        [NonSerialized] public float dropChancePercent = -1f;   // tests: every usual row's chance (100 = always, 0 = never); below 0 = each row's own
+
+        /// <summary>The chance it drops its weapon (its first Drops row with no item), for reports.</summary>
+        public float WeaponDropChancePercent
+        {
+            get
+            {
+                if (drops != null)
+                    foreach (DropChance row in drops)
+                        if (row.Item == null) return dropChancePercent >= 0f ? dropChancePercent : row.ChancePercent;
+                return 0f;
+            }
+        }
         public float dropSpawnHeight = 1f;
         public float dropPopVelocity = 3f;    // small upward pop so the drop reads as an event; 0 = just falls
         public AudioClip dropSound;           // plays in 3D where the part spawns (empty = silent)
@@ -93,6 +110,7 @@ namespace Crucible.Scripts
 
         public override void OnCreate()
         {
+            ApplyData();                      // EnemyData.cs values in first (maximum health, ranges, weapon...)
             base.OnCreate();                  // full health first: CombatHealth's Awake
             All.Add(this);
 
@@ -102,7 +120,7 @@ namespace Crucible.Scripts
             // above it), and a shot aimed there dug into the ground in front of them: aim at the
             // collider's middle instead, which is the root itself where the root is the middle.
             float aimHeight = HasComponent<Collider>() ? Entity.Collider.Center.Y * Transform.Scale.Y : 0f;
-            MechCombatTargets.Register(Entity, (amount, from) => ApplyDamage(amount), aimHeight);
+            MechCombatTargets.Register(Entity, (amount, from) => { hitFrom = from; try { ApplyDamage(amount); } finally { hitFrom = null; } }, aimHeight);
 
             if (elite) ChooseEliteLoadout();   // EnemyElite.cs: before anything looks its parts up
             body = Entity.FindChild("Body");
@@ -132,12 +150,16 @@ namespace Crucible.Scripts
 
         public override void OnUpdate(float deltaTime)
         {
+            ChooseTarget();                   // EnemyStats.cs: a suggested target, or the nearest player
+            if (!IsDead) volleys?.Update(deltaTime);   // a Bullet firing still going (BulletVolleys)
             if (!useHordeCoordination || (PressureTarget != null && EnemyHordeCoordinator.Active == null)) ClearPressure();
             if (meleeHost != null && (!useHordeCoordination || meleeHost != EnemyHordeCoordinator.Active)) ReleaseMeleeAttack();
             if (!useRangedPositioning && HasRangedPosition) ranged.Clear();
             if (specialHost != null && (!useSpecialCoordinator || specialHost != EnemySpecialCoordinator.Active)) ReleaseSpecialAttack();
             if (attacking && (brain == null || !Entity.IsEnabled<StateGraphAgent>())) CancelAttack();
             if (pushOverPending) PushOver();  // the death topple's kick, a frame after unlocking
+            UpdatePhase(deltaTime);           // EnemyPhases.cs: a phase change's pause
+            UpdateShield();                   // EnemyAbilities.cs: a Shield move's time runs out
             Twist(deltaTime);
             UpdatePush(deltaTime);            // a melee push's slide, or standing still in a hit stop (below)
             UpdateLegs();                     // the agent is off while either of those moves or holds it
@@ -207,6 +229,7 @@ namespace Crucible.Scripts
 
         protected override void OnDamaged(float amount)
         {
+            CheckPhase();                     // EnemyPhases.cs: a boss changes phase as its health falls
             AnimateHit();                     // EnemyAnimation.cs: the hit-react clip from the side it came from
             if (!hitFlash || body == null || !body.HasComponent<MaterialParams>()) return;
             body.MaterialParams.Tint = HitColor;
@@ -216,6 +239,7 @@ namespace Crucible.Scripts
         protected override void OnDied()
         {
             MechCombatTargets.Unregister(Entity);   // a toppling golem can't be locked on to or hit
+            volleys?.Clear();                 // a pattern it was firing stops with it
             ClearPush();                      // a corpse is not slid; the topple owns its motion now
 
             // No animation on a corpse: there is no death clip, and the controller would keep
@@ -231,11 +255,20 @@ namespace Crucible.Scripts
 
             // Unity's death particles (CombatFeedback) are not ported.
             if (elite) DropEliteExtras();   // EnemyElite.cs
-            Prefab dropping = dropPrefab;
-            if (rareDropPrefab != null && random.NextDouble() * 100.0 < rareDropChancePercent) dropping = rareDropPrefab;
-            else if (dropPrefab == null || random.NextDouble() * 100.0 >= dropChancePercent) return;
+            dropping.Clear();
+            DropChance.Roll(drops, rareDrops, dropPrefab, dropChancePercent, random, dropping);
+            for (int i = 0; i < dropping.Count; i++) DropItem(dropping[i], i);
+        }
 
-            Vector3 position = Transform.WorldPosition + Vector3.Up * dropSpawnHeight;
+        readonly List<Prefab> dropping = new List<Prefab>();
+
+        // One dropped item; the second and later ones a little to the side, so they don't stack.
+        bool DropItem(Prefab dropping, int count)
+        {
+            if (dropping == null) return false;
+            float angle = (float)(random.NextDouble() * Math.PI * 2.0);
+            Vector3 aside = count == 0 ? Vector3.Zero : new Vector3((float)Math.Cos(angle), 0f, (float)Math.Sin(angle)) * 0.8f;
+            Vector3 position = Transform.WorldPosition + Vector3.Up * dropSpawnHeight + aside;
             Quaternion rotation = Quaternion.Euler(0f, (float)(random.NextDouble() * 360.0), 0f);
 
             // A root entity, not a child: this enemy is switched off right after OnDied,
@@ -254,6 +287,7 @@ namespace Crucible.Scripts
                     voice.AudioSource.MaxDistance = Math.Max(near, dropSoundMaxDistance);
                 }
             }
+            return drop != null;
         }
 
         // The death ragdoll (Unity's CombatDeathRagdoll.OnDeath). A melee kill throws every
@@ -363,7 +397,14 @@ namespace Crucible.Scripts
         {
             // Asked BEFORE the damage: once ApplyDamage returns, OnDied has already used the
             // knockback, so the kill has to be known in advance (Unity's BeginMeleeLaunch).
-            bool kills = !IsDead && amount >= CurrentHealth;
+            hitFrom = push.Length > 0.01f ? Position - push : (Vector3?)null;   // a front-only shield needs the side it came from
+            try { return MeleeHit(amount, push, killLaunch, pushSeconds); }
+            finally { hitFrom = null; }
+        }
+
+        bool MeleeHit(float amount, Vector3 push, Vector3 killLaunch, float pushSeconds)
+        {
+            bool kills = !IsDead && amount >= CurrentHealth && !(phaseShielded || ShieldBlocks());
             if (kills)
             {
                 // An impulse is mass x change in speed, so this gives exactly killLaunch m/s.

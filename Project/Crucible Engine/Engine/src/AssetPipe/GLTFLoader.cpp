@@ -804,7 +804,7 @@ namespace Crucible {
             vertex.pos = source.position;
             vertex.normal = source.normal;
             vertex.uv = source.uv;
-            vertex.color = glm::vec3(source.color);
+            vertex.color = source.color;   // rgb and the vertex alpha
             vertex.tangent = source.tangent;
             out.mesh.vertices.push_back(vertex);
         }

@@ -17,7 +17,7 @@
 *    When lists arrive, only these fields and Settings() change: the
 *    director and the rules read the WaveSettings it returns.
 *      resourceTotal       resource at full; each enemy spends its cost
-*                          (EnemyTable, by prefab name)
+*                          (the enemy's EnemyData)
 *      spawnInterval       seconds between one spawn and the next
 *      timerReset          seconds to wait once the resource runs out
 *      clearedTimerReset   all of the wave's enemies gone during the wait:
@@ -90,7 +90,7 @@ namespace Crucible.@Scripts
                 if (prefabs[i] == null) continue;
                 WaveEnemy e = s.Add(prefabs[i], prefabs[i].Name, weights[i]);
                 if (e.Cost <= 0 && !warned)
-                    Log.Warning("Wave " + Entity.Name + ": " + e.Name + " is not in EnemyTable, so it never spawns (add its cost there)");
+                    Log.Warning("Wave " + Entity.Name + ": " + e.Name + " has no EnemyData with a spawn cost (Assets/Data/Enemies), so it never spawns");
             }
             if (s.Enemies.Count == 0 && !warned) Log.Warning("Wave " + Entity.Name + ": no enemies set, so nothing spawns");
             warned = true;

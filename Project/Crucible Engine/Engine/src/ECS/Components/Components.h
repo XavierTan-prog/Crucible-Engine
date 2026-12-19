@@ -46,6 +46,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "Animation/ModelPose.h"
 #include "Animation/AnimatorController.h"
 
@@ -570,6 +571,140 @@ namespace Crucible
 
 	/*************************************************************************
 	 \brief
+		A ribbon left behind the entity as it moves: a weapon's slash line, a
+		projectile's streak (TrailSystem; Graphics/Trails/TrailRibbon.h).
+	 \details
+		Put it on an entity that moves with the blade (a child of the weapon,
+		or the weapon itself). The ribbon's two edges follow two points given
+		in the entity's own space: `base` and `tip`. While `emitting` is on
+		and the entity moves, ribbon is laid between where the two points
+		were and where they are; each part fades over `lifetime` seconds and
+		then goes. Nothing is drawn while the entity is still.
+
+		Every machine builds its own ribbon from the transforms it already
+		has: a trail is never a network object, and nothing of the ribbon is
+		saved. It is laid in the Editor too (drag the entity, or preview its
+		animation), and held while the game is paused. When the entity is
+		destroyed or switched off, what is already laid finishes fading.
+
+		  - emitting: lay new ribbon. Switch it off between attacks; what is
+		    already laid finishes fading where it is.
+		  - base / tip: the two edges, as points in the entity's own space
+		    (the blade's base and its tip).
+		  - lifetime: seconds a part of the ribbon lasts.
+		  - minStep: metres an edge must move before another point is laid.
+		    Smaller follows a tight curve more closely and costs more.
+		  - smoothing: extra rows between two points, on a curve through
+		    them, so a fast swing is an arc and not a row of corners.
+		  - tailWidth: the ribbon's width at its oldest end, as a share of
+		    its width at the blade (1 = the same; 0 = it closes up onto the
+		    tip's path).
+		  - uvLength: 0 = u runs from 0 at the oldest end to 1 at the blade
+		    (a texture is stretched over the whole ribbon). Above 0 = one
+		    repeat of u for every that many metres laid (a texture stays
+		    where it was laid). v is 0 on the base edge and 1 on the tip.
+		  - colour: the ribbon's vertex colour (sRGB), which the built-in
+		    shader multiplies in and a graph reads with VertexColour. Its
+		    vertex alpha is 1 at the blade and 0 at the oldest end.
+		  - materialAsset: a Material asset (tick Additive on it for a
+		    glow; any shader graph works). 0 = a plain built-in one:
+		    additive, double-sided, white, fading by the vertex alpha.
+
+		From a script: the C# Trail class (Trail.SetEmittingAll(weapon, true)
+		where a swing starts, false where it ends; Trail.Clear).
+	 *************************************************************************/
+	struct Trail
+	{
+		bool          emitting = true;
+		Math::vec3    base{ 0.f, 0.f, 0.f };
+		Math::vec3    tip{ 0.f, 1.f, 0.f };
+		float         lifetime = 0.25f;
+		float         minStep = 0.02f;
+		int           smoothing = 3;
+		float         tailWidth = 1.f;
+		float         uvLength = 0.f;
+		Math::vec3    colour{ 1.f, 1.f, 1.f };
+		std::uint64_t materialAsset = 0;
+
+		// Run time only (not reflected, so never saved or shown): raised by the C# Trail.Clear().
+		// TrailSystem forgets the ribbon at once whenever it sees the number change.
+		std::uint32_t clearCount = 0;
+
+		// Run time only, set by the C# Trail.SetReach(): the tip is pushed out to the edge of an
+		// attack's hit area round the pivot entity (TrailReachTip in Graphics/Trails/TrailRibbon.h),
+		// so the ribbon shows how far the attack reaches. reachAhead 0 = off. A zero reachForward =
+		// the way the pivot itself faces (its -Z), read each frame.
+		std::uint32_t reachPivotIndex = 0;
+		std::uint32_t reachPivotGeneration = 0;
+		Math::vec3    reachForward{ 0.f, 0.f, 0.f };
+		float         reachAhead = 0.f;
+		float         reachSide = 0.f;
+	};
+
+	/*************************************************************************
+	 \brief
+		A beam: a strip of light from one point to another that always
+		shows its full width to whoever is looking - a laser, a tether, a
+		lightning arc (Graphics/BeamSystem, Graphics/Beams/BeamStrip.h).
+	 \details
+		It runs from `start` to `end`, two points in the entity's own space,
+		so it moves and turns with the entity: put the entity on a muzzle
+		and the beam leaves the muzzle. A script can pin the far end to a
+		point of the world or to another entity instead (C# Beam.SetEnd /
+		SetTarget), which is how a beam reaches what it hit.
+
+		Every machine draws its own beams from the transforms and the script
+		calls it already has: a beam is never a network object. It is drawn
+		in the Editor too, and its Effect Age is held while the game is
+		paused.
+
+		  - on: draw it. Switching it on starts its Effect Age again.
+		  - start / end: the two ends, as points in the entity's own space.
+		    The default runs 5 m forward (-Z).
+		  - width: metres across, at the start.
+		  - endWidth: the far end's width as a share of `width` (1 = the
+		    same; 0 = it closes to a point; above 1 = it flares).
+		  - segments: pieces along the beam. More only matter to a graph
+		    that bends the beam (the Output's vertex offset).
+		  - uvLength: 0 = u runs from 0 at the start to 1 at the end (a
+		    texture is stretched over the whole beam). Above 0 = one repeat
+		    of u for every that many metres (a pattern keeps its size as
+		    the beam gets longer). v is 0 on one edge, 1 on the other.
+		  - colour: the strip's vertex colour (sRGB), which the built-in
+		    shader multiplies in and a graph reads with VertexColour.
+		  - materialAsset: a Material asset (tick Additive on it for a
+		    glow; any shader graph works; Effect Age = seconds since the
+		    beam was switched on). 0 = a plain built-in one: additive, white.
+
+		From a script: the C# Beam class (Beam.Of(entity), On, SetEnd,
+		SetTarget, Width, Color, Restart).
+	 *************************************************************************/
+	struct Beam
+	{
+		bool          on = true;
+		Math::vec3    start{ 0.f, 0.f, 0.f };
+		Math::vec3    end{ 0.f, 0.f, -5.f };
+		float         width = 0.3f;
+		float         endWidth = 1.f;
+		int           segments = 8;
+		float         uvLength = 0.f;
+		Math::vec3    colour{ 1.f, 1.f, 1.f };
+		std::uint64_t materialAsset = 0;
+
+		// Run time only (not reflected, so never saved or shown), set from C#.
+		// Where the far end is: `end` above; or worldEnd, a point of the world (Beam.SetEnd); or
+		// the target entity, with worldEnd an offset in that entity's own space (Beam.SetTarget).
+		static constexpr std::uint8_t kEndLocal = 0, kEndWorld = 1, kEndTarget = 2;
+		std::uint8_t  endMode = kEndLocal;
+		Math::vec3    worldEnd{ 0.f, 0.f, 0.f };
+		std::uint32_t targetIndex = 0;
+		std::uint32_t targetGeneration = 0;
+		// Raised by Beam.Restart(): BeamSystem starts the beam's Effect Age again when it sees the number change.
+		std::uint32_t restartCount = 0;
+	};
+
+	/*************************************************************************
+	 \brief
 		A water surface: a pond, lake or slow river, drawn in the style of
 		the "Umiko" reference (WaterPass / Water.slang).
 
@@ -644,6 +779,15 @@ namespace Crucible
 		Alpha       // covers what is behind: smoke, dust, splashes. Sorted back to front.
 	};
 
+	/// A sub-emitter: a ParticleEmitter fed by the particles of the emitter on its PARENT entity,
+	/// instead of by its own place (see ParticleEmitter, "Sub-emitters").
+	enum class ParticleSubEmitter : std::uint8_t
+	{
+		Off,     // an ordinary emitter
+		Trail,   // every particle of the parent's emitter gives off this emitter's `rate` a second, where it is
+		Death    // this emitter's `burstCount` appear where each particle of the parent's emitter dies
+	};
+
 	/*************************************************************************
 	 \brief
 		A particle effect: sparks, fire, smoke, a splash... One component,
@@ -684,6 +828,22 @@ namespace Crucible
 		    lifetime that ends there).
 		  - worldSpace: true = once spawned, particles ignore the emitter's
 		    movement (a trail); false = they move with it.
+		Sub-emitters
+		  - subEmitter: Off = an ordinary emitter. Trail or Death = this
+		    emitter is fed by the particles of the emitter on its PARENT
+		    entity: its particles are born where those are, not where it is.
+		    Trail: each of the parent's particles gives off `rate` particles
+		    a second for as long as it lives (smoke behind a spark). Death:
+		    `burstCount` particles where each of the parent's particles dies
+		    (a firework's pop). Everything else is this emitter's own: its
+		    shape is placed around the parent's particle, and inheritVelocity
+		    is then the share of that PARTICLE's velocity. loop and duration
+		    are not used: it runs for as long as the parent can feed it, is
+		    switched off (playing) once the parent has finished and its last
+		    particle has gone, and on again when the parent plays again. A
+		    sub-emitter can itself have sub-emitters. With no emitter on the
+		    parent it does nothing. The sums: Graphics/Particles/
+		    ParticleSubEmit.h.
 		Each particle
 		  - lifetimeMin/Max (seconds), speedMin/Max (m/s): picked at random.
 		  - sizeMin/Max: starting width in metres; endSizeScale multiplies it
@@ -692,15 +852,64 @@ namespace Crucible
 		  - drag: how fast it loses speed (1/s).
 		  - spinDeg: random spin up to +- this many degrees per second
 		    (also gives each particle a random starting angle).
+		  - alignToVelocity: each particle is turned so that the TOP of its
+		    texture points the way it is travelling, as each camera sees
+		    it. It still faces the camera, at its full size: for textures
+		    with a front (an arrow, a shard, a leaf, a comet). The way it
+		    travels is its own velocity plus what the turbulence adds.
+		    spinDeg is not used while this is on. A particle that is not
+		    moving has no direction and is drawn as if this were off.
 		  - stretch: 0 = square; above 0 the quad is stretched along its
 		    motion by this many seconds of travel (sparks, rain).
+		  - turbulence: a swirling wind that carries the particles about,
+		    so they wander and smoke billows. Metres a second, typically;
+		    0 = none. turbulenceScale is how large its swirls are (metres),
+		    turbulenceSpeed how fast the pattern itself changes (swirl
+		    sizes a second; 0 = it stands still). The sums are in
+		    Graphics/Particles/ParticleMotion.h.
+		  - inheritVelocity: 0..1, the share of the emitter's own velocity
+		    a new particle is given: 0 = left standing where it was born,
+		    1 = thrown along with a moving emitter. World Space only (in
+		    the emitter's own space particles move with it already).
 		Look
 		  - colourStart/End + alphaStart/End: blended over its life.
 		  - brightness: multiplies the colour. Above 1 it glows (bloom).
 		  - blend: Additive or Alpha (see ParticleBlend).
 		  - textureAsset: a Texture asset; 0 = a soft round dot.
+		  - materialAsset: a Material asset; 0 = none. With a material made
+		    from a shader graph, each particle is drawn with that material's
+		    SURFACE instead of a texture: the graph's albedo, emissive and
+		    alpha are what the square looks like, and it can ask about the
+		    particle (the graph's Particle nodes). The texture and the
+		    flipbook are then not used; colour, alpha, brightness, blend and
+		    softDistance still apply. A material of any other shader is
+		    ignored (Graphics/Passes/ParticlePass.h).
+		  - meshAsset: a Mesh asset; 0 = none (squares, as above). With a
+		    mesh, each particle is drawn as that mesh instead of a square
+		    (rubble, shards, spikes), by the particle pass: one instanced
+		    draw for the emitter, NOT lit and with no shadow, in the
+		    particle's colour x the colour painted on the mesh, shaded a
+		    little by which way each face points. Blend Alpha: the pieces
+		    are solid (they hide each other correctly and fade with the
+		    opacity); Additive: they glow. It tumbles (spinDeg; each
+		    particle starts turned its own way), or with alignToVelocity
+		    flies with the mesh's own +Y first. Not used with a mesh: the
+		    texture and flipbook, materialAsset, softDistance, stretch.
+		  - meshScale: stretches the mesh along its own x, y and z before
+		    the particle's size is applied (a Cube into a splinter or slab).
 		  - flipbookCols/Rows: the texture is an atlas of this many frames,
 		    played once over each particle's life.
+		  - colourOverLife / alphaOverLife / sizeOverLife: lists of keys that
+		    say how a particle's colour, opacity and size change over its
+		    life, edited in the Inspector as a colour bar and two curves.
+		    Empty (the default) = off: colourStart/End, alphaStart/End and
+		    endSizeScale apply. With keys, the list is used INSTEAD of those.
+		    How a list is laid out: Graphics/Particles/ParticleCurves.h.
+		  - softDistance: soft particles. Metres over which a particle fades
+		    out as it nears the solid scene behind it, so smoke or a glow
+		    that cuts into the ground has no hard line. 0 = off. While such
+		    an emitter is in view the renderer copies the view's depth once
+		    a frame (ScenePass).
 		Lighting the scene
 		  - emitLight: the emitter also adds ONE point light at the middle
 		    of its live particles, fading as they die - not a light per
@@ -715,6 +924,7 @@ namespace Crucible
 		float         rate = 20.f;
 		int           burstCount = 0;
 		int           maxParticles = 500;
+		ParticleSubEmitter subEmitter = ParticleSubEmitter::Off;
 
 		ParticleShape shape = ParticleShape::Point;
 		float         shapeRadius = 0.25f;
@@ -734,7 +944,12 @@ namespace Crucible
 		float         gravityScale = 0.f;
 		float         drag = 0.f;
 		float         spinDeg = 0.f;
+		bool          alignToVelocity = false;
 		float         stretch = 0.f;
+		float         turbulence = 0.f;
+		float         turbulenceScale = 1.5f;
+		float         turbulenceSpeed = 0.4f;
+		float         inheritVelocity = 0.f;
 
 		Math::vec3    colourStart{ 1.f, 1.f, 1.f };
 		Math::vec3    colourEnd{ 1.f, 1.f, 1.f };
@@ -743,8 +958,17 @@ namespace Crucible
 		float         brightness = 1.f;
 		ParticleBlend blend = ParticleBlend::Additive;
 		std::uint64_t textureAsset = 0;
+		std::uint64_t materialAsset = 0;
+		std::uint64_t meshAsset = 0;
+		Math::vec3    meshScale{ 1.f, 1.f, 1.f };
 		int           flipbookCols = 1;
 		int           flipbookRows = 1;
+		float         softDistance = 0.f;
+
+		// Over a particle's life (empty = off). ParticleCurves.h says how the numbers are laid out.
+		std::vector<float> colourOverLife;   // time, red, green, blue per key: instead of colourStart / colourEnd
+		std::vector<float> alphaOverLife;    // time, opacity per key: instead of alphaStart / alphaEnd
+		std::vector<float> sizeOverLife;     // time, times the starting size per key: instead of endSizeScale
 
 		bool          emitLight = false;
 		Math::vec3    lightColour{ 1.f, 0.6f, 0.25f };
@@ -911,6 +1135,8 @@ namespace Crucible
 	CRUCIBLE_COMPONENT(MaterialParams, MaterialParams);
 	CRUCIBLE_COMPONENT(StressMover, StressMover);
 	CRUCIBLE_COMPONENT(Vine, Vine);
+	CRUCIBLE_COMPONENT(Trail, Trail);
+	CRUCIBLE_COMPONENT(Beam, Beam);
 	CRUCIBLE_COMPONENT(EntityName, EntityName);
 	CRUCIBLE_COMPONENT(EntityTag, EntityTag);
 	CRUCIBLE_COMPONENT(Water, Water);

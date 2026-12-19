@@ -46,3 +46,6 @@ Thumbs.db
 !/Project/Crucible Engine/Resources/**/*.bill.meta
 !/Project/Crucible Engine/Resources/**/*.sky
 !/Project/Crucible Engine/Resources/**/*.sky.meta
+
+# Python
+__pycache__/

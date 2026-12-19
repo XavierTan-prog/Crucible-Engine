@@ -715,6 +715,7 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.Font::GetNameInternal", &ManagedAssetGetName);
 		Add("Crucible.Material::GetNameInternal", &ManagedAssetGetName);   // MeshRenderer's asset types share it
 		Add("Crucible.Model::GetNameInternal", &ManagedAssetGetName);
+		Add("Crucible.StateGraph::GetNameInternal", &ManagedAssetGetName);   // StateGraph.cs: a script field's .stategraph
 
 		// UISlider
 		Add("Crucible.UISlider::GetValueInternal", &GetFloat<UISlider, &UISlider::value>);

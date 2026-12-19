@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "shader": "D74EE0E1A217C001",
+  "shader": "F7ADE8EA4B36C001",
   "albedoTint": [1.0, 1.0, 1.0, 1.0],
   "emissiveFactor": [0.0, 0.0, 0.0],
   "metallic": 1.0,
@@ -8,6 +8,8 @@
   "shading": "Scene",
   "alphaCutoff": 0.0,
   "doubleSided": false,
+  "additive": false,
+  "transparent": false,
   "toon": {
     "ownEdge": false,
     "threshold": 0.10000000149011612,
@@ -17,11 +19,11 @@
     "litColour": [1.0, 1.0, 1.0],
     "outline": 1.0
   },
-  "params": {
-    "vector": [0.0, 0.0],
-    "value": 1.0
-  },
   "textures": {
-    "texture": ""
+    "albedo": "",
+    "normal": "",
+    "metallicRoughness": "",
+    "emissive": "",
+    "occlusion": ""
   }
 }

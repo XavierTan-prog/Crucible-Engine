@@ -130,7 +130,7 @@ namespace Crucible.Scripts
         public float rotationSharpness = 12f;
         public bool faceCameraDirection = true; // moving: face the camera's way (strafe), else face the move
         public bool applyPartSpeedModifiers = true;
-        // No jumpHeight: jumping is the Fast Legs ability now (MechPartDef.AbilityPower golem lengths).
+        // No jumpHeight: jumping is the Fast Legs ability now (PartData.AbilityPower golem lengths).
 
         // --- Quick Boost (dodge) --------------------------------------------------- //
         public float quickBoostPeakSpeed = 50f;
@@ -146,7 +146,7 @@ namespace Crucible.Scripts
 
         // --- Starting loadout (Unity: EquipManager.startingLoadout) ------------------ //
         // Used for a socket with no mount entity, or a mount with no MechPart under it. Part ids
-        // from MechPartCatalogue; empty = the socket starts empty. Defaults = Unity's
+        // PartData Ids (Assets/Data/Parts); empty = the socket starts empty. Defaults = Unity's
         // FullPlayer_mech_specialist: Golem Torso, Golem Head, Fast Legs, Sword in the left arm.
         public string startShoulderL = "";
         public string startShoulderR = "";
@@ -282,7 +282,7 @@ namespace Crucible.Scripts
 
         // Equipment, indexed by (int)MechSocket.
         const int SocketCount = 7;
-        readonly MechPartDef[] equipped = new MechPartDef[SocketCount];
+        readonly PartData[] equipped = new PartData[SocketCount];
         readonly MechPart[] mountedParts = new MechPart[SocketCount];
         readonly MechWeapon[] socketWeapons = new MechWeapon[SocketCount];
         readonly Entity[] mounts = new Entity[SocketCount];
@@ -298,7 +298,7 @@ namespace Crucible.Scripts
         float nextSwapBind;
         MechPart swapPart;        // the dropped part the open swap is for
         MechPart worldCardPart;   // the part the world card currently describes
-        MechPartDef worldCardDef; // and what that part was then: a swap changes a pickup's Def in place (BecomePart)
+        PartData worldCardDef;    // and what that part was then: a swap changes a pickup's Def in place (BecomePart)
 
         Vector3 planarVelocity;
         Vector3 externalVelocity;
@@ -491,10 +491,10 @@ namespace Crucible.Scripts
                 // A menu set's head replaces the head mounted in the scene: same model (a placeholder
                 // until the set has its own), the set's part.
                 string setPart = MenuSetPart(socket);
-                MechPartDef setDef = setPart != null ? MechPartCatalogue.Find(setPart) : null;
-                if (part != null && setDef != null && MechPartDef.Fits(setDef.Kind, socket) && (part.Def == null || part.Def.Id != setDef.Id))
+                PartData setDef = setPart != null ? PartData.Find(setPart) : null;
+                if (part != null && setDef != null && PartData.Fits(setDef.Kind, socket) && (part.Def == null || part.Def.Id != setDef.Id))
                     part.BecomePart(setDef, null);
-                if (part != null && part.Def != null && MechPartDef.Fits(part.Def.Kind, socket))
+                if (part != null && part.Def != null && PartData.Fits(part.Def.Kind, socket))
                 {
                     // Unity: a part placed under a socket starts in that socket.
                     mountedParts[s] = part;
@@ -504,8 +504,8 @@ namespace Crucible.Scripts
                     continue;
                 }
                 string id = StartingPart(socket);
-                MechPartDef def = string.IsNullOrEmpty(id) ? null : MechPartCatalogue.Find(id);
-                if (def != null && !MechPartDef.Fits(def.Kind, socket))
+                PartData def = string.IsNullOrEmpty(id) ? null : PartData.Find(id);
+                if (def != null && !PartData.Fits(def.Kind, socket))
                 {
                     Log.Warning("MechPlayer: starting part " + def.Name + " cannot start in " + socket + ".");
                     def = null;
@@ -577,7 +577,7 @@ namespace Crucible.Scripts
             for (int i = 0; i < MechLoadout.AbilitySockets.Length; i++)
             {
                 MechSocket socket = MechLoadout.AbilitySockets[i];
-                MechPartDef def = equipped[(int)socket];
+                PartData def = equipped[(int)socket];
                 // A part with no ability gets no MechAbility, so the HUD hides its pod. A new part type
                 // gets a fresh one, which also ends the old part's running effect (Unity: the effect
                 // ends when its part is taken off).
@@ -590,19 +590,21 @@ namespace Crucible.Scripts
             float health = 0f, multiplier = 1f;
             for (int s = 0; s < SocketCount; s++)
             {
-                MechPartDef def = equipped[s];
+                PartData def = equipped[s];
                 if (def == null) continue;
                 health += Math.Max(0f, def.Health);
                 if ((MechSocket)s != MechSocket.Legs) multiplier *= Math.Max(0f, 1f + def.Speed / 100f);
             }
-            MechPartDef legs = equipped[(int)MechSocket.Legs];
+            PartData legs = equipped[(int)MechSocket.Legs];
             baseSpeed = legs != null && legs.Speed > 0f ? legs.Speed : moveSpeed;
             speedMultiplier = applyPartSpeedModifiers ? multiplier : 1f;
-            Health.SetMaximum(health, refill);
+            // The player's side of the balance (Assets/Data/Game Balance.asset): enemies use their
+            // weapons' real numbers, and the mech's health is scaled to match.
+            Health.SetMaximum(health * Math.Max(0.01f, GameBalance.Current.PlayerHealthMultiplier), refill);
             LoadoutVersion++;
         }
 
-        public MechPartDef EquippedPart(MechSocket socket) { return equipped[(int)socket]; }
+        public PartData EquippedPart(MechSocket socket) { return equipped[(int)socket]; }
 
         /// <summary>
         /// Puts a part lying in the world into a socket (Unity: EquipManager.TryEquip). With a
@@ -612,9 +614,9 @@ namespace Crucible.Scripts
         /// </summary>
         public bool Equip(MechPart part, MechSocket socket)
         {
-            if (part == null || part.Def == null || part.IsMounted || !MechPartDef.Fits(part.Def.Kind, socket)) return false;
+            if (part == null || part.Def == null || part.IsMounted || !PartData.Fits(part.Def.Kind, socket)) return false;
             int s = (int)socket;
-            MechPartDef oldDef = equipped[s];
+            PartData oldDef = equipped[s];
             MechPart old = mountedParts[s];
             Entity mount = mounts[s];
             if (torsoRig != null && mount == null && socket <= MechSocket.ArmR) return false;   // the rig has no such socket
@@ -643,7 +645,7 @@ namespace Crucible.Scripts
             else
             {
                 MechWeapon pickedWeapon = part.Weapon;
-                MechPartDef pickedDef = part.Def;
+                PartData pickedDef = part.Def;
                 part.BecomePart(oldDef, socketWeapons[s]);
                 equipped[s] = pickedDef;
                 if (socket == MechSocket.Legs) SwapLegsModel(pickedDef, part);   // MechBodyAnimation.cs
@@ -866,7 +868,7 @@ namespace Crucible.Scripts
         {
             if (card == null) return;
             card.Bind(this, socket);
-            MechPartDef def = equipped[(int)socket];
+            PartData def = equipped[(int)socket];
             if (def != null) card.ShowPart(def);
             else card.ShowEmpty(kind);   // "-EMPTY-", icon alpha 0, no stats
             card.SetActive(true);
@@ -1246,17 +1248,17 @@ namespace Crucible.Scripts
             // An assisted swing or a punch sequence occupies the mech's melee attack slot.
             if (weapon.IsMelee && (meleeWeapon != null || punchWeapon != null)) return false;
 
-            var mechanic = weapon.Def.Mechanic;
-            int shotCount = mechanic == MechWeaponMechanic.Katyusha ? weapon.MagazineRounds
-                : mechanic == MechWeaponMechanic.Shotgun ? 6 : 1;
+            // The weapon's mechanics (Weapons/Mechanics.cs) decide the shots per attack, the rounds
+            // it costs and whether it needs a target in range (the tentacles, the Tesla coil).
+            int shotCount = WeaponMechanic.ShotsFor(weapon);
             MechCombatTargets.Target specialTarget = null;
-            if (mechanic == MechWeaponMechanic.Tentacles || mechanic == MechWeaponMechanic.Tesla)
+            if (WeaponMechanic.AnyNeedsTarget(weapon.Def))
             {
                 specialTarget = FindWeaponTarget(Transform.WorldPosition + Vector3.Up * .5f,
                     weapon.Def.Range, Targeting.CurrentTarget, null);
                 if (specialTarget == null) return false;
             }
-            if (!weapon.TryAttack(now, mechanic == MechWeaponMechanic.Katyusha ? shotCount : 1)) return false;
+            if (!weapon.TryAttack(now, WeaponMechanic.AmmoFor(weapon, shotCount))) return false;
 
             NotifyCombatAction();
             MechPart mounted = mountedParts[(int)weapon.Socket];
@@ -1365,19 +1367,14 @@ namespace Crucible.Scripts
             if (weapon.Def.MeleeWidth > 0f)
             {
                 ResolveAuthoredMelee(weapon, origin, meleeForward, DamageMultiplier);
-                if (weapon.Def.Mechanic == MechWeaponMechanic.PunchyArm)
-                {
-                    punchWeapon = weapon;
-                    punchesLeft = 2;
-                    punchAge = 0f;
-                    punchDamageScale = DamageMultiplier;
-                    punchDirection = meleeForward;
-                }
+                foreach (WeaponMechanic mechanic in WeaponMechanic.Of(weapon.Def))   // the punchy arm's follow-up punches
+                    mechanic.AfterMeleeSwing(this, weapon, meleeForward, DamageMultiplier);
                 return;
             }
             meleeExtension = FindMeleeApproach(origin, meleeForward, out meleeTarget);
             if (meleeExtension > 0.01f) { meleeWeapon = weapon; meleeApproachTime = 0f; return; }
             MeleeHit(meleeDamage, origin, meleeForward, 0f);
+            PlayGroundImpact(weapon, origin, meleeForward, 0f);
         }
 
         // Each frame after movement (Unity's MeleeAttack.Tick). The swing is lost, hitting nothing,
@@ -1398,6 +1395,7 @@ namespace Crucible.Scripts
             // From where the mech is now (it may have walked a little), along the swing's own direction.
             UseHitSoundOf(swing);
             MeleeHit(meleeDamage, Transform.WorldPosition, meleeForward, meleeExtension);
+            PlayGroundImpact(swing, Transform.WorldPosition, meleeForward, meleeExtension);
             hitSoundPart = null;
         }
 
@@ -1463,7 +1461,7 @@ namespace Crucible.Scripts
 
         bool ApplyMeleeDamage(MechCombatTargets.Target target, float damage, Vector3 origin, Vector3 forward)
         {
-            Enemy enemy = meleePush ? target.Entity.GetComponent<Enemy>() : null;
+            IMeleeHitReceiver enemy = meleePush ? CombatHealth.Find(target.Entity) as IMeleeHitReceiver : null;   // CombatContracts.cs
             if (enemy == null)
             {
                 target.OnDamage(damage, origin);
@@ -1546,7 +1544,7 @@ namespace Crucible.Scripts
         /// One of the mech's attacks landed on victim (Unity's CombatFeedback.OnConfirmedHit): the mech
         /// stops for that kind's hit stop. MechProjectile calls it too, for shots and splashes.
         /// </summary>
-        public void ConfirmHit(Entity victim, MechHitKind kind, MechPart soundPart = null, int soundAttack = 0)
+        public void ConfirmHit(Entity victim, MechHitKind kind, MechPart soundPart = null, int soundAttack = 0, bool withHitStop = true)
         {
             float now = Time.ElapsedTime;
             // The weapon's hit sound, 3D at the victim. A projectile passes the part that fired it;
@@ -1562,7 +1560,7 @@ namespace Crucible.Scripts
                 StartShake(hitShake * (health != null && health.IsDead ? 1.15f : 1f), hitShakeDuration);
                 nextHitShake = now + Math.Max(0f, hitShakeInterval);
             }
-            if (!hitStop) return;
+            if (!hitStop || !withHitStop) return;   // withHitStop false: the Spinner's Spin, whose hits come several a second
             float seconds = kind == MechHitKind.Melee ? meleeHitStop
                           : kind == MechHitKind.Blast ? blastHitStop : projectileHitStop;
             MechHitStop.Request(Entity, seconds);
@@ -1681,7 +1679,7 @@ namespace Crucible.Scripts
                 // Amp just run for their duration (UpdateAbilities, DamageMultiplier).
                 if (ability.Kind == MechAbilityKind.Jump)
                 {
-                    body.Jump(ability.Power * MechPartDef.MetresPerGolem);
+                    body.Jump(ability.Power * PartData.MetresPerGolem);
                     PlaySound2D(jumpSound, jumpVolume);
                 }
                 if (ability.Kind == MechAbilityKind.Heal) PlaySound2D(healSound, healVolume);

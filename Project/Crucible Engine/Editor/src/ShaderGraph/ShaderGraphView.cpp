@@ -70,6 +70,7 @@ namespace Crucible {
 		ImU32 CategoryColour(std::string_view category) {
 			if (category == "Output")   { return IM_COL32(150, 70, 70, 255); }
 			if (category == "Input")    { return IM_COL32(40, 130, 90, 255); }
+			if (category == "Particle") { return IM_COL32(175, 95, 60, 255); }
 			if (category == "Constant") { return IM_COL32(95, 100, 112, 255); }
 			if (category == "Math")     { return IM_COL32(60, 95, 150, 255); }
 			if (category == "Colour")   { return IM_COL32(165, 135, 45, 255); }
@@ -77,6 +78,7 @@ namespace Crucible {
 			if (category == "Texture")  { return IM_COL32(170, 105, 50, 255); }
 			if (category == "UV")       { return IM_COL32(30, 130, 140, 255); }
 			if (category == "Effect")   { return IM_COL32(160, 80, 130, 255); }
+			if (category == "Shape")    { return IM_COL32(120, 135, 60, 255); }
 			if (category == "Sub-graph") { return IM_COL32(45, 115, 175, 255); }
 			return IM_COL32(95, 100, 112, 255);
 		}

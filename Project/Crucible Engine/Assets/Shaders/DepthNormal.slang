@@ -10,6 +10,7 @@
 struct FrameUniforms {
     float4x4 view;
     float4x4 proj;
+    float4   cameraPosWS;   // xyz: an instance that faces the camera is turned towards it (ModelVertex.slang)
 };
 
 #include "ModelVertex.slang"
@@ -55,7 +56,7 @@ struct CutoutVSOutput {
 [shader("vertex")]
 VSOutput depthNormalVert(VSInput input, uint instanceID : SV_VulkanInstanceID) {
     VSOutput output;
-    float4x4 model = ModelVertexTransform(instanceID, input.joints, input.weights);
+    float4x4 model = ModelVertexTransform(instanceID, input.joints, input.weights, frame.cameraPosWS.xyz);
     float4   world = mul(model, float4(input.position, 1.0));
     output.pos = mul(frame.proj, mul(frame.view, world));
     // Same inverse-transpose normal transform as the main pass.
@@ -74,7 +75,7 @@ float4 depthNormalFrag(VSOutput input, bool frontFacing : SV_IsFrontFace) : SV_T
 [shader("vertex")]
 CutoutVSOutput depthNormalCutoutVert(CutoutVSInput input, uint instanceID : SV_VulkanInstanceID) {
     CutoutVSOutput output;
-    float4x4 model = ModelVertexTransform(instanceID, input.joints, input.weights);
+    float4x4 model = ModelVertexTransform(instanceID, input.joints, input.weights, frame.cameraPosWS.xyz);
     float4   world = mul(model, float4(input.position, 1.0));
     output.pos      = mul(frame.proj, mul(frame.view, world));
     output.normalVS = mul((float3x3)frame.view, ModelNormal((float3x3)model, input.normal));

@@ -202,7 +202,7 @@ namespace Crucible.Scripts
             selectionIndex = selectionCount = -1;   // the counter went with the old text: ShowSelection redraws it
         }
 
-        public void SetPartName(MechPartDef def) { SetPartName(def != null ? def.Id : null); }
+        public void SetPartName(PartData def) { SetPartName(def != null ? def.Id : null); }
 
         /// <summary>PartType: any text, e.g. "SHOULDER".</summary>
         public void SetPartType(string type)
@@ -221,7 +221,7 @@ namespace Crucible.Scripts
         }
 
         /// <summary>The stat names of a part (Damage, Mag size, Fire rate, Reload, Range ...; a head / torso / legs shows Health, Speed, Ability ...).</summary>
-        public void SetPartStatNames(MechPartDef def)
+        public void SetPartStatNames(PartData def)
         {
             string names, values;
             BuildStats(def, out names, out values);
@@ -235,7 +235,7 @@ namespace Crucible.Scripts
             if (statText != null) statText.Text = values ?? string.Empty;
         }
 
-        public void SetPartStats(MechPartDef def)
+        public void SetPartStats(PartData def)
         {
             string names, values;
             BuildStats(def, out names, out values);
@@ -260,7 +260,7 @@ namespace Crucible.Scripts
         }
 
         /// <summary>The part's icon, from MechHud's textures.</summary>
-        public void SetPartIcon(MechPartDef def) { SetPartIcon(IconFor(def)); }
+        public void SetPartIcon(PartData def) { SetPartIcon(IconFor(def)); }
 
         /// <summary>PartIcon invisible (alpha 0), keeping its texture and tint.</summary>
         public void HidePartIcon()
@@ -272,7 +272,7 @@ namespace Crucible.Scripts
         }
 
         /// <summary>Everything from one part: name, type, stat names, stats and icon. Null shows the empty card.</summary>
-        public void ShowPart(MechPartDef def)
+        public void ShowPart(PartData def)
         {
             if (def == null) { ShowEmpty(); return; }
             SetPartName(def);
@@ -357,7 +357,7 @@ namespace Crucible.Scripts
         // ---------------------------------------------------------------------------- //
 
         // MechHud's icon textures (assigned once, on the Player HUD). Same mapping as MechHud.
-        Texture IconFor(MechPartDef def)
+        Texture IconFor(PartData def)
         {
             if (def == null) return null;
             if (hud == null && hudSearches < 3)
@@ -386,7 +386,7 @@ namespace Crucible.Scripts
 
         // Stat names and values, one per line and lined up. Short on purpose: the value column is narrow.
         // A line only appears when the part has that stat. The PartStatName box fits about seven lines.
-        static void BuildStats(MechPartDef def, out string names, out string values)
+        static void BuildStats(PartData def, out string names, out string values)
         {
             names = values = string.Empty;
             if (def == null) return;
@@ -401,7 +401,17 @@ namespace Crucible.Scripts
 
             if (def.IsWeapon)
             {
-                if (def.Damage > 0f)       add("Damage", Num(def.Damage));
+                if (def.Damage > 0f)
+                {
+                    // Per bullet; an attack that fires several says how many ("25 x 6": a shotgun's pellets).
+                    int bullets = 1;
+                    if (def.Bullet != null)
+                    {
+                        var weapon = new MechWeapon(def);
+                        bullets = Math.Max(1, def.Bullet.BulletsPerAttack(WeaponMechanic.AmmoFor(weapon, WeaponMechanic.ShotsFor(weapon))));
+                    }
+                    add("Damage", bullets > 1 ? Num(def.Damage) + " x " + bullets : Num(def.Damage));
+                }
                 if (def.SplashDamage > 0f) add("Splash", Num(def.SplashDamage));
                 if (def.Magazine > 0)      add("Mag size", def.Magazine.ToString());
                 if (def.FireRate > 0f)     add("Fire rate", Num(def.FireRate) + "/s");
@@ -445,7 +455,7 @@ namespace Crucible.Scripts
         }
 
         // What AbilityPower means depends on the ability (see MechAbilityKind).
-        static string AbilityPower(MechPartDef def)
+        static string AbilityPower(PartData def)
         {
             switch (def.Ability)
             {

@@ -24,11 +24,17 @@
 * graph saved with a problem in it keeps drawing with its last good shader.
 *
 * Since step 7 the graph is also LIVE while it is edited, before any save:
-*   - a PREVIEW at the top of the right-hand side shows it on a sphere, cube or plane (drag to
-*     turn, wheel to zoom). It is the real renderer looking at a mesh parked far above the
-*     scene, so it has the scene's sun, sky and shading. A constant dragged on a node shows
-*     there at once: the preview's shader reads constants as hidden parameters
-*     (ShaderGraph::Options::liveConstants), so no compile is needed for them;
+*   - a PREVIEW at the top of the right-hand side shows it on a mesh (drag to turn, wheel to
+*     zoom). It is the real renderer looking at a mesh parked far above the scene, so it has
+*     the scene's sun, sky and shading. A constant dragged on a node shows there at once: the
+*     preview's shader reads constants as hidden parameters
+*     (ShaderGraph::Options::liveConstants), so no compile is needed for them.
+*     What the preview is set to (ShaderGraph/ShaderGraphPreviewSetup.h): any mesh or model,
+*     the kind of material it wears (Solid, Additive, Transparent, Transparent Unlit; double
+*     sided), a backdrop behind it, and a texture for each texture parameter. These are kept
+*     for each graph while the Editor runs; they are not saved and change nothing in a graph.
+*     "Show selected node" makes the preview show ONE node's output, unlit, in place of the
+*     whole surface (ShaderGraph::Options::previewNode): to see where a graph goes wrong;
 *   - the SCENE's materials on this graph follow about a third of a second after an edit
 *     ends, when the graph has been generated and compiled again.
 * Discarding the changes (New, Open, undo back to the saved state) puts the scene back on what
@@ -56,7 +62,9 @@
 #include "ShaderGraph/ShaderGraphView.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace Crucible {
@@ -94,6 +102,7 @@ namespace Crucible {
 		bool DrawDetails(bool readOnly);      // the right side; true if the graph changed
 		void DrawDialogs();
 		void DrawPreview();          // the preview image and its controls, at the top of the right-hand side
+		void DrawPreviewSetup();     // "Preview setup": the blend, the backdrop and the textures the preview shows
 
 		void UpdateLive();           // sends the graph, as it is now, to the preview and the scene - a moment after the last change
 		void StopLive();             // the scene's materials go back to what the graph's file says
@@ -123,7 +132,23 @@ namespace Crucible {
 		ViewportPanel          m_preview;               // the renderer's view of the preview mesh
 		MaterialShaderHandle   m_previewShader;         // "ShaderGraphPreview": the open graph, constants as hidden parameters
 		MaterialHandle         m_previewMaterial;       // the one material on it
-		int                    m_previewMesh = 0;       // which of kPreviewMeshes
+		// What the preview is set to. Kept for each graph (by asset id) while the Editor runs.
+		struct PreviewChoices {
+			std::uint64_t mesh = 0;          // a mesh or model asset's id; 0 = the built-in Sphere
+			int           blend = 0;         // ShaderGraph::PreviewSetup::Blend
+			bool          doubleSided = false;
+			int           backdrop = 0;      // ShaderGraph::PreviewSetup::Backdrop
+			std::map<std::string, std::uint64_t> textures;   // a texture parameter's name -> the texture asset it shows
+		};
+		PreviewChoices         m_choices;               // the open graph's
+		std::unordered_map<std::uint64_t, PreviewChoices> m_choicesOf;   // every graph's that was open, by asset id
+		MaterialHandle         m_backdropMaterial;      // the sheet behind the mesh (made when first wanted)
+		float                  m_backdropLevel = -1.0f; // the brightness that material has
+		bool                   m_showNode = false;      // "Show selected node": the preview shows one node's output
+		bool                   m_holdNode = false;      // ...and stays on that node while others are selected
+		uint32_t               m_shownNode = 0;         // the node it shows (0 = none: the whole graph)
+		std::string            m_shownPin;              // its output pin ("" = its first that can be shown)
+		bool                   m_previewShowsNode = false;   // the shader last sent to the preview shows a node
 		float                  m_orbitYaw = -60.0f;     // the preview camera, turning round the mesh (degrees)
 		float                  m_orbitPitch = -20.0f;
 		float                  m_orbitZoom = 1.0f;      // 1 = the mesh fills the view

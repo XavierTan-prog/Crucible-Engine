@@ -125,6 +125,7 @@ namespace Crucible {
     void StateGraphPanel::Update(float) {
 
         if (!m_visible) return;
+        NodeFieldEditor::SetGraph(m_asset);           // what a [Choices] field lists is asked for this file
         SyncNodeCatalog(m_core.GetScriptRuntime());   // the C# node and condition types, fresh after a script reload
 
         ImGui::SetNextWindowSize({ 1200.0f, 680.0f }, ImGuiCond_FirstUseEver);

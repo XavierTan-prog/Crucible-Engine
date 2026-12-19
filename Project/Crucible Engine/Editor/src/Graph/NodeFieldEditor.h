@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          3 November 2026
-* \version       2.0
+* \version       2.1
 * \brief
 *                Draws a node's (or a condition's) fields as ImGui widgets,
 *                from the fields its C# class declares, and writes a
@@ -23,11 +23,14 @@
 * \history
 *    -v1.0       first version (RTTR fields of the C++ nodes)
 *    -v2.0       the C# nodes' fields, from NodeCatalog
+*    -v2.1       [Choices] string fields: a dropdown of what the game lists
+*                for the graph being edited (SetGraph)
 *
 **************************************************************************/
 #pragma once
 
 // STL
+#include <cstdint>
 #include <string>
 
 namespace Crucible {
@@ -49,6 +52,11 @@ namespace Crucible {
             True if any field changed this frame.
         */
         bool Draw(BehaviorNode& node, const Blackboard& variables, bool readOnly);
+
+        // The asset id of the graph file the next Draw calls are for (0 = not
+        // saved yet): what a [Choices] field's list is asked for. Each graph
+        // window sets it at the start of its Update.
+        void SetGraph(std::uint64_t asset);
 
         // "Seconds 1, Destination PatrolA" - each field's value (a linked
         // field shows its variable's name), for the node box.

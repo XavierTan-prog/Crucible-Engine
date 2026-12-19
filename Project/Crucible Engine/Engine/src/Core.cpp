@@ -29,6 +29,8 @@
 #include "Text/WorldTextSystem.h"
 #include "Graphics/StressMoverSystem.h"   // TEMPORARY: load testing
 #include "Graphics/VineSystem.h"
+#include "Graphics/TrailSystem.h"
+#include "Graphics/BeamSystem.h"
 #include "Resources/ResourceManager.h"
 #include "UI/UISystem.h"
 #include "Scripting/ScriptRuntime.h"
@@ -119,6 +121,12 @@ namespace Crucible {
         // View panel owns the renderer's settings, and a script's changes are undone at Stop.
         if (m_config.app == AppKind::Game) { ApplyGraphicsSettings(); }
         m_playMode->OnBeforeStop([this] { RestoreEditorRenderSettings(); });
+        // The player's own screen effects (Renderer::GetScreenEffects) belong to the play session:
+        // an edge glow a script left on must not stay over the editor's Game view after Stop.
+        m_playMode->OnBeforeStop([this] { m_renderer->GetScreenEffects().ClearAll(); });
+        // The same for a look gameplay blended the scene to (Renderer::GetSceneLook): the editor
+        // shows the scene as its Skybox says again.
+        m_playMode->OnBeforeStop([this] { m_renderer->GetSceneLook().Clear(); });
 
         // Layers draw inside the renderer's open render pass via OnRender().
         m_renderer->SetOverlayCallback([this] {
@@ -259,6 +267,12 @@ namespace Crucible {
             SceneManager::Snapshot snapshot;
             if (m_scenes->CaptureSnapshot(snapshot)) { m_resources->UnloadUnused(snapshot.scene.document); }
         });
+        // A new scene starts with a clean picture: screen effects set by the old scene's scripts
+        // (and never cleared) do not carry over. A fade that should span a load sets its layer
+        // again in the new scene.
+        m_scenes->OnSceneChanged([this] { m_renderer->GetScreenEffects().ClearAll(); });
+        // And with its own look: a blend the old scene's scripts started does not carry over.
+        m_scenes->OnSceneChanged([this] { m_renderer->GetSceneLook().Clear(); });
 
         // Startup scene, from EngineConfig.json ("project": { "startupScene" }) so the Editor
         // and the Game open the same one. Empty = start with no scene.
@@ -328,6 +342,10 @@ namespace Crucible {
             }
         });
         m_playMode->OnBeforeStop([this] { m_network->Stop("Play stopped"); });
+        m_dataAssetPlayState = m_events.engine.Subscribe<EngineEvents::PlayStateChanged>([this](const EngineEvents::PlayStateChanged& e) {
+            if ((e.from == PlayState::Edit && e.to == PlayState::Playing) || e.to == PlayState::Edit)
+                m_scriptRuntime->ClearDataAssets();
+        });
 
         // A scene change during a session ends it - unless the session made it itself (the host's
         // Network.LoadScene, and the client following it): then it carries on in the new scene.
@@ -523,9 +541,11 @@ namespace Crucible {
         m_systems.RegisterSystem<SocketAttachmentSystem>(*m_resources);
         m_systems.RegisterSystem<ECSRagdollSystem>(*m_resources, *m_playMode);   // PreRender, after the animation's pose, before sockets read it: ragdolls (Hugo)
         m_systems.RegisterSystem<ECSTerrainSystem>(*m_renderer);                          // PreRender, Edit too, before RenderExtract: each Terrain's mesh onto its MeshRenderer (rebuilt only when its grid changes)
-        m_systems.RegisterSystem<RenderExtractSystem>(*m_renderer, m_resources.get());   // second in PreRender: Submit()s meshes
+        m_systems.RegisterSystem<RenderExtractSystem>(*m_renderer, m_resources.get(), &m_systems);   // second in PreRender: Submit()s meshes; m_systems: the effect clock counts Playing time only
         m_systems.RegisterSystem<ParticleSystem>(*m_renderer, m_resources.get(), &m_systems);   // PreRender: simulates ParticleEmitters, submits their particles and lights; m_systems: Play vs Edit
         m_systems.RegisterSystem<VineSystem>(*m_renderer, m_resources.get());            // PreRender: grows/simulates Vines (proof of concept), submits their meshes
+        m_systems.RegisterSystem<TrailSystem>(*m_renderer, m_resources.get(), m_playMode.get());   // PreRender, Edit mode too: lays and fades Trails' ribbons, submits their meshes; m_playMode: held in Pause
+        m_systems.RegisterSystem<BeamSystem>(*m_renderer, m_resources.get(), m_playMode.get());    // PreRender, Edit mode too: places Beams' strips and submits them to face each camera; m_playMode: Effect Age held in Pause
         m_systems.RegisterSystem<WorldTextSystem>(*m_renderer, m_resources.get());       // PreRender, Edit mode too: lays out WorldText components and submits their glyphs
         m_systems.RegisterSystem<DebugDrawSystem>(*m_renderer, m_resources.get());       // PreRender: colliders, velocities, light gizmos, grid, selection
         m_systems.RegisterSystem<UIRenderSystem>(*m_renderer, m_resources.get());        // PreRender, Edit mode too: lays out screen-space UICanvases against the game screen and SubmitUI()s them

@@ -48,6 +48,9 @@ namespace Crucible
         internal int IdHigh { get { return unchecked((int)(uint)(assetId >> 32)); } }
 
         /// <summary>The prefab's file name, e.g. "Bullet".</summary>
+        /// <summary>The prefab asset's id: the same for every Prefab field that names the same asset (what Effect.Play keys its pools by).</summary>
+        public ulong Id { get { return assetId; } }
+
         public string Name
         {
             get { return GetNameInternal(IdLow, IdHigh) ?? string.Empty; }
@@ -88,6 +91,19 @@ namespace Crucible
         public override string ToString()
         {
             return "Prefab " + Name;
+        }
+
+        /// <summary>Two Prefab references are equal when they name the same prefab file (so a
+        /// Prefab can key a Dictionary, e.g. one pool of spawned copies per prefab).</summary>
+        public override bool Equals(object other)
+        {
+            var prefab = other as Prefab;
+            return prefab != null && prefab.assetId == assetId;
+        }
+
+        public override int GetHashCode()
+        {
+            return assetId.GetHashCode();
         }
 
         private Entity Spawn(Entity parent)

@@ -5,7 +5,7 @@
 * \par:          Email: low.h@digipen.edu,
 *                Email: jeandavidvidal.c@digipen.edu
 * \date          5 November 2026
-* \version       1.1
+* \version       1.2
 * \brief         Internal calls behind the C# StateGraphAgent class
 *                (ManagedScripts/Runtime/StateGraphAgent.cs).
 *
@@ -27,10 +27,15 @@
 *    v1.1: SetTargetOverrideInternal, behind StateGraphAgent.SetTargetOverride
 *    (ECSStateGraphSystem::SetTargetOverride).
 *
+*    v1.2: Get/SetGraphInternal, behind StateGraphAgent.Graph: the component's
+*    m_graph. ECSStateGraphSystem notices the change on its next frame and
+*    swaps the running copy. Only a .stategraph (or 0, none) is accepted.
+*
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
 #include "Scripting/ScriptInterop.h"
 #include "Scripting/Bindings/EntityContext.h"
+#include "AI/AIComponents.h"   // StateGraphAgent
 #include "AI/Blackboard.h"
 #include "Diagnostics/Logger.h"
 #include "ECS/ECSStateGraphSystem.h"
@@ -177,6 +182,47 @@ namespace Crucible::ScriptBindings
 			catch (...) { return 0; }
 		}
 
+		// The graph id crosses as two ints (no 64-bit values in internal calls).
+		std::uint64_t JoinId(int32_t low, int32_t high)
+		{
+			return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(high)) << 32) | static_cast<std::uint32_t>(low);
+		}
+
+		int32_t ManagedGetGraph(int32_t index, int32_t generation, int32_t* low, int32_t* high) noexcept
+		{
+			try
+			{
+				Entity entity;
+				if (!low || !high || !EntityContext::ResolveEntity(index, generation, entity))
+					return 0;
+				const StateGraphAgent* agent = EntityContext::GetWorld()->Read<StateGraphAgent>(entity);
+				if (!agent)
+					return 0;
+				*low  = static_cast<int32_t>(static_cast<std::uint32_t>(agent->m_graph));
+				*high = static_cast<int32_t>(static_cast<std::uint32_t>(agent->m_graph >> 32));
+				return 1;
+			}
+			catch (...) { return 0; }
+		}
+
+		// 0 = no graph (the enemy stops thinking); anything else must be a .stategraph.
+		int32_t ManagedSetGraph(int32_t index, int32_t generation, int32_t low, int32_t high) noexcept
+		{
+			try
+			{
+				const std::uint64_t id = JoinId(low, high);
+				Entity entity;
+				if ((id != 0 && !EntityContext::IsStateGraphAsset(id)) || !EntityContext::ResolveEntity(index, generation, entity))
+					return 0;
+				StateGraphAgent* agent = EntityContext::GetWorld()->Write<StateGraphAgent>(entity);
+				if (!agent)
+					return 0;
+				agent->m_graph = id;
+				return 1;
+			}
+			catch (...) { return 0; }
+		}
+
 		// ======================================================================
 		// Get: one per type
 		// ======================================================================
@@ -286,6 +332,8 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.StateGraphAgent::GetVector3Internal", &ManagedGetVector3);
 		Add("Crucible.StateGraphAgent::GetEntityInternal", &ManagedGetEntity);
 		Add("Crucible.StateGraphAgent::GetCurrentStateInternal", &ManagedGetCurrentState);
+		Add("Crucible.StateGraphAgent::GetGraphInternal", &ManagedGetGraph);
+		Add("Crucible.StateGraphAgent::SetGraphInternal", &ManagedSetGraph);
 	}
 }
 #endif

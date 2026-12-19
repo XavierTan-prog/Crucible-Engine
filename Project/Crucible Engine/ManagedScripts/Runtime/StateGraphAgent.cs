@@ -39,6 +39,8 @@
 * \history
 *    -v1.0       first version
 *    -v1.1       SetTargetOverride / ClearTargetOverride (Jean David)
+*    -v1.2       Graph: which .stategraph it runs, readable and settable
+*                (a data asset's StateGraph field put on the enemy)
 *
 *    C++ side: Engine/src/Scripting/Bindings/StateGraphBindings.cpp.
 *
@@ -59,6 +61,25 @@ namespace Crucible
 
         /// <summary>The entity this agent is on.</summary>
         public Entity Entity { get { return new Entity(entity.Index, entity.Generation); } }
+
+        /// <summary>
+        /// The .stategraph it runs (null = none: it does nothing). Setting it during Play swaps the
+        /// brain straight away: the old graph is cut short and the new one starts with its own
+        /// variables. Setting a file that is not a .stategraph is refused (warned, nothing changes).
+        /// </summary>
+        public StateGraph Graph
+        {
+            get
+            {
+                int low, high;
+                return GetGraphInternal(I, G, out low, out high) != 0 ? StateGraph.FromId(low, high) : null;
+            }
+            set
+            {
+                if (SetGraphInternal(I, G, value != null ? value.IdLow : 0, value != null ? value.IdHigh : 0) == 0)
+                    Log.Warning("StateGraphAgent.Graph: could not set " + (value != null ? value.ToString() : "none") + " on " + Entity);
+            }
+        }
 
         /// <summary>The name of the state it's in; empty before its first frame or without a graph.</summary>
         public string CurrentState
@@ -166,5 +187,7 @@ namespace Crucible
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetEntityInternal(int index, int generation, string name, out int valueIndex, out int valueGeneration);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern string GetCurrentStateInternal(int index, int generation);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetTargetOverrideInternal(int index, int generation, int targetIndex, int targetGeneration);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetGraphInternal(int index, int generation, out int idLow, out int idHigh);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetGraphInternal(int index, int generation, int idLow, int idHigh);
     }
 }

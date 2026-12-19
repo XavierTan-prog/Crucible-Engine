@@ -124,7 +124,13 @@ namespace Crucible {
         m_tonemapPass.Create(m_context, *m_layouts.GetTonemapDescriptorSetLayout(), m_swapchain.GetSurfaceFormat().format, m_swapchain.GetDepthFormat());
         m_shadowPass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), *m_layouts.GetMaterialDescriptorSetLayout(), ShadowPass::kFormat);
         m_particlePass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), *m_layouts.GetSingleTextureSetLayout(),
-                              RenderLayouts::kSceneColorFormat, m_swapchain.GetDepthFormat());
+                              *m_layouts.GetMaterialDescriptorSetLayout(), RenderLayouts::kSceneColorFormat, m_swapchain.GetDepthFormat());
+        // A shader that can be drawn on particles (ParticleStage.slang): its particle pipeline is
+        // built by the particle pass, with its other pipelines. Set here, before the first Update().
+        m_particlePass.UseMaterialShaders(m_materialShaders);
+        m_materialShaders.SetParticleBuilder([this](vk::ShaderModule shader, uint32_t level, vk::raii::Pipeline& particle) {
+            m_particlePass.BuildSurfacePipeline(m_context, shader, level, particle);
+        });
         m_debugLinePass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), m_swapchain.GetSurfaceFormat().format, m_swapchain.GetDepthFormat());
         // Water: set 1 is the view's two scene copies (PostTargets::waterSet, the two-texture layout).
         m_waterPass.Create(m_context, *m_layouts.GetDescriptorSetLayout(), *m_layouts.GetTonemapDescriptorSetLayout(),
@@ -182,6 +188,13 @@ namespace Crucible {
         // animation for many hours of play; wrap it if sessions ever get longer than that.
         m_deltaTime = std::max(dt, 0.0f);
         m_time     += m_deltaTime;
+        // The effect clock (GetEffectTime): the same seconds, but only while it runs.
+        if (m_effectClockRunning) { m_effectTime += m_deltaTime; }
+
+        // The player's own screen effects: fades and flashes move on with the frame.
+        m_screenEffects.Advance(m_deltaTime);
+        // The scene's look, when gameplay is blending it (SceneLook.h).
+        m_sceneLook.Advance(m_deltaTime);
 
         UpdateStressTest();
 
@@ -203,12 +216,63 @@ namespace Crucible {
         //   Per view (PrepareView -> RenderScene::BuildViewBatches, on the worker threads): each camera
         //   gets its own visible list, so the Scene and Game views never cull with each other's camera.
         //   Not while suspended (window minimized): the frame time stats restart when drawing resumes.
+        // Gameplay's blend of the scene's look (SceneLook.h), over what the scene's Skybox gave
+        // this frame - before the player's own options, which have the last word.
+        if (m_sceneLook.Active()) {
+            using F = SceneLookField;
+            EnvironmentSettings& e = m_environment;
+            SceneLookValues values{};
+            const auto at = [&values](F field) -> glm::vec3& { return values[static_cast<size_t>(field)]; };
+            at(F::Exposure).x          = e.exposure;
+            at(F::SkyIntensity).x      = e.skyboxIntensity;
+            at(F::AmbientSky)          = e.ambientSky;
+            at(F::AmbientGround)       = e.ambientGround;
+            at(F::AmbientIntensity).x  = e.ambientIntensity;
+            at(F::FogDensity).x        = e.fogDensity;
+            at(F::FogColour)           = e.fogColour;
+            at(F::FogHeightFalloff).x  = e.fogHeightFalloff;
+            at(F::FogBaseHeight).x     = e.fogBaseHeight;
+            at(F::FogStart).x          = e.fogStart;
+            at(F::FogMaxOpacity).x     = e.fogMaxOpacity;
+            at(F::Contrast).x          = e.contrast;
+            at(F::Saturation).x        = e.saturation;
+            at(F::Temperature).x       = e.temperature;
+            at(F::ColourFilter)        = e.colourFilter;
+            at(F::VignetteIntensity).x = e.vignetteIntensity;
+            at(F::VignetteSoftness).x  = e.vignetteSoftness;
+            m_sceneLook.Apply(values);
+            e.exposure          = at(F::Exposure).x;
+            e.skyboxIntensity   = at(F::SkyIntensity).x;
+            e.ambientSky        = at(F::AmbientSky);
+            e.ambientGround     = at(F::AmbientGround);
+            e.ambientIntensity  = at(F::AmbientIntensity).x;
+            e.fogDensity        = at(F::FogDensity).x;
+            e.fogColour         = at(F::FogColour);
+            e.fogHeightFalloff  = at(F::FogHeightFalloff).x;
+            e.fogBaseHeight     = at(F::FogBaseHeight).x;
+            e.fogStart          = at(F::FogStart).x;
+            e.fogMaxOpacity     = at(F::FogMaxOpacity).x;
+            e.contrast          = at(F::Contrast).x;
+            e.saturation        = at(F::Saturation).x;
+            e.temperature       = at(F::Temperature).x;
+            e.colourFilter      = at(F::ColourFilter);
+            e.vignetteIntensity = at(F::VignetteIntensity).x;
+            e.vignetteSoftness  = at(F::VignetteSoftness).x;
+        }
+
         // The player's view over the scene's environment. m_environment is reset after every
         // frame, so this never compounds.
         m_environment.exposure *= std::max(m_postSettings.brightness, 0.0f);
         if (!m_postSettings.vignette)            { m_environment.vignetteIntensity = 0.0f; }
         if (!m_postSettings.filmGrain)           { m_environment.filmGrain = 0.0f; }
         if (!m_postSettings.chromaticAberration) { m_environment.chromaticAberration = 0.0f; }
+
+        // The player's own screen effects (ScreenEffects.h), combined for this frame. DrawFrame
+        // gives them only to what the player sees: Game views and the standalone window. The
+        // option that turns colour fringing off turns theirs off too; the edge glow and the wash
+        // tell the player something, so no option removes them.
+        m_screenState = m_screenEffects.Resolve();
+        if (!m_postSettings.chromaticAberration) { m_screenState.chromaticAberration = 0.0f; }
 
         if (m_drawSuspended) { m_lastFrameStart = 0.0; }
         else                 { DrawFrame(); }
@@ -294,7 +358,7 @@ namespace Crucible {
         // PREPARE: cull and batch every view (main pass, shadow cascades, selection mask) before
         // recording anything, so the instance buffer's final size is known up front and it never
         // has to grow while commands already reference it.
-        m_scene.BeginViews();
+        m_scene.BeginViews(m_effectTime);
         m_particlePass.ClearPrepared();
         m_lights.BeginViews();
         m_windowDraws.Clear();
@@ -359,7 +423,8 @@ namespace Crucible {
                                            const glm::vec3& boundsMin, const glm::vec3& boundsMax) {
         m_scene.SetProxyAnimation(handle, palette, boundsMin, boundsMax);
     }
-    void Renderer::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden) { m_scene.Submit(mesh, material, model, params, sceneHidden); }
+    void Renderer::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect) { m_scene.Submit(mesh, material, model, params, sceneHidden, effect); }
+    void Renderer::SubmitFacingCamera(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect) { m_scene.Submit(mesh, material, model, params, sceneHidden, effect, true); }
 
     void Renderer::CreatePrimitiveMeshes() {
 
@@ -501,7 +566,9 @@ namespace Crucible {
 
             fc.frame.commandBuffer.beginRendering(renderingInfo);
             if (drawScene) {
-                m_tonemapPass.Record(*fc.frame.commandBuffer, vp.post, vp.extent, m_postSettings, m_environment, m_time);
+                // Screen effects are the player's: a Game view has them, a Scene view never does.
+                m_tonemapPass.Record(*fc.frame.commandBuffer, vp.post, vp.extent, m_postSettings, m_environment,
+                                     vp.role == ViewportRole::Game ? m_screenState : ScreenEffectState{}, m_time);
                 if (vp.debugDraw) { m_debugLinePass.Record(*fc.frame.commandBuffer, vp.extent, frameSet, m_frameManager.GetFrameIndex()); }
             }
             // UI last, over everything: the game's UI in Game views, then this viewport's own.
@@ -600,7 +667,7 @@ namespace Crucible {
         // viewport for it. In the Editor, the Scene/Game panels already drew the scene above and
         // display it themselves via ImGui::Image(); this pass then holds only the ImGui overlay.
         if (windowScene) {
-            m_tonemapPass.Record(*fc.frame.commandBuffer, m_windowPost, m_swapchain.GetExtent(), m_postSettings, m_environment, m_time);
+            m_tonemapPass.Record(*fc.frame.commandBuffer, m_windowPost, m_swapchain.GetExtent(), m_postSettings, m_environment, m_screenState, m_time);
             if (m_debugInWindow) { m_debugLinePass.Record(*fc.frame.commandBuffer, m_swapchain.GetExtent(), *m_descriptorSets[frameIndex], m_frameManager.GetFrameIndex()); }
         }
         // The standalone game's UI, camera or not. (In the editor the window holds only ImGui;
@@ -847,7 +914,7 @@ namespace Crucible {
         // ... plus three textures: the environment map (8), the view's ambient occlusion (9) and
         // its fog volume (10).
         std::array<vk::DescriptorPoolSize, 5> poolSizes{ {
-            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxFrames * 3 },
+            { .type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = maxFrames * 5 },   // and the scene depth copy (12) and colour copy (13)
             { .type = vk::DescriptorType::eUniformBuffer, .descriptorCount = maxFrames },
             { .type = vk::DescriptorType::eStorageBuffer, .descriptorCount = maxFrames * 6 },
             { .type = vk::DescriptorType::eSampledImage,  .descriptorCount = maxFrames },
@@ -1121,6 +1188,25 @@ namespace Crucible {
 
     void Renderer::WriteViewTextures(vk::DescriptorSet frameSet, const PostTargets& targets, const FogVolumeTargets* fog) {
 
+        // The view's scene depth copy, for materials that read the scene's depth (Surface.slang,
+        // SceneViewDepth). First and by itself: it does not depend on what the rest waits for.
+        if (*targets.depthCopyView) {
+            vk::DescriptorImageInfo depthInfo{
+                .sampler = *m_viewTargets.PointSampler(), .imageView = *targets.depthCopyView, .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal };
+            const vk::WriteDescriptorSet depthWrite{ .dstSet = frameSet, .dstBinding = kSceneDepthBinding, .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eCombinedImageSampler, .pImageInfo = &depthInfo };
+            m_context.GetDevice().updateDescriptorSets(depthWrite, {});
+        }
+        // And its scene colour copy, for materials that bend what is behind them (SceneColourAt).
+        // Smoothed between pixels: a bent picture read point by point would crawl.
+        if (*targets.sceneCopyView) {
+            vk::DescriptorImageInfo colourInfo{
+                .sampler = *m_viewTargets.LinearSampler(), .imageView = *targets.sceneCopyView, .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal };
+            const vk::WriteDescriptorSet colourWrite{ .dstSet = frameSet, .dstBinding = kSceneColourBinding, .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eCombinedImageSampler, .pImageInfo = &colourInfo };
+            m_context.GetDevice().updateDescriptorSets(colourWrite, {});
+        }
+
         if (m_environmentMaps.Cubemaps().empty() || !*targets.aoBlurView) { return; }
 
         vk::DescriptorImageInfo envInfo{
@@ -1166,6 +1252,7 @@ namespace Crucible {
         m_scene.SetProxy(handle, mesh, material, model, visible, params);
     }
     void Renderer::SetRenderProxySceneHidden(RenderProxyHandle handle, bool hidden) { m_scene.SetProxySceneHidden(handle, hidden); }
+    void Renderer::SetRenderProxyEffect(RenderProxyHandle handle, double start, float seed) { m_scene.SetProxyEffect(handle, start, seed); }
     void Renderer::SetSceneHiddenShown(bool shown) { m_scene.SetSceneHiddenShown(shown); }
     bool Renderer::GetSceneHiddenShown() const     { return m_scene.GetSceneHiddenShown(); }
     void Renderer::DestroyRenderProxy(RenderProxyHandle handle) { m_scene.DestroyProxy(handle); }

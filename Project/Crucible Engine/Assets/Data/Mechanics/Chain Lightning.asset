@@ -1,0 +1,48 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "ChainLightningMechanic",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.WeaponMechanic",
+            "name": "DisplayName",
+            "type": "String",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "Chain lightning",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.ChainLightningMechanic",
+            "name": "MaxTargets",
+            "type": "Int",
+            "boolean": false,
+            "integer": 5,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.ChainLightningMechanic",
+            "name": "JumpRange",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 4.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        }
+    ]
+}

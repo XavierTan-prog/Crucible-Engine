@@ -31,18 +31,41 @@
 *    starting parts move onto the new mounts. It has ONE shoulder socket, so
 *    ShoulderR takes no part with it.
 *      - sword: hits 1 and 2 are slashes, hit 3 the triple spin; a blaster on
-*        the other arm swings outward for it (its SwordSpin trigger).
+*        the other arm swings outward for it (its SwordSpin trigger). Hit 3
+*        hits all round, and its hit area stays active for as long as the
+*        disc spins (swordSpinHitSeconds): whatever is, or comes, within
+*        reach in that time is hit, each target once.
 *      - mace: one attack starts the spin combo and it keeps hitting while
-*        attacks keep coming (hold the button), then winds down.
-*      - Spin (Ctrl): for the ability's duration everything inside a circle
-*        round the mech takes spinDamagePercent of the equipped weapons'
-*        damage per second. The weapons only look like they fire. The circle
-*        (MechAbilityVfx.cs draws it) is a little wider than the longest melee
-*        range, or a ranged weapon's range capped at spinRangedRadiusGolems.
+*        attacks keep coming (hold the button), then winds down. Its hits
+*        are timed from the combo's own start, on the clips' hit frames
+*        (MechMaceCombo.cs), and it cannot start again until its wind-down
+*        has played, so a new combo always plays in step.
+*      - Spin (Ctrl): for the ability's duration
+*          - melee weapons hit what they touch: the disc carries each one
+*            past everything within its reach once a turn
+*            (spinTurnsPerSecond), and each pass is a hit of that weapon
+*            (spinMeleeDamagePercent of its damage, its hit sound, the push;
+*            no hit stop). Their trails are on for the whole Spin.
+*          - ranged weapons only look like they fire: everything inside the
+*            circle takes spinDamagePercent of their damage per second.
+*        The circle (MechAbilityVfx.cs draws it) is a little wider than the
+*        longest melee range, or a ranged weapon's range capped at
+*        spinRangedRadiusGolems.
 *
 *    Melee timing (meleeFollowsAnimation): a sword or mace hit lands on its
 *    clip's hit frame instead of at the click, and the next attack is free at
-*    the clip's cancel frame instead of after 1 / FireRate.
+*    the clip's cancel frame instead of after 1 / FireRate. Everything timed
+*    against a clip (the hits, the trails) runs on the body's own clock,
+*    which stands still while a hit stop holds the mech's animations, so a
+*    hit that lands does not put the ones after it ahead of their clips.
+*
+*    Melee trails. A weapon's trails are on only for the fast part of a swing
+*    (trailLeadSeconds before the hit to trailTailSeconds after it): the
+*    particle emitters "Trail 1..3" and every ribbon (a Trail component) under
+*    the weapon part. A ribbon follows the blade. With trailShowsReach its
+*    tip is pushed out to the edge of the swing's hit area instead, so the
+*    streak shows what the swing hits: the same box or circle the damage
+*    uses, measured from the mech.
 *
 **************************************************************************/
 using System;
@@ -60,9 +83,19 @@ namespace Crucible.Scripts
         public bool meleeFollowsAnimation = true;   // sword / mace: the hit lands on the clip's hit frame and the next attack is free at its cancel frame (no FireRate wait)
         public float spinMeleeRadiusScale = 1.25f;  // Spin with only melee weapons: this x the longest melee range
         public float spinRangedRadiusGolems = 4f;   // Spin with a ranged weapon: its range, but never more than this
-        public float spinDamagePercent = 100f;      // Spin: this share of the equipped weapons' damage per second (damage x attacks per second, summed)
+        public float spinDamagePercent = 100f;      // Spin: this share of the equipped RANGED weapons' damage per second (damage x attacks per second, summed)
         public float spinMoveScale = 0.6f;          // Spin: walking / running speed x this while it runs (1 = no slow-down)
-        public float spinTickSeconds = 0.25f;       // Spin: how often that damage is applied   // Spin: a melee weapon hits everything this close (or its own range, if longer)
+        public float spinTickSeconds = 0.25f;       // Spin: how often that damage is applied
+        // Spin: a melee weapon hits what it touches. The disc carries it past everything within its reach
+        // (its range x spinMeleeRadiusScale) once a turn, and each pass is a hit of that weapon.
+        public float spinMeleeDamagePercent = 100f; // Spin: each of those hits does this share of the melee weapon's damage
+        // Spin: turns of the disc a second, which is how often a melee weapon comes round to the same target.
+        // Keep it at 2.5 x the speed of the SpinLoop state in AC_TORSO_Spinner (the clip is one turn in 0.4 s; the speed is 1.5).
+        public float spinTurnsPerSecond = 3.75f;
+        // The Spinner's sword hit 3: its all-round hit area stays active this long after the hit frame,
+        // and hits whatever is, or comes, within reach in that time, each target once. The clip's hit
+        // frame is 12 and its disc spins until frame 24 (3 turns): 12 frames = 0.4 s. 0 = one moment only.
+        public float swordSpinHitSeconds = 0.4f;
 
         Entity torsoRig;                // the spawned torso rig (Spinner), or null with the authored torso
         Entity authoredTorso;           // with a rig: the mech's own torso entity (hidden), whose mounts hold the starting parts
@@ -74,17 +107,47 @@ namespace Crucible.Scripts
         Entity pendingHead; int pendingHeadFrames;
         int lastBodySide = -1, lastBodyKind, lastBodyCombo;
         float lastBodyAttackAt = -100f, lastBodyInterval, torsoBusyUntil;
-        float spinRadius, spinNextTick;
+        float spinRadius, spinNextTick, spinStartedAt;
         readonly float[] spinVisualAt = new float[SocketCount];
+        // Spin, melee on contact: when each weapon may next hit each target, the hit sound's own
+        // timing, and the weapon parts whose trails Spin switched on.
+        readonly MechSpinContacts spinContacts = new MechSpinContacts();
+        readonly float[] spinSoundAt = new float[SocketCount];
+        readonly int[] spinSoundAttack = new int[SocketCount];
+        readonly List<MechPart> spinTrailParts = new List<MechPart>();
+        // SpinStart winds back before the disc turns: nothing is touched before the blade moves (its frame 14).
+        const float SpinContactDelay = 0.47f;
+        // The Spinner's sword hit 3 while its hit area is active (see swordSpinHitSeconds).
+        MechWeapon allRoundWeapon; MechPart allRoundPart; int allRoundAttack; float allRoundUntil;
+        readonly List<Entity> allRoundHit = new List<Entity>();
 
         sealed class PendingMelee { public MechWeapon Weapon; public float Due; public bool AllRound; }
         readonly List<PendingMelee> pendingMelee = new List<PendingMelee>();
-        bool maceHeld; float maceHeldUntil; Animator maceHeldModel;
-        // Melee trails: particle emitters "Trail 1..3" on the weapon part (along a blade), switched on
-        // for the fast part of each swing. They emit in world space, so the swing leaves a streak.
+        bool maceHeld; float maceHeldUntil; Animator maceHeldModel; MechWeapon maceHeldWeapon;
+        readonly MechMaceCombo maceCombo = new MechMaceCombo();   // the Spinner's mace combo, as its clips play it
+        // The body's own clock, for everything timed against a clip (pending hits, trails, the mace
+        // combo): seconds like Time.ElapsedTime, but it stands still while a hit stop holds the mech's
+        // animations (MechHitStop sets their speed to 0), so those timers stop and go with the clips.
+        float bodyClock, bodyClockStep; bool bodyClockHeld;
+        // Melee trails, switched on for the fast part of each swing: particle emitters "Trail 1..3" on
+        // the weapon part (along a blade; they emit in world space, so the swing leaves a streak) and
+        // every ribbon under the part (an entity with a Trail component; off at all other times, see
+        // MechPart.SetMounted).
         public float trailLeadSeconds = 0.22f;      // on this long before the hit lands
         public float trailTailSeconds = 0.12f;      // and off this long after it
-        sealed class TrailRun { public MechPart Part; public float From, Until; public bool On; }
+        // Unticked (the default): a ribbon follows the blade. Ticked: its tip is pushed out to the
+        // edge of the swing's hit area, so the streak shows what the swing really hits and not only
+        // where the blade is (Trail.SetReach).
+        public bool trailShowsReach = false;
+        // The hit area as the ribbon draws it: unticked = the damage's own box (exact; a squared-off
+        // sweep), ticked = an arc as far out as the box goes ahead (smoother; it shows a little less
+        // than the box's corners and more than its sides).
+        public bool trailReachRound = false;
+        sealed class TrailRun
+        {
+            public MechPart Part; public MechWeapon Weapon; public float From, Until; public bool On, AllRound;
+            public float Ahead = -1f, Side = -1f; public bool Assisted;   // the reach last given to the ribbons
+        }
         readonly List<TrailRun> trailRuns = new List<TrailRun>();
         bool spinning;
 
@@ -164,7 +227,7 @@ namespace Crucible.Scripts
 
         // Equip (legs): the mech's legs take the look of the part just picked up, and the pickup left on
         // the ground takes the look of the legs it has become.
-        void SwapLegsModel(MechPartDef picked, MechPart pickup)
+        void SwapLegsModel(PartData picked, MechPart pickup)
         {
             if (picked == null) return;
             bool wantBall = picked.Id == "big_ball_legs";
@@ -222,7 +285,7 @@ namespace Crucible.Scripts
                 pendingHead = spawned; pendingHeadFrames = 0;
                 return own;
             }
-            if (part.Def == null) part.BecomePart(MechPartCatalogue.Find(part.partId), null);   // spawned this frame: its OnCreate may not have run
+            if (part.Def == null) part.BecomePart(PartData.Find(part.partId), null);   // spawned this frame: its OnCreate may not have run
             if (own != null) own.Entity.SetActive(false);
             return part;
         }
@@ -261,7 +324,7 @@ namespace Crucible.Scripts
         }
 
         // 1 sword, 2 mace, 3 throwing axe (the Weapon parameter of the AC_ controllers); 0 = no body move.
-        static int BodyWeaponKind(MechPartDef def)
+        static int BodyWeaponKind(PartData def)
         {
             switch (def != null ? def.Id : "")
             {
@@ -300,13 +363,27 @@ namespace Crucible.Scripts
                 // the attacks stop coming (UpdateBodyAnimation lets go).
                 bool starting = !maceHeld;
                 maceHeld = true;
-                // The spin combo's own rhythm: the start clip is 42 frames with its hit on 30, each loop 30 with its hit on 20.
-                float wait = starting ? 42f / 30f : 1f;
-                if (meleeFollowsAnimation) { DelayQueuedMelee(weapon, starting ? 1f : 20f / 30f); weapon.SetReadyIn(now, wait); }
-                else wait = weapon.ShotInterval;
-                maceHeldUntil = now + wait + 0.25f;
                 maceHeldModel = model;
-                torsoBusyUntil = maceHeldUntil + 1f;
+                maceHeldWeapon = weapon;
+                if (meleeFollowsAnimation)
+                {
+                    // The spin combo's own rhythm (MechMaceCombo): the start clip is 42 frames with its hit on
+                    // 30, each loop 30 with its hit on 20. This attack's hit is the next one the clips play,
+                    // timed from the combo's start; the next attack may come from one frame after it, and has
+                    // to come before the clip in play ends, or the combo is let go (UpdateBodyAnimation).
+                    if (starting) maceCombo.Begin(bodyClock);
+                    float hitAt = maceCombo.AcceptHit(bodyClock);
+                    DelayQueuedMelee(weapon, hitAt - bodyClock);
+                    weapon.SetReadyIn(now, Math.Max(0f, maceCombo.NextAcceptFrom - bodyClock));
+                    maceHeldUntil = now + Math.Max(0f, maceCombo.ContinueBy - bodyClock);
+                    torsoBusyUntil = now + Math.Max(0f, maceCombo.RestAt(maceCombo.ContinueBy) - bodyClock);
+                }
+                else
+                {
+                    maceCombo.Stop();
+                    maceHeldUntil = now + weapon.ShotInterval + 0.25f;
+                    torsoBusyUntil = maceHeldUntil + 1f;
+                }
                 if (torso != null)
                 {
                     torso.SetBool("AttackHeld", true);
@@ -336,10 +413,14 @@ namespace Crucible.Scripts
             {
                 // The damage lands on the clip's hit frame, from where the mech is then. The Spinner's sword hit 3
                 // is a full turn, so it hits all round instead of in front.
-                DelayQueuedMelee(weapon, hitAfter, torsoRig != null && kind == 1 && combo == 3);
+                bool allRound = torsoRig != null && kind == 1 && combo == 3;
+                DelayQueuedMelee(weapon, hitAfter, allRound);
                 weapon.SetReadyIn(now, freeAfter);     // and the next attack is free at its cancel frame
                 lastBodyInterval = freeAfter;
-                StartTrail(mounted, now + Math.Max(0f, hitAfter - trailLeadSeconds), now + hitAfter + Math.Max(0f, trailTailSeconds));
+                // The trail stays on for as long as the hit area does (hit 3 keeps spinning after its hit frame).
+                float hitFor = allRound ? Math.Max(0f, swordSpinHitSeconds) : 0f;
+                StartTrail(mounted, weapon, allRound,
+                           bodyClock + Math.Max(0f, hitAfter - trailLeadSeconds), bodyClock + hitAfter + hitFor + Math.Max(0f, trailTailSeconds));
             }
 
             // The Spinner's head stays put; the Specialist's follows its torso.
@@ -381,16 +462,15 @@ namespace Crucible.Scripts
 
         // ResolveHit: a melee attack was accepted. It lands at once unless AnimateBodyAttack (later in the same
         // TryUseWeapon) moves it to the clip's hit frame.
-        void StartTrail(MechPart part, float from, float until)
+        void StartTrail(MechPart part, MechWeapon weapon, bool allRound, float from, float until)
         {
             if (part == null) return;
-            if (part.Entity.FindChild("Trail 1") == null)
-            {
-                if (part.trailVfx == null || part.trailVfx.Instantiate(part.Entity) == null) return;
-            }
+            // The particle trail is spawned at the first swing. A part without one still gets its run:
+            // it may have a ribbon (a Trail component) instead, or as well.
+            if (part.Entity.FindChild("Trail 1") == null && part.trailVfx != null) part.trailVfx.Instantiate(part.Entity);
             for (int i = trailRuns.Count - 1; i >= 0; i--)
                 if (trailRuns[i].Part == part) { if (trailRuns[i].On) SetTrail(part, false); trailRuns.RemoveAt(i); }
-            trailRuns.Add(new TrailRun { Part = part, From = from, Until = until });
+            trailRuns.Add(new TrailRun { Part = part, Weapon = weapon, AllRound = allRound, From = from, Until = until });
         }
 
         void UpdateTrails(float now)
@@ -400,6 +480,7 @@ namespace Crucible.Scripts
                 TrailRun run = trailRuns[i];
                 if (!run.Part.Entity.IsAlive) { trailRuns.RemoveAt(i); continue; }
                 if (!run.On && now >= run.From) { run.On = true; SetTrail(run.Part, true); }
+                if (run.On) AimTrail(run);
                 if (now >= run.Until || !run.Part.IsMounted) { SetTrail(run.Part, false); trailRuns.RemoveAt(i); }
             }
         }
@@ -412,11 +493,48 @@ namespace Crucible.Scripts
                 if (trail == null || !trail.HasComponent<ParticleEmitter>()) continue;
                 if (on) trail.ParticleEmitter.Play(); else trail.ParticleEmitter.Stop();
             }
+            CombatVfx.SwingTrail(part.Entity, on);   // the ribbons: every Trail component under the part
+        }
+
+        // Gives the run's ribbons the swing's hit area, so their tip is drawn at its edge: how far ahead
+        // of the mech it goes and how far to each side (0 = a circle), the same numbers the damage
+        // uses. Every frame of the run, because the reach assist can slide the box forward when the hit
+        // lands; the ribbons are only told when a number changes.
+        void AimTrail(TrailRun run)
+        {
+            float ahead = 0f, side = 0f;
+            bool assisted = false;
+            MechWeapon weapon = run.Weapon;
+            if (trailShowsReach && weapon != null)
+            {
+                if (run.AllRound) ahead = Math.Max(1f, weapon.Def.Range) * 1.1f;      // AllRoundMeleeHit's circle
+                else if (weapon.Def.MeleeWidth > 0f)                                  // ResolveAuthoredMelee's box
+                {
+                    ahead = weapon.Def.Range;
+                    side = weapon.Def.MeleeWidth * 0.5f;
+                }
+                else                                                                  // MeleeHit's box
+                {
+                    ahead = (meleeCenterZ + meleeSizeZ * 0.5f) * unityScale;
+                    side = meleeSizeX * 0.5f * unityScale;
+                    // An assisted swing is sliding in: its box is that much further out, along the
+                    // direction fixed when it started.
+                    assisted = meleeWeapon == weapon;
+                    if (assisted) ahead += meleeExtension;
+                }
+                if (trailReachRound) side = 0f;
+            }
+            if (ahead == run.Ahead && side == run.Side && assisted == run.Assisted) return;
+            run.Ahead = ahead; run.Side = side; run.Assisted = assisted;
+            // Along the way the mech faces, followed as it turns (a zero direction), as the damage will
+            // be; an assisted swing keeps the direction it started with.
+            if (ahead > 0f) Trail.SetReachAll(run.Part.Entity, Entity, assisted ? meleeForward : Vector3.Zero, ahead, side);
+            else Trail.ClearReachAll(run.Part.Entity);
         }
 
         void QueueMelee(MechWeapon weapon)
         {
-            pendingMelee.Add(new PendingMelee { Weapon = weapon, Due = Time.ElapsedTime });
+            pendingMelee.Add(new PendingMelee { Weapon = weapon, Due = bodyClock });   // times of pending hits are on the body's clock
         }
 
         void DelayQueuedMelee(MechWeapon weapon, float seconds, bool allRound = false)
@@ -424,7 +542,7 @@ namespace Crucible.Scripts
             for (int i = pendingMelee.Count - 1; i >= 0; i--)
                 if (pendingMelee[i].Weapon == weapon)
                 {
-                    pendingMelee[i].Due = Time.ElapsedTime + Math.Max(0f, seconds);
+                    pendingMelee[i].Due = bodyClock + Math.Max(0f, seconds);
                     pendingMelee[i].AllRound = allRound;
                     return;
                 }
@@ -439,14 +557,40 @@ namespace Crucible.Scripts
                 pendingMelee.RemoveAt(i);
                 if (Health.IsDead || !IsStillEquipped(pending.Weapon)) continue;   // swapped off before it landed
                 UseHitSoundOf(pending.Weapon);
-                if (pending.AllRound) AllRoundMeleeHit(pending.Weapon);
+                if (pending.AllRound) BeginAllRoundHit(pending.Weapon, now);
                 else StartMelee(pending.Weapon, Transform.WorldPosition);
                 hitSoundPart = null;
             }
         }
 
+        // The Spinner's sword hit 3 lands: everything within reach is hit now, and the hit area stays
+        // active while the disc goes on spinning (swordSpinHitSeconds), for whatever comes within reach.
+        void BeginAllRoundHit(MechWeapon weapon, float now)
+        {
+            allRoundHit.Clear();
+            allRoundWeapon = weapon;
+            allRoundPart = hitSoundPart;        // UseHitSoundOf: this attack's part and number, for its hit sound
+            allRoundAttack = hitSoundAttack;
+            allRoundUntil = now + Math.Max(0f, swordSpinHitSeconds);
+            AllRoundMeleeHit(weapon, allRoundHit);
+            if (now >= allRoundUntil) allRoundWeapon = null;
+        }
+
+        // UpdateBodyAnimation, every frame: the rest of hit 3's active time.
+        void UpdateAllRoundHit(float now)
+        {
+            if (allRoundWeapon == null) return;
+            if (Health.IsDead || spinning || !IsStillEquipped(allRoundWeapon)) { allRoundWeapon = null; return; }   // swapped off, or Spin took over
+            hitSoundPart = allRoundPart;
+            hitSoundAttack = allRoundAttack;
+            AllRoundMeleeHit(allRoundWeapon, allRoundHit);
+            hitSoundPart = null;
+            if (now >= allRoundUntil) allRoundWeapon = null;
+        }
+
         // A melee hit on everything within the weapon's range, whichever way the mech faces (a spinning attack).
-        void AllRoundMeleeHit(MechWeapon weapon)
+        // Targets in "already" are left alone, and whatever is hit is added to it: each target once per attack.
+        void AllRoundMeleeHit(MechWeapon weapon, List<Entity> already)
         {
             Vector3 origin = Transform.WorldPosition;
             float reach = Math.Max(1f, weapon.Def.Range) * 1.1f;
@@ -457,6 +601,13 @@ namespace Crucible.Scripts
                 if (!target.Entity.IsAlive) continue;
                 Vector3 offset = MechMath.Flat(target.Entity.Transform.WorldPosition - origin);
                 if (offset.Length > reach) continue;
+                if (already != null)
+                {
+                    bool done = false;
+                    foreach (Entity hit in already) if (hit == target.Entity) { done = true; break; }
+                    if (done) continue;
+                    already.Add(target.Entity);
+                }
                 Vector3 away = offset.Length > 1e-3f ? offset.Normalized : MechMath.Flat(Transform.Forward).Normalized;
                 if (ApplyMeleeDamage(target, damage, origin, away)) ConfirmHit(target.Entity, MechHitKind.Melee);
             }
@@ -465,19 +616,42 @@ namespace Crucible.Scripts
         // UpdateAbilities, every frame: lets the Spinner's mace combo wind down, and runs Spin.
         void UpdateBodyAnimation(float now)
         {
+            // The body's clock. A hit stop holds the mech's animations from the moment it is asked for,
+            // which is after this step in the frame a hit lands: that frame's step is taken back when
+            // the stop is first seen here, since the clips sat that frame out.
+            bool held = MechHitStop.IsFrozen(Entity);
+            if (!held) { bodyClockStep = Math.Max(0f, Time.DeltaTime); bodyClock += bodyClockStep; }
+            else if (!bodyClockHeld && MechHitStop.BlocksNewActions(Entity)) bodyClock -= bodyClockStep;
+            bodyClockHeld = held;
+            float clock = bodyClock;
+
             UpdatePendingHead();
-            UpdateTrails(now);
+            UpdateTrails(clock);
             UpdateBuffGlow(now);   // MechAbilityVfx.cs
-            if (maceHeld && now > maceHeldUntil)
+            // The Spinner's mace combo is let go when no attack came in time: by the clips' own
+            // timeline (so the animator winds down at the end of the clip in play, with no smash that
+            // does nothing), or without meleeFollowsAnimation a moment after the weapon's interval.
+            if (maceHeld && (maceCombo.Running ? clock >= maceCombo.ContinueBy : now > maceHeldUntil))
             {
                 maceHeld = false;
                 Animator torso = AnimatorOf(TorsoVisual());
                 if (torso != null) torso.SetBool("AttackHeld", false);
                 if (maceHeldModel != null) maceHeldModel.SetBool("AttackHeld", false);
                 maceHeldModel = null;
-                torsoBusyUntil = now + 1f;
+                if (maceCombo.Running)
+                {
+                    // The wind-down only ends back at rest, and a combo only starts from rest: until then
+                    // the mace cannot attack, so the next combo's hits are in step with its clips.
+                    float rest = Math.Max(0f, maceCombo.RestAt(clock) - clock);
+                    torsoBusyUntil = now + rest;
+                    if (maceHeldWeapon != null) maceHeldWeapon.SetReadyIn(now, rest);
+                    maceCombo.Stop();
+                }
+                else torsoBusyUntil = now + 1f;
+                maceHeldWeapon = null;
             }
-            UpdatePendingMelee(now);
+            UpdatePendingMelee(clock);
+            UpdateAllRoundHit(clock);
             UpdateAxeFlights(now, Time.DeltaTime);   // MechAxeBoomerang.cs
             UpdateSpin(now);
             UpdateSpinRing();   // MechAbilityVfx.cs
@@ -499,12 +673,20 @@ namespace Crucible.Scripts
             if (active != spinning)
             {
                 spinning = active;
-                if (active && maceHeld) { maceHeld = false; maceHeldUntil = 0f; }
+                if (active && maceHeld) { maceHeld = false; maceHeldUntil = 0f; maceHeldWeapon = null; maceCombo.Stop(); }
                 SetSpinAnimation(active);
-                if (!active) torsoBusyUntil = now + 1.2f;   // the wind-down clip
+                if (!active) { torsoBusyUntil = now + 1.2f; EndSpinTrails(); }   // the wind-down clip
             }
             if (!spinning) return;
-            if (!wasSpinning) { spinRadius = SpinRadius(); spinNextTick = now; for (int k = 0; k < spinVisualAt.Length; k++) spinVisualAt[k] = now; }
+            if (!wasSpinning)
+            {
+                spinRadius = SpinRadius(); spinNextTick = now; spinStartedAt = now;
+                for (int k = 0; k < spinVisualAt.Length; k++) { spinVisualAt[k] = now; spinSoundAt[k] = now; }
+                spinContacts.Clear();
+                allRoundWeapon = null;   // a sword hit 3 still active gives way to Spin
+            }
+            UpdateSpinTrails();
+            SpinMeleeContacts(now);
 
             // The weapons only LOOK like they fire: ranged ones flash and sound at their own rate, no shot leaves.
             foreach (MechWeapon weapon in Weapons)
@@ -515,7 +697,7 @@ namespace Crucible.Scripts
                 if (mounted != null) mounted.PlayAttack();
             }
 
-            // The damage: everything inside the circle takes a share of the equipped weapons' damage per second.
+            // The ranged weapons' damage: everything inside the circle takes a share of it per second.
             if (now < spinNextTick) return;
             float tick = Math.Max(0.05f, spinTickSeconds);
             spinNextTick = now + tick;
@@ -542,16 +724,90 @@ namespace Crucible.Scripts
                 else ranged = Math.Max(ranged, weapon.Def.Range);
             }
             float reach = melee * Math.Max(1f, spinMeleeRadiusScale);
-            if (ranged > 0f) reach = Math.Max(reach, Math.Min(ranged, spinRangedRadiusGolems * MechPartDef.MetresPerGolem));
-            return reach > 0f ? reach : MechPartDef.MetresPerGolem;   // no weapons at all: one golem length
+            if (ranged > 0f) reach = Math.Max(reach, Math.Min(ranged, spinRangedRadiusGolems * PartData.MetresPerGolem));
+            return reach > 0f ? reach : PartData.MetresPerGolem;   // no weapons at all: one golem length
         }
 
+        // The ranged weapons' share (the melee ones hit by contact instead: SpinMeleeContacts).
         float SpinDamagePerSecond()
         {
             float total = 0f;
             foreach (MechWeapon weapon in Weapons)
-                if (weapon != null) total += Math.Max(0f, weapon.Def.Damage) * Math.Max(0f, weapon.Def.FireRate);
+                if (weapon != null && !weapon.IsMelee) total += Math.Max(0f, weapon.Def.Damage) * Math.Max(0f, weapon.Def.FireRate);
             return total * Math.Max(0f, spinDamagePercent) / 100f * DamageMultiplier;
+        }
+
+        /// <summary>How far from the mech a melee weapon touches things during Spin: the melee part of SpinRadius, for this weapon.</summary>
+        float SpinMeleeReach(MechWeapon weapon)
+        {
+            return Math.Max(1f, weapon.Def.Range) * Math.Max(1f, spinMeleeRadiusScale);
+        }
+
+        // Spin, every frame: melee weapons hit what they touch. The disc carries each one past everything
+        // within its reach once a turn; with two, the second is on the far side of the disc and lands half a
+        // turn after the first. Each pass is a hit of that weapon: its damage, its push, its hit sound (once
+        // a turn) and the camera's shake, but no hit stop, which would freeze the spin at every touch.
+        void SpinMeleeContacts(float now)
+        {
+            if (now < spinStartedAt + SpinContactDelay) return;   // still winding up: the blade has not moved yet
+            float turn = 1f / Math.Max(0.25f, spinTurnsPerSecond);
+            Vector3 origin = Transform.WorldPosition;
+            List<MechCombatTargets.Target> targets = null;
+            int order = 0;
+            foreach (MechWeapon weapon in Weapons)
+            {
+                if (weapon == null || !weapon.IsMelee) continue;
+                float firstDelay = order++ % 2 == 0 ? 0f : turn * 0.5f;
+                float damage = Math.Max(0f, weapon.Def.Damage) * Math.Max(0f, spinMeleeDamagePercent) / 100f * DamageMultiplier;
+                if (damage <= 0f) continue;
+                int socket = (int)weapon.Socket;
+                float reach = SpinMeleeReach(weapon);
+                MechPart mounted = mountedParts[socket];
+                if (targets == null) targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
+                foreach (var target in targets)
+                {
+                    if (!target.Entity.IsAlive) continue;
+                    Vector3 offset = MechMath.Flat(target.Entity.Transform.WorldPosition - origin);
+                    if (offset.Length > reach) continue;
+                    if (!spinContacts.Touch(target.Entity.Index, target.Entity.Generation, socket, now, turn, firstDelay)) continue;
+                    Vector3 away = offset.Length > 1e-3f ? offset.Normalized : MechMath.Flat(Transform.Forward).Normalized;
+                    if (!ApplyMeleeDamage(target, damage, origin, away)) continue;
+                    if (mounted != null && now >= spinSoundAt[socket])
+                    {
+                        spinSoundAttack[socket] = mounted.BeginAttack();   // a new number: the part plays its hit sound once for it
+                        spinSoundAt[socket] = now + turn;
+                    }
+                    ConfirmHit(target.Entity, MechHitKind.Melee, mounted, spinSoundAttack[socket], false);
+                }
+            }
+        }
+
+        // Spin, every frame: the trails of the melee weapons are on for the whole Spin (a weapon picked up
+        // in the middle of it joins in). A ribbon follows the blade, or with trailShowsReach its tip rides
+        // the circle the weapon reaches.
+        void UpdateSpinTrails()
+        {
+            foreach (MechWeapon weapon in Weapons)
+            {
+                if (weapon == null || !weapon.IsMelee) continue;
+                MechPart mounted = mountedParts[(int)weapon.Socket];
+                if (mounted == null || !mounted.Entity.IsAlive || spinTrailParts.Contains(mounted)) continue;
+                for (int i = trailRuns.Count - 1; i >= 0; i--)
+                    if (trailRuns[i].Part == mounted) trailRuns.RemoveAt(i);   // a swing's own window must not switch it off mid-Spin
+                if (mounted.Entity.FindChild("Trail 1") == null && mounted.trailVfx != null) mounted.trailVfx.Instantiate(mounted.Entity);
+                if (trailShowsReach) Trail.SetReachAll(mounted.Entity, Entity, SpinMeleeReach(weapon), 0f);
+                else Trail.ClearReachAll(mounted.Entity);
+                SetTrail(mounted, true);
+                spinTrailParts.Add(mounted);
+            }
+        }
+
+        // Spin is over (or the mech died): its trails go off, and what is laid fades out.
+        void EndSpinTrails()
+        {
+            foreach (MechPart part in spinTrailParts)
+                if (part != null && part.Entity.IsAlive) SetTrail(part, false);
+            spinTrailParts.Clear();
         }
 
         void SetSpinAnimation(bool on)

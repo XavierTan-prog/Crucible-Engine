@@ -67,6 +67,8 @@ namespace Crucible.Scripts
             EndBuffGlow();
             foreach (TrailRun run in trailRuns) if (run.Part.Entity.IsAlive) SetTrail(run.Part, false);
             trailRuns.Clear();
+            EndSpinTrails();          // died in the middle of a Spin
+            allRoundWeapon = null;    // or of a sword hit 3
             if (corpseKit == null) return;
 
             Entity legs = legsEntity != null ? legsEntity

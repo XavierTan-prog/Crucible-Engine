@@ -133,3 +133,59 @@ jobs:
             Project/Crucible Engine/Build/AssetBuildReports
           if-no-files-found: ignore
           retention-days: 14
+
+  # After both builds pass on main: move the "stable" branch to this commit, so stable is always
+  # the newest commit of main that passed CI as a whole. Zip stable for playtests and submissions.
+  # stable is protected by a ruleset that only the deploy key (secret STABLE_DEPLOY_KEY) may bypass;
+  # see CONTRIBUTING.md, "Submissions, playtests and the stable branch".
+  promote:
+    name: Update stable
+    needs: build                       # both VS jobs must have passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: promote-stable
+      cancel-in-progress: false
+    env:
+      HAS_KEY: ${{ secrets.STABLE_DEPLOY_KEY != '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the deploy key is set up
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error::The secret STABLE_DEPLOY_KEY is missing, so stable can't be updated. See CONTRIBUTING.md."
+          exit 1
+
+      # Only this commit, and only a few files of it: nothing is built here, git just needs the
+      # commit to push it. The deploy key is what lets the push past stable's ruleset.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          sparse-checkout: .github
+          ssh-key: ${{ secrets.STABLE_DEPLOY_KEY }}
+
+      - name: Move stable to ${{ github.sha }}
+        run: |
+          # Only ever forward: skip if stable already has this commit, is ahead of it, or has diverged.
+          if old=$(gh api "repos/${GITHUB_REPOSITORY}/branches/stable" --jq .commit.sha 2>/dev/null); then
+            status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${old}...${GITHUB_SHA}" --jq .status)
+            echo "stable is at ${old:0:7}; this commit compared with it: ${status}"
+            if [ "$status" = "diverged" ]; then
+              echo "::warning::stable and main have diverged (was main rewritten?), so stable was left where it is."
+              exit 0
+            elif [ "$status" != "ahead" ]; then
+              echo "stable doesn't need to move (${status})."
+              exit 0
+            fi
+            # This job only fetched one commit, so git can't check locally that the move is a fast-forward
+            # (it fails with "fetch first"). GitHub just confirmed it is ("ahead"), so push, but only if
+            # stable is still where we checked: the lease makes git refuse if it moved in the meantime.
+            # The stable ruleset's "Block force pushes" still stops anything that isn't a fast-forward.
+            git push --force-with-lease="refs/heads/stable:${old}" origin "${GITHUB_SHA}:refs/heads/stable"
+          else
+            echo "No stable branch yet: creating it."
+            git push origin "${GITHUB_SHA}:refs/heads/stable"
+          fi
+          echo "### stable → \`${GITHUB_SHA:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
