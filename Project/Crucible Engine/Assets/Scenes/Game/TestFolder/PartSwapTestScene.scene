@@ -9387,7 +9387,7 @@
                     "name": "Text"
                 },
                 "WorldText": {
-                    "text": "Swap parts on the ground with F, cycle with V",
+                    "text": "Swap parts on the ground with F, scroll to cycle",
                     "colour": {
                         "x": 0.019999999552965164,
                         "y": 0.019999999552965164,
