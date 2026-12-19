@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          13 September 2026
-* \version       1.2
+* \version       1.3
 * \brief
 *                Translates GLFW key, mouse button and gamepad button codes
 *                into KeyCode.
@@ -17,6 +17,8 @@
 *    -v1.0       keyboard keys
 *    -v1.1       mouse buttons
 *    -v1.2       gamepad buttons
+*    -v1.3       17 December 2026: names for the wheel buttons
+*                (MouseScrollUp / Down); InputSystem.cpp sets them
 *
 **************************************************************************/
 #include "Input/KeyCode.h"
@@ -307,6 +309,8 @@ namespace Crucible {
         case KeyCode::MouseButton6:              return "MouseButton6";
         case KeyCode::MouseButton7:              return "MouseButton7";
         case KeyCode::MouseButton8:              return "MouseButton8";
+        case KeyCode::MouseScrollUp:             return "MouseScrollUp";
+        case KeyCode::MouseScrollDown:           return "MouseScrollDown";
 
         case KeyCode::GamepadA:                  return "GamepadA";
         case KeyCode::GamepadB:                  return "GamepadB";
