@@ -168,9 +168,10 @@ jobs:
 
       - name: Move stable to ${{ github.sha }}
         run: |
-          # Only ever forward: skip if stable already has this commit or is somehow ahead of it.
-          if status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/stable...${GITHUB_SHA}" --jq .status 2>/dev/null); then
-            echo "stable compared with this commit: ${status}"
+          # Only ever forward: skip if stable already has this commit, is ahead of it, or has diverged.
+          if old=$(gh api "repos/${GITHUB_REPOSITORY}/branches/stable" --jq .commit.sha 2>/dev/null); then
+            status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${old}...${GITHUB_SHA}" --jq .status)
+            echo "stable is at ${old:0:7}; this commit compared with it: ${status}"
             if [ "$status" = "diverged" ]; then
               echo "::warning::stable and main have diverged (was main rewritten?), so stable was left where it is."
               exit 0
@@ -178,8 +179,13 @@ jobs:
               echo "stable doesn't need to move (${status})."
               exit 0
             fi
+            # This job only fetched one commit, so git can't check locally that the move is a fast-forward
+            # (it fails with "fetch first"). GitHub just confirmed it is ("ahead"), so push, but only if
+            # stable is still where we checked: the lease makes git refuse if it moved in the meantime.
+            # The stable ruleset's "Block force pushes" still stops anything that isn't a fast-forward.
+            git push --force-with-lease="refs/heads/stable:${old}" origin "${GITHUB_SHA}:refs/heads/stable"
           else
             echo "No stable branch yet: creating it."
+            git push origin "${GITHUB_SHA}:refs/heads/stable"
           fi
-          git push origin "${GITHUB_SHA}:refs/heads/stable"
           echo "### stable → \`${GITHUB_SHA:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
