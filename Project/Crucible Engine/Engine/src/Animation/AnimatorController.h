@@ -181,6 +181,14 @@ namespace Crucible {
         // clip. Empty when the update did not advance; a state entered meanwhile (Play while paused)
         // is reported by the next one that does. Reading it changes nothing.
         const std::vector<ClipEventSpan>& EventSpans() const { return m_spans; }
+        // When one pass of a state reaches the first event called `name` on the clip it plays here
+        // (step 5: the scripts' Animator.EventTime): seconds from the state's start at playback speed 1,
+        // that is the event's place in the clip over its length, times StateLength. A window's begin,
+        // or its end with `end`. A state played backwards meets its clip's events from the end, so a
+        // window there begins at its later edge. A blend tree: its heaviest motion's clip now, over the
+        // tree's cycle. An event past its clip's end counts at the end (where it fires). -1 when the
+        // clip has no such event, `table` is null, or the state does not exist or does not move.
+        float EventTime(uint32_t state, const ClipEventTable* table, std::string_view name, bool end = false) const;
     private:
         struct Clock { float time = 0.0f; double progress = 0.0; };
         Clock EntryClock(uint32_t state, float offset, float speed) const;

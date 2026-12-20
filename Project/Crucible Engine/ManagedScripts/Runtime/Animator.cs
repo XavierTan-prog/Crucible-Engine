@@ -5,7 +5,8 @@
 * \author:       Hugo Low Ren Hao (v1.1: Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.3 (18 Dec 2026: Play, CrossFade, the questions; 19 Dec: bones turned by code)
+* \version       1.4 (18 Dec 2026: Play, CrossFade, the questions; 19 Dec: bones turned by code;
+*                21 Dec: where a state's clip has its events)
 * \brief         C# access to an entity's Animator controller parameters,
 *                and its playback Speed. Part of Crucible.ScriptCore.dll.
 *
@@ -25,6 +26,13 @@
 *    answer what the last update left: something asked for this frame shows
 *    from the next one. Before an animator's first update they answer as if
 *    there were none ("" and 0).
+*
+*    Where a clip has its events (EventTime, EventEnd, HasEvent): seconds
+*    from the start of a state to an event on the clip it plays (a Hit, a
+*    Cancel, a Trail window), at Speed 1 and the state's own speed, read
+*    from the events beside the model (<MODEL>.animevents, the Animator
+*    panel's Timeline). For gameplay that has to know ahead when a clip
+*    gets there; the event itself still arrives as OnAnimationEvent.
 *
 *    Bones turned by code (the pose hook): FindBone gives a bone's number,
 *    GetBone where it is in the world, and SetBoneRotation gives it a WORLD
@@ -134,6 +142,18 @@ namespace Crucible
         public bool HasParameter(string name) { return !string.IsNullOrEmpty(name) && Query(4, name, 0f) != 0f; }
 
         /// <summary>
+        /// Seconds from the start of `state` to the first event called `name` on the clip it plays (a window:
+        /// to where it begins), at Speed 1 and the state's own speed: 0.7 for a Hit on frame 21 of a 30 fps clip
+        /// at speed 1, 0.583 at speed 1.2. Played backwards, counted from the clip's end. -1 if the clip has no
+        /// such event, there is no such state, or the animator has not run yet.
+        /// </summary>
+        public float EventTime(string state, string name) { return EventQuery(state, name, 0); }
+        /// <summary>Where that event's window ends, on the same clock (a moment: the same as EventTime); -1 if none.</summary>
+        public float EventEnd(string state, string name) { return EventQuery(state, name, 1); }
+        /// <summary>True if the clip `state` plays has an event called `name`.</summary>
+        public bool HasEvent(string state, string name) { return EventTime(state, name) >= 0f; }
+
+        /// <summary>
         /// The number of the model's bone (node) called `name`: -1 if there is none, -2 if the model
         /// has not been evaluated yet (ask again next frame).
         /// </summary>
@@ -164,6 +184,12 @@ namespace Crucible
             return ClearBoneRotationInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), bone) != 0;
         }
 
+        private float EventQuery(string state, string name, int end)
+        {
+            if (string.IsNullOrEmpty(state) || string.IsNullOrEmpty(name)) return -1f;
+            float v;
+            return EventTimeInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), state, name, end, out v) != 0 ? v : -1f;
+        }
         private float Query(int what, string name, float otherwise)
         {
             float v;
@@ -193,6 +219,9 @@ namespace Crucible
         private static extern string StateInternal(int index, int generation, int which);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int QueryInternal(int index, int generation, int what, string name, out float value);
+        // Implemented in C++: ManagedAnimatorEventTime, same file.
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int EventTimeInternal(int index, int generation, string state, string name, int end, out float value);
         // Implemented in C++: ManagedAnimatorFindBone, BoneWorld, SetBoneRotation, ClearBoneRotation, same file.
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int FindBoneInternal(int index, int generation, string name);

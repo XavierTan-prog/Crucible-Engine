@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (v1.1: Animator.Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.1
+* \version       1.4
 * \brief         Internal call behind the C# Animator class
 *                (ManagedScripts/Runtime/Animator.cs).
 *
@@ -26,11 +26,17 @@
 *    (here), which read the AnimatedModel's controller as the last update
 *    left it (a Play or a parameter set this frame shows next frame).
 *
+*    C# Animator.EventTime / EventEnd -> ManagedAnimatorEventTime (here):
+*    the state's clip and the events beside the renderer's model.
+*
 *    v1.1  Animator.Speed (Unity's animator.speed), for the combat hit stop.
 *    v1.2  Play / CrossFade by state name and the read-only questions
 *          (animation plan step 1, 18 Dec 2026).
 *    v1.3  FindBone, GetBone, SetBoneRotation, ClearBoneRotation: the pose
 *          hook (animation plan step 7a, 19 Dec 2026).
+*    v1.4  EventTime / EventEnd: where a state's clip has an event, from the
+*          model's events (ResourceManager::GetModelEventTable), so gameplay
+*          can time itself by the clips (animation plan step 5, 21 Dec 2026).
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -40,6 +46,8 @@
 #include "Scripting/Bindings/EntityContext.h"
 #include "ECS/World.h"
 #include "ECS/Components/Components.h"
+#include "Resources/ResourceManager.h"   // the model's events (EventTime)
+#include "Scene/SceneManager.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -259,6 +267,50 @@ namespace Crucible::ScriptBindings
 			}
 		}
 
+		/*********************************************************************
+		 \brief  C# Animator.EventTime (end 0) / EventEnd (end 1): seconds from
+		         the start of one pass of `state` at speed 1 to the first event
+		         called `name` on the clip it plays (a window's begin, or its
+		         end), as AnimatorInstance::EventTime works it out from the
+		         model's events. Step 5.
+		 \return 1 with *out set (-1 when the clip has no such event), or 0 if
+		         the entity has no running controller or no state of that name.
+		 *********************************************************************/
+		int32_t ManagedAnimatorEventTime(int32_t index, int32_t generation, MonoString* state, MonoString* name,
+		                                 int32_t end, float* out) noexcept
+		{
+			try
+			{
+				if (!out || !state || !name || mono_string_length(state) > 1024 || mono_string_length(name) > 1024)
+					return 0;
+				const AnimatorInstance* controller = RunningController(index, generation);
+				if (!controller)
+					return 0;
+				GcRoot stateRoot(reinterpret_cast<MonoObject*>(state));
+				GcRoot nameRoot(reinterpret_cast<MonoObject*>(name));
+				std::string stateText, nameText;
+				if (!FromManagedString(reinterpret_cast<MonoString*>(stateRoot.Get()), stateText) ||
+				    !FromManagedString(reinterpret_cast<MonoString*>(nameRoot.Get()), nameText))
+					return 0;
+				const uint32_t found = controller->FindState(stateText);
+				if (found == InvalidModelIndex)
+					return 0;
+				// The same table the animation system fires from: the events beside the renderer's model.
+				Entity entity;
+				const MeshRenderer* renderer = EntityContext::ResolveEntity(index, generation, entity)
+				                                   ? EntityContext::GetWorld()->Read<MeshRenderer>(entity) : nullptr;
+				SceneManager* scenes = EntityContext::GetScenes();
+				ResourceManager* resources = scenes ? scenes->Resources() : nullptr;
+				const auto table = renderer && resources ? resources->GetModelEventTable(renderer->modelAsset) : nullptr;
+				*out = controller->EventTime(found, table.get(), nameText, end != 0);
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
 		// ---- the pose hook (step 7a) ---------------------------------------------------- //
 		// The entity's animated model, its renderer and its evaluated model, or false.
 		bool PosedModel(int32_t index, int32_t generation, Entity& entity, const AnimatedModel*& animation,
@@ -402,6 +454,8 @@ namespace Crucible::ScriptBindings
 		                       reinterpret_cast<const void*>(ManagedAnimatorState));
 		mono_add_internal_call("Crucible.Animator::QueryInternal",
 		                       reinterpret_cast<const void*>(ManagedAnimatorQuery));
+		mono_add_internal_call("Crucible.Animator::EventTimeInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorEventTime));
 		mono_add_internal_call("Crucible.Animator::FindBoneInternal",
 		                       reinterpret_cast<const void*>(ManagedAnimatorFindBone));
 		mono_add_internal_call("Crucible.Animator::BoneWorldInternal",

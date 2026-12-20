@@ -25,8 +25,43 @@ namespace Crucible {
         return SameAnimatorControllerDefinition(a, b);
     }
     bool AnimatorDocument::Same(const Snapshot& a, const Snapshot& b) {
+        const auto sameEvents = [&] {
+            if (a.events.size() != b.events.size()) return false;
+            for (size_t i = 0; i < a.events.size(); ++i)
+                if (a.events[i].first != b.events[i].first || !SameAnimationEvents(a.events[i].second, b.events[i].second)) return false;
+            return true;
+        };
         return SameRuntime(a.controller, b.controller) && a.positions == b.positions &&
-            a.anyState == b.anyState && a.previewModel == b.previewModel;
+            a.anyState == b.anyState && a.previewModel == b.previewModel && sameEvents();
+    }
+    namespace {
+        template<class S> auto* FindEvents(S& snapshot, uint64_t model) {
+            for (auto& entry : snapshot.events) if (entry.first == model) return &entry.second;
+            return static_cast<decltype(&snapshot.events.front().second)>(nullptr);
+        }
+    }
+    AnimationEventLibrary* AnimatorDocument::Events(uint64_t model) { return FindEvents(m_data, model); }
+    const AnimationEventLibrary* AnimatorDocument::Events(uint64_t model) const { return FindEvents(m_data, model); }
+    const AnimationEventLibrary* AnimatorDocument::SavedEvents(uint64_t model) const { return FindEvents(m_saved, model); }
+    void AnimatorDocument::AdoptEvents(uint64_t model, const AnimationEventLibrary& events) {
+        // Into every snapshot (the open edit's start and the undo history too), so adopting is never
+        // something to undo and never makes the document unsaved.
+        const auto adopt = [&](Snapshot& s) { if (!FindEvents(s, model)) s.events.emplace_back(model, events); };
+        adopt(m_data); adopt(m_saved);
+        if (m_before) adopt(*m_before);
+        for (auto& s : m_undo) adopt(s);
+        for (auto& s : m_redo) adopt(s);
+    }
+    std::vector<uint64_t> AnimatorDocument::ChangedEvents() const {
+        std::vector<uint64_t> changed;
+        for (const auto& [model, events] : m_data.events) {
+            const auto* saved = FindEvents(m_saved, model);
+            if (!saved || !SameAnimationEvents(*saved, events)) changed.push_back(model);
+        }
+        return changed;
+    }
+    void AnimatorDocument::KeepEventsUnsaved(uint64_t model, const AnimationEventLibrary& saved) {
+        if (auto* events = FindEvents(m_saved, model)) *events = saved;
     }
     void AnimatorDocument::New() {
         m_data = {};
@@ -113,6 +148,10 @@ namespace Crucible {
         m_before.reset(); m_undo.clear(); m_redo.clear();
     }
     bool AnimatorDocument::Dirty() const { return !Same(m_data, m_saved); }
+    bool AnimatorDocument::ControllerDirty() const {
+        return !(SameRuntime(m_data.controller, m_saved.controller) && m_data.positions == m_saved.positions &&
+                 m_data.anyState == m_saved.anyState && m_data.previewModel == m_saved.previewModel);
+    }
     bool AnimatorDocument::RuntimeMatchesSaved() const { return SameRuntime(m_data.controller, m_saved.controller); }
     void AnimatorDocument::BeginEdit() { if (!m_before) m_before = m_data; }
     void AnimatorDocument::EndEdit(bool keepOpen) {

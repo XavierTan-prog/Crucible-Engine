@@ -329,6 +329,7 @@ trigger set after the change started, during the blend, stands.
 | `NormalizedTime` | cycles of the playing state since it was entered (0.5 half way; a one-shot stays at 1 or more once done) |
 | `StateLength("State")` | seconds one pass takes at Speed 1 (clip length / state speed); 0 for the rest pose; -1 for no such state |
 | `HasState("State")`, `HasParameter("Name")` | what the controller has |
+| `EventTime("State", "Hit")`, `EventEnd("State", "Trail")`, `HasEvent("State", "Hit")` | where the clip a state plays has an event: seconds from the state's start at Speed 1 (and the state's speed) to the first one of that name, or to a window's end; -1 if none (step 5) |
 
 The questions answer what the last update left: a `Play` or a parameter set this frame
 shows from the next one. A parameter or state that does not exist is now named in the
@@ -553,5 +554,158 @@ models from two sources, each tagged with `auto`:
 Run it again after a re-export. Each copy of a model in `Assets/Models` gets its own file from its
 own clips. The files it writes read back in the engine and write out byte-identical.
 
-**Not yet:** editing events in the Animator panel (the Timeline, step 4), and gameplay acting on
-them (step 5: hits on `Hit`, the next attack on `Cancel`, ...).
+Editing them in the Animator panel came with step 4 (the Timeline), and gameplay acting on them
+with step 5 (below).
+
+## Animation plan, step 4 (20 Dec 2026): the Timeline in the Animator panel
+
+Under the state graph (drag the bar between them; the arrow folds it). Select a state and its
+clip is shown on a bar of frames, with its events as tracks: one row per event name, a gold
+diamond for a moment, a blue bar for a window. A blend tree shows one motion's clip at a time
+(the list next to the title): its events fire while it is the heaviest motion.
+
+- **Edit:** click a mark to select it (its fields are at the top of the properties column:
+  name, with the usual names in a list; moment or window; frame; length; number; text; an
+  asset dropped from Assets); drag it to move it, drag a window's ends to resize it.
+  Double-click a track to add a moment there (on the last row it is called `Event`; rename
+  it). Right-click for Delete, Duplicate, and moment / window. **Delete** removes the
+  selected event. Times snap to the clip's frames (**Snap**; hold Alt while dragging not to);
+  the frame rate is 30 unless changed in the field next to the frame number.
+- **Play:** the playhead moves with Play / Pause (Space), the frame buttons, the frame field, or
+  a click or drag on the bar of frames or an empty track; **Loop** wraps it. Outside Play,
+  **Pose entity** shows the clip at the playhead on the selected entity, if it has the model
+  (`AnimatedModelSystem::PreviewClip`, for that frame only: nothing in the scene changes, and
+  the entity's own animation carries on when the Timeline lets go).
+- **Save** (the panel's) writes each changed events file (`ResourceManager::SaveModelEvents`),
+  in the engine's own layout, so the file stays as the tool wrote it apart from what was
+  changed, and the controller only if it changed (when only events changed, its file is left
+  as it is). Undo covers the events too, and keeps the selected state selected, so the
+  Timeline shows the edit undone. An events file that changed on disk since the panel read
+  it is not overwritten (Reload reads it again). Events
+  made by `Tools/animation_events.py` are a little dimmer; one changed here loses its `auto`
+  tag, so the tool leaves it alone from then on.
+- The events belong to the clip (Decision 8): the Timeline says which other states, here and
+  in other controllers, play the same clip. A state whose clip has events (a blend tree: any of
+  its motions' clips) has a small gold diamond at the top right of its node.
+
+Code: `Editor/src/ImGui/Panels/ImGuiPanel_AnimatorTimeline.cpp`; the document keeps the events
+it edits per model (`AnimatorDocument::AdoptEvents`, `Events`, `ChangedEvents`), so an events
+file read for the first time is no edit to undo and does not mark the document unsaved.
+
+## Animation plan, step 4b (20 Dec 2026): the preview beside the graph
+
+So the Scene view need not be open beside the Animator panel (the user's request), the panel
+shows the animation itself, to the right of the graph and above the Timeline.
+
+- **What it shows:** the clip source model by itself (the model the Timeline uses: the selected
+  entity's, or the one remembered from it, or the one chosen under Advanced), posed at the
+  Timeline's playhead: scrubbing, Play, Loop and the frame steps all move it. With no state
+  selected, or a state with no clip, the model stands in its rest pose. Nothing in the scene is
+  made, changed or marked unsaved.
+- **Layout:** a bar between the graph and the preview shares the width (drag it); the arrow at
+  the preview's top left folds it into a strip at the graph's edge, and opens it again. Play /
+  Pause there plays the Timeline's playhead (Space too, when the preview has the focus), so it
+  works with the Timeline folded.
+- **Mouse:** drag to turn round the model, right or middle drag to move, the wheel to zoom,
+  **F** or a double-click (or **Frame**) to frame the whole model again.
+- **Over the image:** the clip's events as the playhead reaches them (a moment for 0.4 s,
+  fading; a window while the playhead is in it), in the Timeline's colours; the clip's name and
+  the frame at the bottom.
+- **The floor and grid** are at the model's ground, its y = 0, where the game puts the ground:
+  a foot that sinks below them sinks into the game's ground too (the biped's run clips go about
+  0.09 model units under it). The grid is a debug drawing in the Grid category: the Scene view's
+  Gizmos switch turns it off here too.
+- **Off in Play mode**, and not rendered while folded or while the panel is closed or behind
+  another tab.
+
+How it is drawn (`Editor/src/Animation/AnimatorPreview.{h,cpp}`): a viewport of its own
+(`ViewportPanel`, Scene role) with a camera that turns round the model, and render proxies of the
+preview's own, one per primitive of every node with a mesh, as `RenderExtractSystem` draws an
+entity's model (the node's pose and skin palette from `EvaluateModelPose`, the model's own
+materials). They are parked 5 km above the scene and 1 km from the Shader Graph preview's place
+(`AnimatorPreviewSetup::kPlace`), and no preview camera sees farther than 600 m, so neither
+preview shows the other or the scene. Their user data is 0 (no entity), so the Scene view never
+picks them. The lighting is the open scene's sun and sky, as in the Shader Graph preview: a scene
+whose only lights are point or spot lights gives a dark preview (one with no lights at all gets
+the renderer's own sun). The sums (the camera, the mouse, the floor, the grid, the
+events named) are in `Editor/src/Animation/AnimatorPreviewSetup.h`, tested by `AnimationTests`.
+The panel's side (which model and clip, the buttons, the names) is
+`Editor/src/ImGui/Panels/ImGuiPanel_AnimatorPreview.cpp`.
+
+## Animation plan, step 5 (21 Dec 2026): gameplay timing from the events
+
+The mech's and the golems' melee no longer carry typed-in clip times: a hit lands when its clip
+says `Hit`, the next attack may start when it says `Cancel`, and so on. Retiming a clip in the
+Timeline retimes the gameplay, with no script change.
+
+**Asking ahead: `Animator.EventTime`.** Some gameplay has to know before the event comes: the
+mace combo's next hit, the HUD's cooldown, when a golem must start its swing. `EventTime(state,
+name)` gives the seconds from the start of `state` to the first event `name` on the clip it plays,
+at Speed 1 and the state's own speed (a Hit on frame 25 of a state at 1.2 x: 0.694 s);
+`EventEnd` a window's end; `HasEvent`. A state played backwards meets its events from the clip's
+end; a blend tree uses its heaviest motion's clip over its cycle. From
+`AnimatorInstance::EventTime` with the events beside the renderer's model (the table the
+animation system fires from), through `ManagedAnimatorEventTime` in
+`Scripting/Bindings/AnimatorBindings.cpp`. `AnimationTests` checks it against when the events
+really fire.
+
+**The events on the clips.** `Tools/animation_events.py` has a third source, `timing` (its
+`TIMINGS` table), with the attack clips' gameplay moments put exactly where the scripts had them,
+so nothing plays differently on the day it changed:
+
+| Model | Clips | Events |
+|---|---|---|
+| `TORSO_Specialist` | `SwordSlash1/2_Attack`, `SwordThrust3_Attack`, `MaceSlam1/2_Attack`, `MaceSlam1_AttackChain` (L and R) | `Hit` and `Cancel` on `MoveTiming`'s frames (22/27, 20/25, 23/28; the slams 25/31), a `Trail` window from 0.22 s of play before the hit to 0.12 s after it (in clip time, so the 1.2 x slams' windows are wider) |
+| | `AxeThrow_L/_R` | `Release` on 25 (`axeReleaseSeconds`) |
+| `TORSO_Spinner` | `SwordSlash1/2_Attack`, `SwordSpin3_Attack` (L and R) | `Hit` / `Cancel` 21/28, 17/26, 12/40; hit 3 also an `Active` window 12 to 24 (`swordSpinHitSeconds`), and its `Trail` lasts to its end |
+| | `MaceSpin_Start`, `MaceSpin_Hit` (L and R) | `Hit` on 30 and 20 (the old `MechMaceCombo` timeline) |
+| | `AxeThrow_L/_R`; `SpinStart` | `Release` on 25; `Active` from 14 (when the blade starts to turn: `SpinContactDelay`) |
+| `ENEMY_Fodder` | `Fodder_MeleeSlash`, `Fodder_SwordSlash_L/_R`; `Fodder_SwordSlam` | `Hit` on 15 (at 1.19 x: 0.42 s, the 0.7 s / 0.6 Release At); the slam on 21, where its weapon socket stops (no golem plays it yet) |
+| `ENEMY_Elite` | `Elite_MeleeSlash` | `Hit` on 17 (the elite move's 1.3 s x 0.44) |
+
+A clip whose length changed is skipped (its frames may not fit any more), and a clip with an
+event of the same name made by hand gets none (moving a tool's event in the Timeline makes it
+yours). Every copy of a model gets its own file (`Models/TORSO_Spinner.animevents` and
+`Models/Golem model/TORSO_Spinner.animevents` are new).
+
+**The mech** (`MechBodyAnimation.cs`, `MechMaceCombo.cs`, `MechAxeBoomerang.cs`): only the
+torso's events count, and each attack knows its state's name (`MechAnimation.AttackState`), so an
+event goes to the attack whose state sent it.
+
+- A sword or mace swing's damage waits for its state's `Hit`; the other arm and the next attack
+  wait for its `Cancel` (the HUD counts down to its time); its trail is lit through its `Trail`
+  window; the Spinner's sword hit 3 stays live all round until its `Active` window ends.
+- The Spinner's mace combo (`MechMaceCombo` 2.0) keeps no timeline of its own: it reads where the
+  torso is every frame (state, `NormalizedTime`, `StateLength`). Each attack accepted is owed the
+  next `Hit`; the next attack may come from one frame after a hit until just before the clip in
+  play ends, and if none has come by then the combo lets go of `AttackHeld`, so the clip in play
+  is the last and no turn plays a smash nobody asked for. The mace waits for the wind-down to
+  reach rest. Tested by itself (`MaceComboTest`, a simulated torso: held for ten and more hits,
+  let go at every phase from 12 to 240 fps, hit stops, hitches, clips without `Hit`).
+- The throwing axe leaves the hand on the throw clip's `Release`; Spin's blade hits from
+  `SpinStart`'s `Active` (the torso only enters SpinStart from rest, so a Spin begun mid-swing
+  now waits for the swing, as it looks).
+
+**The golems** (`EnemyAnimation.cs`, `EnemyWeapon.cs`): a melee move's damage lands on its slash
+clip's `Hit` (`GolemAnimation.SlashState` names the state), and the slash is started late enough
+that its `Hit` meets the move's Release At, so the warning lane and the attack sound stay right.
+A clip that strikes later than the Release At moves the release, the lane and the sound with it.
+Ranged moves keep their own timing; `ContactSeconds` (an equipped weapon's own Fire clip: no Set
+1 golem has one) is as it was.
+
+**When the event is not there** (Decision 19): a clip without it keeps the old number
+(`MoveTiming`, `swordSpinHitSeconds`, `trailLead/TailSeconds`, `axeReleaseSeconds`,
+`SpinContactDelay`, `MechMaceCombo.StartHitFallback` / `LoopHitFallback`, the move's Release At)
+and the Console says once which state lacks which event. An event that has not come 0.25 s after
+its time (its state was cut short, say by the Damage Amp clip) happens anyway; if the state is
+still playing then, the Console says that too.
+
+**Timing.** A state a trigger starts begins at the end of the update that takes the trigger, and an
+event reaches the scripts at the start of the frame after the animation passed it. So a hit now
+lands one to two frames (at 60 fps, 17 to 33 ms) later than the old timers made it: they counted
+from the click and landed about a frame before the strike was on screen; the event lands it the
+frame after. A hit stop holds the clips and their events, so it holds the hits that wait for them.
+Checked on the real models (`eventsim`, outside the repository): every attack the scripts start
+plays the state they name, `EventTime` gives the old numbers, and each event fires from that
+state 1 to 2 frames after its time, counted from the update that took the trigger.
+

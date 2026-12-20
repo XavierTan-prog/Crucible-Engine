@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechAxeBoomerang.cs
 * \date          29 November 2026
-* \version       1.0
+* \version       1.1 (21 Dec 2026: released on the throw clip's Release event)
 * \brief         MechPlayer's throwing axe as a boomerang: one throw, the axe
 *                flies out in a flat arc, hits everything on its way out and
 *                on its way back, and the arm can throw again once it is caught.
@@ -12,8 +12,9 @@
 *    projectile.
 *
 *      press            the attack is accepted; the arm and torso play the throw
-*      + axeReleaseSeconds   (the clips' release frame, 25 at 30 fps) the axe on the
-*                       arm is hidden and the flying one appears at its Muzzle
+*      Release          the torso's throw clip's Release event (AxeThrow_L / _R, frame
+*                       25; axeReleaseSeconds after the press on a clip without it):
+*                       the axe on the arm is hidden and the flying one appears at its Muzzle
 *      flight           straight at the enemy that was locked at the press (following it
 *                       if it moves), or at the point under the crosshair; it turns
 *                       round there, or at axeMaxReachGolems if that is nearer, and
@@ -38,7 +39,7 @@ namespace Crucible.Scripts
     {
         // --- Throwing axe boomerang (MechAxeBoomerang.cs) -------------------------------------- //
         public Prefab axeBoomerang;                 // the flying axe; empty = the old straight projectile
-        public float axeReleaseSeconds = 25f / 30f; // the throw clips' release frame
+        public float axeReleaseSeconds = 25f / 30f; // only for a throw clip without a Release event: when it leaves the hand
         public float axeMaxReachGolems = 6f;        // how far out it can go (never beyond the weapon's range)
         public float axeSpeed = 28f;                // metres per second, out and back
         public float axeHitRadius = 1.6f;           // metres from the axe that count as hit
@@ -52,6 +53,8 @@ namespace Crucible.Scripts
         {
             public MechWeapon Weapon; public MechPart Part; public Entity Flyer;
             public float ReleaseAt, Reach, Damage, Travelled, GiveUpAt; public int Attack;
+            public string ReleaseState;               // the torso state whose Release lets it go (due ReleaseDue; ReleaseAt at the latest); null = at ReleaseAt
+            public float ReleaseDue;
             public bool Returning, Lingering;
             public float LingerUntil, LingerNextHit;
             public MechCombatTargets.Target Target;   // the enemy locked when it was thrown, or null
@@ -71,6 +74,16 @@ namespace Crucible.Scripts
             if (part == null) return false;
             float now = Time.ElapsedTime;
             float reach = Math.Max(2f, Math.Min(weapon.Def.Range, axeMaxReachGolems * PartData.MetresPerGolem));
+            // It leaves the hand on the torso's throw clip's Release (animation plan step 5); a clip without one: axeReleaseSeconds.
+            Animator torso = AnimatorOf(TorsoVisual());
+            string throwState = MechAnimation.AttackState(torso, MechAnimation.ThrowingAxe, weapon.Socket == MechSocket.ArmR ? 1 : 0, 1);
+            float releaseIn = EventIn(torso, throwState, MechAnimation.Events.Release, false);
+            bool onEvent = releaseIn >= 0f;
+            if (!onEvent)
+            {
+                releaseIn = Math.Max(0f, axeReleaseSeconds);
+                WarnMissing(torso, throwState, MechAnimation.Events.Release, "the axe leaves the hand axeReleaseSeconds after the press");
+            }
 
             // Free aim, as a shot would: what is under the screen centre, else straight ahead at full reach.
             Vector3 origin = Transform.WorldPosition;
@@ -84,11 +97,12 @@ namespace Crucible.Scripts
             }
             axeFlights.Add(new AxeFlight
             {
-                Weapon = weapon, Part = part, ReleaseAt = now + Math.Max(0f, axeReleaseSeconds), Reach = reach,
+                Weapon = weapon, Part = part, ReleaseAt = now + releaseIn + (onEvent ? EventSlack : 0f), Reach = reach,
+                ReleaseState = onEvent ? throwState : null, ReleaseDue = now + releaseIn,
                 Damage = weapon.Def.Damage * DamageMultiplier, Attack = hitSoundAttack,
                 Target = Targeting.CurrentTarget, AimPoint = aimPoint,
             });
-            weapon.SetReadyIn(now, axeReleaseSeconds + 2f * reach / Math.Max(1f, axeSpeed) + 5f);   // until the catch sets the real time
+            weapon.SetReadyIn(now, releaseIn + 2f * reach / Math.Max(1f, axeSpeed) + 5f);   // until the catch sets the real time
             return true;
         }
 
@@ -107,11 +121,17 @@ namespace Crucible.Scripts
                 AxeFlight flight = axeFlights[i];
                 bool gone = Health.IsDead || !IsStillEquipped(flight.Weapon) || !flight.Part.Entity.IsAlive;
                 if (gone) { EndAxeFlight(flight, false, now); axeFlights.RemoveAt(i); continue; }
-                if (now < flight.ReleaseAt) continue;
+                // Not yet: before its Release, unless the throw was cut short (another state took the torso) and its time has come.
+                if (now < flight.ReleaseAt && !(flight.ReleaseState != null && now >= flight.ReleaseDue && !TorsoPlays(flight.ReleaseState, null))) continue;
 
                 if (flight.Flyer == null)
                 {
-                    // Release: the axe leaves the arm.
+                    // Release: the axe leaves the arm (on its Release event, or at ReleaseAt).
+                    if (flight.ReleaseState != null)
+                    {
+                        WarnLate(flight.ReleaseState, MechAnimation.Events.Release, "the axe was let go without it");
+                        flight.ReleaseState = null;
+                    }
                     flight.Flyer = axeBoomerang.Instantiate(flight.Part.MuzzlePosition, Quaternion.Identity);
                     if (flight.Flyer == null) { EndAxeFlight(flight, true, now); axeFlights.RemoveAt(i); continue; }
                     ShowAxeOnArm(flight.Part, false);
@@ -174,6 +194,18 @@ namespace Crucible.Scripts
                     }
                 }
                 else if (arrived || now >= flight.GiveUpAt) { EndAxeFlight(flight, true, now); axeFlights.RemoveAt(i); }
+            }
+        }
+
+        // OnAnimationEvent: the torso's throw clip says Release: the axe thrown with that state leaves the hand this frame.
+        void ReleaseAxeOnEvent(string state)
+        {
+            foreach (AxeFlight flight in axeFlights)
+            {
+                if (flight.Flyer != null || flight.ReleaseState == null || flight.ReleaseState != state) continue;
+                flight.ReleaseAt = Time.ElapsedTime;
+                flight.ReleaseState = null;
+                return;
             }
         }
 

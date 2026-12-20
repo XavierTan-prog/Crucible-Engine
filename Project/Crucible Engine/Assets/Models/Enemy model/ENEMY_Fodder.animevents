@@ -175,6 +175,13 @@
         "auto": "feet"
       }
     ],
+    "Fodder_MeleeSlash": [
+      {
+        "name": "Hit",
+        "time": 0.5,
+        "auto": "timing"
+      }
+    ],
     "Fodder_StrafeJog_L": [
       {
         "name": "Footstep",
@@ -277,6 +284,27 @@
         "time": 0.9,
         "text": "FR",
         "auto": "feet"
+      }
+    ],
+    "Fodder_SwordSlam": [
+      {
+        "name": "Hit",
+        "time": 0.7,
+        "auto": "timing"
+      }
+    ],
+    "Fodder_SwordSlash_L": [
+      {
+        "name": "Hit",
+        "time": 0.5,
+        "auto": "timing"
+      }
+    ],
+    "Fodder_SwordSlash_R": [
+      {
+        "name": "Hit",
+        "time": 0.5,
+        "auto": "timing"
       }
     ],
     "Fodder_Walk": [

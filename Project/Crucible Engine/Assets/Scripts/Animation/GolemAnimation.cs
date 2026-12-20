@@ -29,6 +29,10 @@
             Events (animation plan step 3, 20 Dec 2026): the golems' clips carry events too
             (ENEMY_Fodder.animevents: footsteps, Fire, Impact, Land, Cancel ...); a script on the
             golem hears its parts' as OnAnimationEvent. Their names: GolemAnimation.Events.
+
+            Timing from the clips (step 5, 21 Dec 2026): each melee slash clip has a Hit, and a
+            golem's melee damage lands on it (EnemyAnimation.cs). SlashState names the body state
+            a Slash plays, so the enemy can ask where its Hit is (Animator.EventTime).
 */
 /* End Header **************************************************************************/
 
@@ -50,6 +54,7 @@ namespace Crucible.Scripts
             public const string Impact = "Impact";           // a hit reaction's blow (Fodder_HitReact_*)
             public const string Land = "Land";               // it settles again (the hit reactions, the cannon's recoil)
             public const string Cancel = "Cancel";           // the reaction or shot may be cut from here
+            public const string Hit = "Hit";                 // a melee swing strikes (Fodder_MeleeSlash, the sword slashes and slam, Elite_MeleeSlash): the damage lands (step 5)
             // The idle's small moves (Fodder_Idle), for sounds: Look (Text "L" / "R"), FootTap (Text "FL"), Sag, JerkUp.
             public const string Look = "Look", FootTap = "FootTap", Sag = "Sag", JerkUp = "JerkUp";
         }
@@ -87,6 +92,17 @@ namespace Crucible.Scripts
         {
             SetInteger(parts, "AttackType", attackType);
             Trigger(parts, "Attack");
+        }
+
+        /// <summary>
+        /// The body state a Slash(parts, attackType) plays (AC_ENEMY_Fodder): "MeleeSlash" for 0, "SwordSlash_L" 1,
+        /// "SwordSlash_R" 2, "SwordSlam" 3; "MeleeSlash" on a body without that state (AC_ENEMY_Elite has only it).
+        /// Its clip's Hit is where the swing strikes (step 5).
+        /// </summary>
+        public static string SlashState(Animator body, int attackType)
+        {
+            string state = attackType == 1 ? "SwordSlash_L" : attackType == 2 ? "SwordSlash_R" : attackType == 3 ? "SwordSlam" : "MeleeSlash";
+            return body == null || state == "MeleeSlash" || body.HasState(state) ? state : "MeleeSlash";
         }
 
         /// <summary>A cannon attack starts its charge.</summary>

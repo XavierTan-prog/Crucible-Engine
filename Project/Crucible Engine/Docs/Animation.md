@@ -35,9 +35,21 @@ A new combat system makes these calls at the same moments. Nothing in the contro
 | the throwing axe is caught | `MechAnimation.AxeCatch(axeModel)` | |
 | every frame, after `Legs` | `legsBall.Update(legs, velocity, grounded, deltaTime)` | a `RollingBall` per mech: the ball legs' ball rolls with the ground |
 
-The timing that goes with a melee attack (when its hit lands, when the next may start, one
-body move at a time) is still the gameplay's own, in `MechBodyAnimation.cs` (`MoveTiming`,
-`MechMaceCombo.cs`, `bodyMoveFreeAt`). Animation plan step 5 moves it onto the clips' events.
+The timing that goes with a melee attack comes from the torso clips' events since animation
+plan step 5 (21 Dec 2026): a new combat system listens for the same ones (`OnAnimationEvent`,
+from the torso, matched to the attack by `e.State`; `MechAnimation.AttackState` names the state
+an attack plays, and `Animator.EventTime` says ahead where in it an event is):
+
+| Event (torso) | Means |
+|---|---|
+| `Hit` | the swing's damage lands (each hit of the Spinner's mace combo too) |
+| `Cancel` | the body is free: the next sword, mace or axe attack may start |
+| `Trail` (window) | the weapon's trail is lit |
+| `Active` (window) | the Spinner's sword hit 3 hits all round while it lasts; on `SpinStart`, Spin's blade hits from its start |
+| `Release` | the throwing axe leaves the hand (`AxeThrow_L` / `_R`) |
+
+`MechBodyAnimation.cs` does this today; the old numbers (`MoveTiming` ...) are only used for a
+clip that lacks the event, with a warning. `Docs/AnimatorController.md`, step 5, has the rules.
 
 **The golems** (today in `EnemyAnimation.cs`, called by `Enemy` and `EnemyWeapon`):
 
@@ -45,7 +57,7 @@ body move at a time) is still the gameplay's own, in `MechBodyAnimation.cs` (`Mo
 |---|---|
 | every frame | `GolemAnimation.Moving(parts, speed, strafe, elite)` |
 | hit | `GolemAnimation.HitReact(parts, direction)` (0 front, 1 back, 2 left, 3 right) |
-| an attack winds up | `Slash(parts, attackType)` / `Charge(parts)` / `SpinWindup(parts)`, and for a melee weapon `WeaponFire(weapon)` |
+| an attack winds up | `Slash(parts, attackType)` / `Charge(parts)` / `SpinWindup(parts)`, and for a melee weapon `WeaponFire(weapon)`; a melee slash's damage then waits for its clip's `Hit` (from the body, state `GolemAnimation.SlashState(body, attackType)`) |
 | it is released | `CannonFire(parts)`, or `WeaponFire(weapon)` for a ranged weapon |
 | it is called off | `Cancel(parts)` |
 
@@ -73,8 +85,9 @@ The names are in the doors: `MechAnimation.Events` (`Footstep`, `Fire`, `Cancel`
 `FL` / `FR` / `BL` / `BR`, `Fire`, `ChargeStart`, `Impact`, `Land`, `Cancel`, and the idle's
 `Look`, `FootTap`, `Sag`, `JerkUp`). They come from the files beside the models
 (`<MODEL>.animevents`, made by `Tools/animation_events.py` from the Blender markers and the
-legs' feet; the rules are in `Docs/AnimatorController.md`). Nothing in gameplay acts on them
-yet: hits and the next attack still follow `MoveTiming` until step 5.
+legs' feet; the rules are in `Docs/AnimatorController.md`). Since step 5 the attack clips also
+carry `Hit`, `Cancel`, `Trail`, `Active` and `Release` (`MechAnimation.Events`; the golems'
+`GolemAnimation.Events.Hit`), and the melee timing follows them (above).
 
 To see them: add `AnimationEventLogger` (`Assets/Scripts/Animation`) to a mech or a golem and
 watch the Console while playing.

@@ -2,6 +2,7 @@
 #include "ImGui/Panels/ImGuiPanel_Inspector.h"
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"
 #include "ImGui/EditorWidgets.h"
+#include "Animation/AnimatorPreview.h"
 #include "Resources/AnimatorControllerIO.h"
 #include "AssetPipe/Assetmanager.h"
 #include "Core.h"
@@ -69,6 +70,8 @@ namespace Crucible {
         const char* parameterTypes[] = {"Float", "Integer", "Bool", "Trigger"};
         const char* conditionModes[] = {"If", "IfNot", "Greater", "Less", "Equals", "NotEqual"};
     }
+    AnimatorPanel::AnimatorPanel(Core& core) : m_core(core) {}
+    AnimatorPanel::~AnimatorPanel() = default;   // the preview's proxies and viewport go with it (before the Renderer)
     void AnimatorPanel::Init() {
         m_panelName = "Animator"; m_windowPadding = {8, 8};
         m_docked = true; m_dockArea = DockArea::Center;
@@ -76,6 +79,19 @@ namespace Crucible {
     }
     void AnimatorPanel::ResetSelection() {
         m_state = m_transition = m_parameter = -1; m_anySelected = m_connecting = false; m_dragNode = -2;
+        m_event = -1; m_timelineDrag = TimelineDrag::None;
+    }
+    // Undo / Redo let go of the selection (its numbers may mean something else now), except the selected
+    // state when the same state is still there: the Timeline keeps showing its clip, so an undone event
+    // edit is seen undone.
+    void AnimatorPanel::UndoRedo(bool redo) {
+        const auto& before = m_document.Data().controller.states;
+        const int state = m_state;
+        const std::string name = state >= 0 && state < static_cast<int>(before.size()) ? before[static_cast<size_t>(state)].name : std::string();
+        if (redo) m_document.Redo(); else m_document.Undo();
+        ResetSelection();
+        const auto& after = m_document.Data().controller.states;
+        if (!name.empty() && state < static_cast<int>(after.size()) && after[static_cast<size_t>(state)].name == name) m_state = state;
     }
     void AnimatorPanel::RequestOpen(uint64_t asset) {
         Show(); if (m_hasDocument && asset == m_asset) return;
@@ -101,7 +117,8 @@ namespace Crucible {
         m_pending = Pending::None; m_pendingAsset = 0;
         m_continueAfterSave = m_openGuard = m_openSaveAs = false;
         if (action == Pending::Open || action == Pending::Reload) Load(asset);
-        else if (action == Pending::New) { m_document.New(); m_hasDocument = true; m_asset = 0; m_clipSourceContext = 0; m_savedText.clear(); m_error.clear(); ResetSelection(); m_pan = {45, 175}; m_zoom = 1; m_fitRequested = true; }
+        else if (action == Pending::New) { m_document.New(); m_hasDocument = true; m_asset = 0; m_clipSourceContext = 0; m_savedText.clear(); m_error.clear(); ResetSelection(); m_pan = {45, 175}; m_zoom = 1; m_fitRequested = true;
+            m_eventsDisk.clear(); m_eventsUnreadable.clear(); m_timelineTime = 0; m_timelinePlaying = false; }
         else if (action == Pending::Close) m_visible = false;
         else if (action == Pending::Exit && callback) callback();
     }
@@ -119,6 +136,7 @@ namespace Crucible {
         if (!entry || entry->type != AssetType::AnimatorController || entry->sizeBytes > MaxAnimatorControllerBytes ||
             !m_core.GetAssets().ReadText(entry->virtualPath, text)) { m_error = "Could not read controller asset"; return false; }
         if (!m_document.Load(text, m_error)) return false;
+        m_eventsDisk.clear(); m_eventsUnreadable.clear(); m_timelineTime = 0; m_timelinePlaying = false;   // the events are read afresh too
         m_savedText = std::move(text); m_asset = asset; m_hasDocument = true; m_clipSourceContext = 0;
         ResetSelection(); m_pan = {45, 175}; m_zoom = 1.0f; m_fitRequested = true; return true;
     }
@@ -163,21 +181,30 @@ namespace Crucible {
             m_error = "Controller was removed; use Save As"; return false;
         }
         if (onDisk != m_savedText) { m_error = "Controller changed on disk. Reload it or use Save As to preserve both versions."; return false; }
-        if (!m_core.GetResources().SaveAnimatorController(m_asset, text, &m_error)) return false;
-        m_savedText = text; m_document.MarkSaved(sourceModel);
-        return true;
+        // When only the clips' events changed (the Timeline), the controller's file is left as it is: saving an
+        // event must not rewrite a controller that Tools/make_controllers.py wrote, in the Editor's own layout.
+        const bool controller = m_document.ControllerDirty();
+        if (controller && !m_core.GetResources().SaveAnimatorController(m_asset, text, &m_error)) return false;
+        const auto unsaved = SaveEvents();   // the clips' events edited in the Timeline (step 4)
+        if (controller) m_savedText = text;
+        m_document.MarkSaved(controller ? std::optional<uint64_t>(sourceModel) : std::nullopt);
+        for (const auto& [model, saved] : unsaved) m_document.KeepEventsUnsaved(model, saved);
+        return unsaved.empty();
     }
     bool AnimatorPanel::SaveAs(const std::string& path) {
         std::string text; uint64_t sourceModel = 0;
         if (!m_hasDocument || !ValidateForSave(text, sourceModel)) return false;
         const auto id = m_core.GetResources().CreateAnimatorControllerAsset(path, text, &m_error);
         if (!id) return false;
+        const auto unsaved = SaveEvents();
         m_asset = id; m_savedText = std::move(text); m_document.MarkSaved(sourceModel);
+        for (const auto& [model, saved] : unsaved) m_document.KeepEventsUnsaved(model, saved);
         if (auto browser = EditorManager::GetInstance().GetPanel<AssetBrowser>(ImguiPanels::ASSETBROWSER)) browser->Refresh();
         return true;
     }
     void AnimatorPanel::Update(float) {
-        if (!m_visible) { m_focused = false; return; }
+        m_previewDrawn = false;
+        if (!m_visible) { m_focused = false; if (m_preview) m_preview->Hide(); return; }
         bool open = true;
         const bool playing = m_core.GetScenes().IsPlaySessionActive();
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, m_windowPadding);
@@ -188,8 +215,8 @@ namespace Crucible {
             if (m_focused && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
                 if (!playing && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S)) Save();
                 if (!playing && !ImGui::GetIO().WantTextInput) {
-                    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z)) { m_document.Undo(); ResetSelection(); }
-                    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) { m_document.Redo(); ResetSelection(); }
+                    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z)) UndoRedo(false);
+                    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) UndoRedo(true);
                     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_N)) RequestNew();
                 }
                 if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_O)) ImGui::OpenPopup("Choose controller");
@@ -202,8 +229,37 @@ namespace Crucible {
                 const float right = fullWidth > 780 ? 285.0f : 230.0f;
                 ImGui::BeginChild("Parameters", {left, 0}, ImGuiChildFlags_Borders); DrawParameters(playing); ImGui::EndChild();
                 ImGui::SameLine();
-                ImGui::BeginChild("Graph", {std::max(90.0f, fullWidth - left - right - ImGui::GetStyle().ItemSpacing.x * 2), 0}, ImGuiChildFlags_Borders,
-                                  ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse); DrawCanvas(playing); ImGui::EndChild();
+                // The middle column: the graph, and the Timeline under it (step 4), with a bar between them to drag.
+                ImGui::BeginChild("GraphColumn", {std::max(90.0f, fullWidth - left - right - ImGui::GetStyle().ItemSpacing.x * 2), 0}, ImGuiChildFlags_None,
+                                  ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                {
+                    const float height = ImGui::GetContentRegionAvail().y, header = ImGui::GetFrameHeightWithSpacing() + 8;
+                    const float timeline = m_timelineOpen ? std::clamp(m_timelineHeight, 120.0f, std::max(120.0f, height - 140)) : header;
+                    const float top = std::max(60.0f, height - timeline - 6);
+                    // The graph and, beside it, the preview (step 4b), with a bar between them to drag; folded, the
+                    // preview is a strip with an arrow to open it again.
+                    const float width = ImGui::GetContentRegionAvail().x;
+                    const float strip = ImGui::GetFrameHeight() + 10;
+                    const float most = std::max(160.0f, width - 200);
+                    const float preview = m_previewOpen ? std::clamp(m_previewWidth, 160.0f, most) : strip;
+                    ImGui::BeginChild("Graph", {std::max(60.0f, width - preview - 6), top}, ImGuiChildFlags_Borders,
+                                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse); DrawCanvas(playing); ImGui::EndChild();
+                    ImGui::SameLine(0, 0);
+                    ImGui::InvisibleButton("##PreviewSplitter", {6, top});
+                    if (m_previewOpen && (ImGui::IsItemHovered() || ImGui::IsItemActive())) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+                    if (ImGui::IsItemActive() && m_previewOpen) m_previewWidth = std::clamp(preview - ImGui::GetIO().MouseDelta.x, 160.0f, most);
+                    ImGui::SameLine(0, 0);
+                    ImGui::BeginChild("Preview", {0, top}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                    DrawPreview(playing);
+                    ImGui::EndChild();
+                    ImGui::InvisibleButton("##TimelineSplitter", {-1, 4});
+                    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+                    if (ImGui::IsItemActive() && m_timelineOpen) m_timelineHeight = std::clamp(timeline - ImGui::GetIO().MouseDelta.y, 120.0f, std::max(120.0f, height - 140));
+                    ImGui::BeginChild("Timeline", {0, 0}, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                    DrawTimeline(playing);
+                    ImGui::EndChild();
+                }
+                ImGui::EndChild();
                 ImGui::SameLine();
                 ImGui::BeginChild("Properties", {0, 0}, ImGuiChildFlags_Borders); DrawDetails(playing); DrawLive(); ImGui::EndChild();
             } else ImGui::TextWrapped("Create a controller, open one from the picker, double-click an .animcontroller in Assets, or choose Use Selected Entity.");
@@ -214,6 +270,7 @@ namespace Crucible {
         if (!open) Request(Pending::Close);
         DrawDialogs(playing);
         ImGui::End(); ImGui::PopStyleVar();
+        if (!m_previewDrawn && m_preview) m_preview->Hide();   // folded, collapsed, nothing to show, or Play
     }
     void AnimatorPanel::DrawToolbar(bool playing) {
         ImGui::BeginDisabled(playing);
@@ -243,8 +300,8 @@ namespace Crucible {
         ImGui::BeginDisabled(!m_asset);
         if (ImGui::Button("Reload")) Request(Pending::Reload, m_asset);
         ImGui::EndDisabled(); ImGui::SameLine();
-        ImGui::BeginDisabled(!m_document.CanUndo()); if (ImGui::Button("Undo")) { m_document.Undo(); ResetSelection(); } ImGui::EndDisabled(); ImGui::SameLine();
-        ImGui::BeginDisabled(!m_document.CanRedo()); if (ImGui::Button("Redo")) { m_document.Redo(); ResetSelection(); } ImGui::EndDisabled();
+        ImGui::BeginDisabled(!m_document.CanUndo()); if (ImGui::Button("Undo")) UndoRedo(false); ImGui::EndDisabled(); ImGui::SameLine();
+        ImGui::BeginDisabled(!m_document.CanRedo()); if (ImGui::Button("Redo")) UndoRedo(true); ImGui::EndDisabled();
         ImGui::EndDisabled();
         if (m_hasDocument) ImGui::TextWrapped("%s%s", m_asset ? m_core.GetResources().GetName(m_asset).c_str() : "New controller", IsUnsaved() ? " *" : "");
         if (playing) ImGui::TextDisabled("Play Mode: graph authoring is read-only; live parameters remain available.");
@@ -424,6 +481,10 @@ namespace Crucible {
             }
             if (i >= 0 && static_cast<uint32_t>(i) == c.entryState) info += " | Entry";
             if (active) info += " | Current"; if (destination) info += " | Next";
+            if (i >= 0 && StateHasEvents(static_cast<uint32_t>(i))) {   // its clip has events (step 4): a small diamond, top right
+                const ImVec2 at = Add(p, {nodeSize.x - 14 * m_zoom, 12 * m_zoom}); const float r = std::max(3.0f, 5 * m_zoom);
+                draw->AddQuadFilled({at.x, at.y - r}, {at.x + r, at.y}, {at.x, at.y + r}, {at.x - r, at.y}, IM_COL32(240, 208, 125, 255));
+            }
             draw->AddText(ImGui::GetFont(), ImGui::GetFontSize() * .85f * m_zoom, Add(p, {10 * m_zoom, 43 * m_zoom}), IM_COL32(210, 215, 224, 255), info.c_str());
             draw->PopClipRect(); draw->AddCircleFilled(Add(p, {nodeSize.x, nodeSize.y * .5f}), std::max(4.0f, 6 * m_zoom), IM_COL32(240, 208, 125, 255));
         }
@@ -480,6 +541,7 @@ namespace Crucible {
         }
     }
     void AnimatorPanel::DrawDetails(bool readOnly) {
+        DrawEventDetails(readOnly);   // the Timeline's selected event, if any (step 4)
         auto& data = m_document.Data(); auto& c = data.controller;
         ImGui::BeginDisabled(readOnly);
         auto& resources = m_core.GetResources();

@@ -28,8 +28,14 @@ namespace Crucible {
         bool Play(uint32_t index, uint32_t generation, const std::string& state, float seconds, float offset) override;
         // For foot planting's ground probes (Play only). Core sets it once physics exists; null = no probes.
         void SetPhysics(const ECSPhysicsSystem* physics) { m_physics = physics; }
+        // The Animator panel's Timeline (animation plan step 4): in Edit mode, `entity` shows `clip` of its
+        // model at `seconds` instead of its own animation, for the next update only (the panel asks every
+        // frame it previews, so closing it lets go). Nothing in the scene changes.
+        void PreviewClip(Entity entity, uint32_t clip, float seconds) { m_preview = {entity, clip, seconds, true}; }
     private:
         const ECSPhysicsSystem* m_physics = nullptr;
+        struct ClipPreview { Entity entity{}; uint32_t clip = InvalidModelIndex; float seconds = 0.0f; bool asked = false; };
+        ClipPreview m_preview;
         // Foot planting, after the pose (animation plan step 7d).
         void PlantFeet(World& world, Entity entity, const MeshRenderer& renderer, AnimatedModel& animation,
                        const ModelResource& model, bool advance, bool playing);

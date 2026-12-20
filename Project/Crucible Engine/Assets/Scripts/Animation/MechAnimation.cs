@@ -41,8 +41,13 @@
             Events (animation plan step 3, 20 Dec 2026): what the clips say back. Every part's
             clips can carry events (Footstep, Fire, Cancel ...: <MODEL>.animevents beside the
             model); a script on the mech hears all its parts' as OnAnimationEvent. Their names are
-            in MechAnimation.Events. Nothing acts on them yet: the gameplay timing still comes
-            from MoveTiming until step 5.
+            in MechAnimation.Events.
+
+            Timing from the clips (step 5, 21 Dec 2026): the torso's attack clips carry Hit,
+            Cancel, Trail, Active and Release, and MechPlayer times its melee, the axe's release
+            and Spin's blade by them (MechBodyAnimation.cs). AttackState names the torso state a
+            BodyAttack plays, so gameplay can ask the animator where its events are
+            (Animator.EventTime) and tell its own events apart (AnimationEvent.State).
 */
 /* End Header **************************************************************************/
 
@@ -68,7 +73,48 @@ namespace Crucible.Scripts
             public const string Brake = "Brake";             // ... and brakes
             public const string TakeOff = "TakeOff";         // a jump leaves the ground (LegsBiped_JumpStart)
             public const string Land = "Land";               // ... and lands (LegsBiped_JumpLand)
+            // The torso's attack clips (step 5; Tools/animation_events.py "timing" put them where the old timing was):
+            public const string Hit = "Hit";                 // a melee hit lands: the sword and mace swings, each hit of the Spinner's mace combo
+            public const string Trail = "Trail";             // a window: the weapon's trail is lit for the fast part of the swing
+            public const string Active = "Active";           // a window: a hit area stays live (the Spinner's sword hit 3; SpinStart: from when the blade moves)
+            // Cancel (above) is where the next attack may start; Release (above) where the throwing axe leaves the hand (AxeThrow_L / _R).
         }
+
+        // ---- which torso state plays an attack (step 5) ----------------------------------- //
+        /// <summary>
+        /// The torso state a BodyAttack(torso, weapon, side, combo) plays, as the AC_TORSO_ controllers name them
+        /// (Tools/make_controllers.py): "SwordSlash1_Attack_L", "MaceSlam1_AttackChain_R", "AxeThrow_L" ... A torso
+        /// with the Spinner's states gets its sword hit 3 ("SwordSpin3_Attack_") and its mace combo's start
+        /// ("MaceSpin_Start_"). "" for no body move. Its clip's events say when the attack hits and is over
+        /// (Animator.EventTime), and an event's State says which attack it belongs to.
+        /// </summary>
+        public static string AttackState(Animator torso, int weapon, int side, int combo)
+        {
+            string arm = side == 1 ? "_R" : "_L";
+            switch (weapon)
+            {
+                case Sword:
+                    if (combo == 3) return torso != null && torso.HasState("SwordSpin3_Attack" + arm) ? "SwordSpin3_Attack" + arm : "SwordThrust3_Attack" + arm;
+                    return (combo == 2 ? "SwordSlash2_Attack" : "SwordSlash1_Attack") + arm;
+                case Mace:
+                    if (torso != null && torso.HasState("MaceSpin_Start" + arm)) return "MaceSpin_Start" + arm;
+                    return (combo == 2 ? "MaceSlam2_Attack" : combo == 3 ? "MaceSlam1_AttackChain" : "MaceSlam1_Attack") + arm;
+                case ThrowingAxe:
+                    return "AxeThrow" + arm;
+                default:
+                    return "";
+            }
+        }
+
+        /// <summary>The Spinner's mace combo on an arm (0 left, 1 right): its start, its looping hit and its wind-down state.</summary>
+        public static void MaceSpinStates(int side, out string start, out string loop, out string end)
+        {
+            string arm = side == 1 ? "_R" : "_L";
+            start = "MaceSpin_Start" + arm; loop = "MaceSpin_Hit" + arm; end = "MaceSpin_End" + arm;
+        }
+
+        /// <summary>The Spinner's Spin: the torso state whose Active window begins when the blade starts to turn.</summary>
+        public const string SpinStartState = "SpinStart";
 
         // ---- the controllers' Weapon numbers ------------------------------------------- //
         public const int NoBodyMove = 0, Sword = 1, Mace = 2, ThrowingAxe = 3;

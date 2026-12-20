@@ -292,6 +292,20 @@ namespace Crucible {
         return events;
     }
 
+    bool ResourceManager::SaveModelEvents(AssetId model, const AnimationEventLibrary& events, std::string* error) {
+        const auto fail = [&](const std::string& reason) { if (error) *error = reason; return false; };
+        const std::string path = GetModelEventsPath(model);
+        if (path.empty()) return fail("Not a model");
+        std::string reason;
+        if (!ValidateAnimationEvents(events, reason)) return fail(reason);
+        const std::string text = EncodeAnimationEvents(events);
+        if (text.size() > MaxAnimationEventBytes) return fail("The events are over 1 MiB");
+        const bool exists = m_assets.Find(path) != nullptr;
+        if (!SaveTextAsset(path, text, !exists, error)) return false;
+        m_modelEvents.erase(model);   // read again on next use; the trackers see a new table and start afresh
+        return true;
+    }
+
     std::shared_ptr<const AnimationEventLibrary> ResourceManager::GetModelEvents(AssetId model) {
         if (!model) return {};
         return LoadModelEvents(model).library;

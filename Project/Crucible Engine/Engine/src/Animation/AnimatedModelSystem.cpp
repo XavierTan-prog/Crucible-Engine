@@ -235,6 +235,8 @@ namespace Crucible {
         const bool restart = m_sessionRevision != m_playMode.SessionRevision();
         const bool stopped = restart && state == PlayState::Edit;
         m_sessionRevision = m_playMode.SessionRevision();
+        const ClipPreview preview = m_preview;   // the Timeline's (step 4): this update only
+        m_preview.asked = false;
         m_query->ForEach([&](Entity entity, const MeshRenderer& renderer, AnimatedModel& animation) {
             const auto model = renderer.modelAsset ? m_resources.GetModel(renderer.modelAsset) : nullptr;
             // Same id, new definition: its file was hot reloaded, and the controller still points at the old one.
@@ -275,6 +277,16 @@ namespace Crucible {
                 animation.poseFailed = false;
                 animation.worldBoneRotations.clear();
                 SendEvents(entity, renderer, animation, nullptr, {}, true, ctx);   // nothing shown: open windows end
+                return;
+            }
+            // The Animator panel's Timeline scrubbing a clip on this entity (Edit mode): that clip at that time,
+            // instead of the entity's own animation, which waits where it is.
+            if (preview.asked && state == PlayState::Edit && entity == preview.entity && preview.clip < model->animations.size()) {
+                const float length = model->animations[preview.clip].duration;
+                animation.poseValid = EvaluateModelPose(*model, preview.clip, std::clamp(std::isfinite(preview.seconds) ? preview.seconds : 0.0f, 0.0f, length),
+                                                        animation.pose);
+                if (!animation.poseValid) animation.pose = ModelPose{};
+                animation.poseFailed = !animation.poseValid;
                 return;
             }
             const bool advance = animation.playing && !stopped &&

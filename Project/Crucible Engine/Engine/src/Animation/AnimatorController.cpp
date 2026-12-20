@@ -577,6 +577,36 @@ namespace Crucible {
         const float duration = m_definition->states[state].IsBlendTree() ? TreeLength(state) : ClipDuration(state);
         return speed > 0 && duration > 0 ? duration / speed : 0.0f;
     }
+    float AnimatorInstance::EventTime(uint32_t state, const ClipEventTable* table, std::string_view name, bool end) const {
+        if (!m_definition || !m_model || !table || state >= m_definition->states.size()) return -1.0f;
+        const auto& s = m_definition->states[state];
+        bool reverse = s.speed < 0;
+        uint32_t clip = InvalidModelIndex;
+        if (s.IsBlendTree()) {
+            // The clip whose events the tree fires (NoteSpan): its heaviest motion's, turned round with it.
+            std::vector<float> weights; TreeWeights(state, weights);
+            size_t heaviest = 0;
+            for (size_t m = 1; m < weights.size(); ++m) if (weights[m] > weights[heaviest]) heaviest = m;
+            if (state < m_motionClips.size() && heaviest < m_motionClips[state].size()) {
+                clip = m_motionClips[state][heaviest];
+                if (heaviest < s.blend.motions.size() && s.blend.motions[heaviest].speed < 0) reverse = !reverse;
+            }
+        } else if (state < m_clips.size()) clip = m_clips[state];
+        if (clip >= m_model->animations.size() || clip >= table->byClip.size()) return -1.0f;
+        const float duration = m_model->animations[clip].duration;
+        const float pass = StateLength(state);
+        if (!(duration > 0) || !(pass > 0)) return -1.0f;
+        float firstBegin = -1.0f, firstFinish = -1.0f;   // the one met first this way round
+        for (const auto& e : table->byClip[clip]) {
+            if (e.name != name) continue;
+            float begin = std::clamp(e.time, 0.0f, duration);
+            float finish = std::clamp(e.time + std::max(0.0f, e.duration), begin, duration);
+            if (reverse) { const float b = duration - finish; finish = duration - begin; begin = b; }
+            if (firstBegin < 0 || begin < firstBegin) { firstBegin = begin; firstFinish = finish; }
+        }
+        if (firstBegin < 0) return -1.0f;
+        return (end ? firstFinish : firstBegin) / duration * pass;
+    }
     const AnimatorValue* AnimatorInstance::Parameter(uint32_t index) const {
         return index < m_parameters.size() ? &m_parameters[index] : nullptr;
     }

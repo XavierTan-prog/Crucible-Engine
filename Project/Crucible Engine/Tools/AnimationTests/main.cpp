@@ -17,6 +17,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include "Resources/AnimatorControllerIO.h"
+#include "Animation/AnimatorPreviewSetup.h"   // Editor/src: the Animator panel preview's sums (step 4b)
+#include "Graphics/Camera.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1554,6 +1556,69 @@ static void TestEventsRandom()
           std::to_string(began) + ") fired");
 }
 
+// ------------------------------------------------------------------------------------------ step 5: where an event is
+// AnimatorInstance::EventTime, which the scripts' Animator.EventTime asks: seconds from a state's start to its clip's event.
+static void TestEventTimes()
+{
+    // Walk (1 s): Footstep at 0 and 0.5. Attack (0.5 s): Trail 0.125..0.3125, Hit at 0.25, a second Hit at 0.4375, Late past the end.
+    auto model = MakeModel({"Walk", "Attack"}, 1.0f);
+    model.animations[1].duration = 0.5f; model.animations[1].endTime = 0.5f;
+    AnimationEventLibrary l;
+    l.clips = {{"Walk", {Ev("Footstep", 0.0f, 0, "L"), Ev("Footstep", 0.5f, 0, "R")}},
+               {"Attack", {Ev("Trail", 0.125f, 0.1875f), Ev("Hit", 0.25f), Ev("Hit", 0.4375f), Ev("Late", 0.75f)}}};
+    const auto table = BuildClipEventTable(model, l);
+    AnimatorController c;
+    c.parameters = {Param("Mix", AnimatorParameterType::Float)};
+    AnimatorState tree = State("Move", 0, "Walk");
+    tree.blend.type = AnimatorBlendType::Simple1D; tree.blend.parameterX = 0;
+    tree.blend.motions = {Motion(0, "Walk", 0), Motion(1, "Attack", 1)};
+    AnimatorState turned = tree;   // the same tree with the attack played backwards
+    turned.name = "Turned"; turned.blend.motions[1].speed = -1.0f;
+    c.states = {State("Attack", 1, "Attack", 1, false), State("Fast", 1, "Attack", 2, false), State("Back", 1, "Attack", -1, false),
+                State("Still", 1, "Attack", 0, false), tree, turned};
+    AnimatorInstance a;
+    std::string error;
+    Check(a.Reset(c, model, &error), "event times: Reset: " + error);
+    const ClipEventTable* t = table.get();
+    Check(Near(a.EventTime(0, t, "Hit"), 0.25) && Near(a.EventTime(0, t, "Hit", true), 0.25),
+          "event times: a moment: its time (the first of two of that name); its end is the same");
+    Check(Near(a.EventTime(0, t, "Trail"), 0.125) && Near(a.EventTime(0, t, "Trail", true), 0.3125), "event times: a window: its begin and its end");
+    Check(Near(a.EventTime(0, t, "Late"), 0.5), "event times: an event past the clip's end counts at the end, where it fires");
+    Check(a.EventTime(0, t, "Footstep") < 0 && a.EventTime(0, t, "hit") < 0, "event times: none of that name on this clip (names are exact): -1");
+    Check(Near(a.EventTime(1, t, "Hit"), 0.125) && Near(a.EventTime(1, t, "Trail", true), 0.15625), "event times: a state at speed 2 reaches them in half the time");
+    Check(Near(a.EventTime(2, t, "Hit"), 0.0625) && Near(a.EventTime(2, t, "Trail"), 0.1875) && Near(a.EventTime(2, t, "Trail", true), 0.375),
+          "event times: played backwards: met from the clip's end (the later Hit first), a window from its later edge");
+    Check(a.EventTime(3, t, "Hit") < 0, "event times: a state that does not move: -1");
+    Check(a.EventTime(0, nullptr, "Hit") < 0 && a.EventTime(9, t, "Hit") < 0, "event times: no events at all, or no such state: -1");
+    a.SetFloat("Mix", 0.0f);
+    Check(Near(a.EventTime(4, t, "Footstep"), 0.0) && a.EventTime(4, t, "Hit") < 0, "event times: a blend tree: its heaviest motion's clip (the walk)");
+    a.SetFloat("Mix", 1.0f);
+    Check(Near(a.EventTime(4, t, "Hit"), 0.25), "event times: ... and the attack once it is the heavier one, over the tree's cycle");
+    Check(Near(a.EventTime(5, t, "Hit"), 0.0625), "event times: a tree whose heaviest motion plays backwards: met from that clip's end");
+
+    // What EventTime says is where the event fires when the state is played from its start.
+    for (uint32_t s : {0u, 1u, 2u, 4u, 5u})
+    {
+        AnimatorController one = c;
+        one.entryState = s;
+        EventRun r; r.table = table;
+        Check(r.a.Reset(one, model), "event times: Reset to " + one.states[s].name);
+        r.a.SetFloat("Mix", 1.0f);   // the trees: the attack is the heavier
+        const double expected = r.a.EventTime(s, t, "Hit");
+        const double step = 1.0 / 240.0;
+        const auto hitAt = [&r]() {
+            for (size_t i = 0; i < r.fired.size(); ++i)
+                if (r.fired[i].event.name == "Hit") return r.when[i];
+            return -1.0;
+        };
+        for (int k = 0; k < 480 && hitAt() < 0; ++k) r.Step(step);
+        const double at = hitAt();
+        Check(expected > 0 && at >= expected - 1e-6 && at < expected + step + 1e-6,
+              "event times: " + one.states[s].name + ": its Hit fires in the update that reaches " + std::to_string(expected) + " s (at " +
+              std::to_string(at) + ")");
+    }
+}
+
 static void TestProjectFiles(const std::string& assets)
 {
     int files = 0;
@@ -1601,6 +1666,174 @@ static void TestProjectFiles(const std::string& assets)
     std::printf("project: %d clip event files read\n", eventFiles);
 }
 
+// ------------------------------------------------------------------------------------------ the preview (step 4b)
+// The Animator panel's preview: its camera round the model, the mouse, the floor and grid, and the events
+// named at the playhead (Editor/src/Animation/AnimatorPreviewSetup.h).
+static void TestPreviewSetup()
+{
+    namespace P = AnimatorPreviewSetup;
+    uint32_t seed = 4242u;
+    const auto random = [&](float a, float b) { seed = seed * 1664525u + 1013904223u; return a + (b - a) * float(seed >> 8) / 16777216.0f; };
+
+    // Its direction is the Camera's own, so the camera it sets up looks where the sums say.
+    bool sameForward = true;
+    for (float yaw = -360.0f; yaw <= 360.0f; yaw += 37.0f)
+        for (float pitch = -85.0f; pitch <= 85.0f; pitch += 17.0f) {
+            Camera camera; camera.yaw = yaw; camera.pitch = pitch;
+            sameForward = sameForward && glm::length(camera.Forward() - P::Forward(yaw, pitch)) < 1e-5f;
+        }
+    Check(sameForward, "preview: the camera looks where Forward says (Camera::Forward)");
+
+    // At zoom 1 all of the model (the sphere round it) is in the image, across and up, for wide and for
+    // tall thin images; none of it is in front of the near plane or past the far plane; the floor's far
+    // corners are inside the far plane; the camera never sees the Shader Graph preview's place.
+    int framed = 0, planes = 0, floorSeen = 0, apart = 0;
+    const int cases = 2000;
+    for (int k = 0; k < cases; ++k) {
+        const glm::vec3 target = P::kPlace + glm::vec3(random(-3, 3), random(-1, 3), random(-3, 3));
+        const float radius = std::exp(random(std::log(0.05f), std::log(10.0f)));
+        const float aspect = std::exp(random(std::log(0.25f), std::log(4.0f)));
+        P::Orbit orbit; orbit.yaw = random(-180, 180); orbit.pitch = random(-85, 85);
+        const P::View view = P::OrbitView(target, radius, orbit, aspect);
+        Camera camera; camera.yaw = orbit.yaw; camera.pitch = orbit.pitch; camera.position = view.position;
+        camera.fovY = P::kFovY; camera.nearZ = view.nearZ; camera.farZ = view.farZ; camera.aspect = aspect;
+        const glm::mat4 viewProjection = camera.GetViewProjection(), viewMatrix = camera.GetView();
+        bool inImage = true, inPlanes = true;
+        for (int i = 0; i < 64; ++i) {
+            glm::vec3 d(random(-1, 1), random(-1, 1), random(-1, 1));
+            if (glm::length(d) < 1e-3f) continue;
+            const glm::vec3 point = target + glm::normalize(d) * radius;
+            const glm::vec4 clip = viewProjection * glm::vec4(point, 1.0f);
+            inImage = inImage && clip.w > 0.0f && std::abs(clip.x / clip.w) <= 1.0f && std::abs(clip.y / clip.w) <= 1.0f;
+            const float depth = -(viewMatrix * glm::vec4(point, 1.0f)).z;
+            inPlanes = inPlanes && depth >= view.nearZ && depth <= view.farZ;
+        }
+        framed += inImage; planes += inPlanes;
+        bool floorIn = true;
+        for (const float x : { -1.0f, 1.0f }) for (const float z : { -1.0f, 1.0f }) {
+            const glm::vec3 corner = target + glm::vec3(x, 0.0f, z) * radius * P::kFloorRadii - glm::vec3(0.0f, radius, 0.0f);
+            floorIn = floorIn && -(viewMatrix * glm::vec4(corner, 1.0f)).z <= view.farZ;
+        }
+        floorSeen += floorIn;
+        apart += glm::length(view.position - glm::vec3(0.0f, 5000.0f, 0.0f)) > view.farZ + 10.0f && view.farZ <= P::kMaxFar;
+    }
+    Check(framed == cases, "preview: the whole model is in view at zoom 1 (" + std::to_string(framed) + " of " + std::to_string(cases) + ")");
+    Check(planes == cases, "preview: the model is between the near and far planes (" + std::to_string(planes) + ")");
+    Check(floorSeen == cases, "preview: the floor's corners are inside the far plane (" + std::to_string(floorSeen) + ")");
+    Check(apart == cases, "preview: the camera cannot see the Shader Graph preview's place (" + std::to_string(apart) + ")");
+    {   // a 0.4-wide image: the model still fits across (the narrower angle decides)
+        const P::View wide = P::OrbitView(P::kPlace, 1.0f, {}, 2.0f), thin = P::OrbitView(P::kPlace, 1.0f, {}, 0.4f);
+        Check(thin.distance > wide.distance * 1.5f, "preview: a tall thin image moves the camera back");
+    }
+
+    // A drag with the right button moves the view with the mouse: the point looked at moves as many
+    // pixels as the mouse, the same way. (Near the origin: 5 km up, floats round a tenth of a pixel off.)
+    bool follows = true;
+    for (int k = 0; k < 300; ++k) {
+        const glm::vec3 target = glm::vec3(random(-2, 2), random(0, 2), random(-2, 2));
+        const float radius = random(0.2f, 4.0f), aspect = random(0.5f, 2.5f), height = random(150, 900), width = height * aspect;
+        P::Orbit orbit; orbit.yaw = random(-180, 180); orbit.pitch = random(-80, 80); orbit.zoom = random(0.3f, 4.0f);
+        const P::View before = P::OrbitView(target, radius, orbit, aspect);
+        const float dx = random(-40, 40), dy = random(-40, 40);
+        orbit.pan += P::PanBy(before, dx, dy, height);
+        const P::View after = P::OrbitView(target, radius, orbit, aspect);
+        const auto pixel = [&](const P::View& v, const glm::vec3& point) {
+            Camera camera; camera.yaw = orbit.yaw; camera.pitch = orbit.pitch; camera.position = v.position;
+            camera.fovY = P::kFovY; camera.nearZ = v.nearZ; camera.farZ = v.farZ; camera.aspect = aspect;
+            const glm::vec4 clip = camera.GetViewProjection() * glm::vec4(point, 1.0f);
+            return glm::vec2((clip.x / clip.w * 0.5f + 0.5f) * width, (0.5f - clip.y / clip.w * 0.5f) * height);   // pixels go down
+        };
+        const glm::vec2 moved = pixel(after, target) - pixel(before, target);
+        follows = follows && std::abs(moved.x - dx) < 0.05f + std::abs(dx) * 1e-3f && std::abs(moved.y - dy) < 0.05f + std::abs(dy) * 1e-3f;
+    }
+    Check(follows, "preview: a right-drag moves the model with the mouse, pixel for pixel");
+
+    // Turning and zooming stay in range; bad numbers change nothing.
+    {
+        P::Orbit orbit;
+        P::Turn(orbit, 2000.0f, 0.0f);
+        Check(orbit.yaw > -360.0f && orbit.yaw < 360.0f, "preview: the yaw wraps round");
+        P::Turn(orbit, 0.0f, 1000.0f); Check(orbit.pitch == -85.0f, "preview: the pitch stops at -85");
+        P::Turn(orbit, 0.0f, -5000.0f); Check(orbit.pitch == 85.0f, "preview: the pitch stops at 85");
+        const P::Orbit kept = orbit;
+        P::Turn(orbit, NAN, 3.0f); P::ZoomBy(orbit, INFINITY);
+        Check(orbit.yaw == kept.yaw && orbit.pitch == kept.pitch && orbit.zoom == kept.zoom, "preview: NaN and infinite mouse moves are ignored");
+        orbit = {}; P::ZoomBy(orbit, 1.0f); Check(orbit.zoom < 1.0f, "preview: the wheel up comes closer");
+        for (int i = 0; i < 200; ++i) P::ZoomBy(orbit, 1.0f);
+        Check(Near(orbit.zoom, 0.15), "preview: zooming in stops at 0.15");
+        for (int i = 0; i < 400; ++i) P::ZoomBy(orbit, -1.0f);
+        Check(Near(orbit.zoom, 6.0), "preview: zooming out stops at 6");
+        const P::View bad = P::OrbitView(glm::vec3(0.0f), NAN, { NAN, NAN, NAN, glm::vec3(NAN) }, NAN);
+        Check(std::isfinite(bad.position.x) && std::isfinite(bad.distance) && bad.nearZ > 0.0f && bad.farZ > bad.nearZ,
+              "preview: a view made from bad numbers is still a camera");
+        Check(glm::length(P::PanBy(bad, 5.0f, 5.0f, 0.0f)) == 0.0f, "preview: no move for an image with no height");
+    }
+
+    // Framing a box: its middle and the sphere round it; nothing for an empty or broken box.
+    {
+        const P::Framing f = P::FrameBox(glm::vec3(-1, -2, -3), glm::vec3(1, 2, 3));
+        Check(f.valid && glm::length(f.target) < 1e-6f && Near(f.radius, std::sqrt(14.0)), "preview: a box is framed by its middle and half its diagonal");
+        Check(!P::FrameBox(glm::vec3(1), glm::vec3(0)).valid, "preview: an empty box frames nothing");
+        Check(!P::FrameBox(glm::vec3(0), glm::vec3(NAN, 1, 1)).valid, "preview: a NaN box frames nothing");
+        Check(P::FrameBox(glm::vec3(2), glm::vec3(2)).valid && P::FrameBox(glm::vec3(2), glm::vec3(2)).radius >= 0.01f, "preview: a point is framed with a small sphere");
+    }
+
+    // The floor (the built-in Plane: 1 x 1 on XZ, facing +Y) reaches kFloorRadii radii each way at the ground.
+    {
+        const glm::mat4 floor = P::FloorPlacement(glm::vec3(3, 7, -2), 1.5f, 2.0f);
+        const glm::vec4 a = floor * glm::vec4(0.5f, 0, 0.5f, 1), b = floor * glm::vec4(-0.5f, 0, -0.5f, 1);
+        const glm::vec4 up = floor * glm::vec4(0, 1, 0, 0);
+        Check(Near(a.x, 3 + 6) && Near(a.z, -2 + 6) && Near(b.x, 3 - 6) && Near(b.z, -2 - 6) && Near(a.y, 1.5) && Near(b.y, 1.5),
+              "preview: the floor is 3 radii each way round the model's middle, at its ground");
+        Check(up.y > 0.0f && Near(up.x, 0) && Near(up.z, 0), "preview: the floor faces up");
+    }
+
+    // The grid: round cells (1, 2 or 5 x a power of ten) of a quarter of the radius or a little more,
+    // enough of them to cover the floor.
+    bool roundCells = true, covers = true;
+    for (float radius = 0.01f; radius < 200.0f; radius *= 1.17f) {
+        const float spacing = P::GridSpacing(radius);
+        const float mantissa = spacing / std::pow(10.0f, std::floor(std::log10(spacing) + 1e-6f));
+        roundCells = roundCells && (Near(mantissa, 1, 1e-3) || Near(mantissa, 2, 1e-3) || Near(mantissa, 5, 1e-3) || Near(mantissa, 10, 1e-2))
+                     && spacing >= radius * 0.25f * 0.999f && spacing <= radius * 0.25f * 2.5f * 1.001f;
+        const int half = P::GridHalfCells(radius, spacing);
+        covers = covers && half >= 1 && half <= 200 && (static_cast<float>(half) * spacing >= radius * P::kFloorRadii * 0.999f || half == 200);
+    }
+    Check(roundCells, "preview: grid cells are round sizes near a quarter of the radius");
+    Check(covers, "preview: the grid covers the floor");
+
+    // The events named at the playhead.
+    {
+        AnimationClipEvent step; step.name = "Footstep"; step.text = "L"; step.time = 0.5f;
+        AnimationClipEvent active; active.name = "Active"; active.time = 0.2f; active.duration = 0.3f;
+        const std::vector<AnimationClipEvent> events = { active, step };
+        const auto at = [&](float t) { return P::EventsAtPlayhead(events, t); };
+        const auto has = [&](const std::vector<P::ShownEvent>& shown, size_t index, float* alpha = nullptr) {
+            for (const auto& s : shown) if (s.index == index) { if (alpha) *alpha = s.alpha; return true; }
+            return false;
+        };
+        float alpha = 0.0f;
+        Check(!has(at(0.49f), 1), "preview: a moment is not named before the playhead reaches it");
+        Check(has(at(0.5f), 1, &alpha) && Near(alpha, 1.0), "preview: a moment is named, bright, on its frame");
+        Check(has(at(0.7f), 1, &alpha) && Near(alpha, 0.625, 1e-3), "preview: a moment fades after it");
+        Check(has(at(0.9f), 1, &alpha) && alpha >= 0.24f, "preview: a moment is still named 0.4 s on");
+        Check(!has(at(0.91f), 1), "preview: then it goes");
+        Check(!has(at(0.19f), 0) && has(at(0.2f), 0) && has(at(0.35f), 0) && has(at(0.5f), 0) && !has(at(0.51f), 0),
+              "preview: a window is named while the playhead is in it");
+        Check(at(NAN).empty(), "preview: no names for a NaN playhead");
+        std::vector<AnimationClipEvent> broken = { step }; broken[0].time = NAN;
+        Check(P::EventsAtPlayhead(broken, 0.5f).empty(), "preview: an event with a NaN time is not named");
+        // Times written as frame / fps (as Tools/animation_events.py writes them) against the playhead on that frame.
+        bool onFrame = true;
+        for (int frame = 0; frame <= 240; ++frame) {
+            AnimationClipEvent e; e.name = "Footstep"; e.time = static_cast<float>(static_cast<double>(frame) / 30.0);
+            const auto shown = P::EventsAtPlayhead({ e }, static_cast<float>(frame) / 30.0f);
+            onFrame = onFrame && shown.size() == 1 && shown[0].alpha > 0.999f;
+        }
+        Check(onFrame, "preview: every frame's event is named on its frame");
+    }
+}
+
 int main(int argc, char** argv)
 {
     TestNames();
@@ -1622,6 +1855,8 @@ int main(int argc, char** argv)
     TestEventTracker();
     TestAnimatorEvents();
     TestEventsRandom();
+    TestEventTimes();
+    TestPreviewSetup();
     if (argc > 1) TestProjectFiles(argv[1]);
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;

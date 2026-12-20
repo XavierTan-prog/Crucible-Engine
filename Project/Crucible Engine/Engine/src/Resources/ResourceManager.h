@@ -249,6 +249,11 @@ namespace Crucible {
         // Where a model's events file is or would be ("Models/Golem model/LEGS_Biped.animevents");
         // empty for an id that is not a model.
         std::string GetModelEventsPath(AssetId model) const;
+        // Writes a model's events file (the Animator panel's Timeline, step 4), as EncodeAnimationEvents
+        // writes it, the safe way SaveTextAsset does (a temporary file swapped in, the index refreshed; a
+        // new file gets its .meta). The cache is dropped, so animators use the new events from their next
+        // update. False, with the reason in `error`, if the events are not valid or the file not written.
+        bool SaveModelEvents(AssetId model, const AnimationEventLibrary& events, std::string* error = nullptr);
         // A .stategraph, loaded and cached like an Animator Controller (failures warn
         // once and are cached). Own the shared_ptr while using it: an enemy's running
         // copy keeps its graph alive even if the cache drops it.

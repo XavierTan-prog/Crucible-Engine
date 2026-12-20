@@ -12,8 +12,16 @@ those files from two sources, each tagged with "auto", so that running it again 
            the controllers that measure their feet in make_controllers.py: the biped legs and the golem), measured from
            the legs, with the foot in its text ("L", "R"; the golem "FL", "FR", "BL", "BR"). These replace the clips'
            step_ markers, which predate most of the clips; the two are compared in the report.
+  timing   the gameplay moments of the attack clips (animation plan step 5, 21 Dec 2026): Hit (the damage lands),
+           Cancel (the next attack may start), Trail (a window: the weapon's trail is lit), Active (a window: a hit area
+           stays live: the Spinner's sword hit 3, and Spin from when the blade moves), Release (the throwing axe leaves
+           the hand), on the torsos' and the golems' attack clips. They are put on the frames the scripts used before
+           (MechBodyAnimation.MoveTiming, MechMaceCombo, swordSpinHitSeconds, SpinContactDelay, axeReleaseSeconds, the
+           golems' 0.7 s / 0.6 Release At), so nothing plays differently when the scripts start to follow the clips.
+           TIMINGS below lists them; a clip whose length changed is skipped (its frames may no longer fit).
 
-Events added by hand (no "auto", e.g. in the Animator panel's Timeline) are kept as they are.
+Events added by hand (no "auto", e.g. in the Animator panel's Timeline, where moving a tool's event makes it yours) are
+kept as they are, and no tool event is added to a clip that has one of the same name by hand.
 
     python animation_events.py "<repo>/Project/Crucible Engine"             report only, changes nothing
     python animation_events.py "<repo>/Project/Crucible Engine" --apply     write the files (and a .meta for a new one)
@@ -26,11 +34,96 @@ import glob, json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_controllers as mc   # noqa: E402  (the .glb reader and the controllers' legs)
 
-MARKERS, FEET = 'markers', 'feet'
+MARKERS, FEET, TIMING = 'markers', 'feet', 'timing'
+TOOLS = (MARKERS, FEET, TIMING)   # the "auto" tags this script owns (running it again replaces them)
 SIDES = ('FL', 'FR', 'BL', 'BR', 'L', 'R')
 RENAMED = {'step': 'Footstep', 'plant': 'Footstep', 'tap': 'FootTap', 'takeoff': 'TakeOff'}
 FPS = 30.0            # the Set 1 clips' rate, when a clips.json does not say
 MIN_SWING = 0.08      # a foot must be up for this much of the cycle before its touchdown counts (not noise)
+
+
+# ---------------------------------------------------------------------------------------------------- timing (step 5)
+# The attack clips' gameplay moments, by model and clip: (frames the clip has, [(name, frame), (name, frame, to frame)]),
+# frames at 30 fps. A window's frames may be fractional (the trails were timed in seconds).
+LEAD, TAIL = 0.22, 0.12   # s of play the trails were lit before the hit and after it (MechBodyAnimation.trailLead/TailSeconds)
+
+
+def strike(hit, cancel, speed=1.0, active_until=None):
+    """A melee swing: Hit and Cancel on their frames, the Trail lit from LEAD s of play before the hit to TAIL s after it
+    (or after its Active window, which keeps the hit area live from the hit to active_until). A state played faster
+    than 1 (the chained mace slams, 1.2) shows its clip faster, so its trail's clip frames are that much further out."""
+    end = active_until if active_until is not None else hit
+    events = [('Hit', hit), ('Cancel', cancel), ('Trail', max(0.0, hit - LEAD * speed * FPS), end + TAIL * speed * FPS)]
+    if active_until is not None:
+        events.append(('Active', hit, active_until))
+    return events
+
+
+MACE_CHAIN = 1.2   # make_controllers.MACE_CHAIN_SPEED: the Specialist's slam 2 and chained slam 1
+
+
+def _sides(name, frames, events):
+    return {name.format(side): (frames, events) for side in 'LR'}
+
+
+TIMINGS = {
+    # MoveTiming's Specialist rows: sword 22/27, 20/25, 23/28; every slam 25/31 (slam 2 and the chained 1 at 1.2 x).
+    'TORSO_Specialist': {
+        **_sides('TorsoSpecialist_SwordSlash1_Attack_{}', 34, strike(22, 27)),
+        **_sides('TorsoSpecialist_SwordSlash2_Attack_{}', 32, strike(20, 25)),
+        **_sides('TorsoSpecialist_SwordThrust3_Attack_{}', 36, strike(23, 28)),
+        **_sides('TorsoSpecialist_MaceSlam1_Attack_{}', 34, strike(25, 31)),
+        **_sides('TorsoSpecialist_MaceSlam2_Attack_{}', 34, strike(25, 31, MACE_CHAIN)),
+        **_sides('TorsoSpecialist_MaceSlam1_AttackChain_{}', 34, strike(25, 31, MACE_CHAIN)),
+        **_sides('TorsoSpecialist_AxeThrow_{}', 56, [('Release', 25)]),    # MechAxeBoomerang.axeReleaseSeconds
+    },
+    # The Spinner: sword 21/28, 17/26, and hit 3 on 12 (cancel 40) live until 24 (swordSpinHitSeconds 0.4 s); the mace
+    # combo's hits (MechMaceCombo: Start's frame 30, each loop's 20); Spin's blade moves from frame 14 (SpinContactDelay).
+    'TORSO_Spinner': {
+        **_sides('TorsoSpinner_SwordSlash1_Attack_{}', 34, strike(21, 28)),
+        **_sides('TorsoSpinner_SwordSlash2_Attack_{}', 32, strike(17, 26)),
+        **_sides('TorsoSpinner_SwordSpin3_Attack_{}', 44, strike(12, 40, active_until=24)),
+        **_sides('TorsoSpinner_AxeThrow_{}', 56, [('Release', 25)]),
+        **_sides('TorsoSpinner_MaceSpin_Start_{}', 42, [('Hit', 30)]),
+        **_sides('TorsoSpinner_MaceSpin_Hit_{}', 30, [('Hit', 20)]),
+        'TorsoSpinner_SpinStart': (30, [('Active', 14, 30)]),
+    },
+    # The golems' swings: AC_ENEMY_Fodder plays them at 1.19 x so that frame 15 lands at 0.42 s, the 0.7 s / 0.6
+    # Release At of their moves; the slam (no enemy plays it yet) comes down on 21, as its weapon socket stops there.
+    'ENEMY_Fodder': {
+        'Fodder_MeleeSlash': (40, [('Hit', 15)]),
+        'Fodder_SwordSlash_L': (40, [('Hit', 15)]),
+        'Fodder_SwordSlash_R': (40, [('Hit', 15)]),
+        'Fodder_SwordSlam': (46, [('Hit', 21)]),
+    },
+    # The elite's slash, at speed 1: its Golem Elite Melee move lands at 1.3 s x 0.44 = 0.572 s, frame 17.
+    'ENEMY_Elite': {
+        'Elite_MeleeSlash': (44, [('Hit', 17)]),
+    },
+}
+
+
+def timing_events(rig, model, notes):
+    """{clip: [events]} from TIMINGS for the clips this copy of the model has, at the length they were timed for."""
+    out = {}
+    for clip, (frames, moments) in TIMINGS.get(model, {}).items():
+        if clip not in rig.clips:
+            notes.append(f'{clip}: not in this model: no timing events')
+            continue
+        t0, t1 = rig.span(clip)
+        if abs((t1 - t0) * FPS - frames) > 0.5:
+            notes.append(f'{clip}: timing events not made: the clip is {(t1 - t0) * FPS:.1f} frames now, they were for {frames}')
+            continue
+        events = []
+        for moment in moments:
+            name, start = moment[0], moment[1] / FPS
+            e = {'name': name, 'time': short(start)}
+            if len(moment) > 2:
+                e['duration'] = short(max(0.0, moment[2] / FPS - start))
+            e['auto'] = TIMING
+            events.append(e)
+        out[clip] = events
+    return out
 
 
 def short(x):
@@ -168,7 +261,7 @@ def main():
     markers = read_markers(assets)
     feet = legs_and_clips()
     written = 0
-    for model in sorted(set(markers) | set(feet)):
+    for model in sorted(set(markers) | set(feet) | set(TIMINGS)):
         copies = sorted(glob.glob(os.path.join(assets, 'Models', '**', model + '.glb'), recursive=True))
         if not copies:
             print(f'SKIPPED    {model}: no {model}.glb in Assets/Models')
@@ -204,6 +297,8 @@ def main():
                         notes.append(f'{clip}: feet {got or "none"} (frames); its old step markers said {have}')
                     events = [e for e in events if e['name'] != 'Footstep']
                 mine.setdefault(clip, []).extend(events)
+            for clip, events in timing_events(rig, model, notes).items():
+                mine.setdefault(clip, []).extend(events)
             if not any(mine.values()):
                 continue
             target = os.path.splitext(path)[0] + '.animevents'
@@ -211,7 +306,7 @@ def main():
             try:
                 old = json.load(open(target, encoding='utf-8-sig'))
                 for clip, events in old.get('clips', {}).items():
-                    kept[clip] = [e for e in events if e.get('auto') not in (MARKERS, FEET)]
+                    kept[clip] = [e for e in events if e.get('auto') not in TOOLS]
             except OSError:
                 old = None
             except ValueError as e:
@@ -219,7 +314,11 @@ def main():
                 continue
             clips = {c: list(kept.get(c, [])) for c in kept}
             for clip, events in mine.items():
-                clips.setdefault(clip, []).extend(events)
+                by_hand = {e['name'] for e in kept.get(clip, [])}
+                skipped = [e['name'] for e in events if e['name'] in by_hand]
+                if skipped:
+                    notes.append(f'{clip}: has {", ".join(sorted(set(skipped)))} by hand: kept, none added')
+                clips.setdefault(clip, []).extend(e for e in events if e['name'] not in by_hand)
             text = encode(model, clips)
             same = old is not None and json.loads(text) == old
             count = sum(len(v) for v in clips.values())

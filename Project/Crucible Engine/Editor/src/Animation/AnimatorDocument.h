@@ -1,5 +1,6 @@
 #pragma once
 #include "Animation/AnimatorController.h"
+#include "Animation/AnimationEvents.h"
 #include <optional>
 
 namespace Crucible {
@@ -12,6 +13,10 @@ namespace Crucible {
             std::vector<AnimatorGraphPoint> positions;
             AnimatorGraphPoint anyState{0, -140};
             uint64_t previewModel = 0;
+            // The clips' events being edited in the Timeline (animation plan step 4), by model: each is the
+            // file beside that model (the events belong to its clips, not to this controller), saved with it.
+            // Only models the Timeline has shown are here.
+            std::vector<std::pair<uint64_t, AnimationEventLibrary>> events;
         };
         AnimatorDocument() { New(); }
         void New();
@@ -20,6 +25,10 @@ namespace Crucible {
         void MarkSaved(std::optional<uint64_t> sourceModel = std::nullopt);
         void DiscardChanges();
         bool Dirty() const;
+        // The controller's own part (states, parameters, transitions, the graph's layout, the preview model)
+        // differs from what was saved. The clips' events are not part of it: when only they changed, Save
+        // leaves the controller's file as it is.
+        bool ControllerDirty() const;
         bool RuntimeMatchesSaved() const;
         Snapshot& Data() { return m_data; }
         const Snapshot& Data() const { return m_data; }
@@ -44,6 +53,18 @@ namespace Crucible {
         void RemoveParameter(uint32_t parameter);
         void ChangeParameterType(uint32_t parameter, AnimatorParameterType type);
         uint32_t AddTransition(uint32_t from, uint32_t to);
+        // ---- The clips' events (step 4) ----
+        // A model's events being edited, or null until AdoptEvents.
+        AnimationEventLibrary* Events(uint64_t model);
+        const AnimationEventLibrary* Events(uint64_t model) const;
+        // Starts editing a model's events as read from its file. Not an edit: no undo step, not unsaved.
+        void AdoptEvents(uint64_t model, const AnimationEventLibrary& events);
+        // The models whose events differ from what was saved (or adopted).
+        std::vector<uint64_t> ChangedEvents() const;
+        // What a model's events were when last saved (or adopted); null if not adopted.
+        const AnimationEventLibrary* SavedEvents(uint64_t model) const;
+        // After MarkSaved, for a model whose events could not be written: they stay unsaved.
+        void KeepEventsUnsaved(uint64_t model, const AnimationEventLibrary& saved);
         static bool SameRuntime(const AnimatorController&, const AnimatorController&);
     private:
         static bool Same(const Snapshot&, const Snapshot&);
