@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "model": "TORSO_Specialist",
+  "clips": {
+    "TorsoSpecialist_PowerUp": [
+      {
+        "name": "Release",
+        "time": 0.53333336,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.4666667,
+        "auto": "markers"
+      }
+    ],
+    "Torso_CannonFire_L": [
+      {
+        "name": "Fire",
+        "time": 0.033333335,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.0,
+        "auto": "markers"
+      }
+    ],
+    "Torso_CannonFire_R": [
+      {
+        "name": "Fire",
+        "time": 0.033333335,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.0,
+        "auto": "markers"
+      }
+    ]
+  }
+}

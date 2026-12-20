@@ -1,17 +1,20 @@
-# AnimationTests (see main.cpp): tests for the animator - Engine/src/Animation/AnimatorController
-# and ModelPose - and for the controller file, Engine/src/Resources/AnimatorControllerIO. A program
+# AnimationTests (see main.cpp): tests for the animator - Engine/src/Animation/AnimatorController,
+# ModelPose and the clips' events, AnimationEvents - and for the controller file,
+# Engine/src/Resources/AnimatorControllerIO. A program
 # of its own, like ShaderGraphTests: it builds those few sources itself, because they need neither
 # the engine nor a window - only glm and rapidjson. ENGINE_EXPORTS makes their ENGINE_API mean
 # "defined here" instead of "imported from Engine.dll".
 #
 # Run it after changing anything in the animator or the controller file:
 #     Build/Tools/AnimationTests/Release/AnimationTests.exe
-#     Build/Tools/AnimationTests/Release/AnimationTests.exe Assets     (also every controller in the project)
+#     Build/Tools/AnimationTests/Release/AnimationTests.exe Assets     (also every controller and clip events file in the project)
 # It prints what failed and returns 1 if anything did.
 add_executable(AnimationTests
     main.cpp
     ../../Engine/src/Animation/AnimatorController.cpp
     ../../Engine/src/Animation/AnimatorController.h
+    ../../Engine/src/Animation/AnimationEvents.cpp
+    ../../Engine/src/Animation/AnimationEvents.h
     ../../Engine/src/Animation/ModelPose.cpp
     ../../Engine/src/Animation/ModelPose.h
     ../../Engine/src/Resources/AnimatorControllerIO.cpp

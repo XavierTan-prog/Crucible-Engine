@@ -37,6 +37,12 @@
             MechPlayer.cs, MechBodyAnimation.cs, MechAbilityVfx.cs, MechAxeBoomerang.cs,
             MechPart.cs and the network copies NetMechPlayer.cs / NetMechPart.cs, in the same
             order with the same values: nothing plays differently.
+
+            Events (animation plan step 3, 20 Dec 2026): what the clips say back. Every part's
+            clips can carry events (Footstep, Fire, Cancel ...: <MODEL>.animevents beside the
+            model); a script on the mech hears all its parts' as OnAnimationEvent. Their names are
+            in MechAnimation.Events. Nothing acts on them yet: the gameplay timing still comes
+            from MoveTiming until step 5.
 */
 /* End Header **************************************************************************/
 
@@ -44,6 +50,26 @@ namespace Crucible.Scripts
 {
     public static class MechAnimation
     {
+        // ---- events on the mech's clips (step 3) ------------------------------------------ //
+        /// <summary>
+        /// The names of the events on the mech's clips, as Tools/animation_events.py writes them from
+        /// the Blender markers and the legs' feet. Heard as EntityScript.OnAnimationEvent by a script on
+        /// the mech, from every part below it: <c>if (e.Is(MechAnimation.Events.Footstep)) ...</c>
+        /// (e.Source is the part, e.Text the foot).
+        /// </summary>
+        public static class Events
+        {
+            public const string Footstep = "Footstep";       // a foot touched down (the legs' walk / jog / run / strafe / back clips); Text "L" or "R"
+            public const string Fire = "Fire";               // a shot leaves (Cannon_Fire, Torso_CannonFire_L / _R, Blaster_Fire)
+            public const string Cancel = "Cancel";           // the move may be cut from here (Dash, JumpLand, PowerUp, the cannon's fire)
+            public const string ChargeStart = "ChargeStart"; // a shoulder cannon starts to charge (Cannon_ChargeStart)
+            public const string Release = "Release";         // the power-up lets go (PowerUp: legs, torso, head)
+            public const string Boost = "Boost";             // the dash pushes off (LegsBiped_Dash) ...
+            public const string Brake = "Brake";             // ... and brakes
+            public const string TakeOff = "TakeOff";         // a jump leaves the ground (LegsBiped_JumpStart)
+            public const string Land = "Land";               // ... and lands (LegsBiped_JumpLand)
+        }
+
         // ---- the controllers' Weapon numbers ------------------------------------------- //
         public const int NoBodyMove = 0, Sword = 1, Mace = 2, ThrowingAxe = 3;
 

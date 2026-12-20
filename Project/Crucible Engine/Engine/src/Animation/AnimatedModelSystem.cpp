@@ -1,4 +1,5 @@
 #include "Animation/AnimatedModelSystem.h"
+#include "Animation/AnimationEventMessage.h"
 #include "ECS/World.h"
 #include "Resources/ResourceManager.h"
 #include "Systems/PlayMode.h"
@@ -196,11 +197,39 @@ namespace Crucible {
         }
     }
 
+    void AnimatedModelSystem::SendEvents(Entity entity, const MeshRenderer& renderer, AnimatedModel& animation, const ModelResource* model,
+                                         std::span<const ClipEventSpan> spans, bool nothingShown, SystemContext& ctx) {
+        const PlayState state = m_playMode.State();
+        if (state == PlayState::Edit) { animation.eventTracker.Clear(); return; }   // a game thing: none in the Editor
+        if (state != PlayState::Playing) return;                                    // paused: nothing moves, nothing fires
+        const auto table = model ? m_resources.GetModelEventTable(renderer.modelAsset) : nullptr;
+        if (!table && animation.eventTracker.OpenWindows() == 0) return;            // most models: no events at all
+        auto& fired = animation.eventsFired;
+        fired.clear();
+        if (nothingShown) animation.eventTracker.Track(table, nullptr, fired);
+        else for (const auto& span : spans) animation.eventTracker.Track(table, &span, fired);
+        for (auto& e : fired) {
+            AnimationEventMessage message;
+            message.source = entity;
+            message.kind = e.kind;
+            message.name = std::move(e.event.name);
+            message.clip = std::move(e.clipName);
+            message.state = std::move(e.stateName);
+            message.time = e.event.time;
+            message.duration = e.event.duration;
+            message.number = e.event.number;
+            message.text = std::move(e.event.text);
+            message.asset = e.event.asset;
+            ctx.events.EmitEngine(std::move(message));
+        }
+        fired.clear();
+    }
+
     void AnimatedModelSystem::Describe(SystemDesc& desc) const {
         desc.Uses<ModelQuery>().Affinity(SystemAffinity::MainThread);
     }
 
-    void AnimatedModelSystem::Update(World& world, [[maybe_unused]] SystemContext& ctx) {
+    void AnimatedModelSystem::Update(World& world, SystemContext& ctx) {
         if (!m_query) m_query.emplace(world.CreateQuery<const MeshRenderer, AnimatedModel>());
         const PlayState state = m_playMode.State();
         const bool restart = m_sessionRevision != m_playMode.SessionRevision();
@@ -225,6 +254,7 @@ namespace Crucible {
                 animation.controllerFailed = false;
                 animation.worldBoneRotations.clear();   // node numbers belong to the old model / session
                 animation.footPlanter.Release(); animation.footHasLastPosition = false;   // so do planted feet
+                if (restart) animation.eventTracker.Clear();   // windows of the last session: no Ended into this one
             }
             // The pose hook: bones a script turned are put in place after the animation, before
             // sockets and drawing read the pose (animation plan step 7a).
@@ -244,6 +274,7 @@ namespace Crucible {
                 animation.controllerDefinition.reset();
                 animation.poseFailed = false;
                 animation.worldBoneRotations.clear();
+                SendEvents(entity, renderer, animation, nullptr, {}, true, ctx);   // nothing shown: open windows end
                 return;
             }
             const bool advance = animation.playing && !stopped &&
@@ -294,6 +325,9 @@ namespace Crucible {
                 animation.controller.SetStrideAllowance(animation.footPlanting ? animation.strideBeforeCadence : 1.0f);
                 animation.poseValid = definition && !animation.controllerFailed &&
                     animation.controller.Update(world.DeltaTime(), animation.speed, advance, animation.pose);
+                // Events on clips (step 3): what the controller's clips passed in this update.
+                if (animation.poseValid) SendEvents(entity, renderer, animation, model.get(), animation.controller.EventSpans(), false, ctx);
+                else SendEvents(entity, renderer, animation, model.get(), {}, true, ctx);
                 PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing);
                 turnBones(*model);
                 animation.time = animation.controller.Time();
@@ -305,15 +339,35 @@ namespace Crucible {
             }
             const bool validClip = animation.clip < model->animations.size();
             const float duration = validClip ? model->animations[animation.clip].duration : 0.0f;
-            if (changedAsset || changedClip || changedController || restart)
+            if (changedAsset || changedClip || changedController || restart) {
                 animation.time = !stopped && animation.playing && animation.speed < 0.0f ? duration : 0.0f;
+                // Events: a new playing of the clip, from where its clock is, counted the way it plays.
+                const int way = animation.speed < 0.0f ? -1 : 1;
+                const double at = duration > 0 ? double(animation.time) / duration : 0.0;
+                animation.eventCursor.Start(way < 0 ? 1.0 - at : at, way);
+            }
+            ClipEventSpan span;
+            bool moved = false;
             if (advance && validClip) {
+                const float before = animation.time;
                 const auto step = StepModelPlayback(animation.time, world.DeltaTime(), animation.speed, duration, animation.loop);
                 animation.time = step.time;
                 if (step.finished) animation.playing = false;
+                // Events: how far the clip moved, in cycles (a loop: all of it; otherwise up to its end).
+                const double travel = !(duration > 0) ? 0.0 : animation.loop ? world.DeltaTime() * std::abs(double(animation.speed)) / duration
+                                                                        : std::abs(double(animation.time) - double(before)) / duration;
+                const int way = animation.speed > 0.0f ? 1 : animation.speed < 0.0f ? -1 : 0;
+                span.from = animation.eventCursor.Move(travel, way, animation.loop);
+                span.to = animation.eventCursor.position;
+                span.serial = animation.eventCursor.serial; span.clip = animation.clip; span.duration = duration;
+                span.loop = animation.loop; span.reverse = animation.eventCursor.direction < 0; span.fresh = animation.eventCursor.fresh;
+                animation.eventCursor.fresh = false; animation.eventCursor.pending = false;
+                moved = true;
             }
             animation.poseValid = EvaluateModelPose(*model, validClip ? animation.clip : InvalidModelIndex,
                                                     animation.time, animation.pose);
+            SendEvents(entity, renderer, animation, model.get(), moved ? std::span<const ClipEventSpan>(&span, 1) : std::span<const ClipEventSpan>(),
+                       !validClip || !animation.poseValid, ctx);
             PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing);
             turnBones(*model);
             if (!animation.poseValid && !animation.poseFailed)

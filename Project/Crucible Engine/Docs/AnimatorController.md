@@ -464,3 +464,94 @@ elites now move at the jog's own pace with 1.25 x steps (Fast Legs 2.3 m/s; elit
 (4.6 m/s) doubles the pace (`strideMaxCadence` 2). Measured on the rig: the jog holds a
 1.25 x stretch with no slide to speak of; the walk (feet down 82 % of its cycle) only
 about 1.2 x.
+
+## Animation plan, step 3 (20 Dec 2026): events on clips
+
+A clip can carry **events**: a **moment** (`Hit`, `Fire`, `Footstep`) or a **window** with a
+start and a length (`Active`, `Trail`, `Cancel`). They belong to the clip, not to a controller
+state, so every controller that plays the clip agrees. Each has a name, a time in the clip's own
+seconds, an optional length, and a free number, text and asset id for whoever hears it (a
+footstep's foot, an effect to play).
+
+**The file.** `<MODEL>.animevents` beside the model, same folder and name
+(`Models/Golem model/LEGS_Biped.animevents` for `LEGS_Biped.glb`), JSON, by clip name:
+
+```json
+{
+  "version": 1,
+  "model": "LEGS_Biped",
+  "clips": {
+    "LegsBiped_Jog": [
+      { "name": "Footstep", "time": 0.0, "text": "L", "auto": "feet" },
+      { "name": "Footstep", "time": 0.5, "text": "R", "auto": "feet" }
+    ]
+  }
+}
+```
+
+Optional keys: `duration` (a window), `number`, `text`, `asset`, `auto` (the tool that made the
+event; a tool replaces only its own, so events added by hand survive it). It is a Text asset:
+it gets a `.meta`, Cook ships it next to the `.cmodel` (`Tools/Cook/Cook.cpp`), and it hot
+reloads (`ResourceManager::GetModelEvents` / `GetModelEventTable`: a new, changed or deleted
+file is read again after a refresh; a re-imported model has its events found again by clip
+name). A clip the file names that the model does not have, or an event past its clip's end,
+is said in the Console; the rest still loads. Code: `Animation/AnimationEvents.h`.
+
+**When an event fires** (`AnimationEventTracker`, tested in `AnimationTests`):
+
+- as the clip's clock passes it, on the clip's own clock: a long frame fires every event it
+  passed, in order; a looping clip fires them every cycle (at most 4 cycles in one update); a
+  clip played backwards fires them backwards; one entered exactly on an event (an attack's
+  frame 0) fires it;
+- `Speed` 0 (a hit stop), Pause and an update that does not advance fire nothing; they carry
+  on where they stood;
+- a window "begins" when the clock enters it (or a state is entered inside it) and "ends"
+  when it leaves, when its clip stops being the one that fires, when the file is reloaded,
+  or at the clip's end at the latest. Every Began gets its Ended, except when the entity is
+  destroyed (its scripts go with it);
+- **only the newest state fires**: during a crossfade the state being faded TO fires from the
+  moment the fade begins, and the state being faded out fires nothing more (its open windows
+  end then). A blend tree fires its heaviest motion's events. A switch that keeps the cycle's
+  place (`keepPhase`) does not fire again what is exactly at the place it starts from (the
+  state it left has just fired its own there);
+- only while Playing: nothing in the Editor (the Timeline's preview will show them there).
+
+> The plan had "each side of a crossfade fires while its weight is above one half" (Unreal's
+> way). Changed while building it: the Set 1 clips have events on frame 0 and 1 (the blaster's
+> and cannon's `Fire`, the hit reactions' `Impact`), entered with 0.03 to 0.1 s fades, so they
+> would never have fired. "The newest state fires" never loses one and never fires one twice.
+
+**The animator's side.** `AnimatorInstance::EventSpans()`: after each `Update`, what the clip on
+screen did (its clock before and after, in cycles, counted the way it plays). Each playing of a
+state (entered by a transition, `Play` / `CrossFade`, or `Reset`) has its own serial. Reading it
+changes nothing: the poses are bit-identical to before (the 720,000-frame comparison).
+
+**Delivery.** `AnimatedModelSystem` runs each entity's tracker after its pose and sends what
+fired as `AnimationEventMessage` on the engine bus (`Animation/AnimationEventMessage.h`: the
+entity, the kind, name, clip, state, time, length, number, text, asset). Scripts get them as
+`EntityScript.OnAnimationEvent(AnimationEvent e)` at the start of the next frame, before
+`OnUpdate`, on the entity whose animation it is and on each of its ancestors, nearest first
+(`EntityScriptSystem`; `Scripting/Bindings/AnimationEventBindings.cpp`). So a script on the mech
+hears its arm's `Hit`, and `e.Source` says which part. A clip played without a controller fires
+its events too.
+
+**Making the files.** `Tools/animation_events.py "<project>" [--apply]` writes them for the Set 1
+models from two sources, each tagged with `auto`:
+
+- `markers`: the Blender markers in `Assets/Animation/**/<MODEL>.clips.json` (`fire`, `cancel`,
+  `impact`, `land`, `release`, `charge_start`, `boost`, `brake`, `takeoff` ... become `Fire`,
+  `Cancel`, `Impact`, `Land`, `Release`, `ChargeStart`, `Boost`, `Brake`, `TakeOff`; a trailing
+  side goes to the text). A clip whose length changed since the markers were made is skipped.
+- `feet`: a `Footstep` at each foot's touchdown in the locomotion clips (the walk / jog / run /
+  strafe / back motions of the trees `make_controllers.py` measures the feet of: `LEGS_Biped`,
+  `ENEMY_Fodder`), with the foot in its text (`L`, `R`; the golem `FL`, `FR`, `BL`, `BR`). A foot
+  comes down at the first frame where it is near its lowest and has (all but) stopped dropping.
+  On the 12 clips that also have the artist's `step_` markers it finds exactly the marked
+  frames, and on the 20 Dec heavy run clips frame 0 and half way, where their build script
+  puts its markers (those are not in a `clips.json`).
+
+Run it again after a re-export. Each copy of a model in `Assets/Models` gets its own file from its
+own clips. The files it writes read back in the engine and write out byte-identical.
+
+**Not yet:** editing events in the Animator panel (the Timeline, step 4), and gameplay acting on
+them (step 5: hits on `Hit`, the next attack on `Cancel`, ...).

@@ -199,6 +199,7 @@ namespace Crucible {
         for (const auto& p : definition.parameters) m_parameters.push_back(p.initial);
         m_current = definition.entryState;
         m_clock = EntryClock(m_current, 0.0f, speed);
+        m_cursor.Start(0.0, Direction(m_current, speed));   // events: the entry state's first playing
         return true;
     }
 
@@ -310,10 +311,44 @@ namespace Crucible {
             const double phase = from.progress - std::floor(from.progress);
             if (std::isfinite(phase)) offset = std::clamp(static_cast<float>(phase), 0.0f, 1.0f);
         }
-        CrossFade(transition.to, transition.duration, offset, speed);
+        // Events: a destination that carries on the cycle of the state being left does not fire what is
+        // exactly at its starting place (the state left has just passed that place and fired its own).
+        if (CrossFade(transition.to, transition.duration, offset, speed) && transition.keepPhase)
+            (m_next != InvalidModelIndex ? m_nextCursor : m_cursor).fresh = false;
         for (const auto& c : transition.conditions)
             if (m_definition->parameters[c.parameter].type == AnimatorParameterType::Trigger)
                 m_parameters[c.parameter].boolean = false;
+    }
+
+    int AnimatorInstance::Direction(uint32_t index, float speed) const {
+        const double rate = double(m_definition->states[index].speed) * double(speed);
+        return rate > 0 ? 1 : rate < 0 ? -1 : 0;
+    }
+
+    // One update of the newest state, for its events: its cursor moves as its clock did (StepClock's
+    // progress, which only grows) and the span names the clip on screen: the state's own, or a blend
+    // tree's heaviest motion's (as SampleState picks it), backwards if that motion's speed is negative.
+    void AnimatorInstance::NoteSpan(uint32_t index, ClipEventCursor& cursor, double travel, float speed) {
+        if (!cursor.serial || index >= m_definition->states.size()) return;
+        const auto& state = m_definition->states[index];
+        ClipEventSpan span;
+        span.from = cursor.Move(std::isfinite(travel) ? std::max(travel, 0.0) : 0.0, Direction(index, speed), state.loop);
+        span.to = cursor.position;
+        span.serial = cursor.serial; span.state = index; span.stateName = state.name; span.loop = state.loop;
+        span.fresh = cursor.fresh; span.reverse = cursor.direction < 0;
+        span.clip = InvalidModelIndex;
+        if (state.IsBlendTree()) {
+            TreeWeights(index, m_weights);   // the scratch SampleState refills for itself
+            size_t heaviest = 0;
+            for (size_t m = 1; m < m_weights.size(); ++m) if (m_weights[m] > m_weights[heaviest]) heaviest = m;
+            if (index < m_motionClips.size() && heaviest < m_motionClips[index].size()) {
+                span.clip = m_motionClips[index][heaviest];
+                if (state.blend.motions[heaviest].speed < 0) span.reverse = !span.reverse;
+            }
+        } else if (index < m_clips.size()) span.clip = m_clips[index];
+        span.duration = span.clip < m_model->animations.size() ? m_model->animations[span.clip].duration : 0.0f;
+        cursor.pending = false; cursor.fresh = false;
+        m_spans.push_back(span);
     }
 
     float AnimatorInstance::TransitionWeight() const {
@@ -333,18 +368,21 @@ namespace Crucible {
         if (duration == 0) {
             m_current = state; m_clock = nextClock; m_next = InvalidModelIndex;
             m_frozen = false; m_firstUpdate = true;
+            m_cursor.Start(offset, Direction(state, speed)); m_nextCursor = {};   // events: a new playing
         } else {
             // Explicit gameplay interruption begins from the last displayed
             // blended local pose. This prevents a jump back to a source clip.
             if (m_next != InvalidModelIndex && !m_lastLocal.empty()) { m_source = m_lastLocal; m_frozen = true; }
             else m_frozen = false;
             m_next = state; m_nextClock = nextClock; m_fadeDuration = duration; m_fadeTime = 0;
+            m_nextCursor.Start(offset, Direction(state, speed));   // events: the newest playing from now
         }
         return true;
     }
 
     bool AnimatorInstance::Update(double elapsed, float speed, bool advance, ModelPose& output) {
         if (!m_definition) { output = {}; return false; }
+        m_spans.clear();
         if (std::isfinite(speed)) m_lastSpeed = speed;
         if (!std::isfinite(elapsed) || elapsed < 0 || !std::isfinite(speed) ||
             !std::isfinite(elapsed * std::abs(double(speed)))) advance = false;
@@ -355,10 +393,12 @@ namespace Crucible {
             if (wasTransitioning) {
                 const double previousNext = m_nextClock.progress;
                 StepClock(m_next, m_nextClock, elapsed, speed);
+                NoteSpan(m_next, m_nextCursor, m_nextClock.progress - previousNext, speed);   // events: the newest moved
                 m_fadeTime += elapsed * std::abs(double(speed));
                 if (m_fadeTime >= m_fadeDuration) {
                     m_current = m_next; m_clock = m_nextClock; m_next = InvalidModelIndex;
                     m_frozen = false; m_firstUpdate = true;
+                    m_cursor = m_nextCursor; m_nextCursor = {};
                 } else {
                     // Only transitions marked interruptible may cut into a running crossfade:
                     // from Any State, or from the state being faded to (on that state's clock).
@@ -372,6 +412,7 @@ namespace Crucible {
                     }
                 }
             } else {
+                NoteSpan(m_current, m_cursor, m_clock.progress - previous, speed);   // events: the newest moved
                 const bool firstUpdate = m_firstUpdate;
                 m_firstUpdate = false;
                 for (const auto& transition : m_definition->transitions) {
@@ -382,6 +423,10 @@ namespace Crucible {
                     break; // deterministic priority; at most one automatic transition per update
                 }
             }
+            // Events: a state entered during this update, at its start.
+            const bool blending = m_next != InvalidModelIndex;
+            if ((blending ? m_nextCursor : m_cursor).pending)
+                NoteSpan(blending ? m_next : m_current, blending ? m_nextCursor : m_cursor, 0.0, speed);
         }
         const auto sample = [&](uint32_t state, const Clock& clock, auto& local) { return SampleState(state, clock, local); };
         if (m_next == InvalidModelIndex) {

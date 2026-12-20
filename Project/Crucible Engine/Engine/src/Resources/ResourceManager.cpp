@@ -36,6 +36,7 @@
 #include "Resources/CompiledSky.h"
 #include "Resources/ImageDecoders.h"
 #include "Resources/AnimatorControllerIO.h"
+#include "Animation/AnimationEvents.h"   // a model's clips' events (GetModelEvents)
 #include "AI/BehaviorGraphIO.h"        // kMaxBehaviorGraphBytes (GetStateGraph)
 #include "AI/StateGraphIO.h"           // DecodeStateGraph (GetStateGraph)
 #include "AssetPipe/AssetRegistry.h"   // HashFileContents (which version of a prefab file this is)
@@ -263,6 +264,54 @@ namespace Crucible {
         auto definition = std::make_shared<AnimatorController>(std::move(decoded.controller));
         m_controllers[id] = definition;
         return definition;
+    }
+
+    std::string ResourceManager::GetModelEventsPath(AssetId model) const {
+        const AssetEntry* entry = model ? m_assets.FindByGuid(ToGuid(model)) : nullptr;
+        if (!entry || entry->type != AssetType::Model) return {};
+        // The compiled model (Resources) and its source (Assets) share the virtual path, so this is
+        // beside both, and Cook copies it next to the .cmodel.
+        return std::filesystem::path(entry->virtualPath).replace_extension(".animevents").generic_string();
+    }
+
+    ResourceManager::ModelEvents& ResourceManager::LoadModelEvents(AssetId model) {
+        if (auto found = m_modelEvents.find(model); found != m_modelEvents.end()) return found->second;
+        ModelEvents& events = m_modelEvents[model];
+        const std::string path = GetModelEventsPath(model);
+        const AssetEntry* entry = path.empty() ? nullptr : m_assets.Find(path);
+        if (!entry) return events;   // this model has no events
+        events.file = entry->guid.m_Value;
+        std::vector<unsigned char> bytes;
+        if (entry->sizeBytes > MaxAnimationEventBytes || !m_assets.ReadBytes(entry->virtualPath, bytes)) {
+            WarnOnce(events.file, "Could not read the clips' events (limit 1 MiB)");
+            return events;
+        }
+        auto decoded = DecodeAnimationEvents(bytes);
+        if (!decoded.ok) { WarnOnce(events.file, "Clip events not loaded: " + decoded.error); return events; }
+        events.library = std::make_shared<AnimationEventLibrary>(std::move(decoded.library));
+        return events;
+    }
+
+    std::shared_ptr<const AnimationEventLibrary> ResourceManager::GetModelEvents(AssetId model) {
+        if (!model) return {};
+        return LoadModelEvents(model).library;
+    }
+
+    std::shared_ptr<const ClipEventTable> ResourceManager::GetModelEventTable(AssetId model) {
+        if (!model) return {};
+        ModelEvents& events = LoadModelEvents(model);
+        if (!events.library) return {};
+        const auto loaded = GetModel(model);
+        if (!loaded) return {};
+        if (events.built && events.builtFor.lock() == loaded) return events.table;
+        // First use, or the model was re-imported (its clips may have moved): by name again.
+        std::vector<std::string> warnings;
+        auto table = BuildClipEventTable(*loaded, *events.library, &warnings);
+        events.table = table->Empty() ? nullptr : std::move(table);
+        events.built = true;
+        events.builtFor = loaded;
+        for (const auto& warning : warnings) CRU_USER_WARN("[Resources] {}: {}", GetName(events.file), warning);
+        return events.table;
     }
 
     std::shared_ptr<const StateGraph> ResourceManager::GetStateGraph(AssetId id) {
@@ -697,8 +746,10 @@ namespace Crucible {
         ForgetFailures();
 
         std::size_t reloaded = 0;
+        bool eventsChanged = false;   // a clip events file (.animevents) is new or changed
         for (const xresource::instance_guid guid : m_assets.GetChangedOnLastRefresh()) {
             const AssetId id = guid.m_Value;
+            if (const AssetEntry* changed = m_assets.FindByGuid(guid); changed && changed->extension == ".animevents") { eventsChanged = true; }
             if (m_textures.count(id) != 0) { ReloadTexture(id); ++reloaded; }
             if (auto it = m_materials.find(id); it != m_materials.end() && IsMaterialFile(id) && ReloadMaterialFile(id)) { ++reloaded; }
             if (m_fonts.count(id) != 0)       { ReloadFont(id); ++reloaded; }
@@ -715,6 +766,12 @@ namespace Crucible {
             }
             if (auto it = m_models.find(id); it != m_models.end() && it->second && ReloadModel(id)) { ++reloaded; }
         }
+        // Clip events: a new, changed or deleted .animevents file; every model reads its own again on
+        // next use (a few small files). Animators pick up the new table on their next update.
+        for (const auto& entry : m_modelEvents) {
+            if (entry.second.file && !m_assets.FindByGuid(ToGuid(entry.second.file))) { eventsChanged = true; }
+        }
+        if (eventsChanged && !m_modelEvents.empty()) { m_modelEvents.clear(); ++reloaded; }
         if (reloaded != 0) { CRU_USER_INFO("[Resources] Hot reload: {} asset(s) loaded again", reloaded); }
         return reloaded;
 
@@ -802,6 +859,7 @@ namespace Crucible {
         std::erase_if(m_fonts,       [](const auto& e) { return !e.second; });
         std::erase_if(m_prefabs,     [](const auto& e) { return !e.second; });
         std::erase_if(m_controllers, [](const auto& e) { return !e.second; });
+        std::erase_if(m_modelEvents, [](const auto& e) { return e.second.file && !e.second.library; });   // a broken events file
         std::erase_if(m_stateGraphs, [](const auto& e) { return !e.second; });
         std::erase_if(m_behaviorGraphs, [](const auto& e) { return !e.second; });
         std::erase_if(m_audioClips,  [](const auto& e) { return !e.second.IsValid(); });
@@ -988,6 +1046,11 @@ namespace Crucible {
         dropUnkept(m_models);
         dropUnkept(m_modelRestPoses);
         dropUnkept(m_controllers);
+        for (auto it = m_modelEvents.begin(); it != m_modelEvents.end();) {   // clip events go with their model
+            if (kept(it->first)) { ++it; continue; }
+            if (it->second.library) { ++summary.cached; }
+            it = m_modelEvents.erase(it);
+        }
         dropUnkept(m_stateGraphs);
         dropUnkept(m_behaviorGraphs);
         dropUnkept(m_prefabs);

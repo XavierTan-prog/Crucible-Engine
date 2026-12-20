@@ -116,6 +116,7 @@ namespace Crucible
 			ScriptBindings::EntityContext::ClearOneShotAudio();
 			ScriptBindings::EntityContext::ClearUIEvents();
 			ScriptBindings::EntityContext::ClearCollisionEvents();
+			ScriptBindings::EntityContext::ClearAnimationEvents();
 			ScriptBindings::EntityContext::ClearActiveStates();
 			ScriptBindings::EntityContext::ResetPlayClock();
 			ScriptBindings::NetworkContext::TrimEvents(); // an earlier session's network events
@@ -144,6 +145,7 @@ namespace Crucible
 			ScriptBindings::EntityContext::ClearOneShotAudio();
 			ScriptBindings::EntityContext::ClearUIEvents();
 			ScriptBindings::EntityContext::ClearCollisionEvents();
+			ScriptBindings::EntityContext::ClearAnimationEvents();
 			ScriptBindings::EntityContext::PruneActiveStates(world);
 #endif
 		}
@@ -357,6 +359,39 @@ namespace Crucible
 				}
 			}
 			ScriptBindings::EntityContext::ClearCollisionEvents();
+
+			// Animation events from last frame's animation (AnimatedModelSystem runs in PreRender,
+			// after scripts; animation plan step 3): to the scripts of the entity whose animation
+			// it is, then of each of its ancestors, nearest first, so a mech's script hears its
+			// arm's Hit (EntityScript.OnAnimationEvent). An entity destroyed since hears nothing.
+			for (const auto& event : ScriptBindings::EntityContext::AnimationEvents())
+			{
+				Entity target = event.source;
+				for (int depth = 0; depth < 64 && world.IsAlive(target); ++depth)
+				{
+					if (const auto found = m_records.find(Key(target)); found != m_records.end())
+					{
+						for (Record& record : found->second)
+						{
+							if (!record.instance || !record.started || !record.definition.enabled)
+								continue;
+							if (!m_runtime.DispatchAnimationEvent(record.instance, event.kind, event.source.index,
+							                                      event.source.generation, event.name, event.clip, event.state,
+							                                      event.time, event.duration, event.number, event.text, event.asset))
+							{
+								record.error = m_runtime.LastError();
+								CRU_USER_ERROR("Script {}.{} stopped in an animation callback: {}", record.definition.nameSpace,
+								               record.definition.className, record.error);
+							}
+						}
+					}
+					const HierarchyNode* node = world.Read<HierarchyNode>(target);
+					if (!node || !node->parent.IsValid())
+						break;
+					target = node->parent;
+				}
+			}
+			ScriptBindings::EntityContext::ClearAnimationEvents();
 
 			for (const auto& event : ScriptBindings::EntityContext::UIEvents())
 			{

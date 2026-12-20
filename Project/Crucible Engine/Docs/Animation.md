@@ -49,6 +49,41 @@ body move at a time) is still the gameplay's own, in `MechBodyAnimation.cs` (`Mo
 | it is released | `CannonFire(parts)`, or `WeaponFire(weapon)` for a ranged weapon |
 | it is called off | `Cancel(parts)` |
 
+## Events from the clips (animation plan step 3, 20 Dec 2026)
+
+The clips say back when things happen in them: a foot comes down (`Footstep`), a shot leaves
+(`Fire`), a move may be cut (`Cancel`) ... A script hears every event of its entity's animation
+and of every entity below it:
+
+```csharp
+public override void OnAnimationEvent(AnimationEvent e)
+{
+    if (e.Is(MechAnimation.Events.Footstep)) Thud(e.Source, e.Text);   // the part, and "L" / "R"
+}
+```
+
+`e.Name`, `e.Kind` (`Moment`, or a window's `Began` / `Ended`; `e.Is(name)` is true for a moment
+or a window beginning), `e.Source` (the part whose animation it is), `e.Clip`, `e.State`,
+`e.Time` and `e.Duration` (in the clip, seconds), and the event's own `e.Number`, `e.Text`,
+`e.Asset`. They arrive at the start of the frame after the animation passed them, before
+`OnUpdate`, only while Playing; `Speed` 0 (the hit stop) and Pause hold them with the pose.
+
+The names are in the doors: `MechAnimation.Events` (`Footstep`, `Fire`, `Cancel`, `ChargeStart`,
+`Release`, `Boost`, `Brake`, `TakeOff`, `Land`) and `GolemAnimation.Events` (`Footstep` with
+`FL` / `FR` / `BL` / `BR`, `Fire`, `ChargeStart`, `Impact`, `Land`, `Cancel`, and the idle's
+`Look`, `FootTap`, `Sag`, `JerkUp`). They come from the files beside the models
+(`<MODEL>.animevents`, made by `Tools/animation_events.py` from the Blender markers and the
+legs' feet; the rules are in `Docs/AnimatorController.md`). Nothing in gameplay acts on them
+yet: hits and the next attack still follow `MoveTiming` until step 5.
+
+To see them: add `AnimationEventLogger` (`Assets/Scripts/Animation`) to a mech or a golem and
+watch the Console while playing.
+
+**Multiplayer.** Every machine runs its own animators, so every machine hears the events. A
+cosmetic one (a sound, dust) can be played wherever it is heard; one that changes gameplay (a
+hit lands) should be acted on only where that actor's gameplay runs (the Host, or the owner),
+as damage is today.
+
 ## Bones turned by code (the pose hook, 19 Dec 2026)
 
 `Animator.FindBone(name)`, `GetBone(bone, out position, out rotation)`, `SetBoneRotation(bone,

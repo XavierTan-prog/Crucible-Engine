@@ -19219,7 +19219,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 7715017036538522418,
+                    "prefabHash": 10735865371244743645,
                     "overrides": [
                         "EntityTag/tag"
                     ]
@@ -20725,7 +20725,7 @@
                     "loop": true,
                     "previewInEditor": false,
                     "playOnStart": true,
-                    "footPlanting": true,
+                    "footPlanting": false,
                     "footLegs": "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R",
                     "footPelvis": "Hips",
                     "footGroundProbe": true,

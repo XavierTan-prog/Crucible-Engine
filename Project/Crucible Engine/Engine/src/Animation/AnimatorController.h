@@ -1,5 +1,6 @@
 #pragma once
 #include "Animation/ModelPose.h"
+#include "Animation/AnimationEvents.h"
 #include <cmath>
 #include <string_view>
 
@@ -171,6 +172,15 @@ namespace Crucible {
         // the last update's playback speed (0 where no motion knows its ground speed). Crossfades mix
         // both states by weight. Foot planting divides the real speed by this to lengthen the stride.
         float GroundSpeed() const;
+        // ---- Events on clips (step 3) ----
+        // What the clip on screen did in the last Update, for its events (AnimationEventTracker): at
+        // most two spans, in order: the newest state's clip moved (from where it was to where it is),
+        // then, if a state was entered during that update, the new one at its start. Only the NEWEST
+        // state counts: during a crossfade the one being faded to, from the moment the fade begins,
+        // so a state being faded out fires nothing more; a blend tree reports its heaviest motion's
+        // clip. Empty when the update did not advance; a state entered meanwhile (Play while paused)
+        // is reported by the next one that does. Reading it changes nothing.
+        const std::vector<ClipEventSpan>& EventSpans() const { return m_spans; }
     private:
         struct Clock { float time = 0.0f; double progress = 0.0; };
         Clock EntryClock(uint32_t state, float offset, float speed) const;
@@ -184,6 +194,10 @@ namespace Crucible {
         void TreeWeights(uint32_t state, std::vector<float>& weights) const;
         bool SampleState(uint32_t state, const Clock&, std::vector<ModelLocalTransform>& local);
         bool Conditions(const AnimatorTransition&) const;
+        // Events (step 3): which way a state's clock runs at a playback speed (+1, -1; 0 = still), and
+        // the span of the state's clip as its cursor moves on `travel` cycles (StepClock's progress).
+        int Direction(uint32_t state, float speed) const;
+        void NoteSpan(uint32_t state, ClipEventCursor& cursor, double travel, float speed);
         bool ExitReady(const AnimatorTransition&, uint32_t state, const Clock&, double previous, bool firstUpdate) const;
         void Begin(const AnimatorTransition&, float speed);
         AnimatorValue* Find(std::string_view, AnimatorParameterType);
@@ -201,6 +215,9 @@ namespace Crucible {
         bool m_firstUpdate = true, m_frozen = false;
         float m_groundScale = 0.0f, m_lastSpeed = 1.0f, m_cadenceCap = 0.0f, m_strideAllowance = 1.0f;
         std::vector<ModelLocalTransform> m_source, m_target, m_lastLocal;
+        // Events: one cursor per playing state (m_current's, m_next's), and the last update's spans.
+        ClipEventCursor m_cursor, m_nextCursor;
+        std::vector<ClipEventSpan> m_spans;
     };
 #ifdef _MSC_VER
 #pragma warning(pop)

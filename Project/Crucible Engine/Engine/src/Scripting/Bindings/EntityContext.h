@@ -231,6 +231,34 @@ namespace Crucible
 		const std::vector<ContactEvent>& CollisionEvents();
 		void ClearCollisionEvents();
 
+		// --- Animation events (C# OnAnimationEvent; animation plan step 3) --- //
+
+		/*********************************************************************
+		 \brief  One AnimationEventMessage (Animation/AnimationEventMessage.h):
+		         an event on a clip that an entity's animation passed.
+		 *********************************************************************/
+		struct AnimationEvent
+		{
+			int32_t kind = 0; // 0 moment, 1 a window began, 2 it ended (AnimationEventKind)
+			Entity source{};  // the entity whose AnimatedModel played the clip
+			std::string name, clip, state, text;
+			float time = 0.0f, duration = 0.0f, number = 0.0f;
+			uint64_t asset = 0;
+		};
+
+		/*********************************************************************
+		 \brief  Animation events received since scripts last ran.
+		         AnimatedModelSystem sends them after its update (PreRender,
+		         after scripts), so EntityScriptSystem hands them out at the
+		         start of the next frame's Update, to the source entity's
+		         scripts and its ancestors', then clears them
+		         (ClearAnimationEvents). At most 16384 are kept (more is a
+		         runaway; they are dropped, said once). Defined in
+		         Bindings/AnimationEventBindings.cpp, next to the listener.
+		 *********************************************************************/
+		const std::vector<AnimationEvent>& AnimationEvents();
+		void ClearAnimationEvents();
+
 		// --- Entity.SetActive records ------------------------------------- //
 
 		/*********************************************************************

@@ -936,7 +936,7 @@
                     "loop": true,
                     "previewInEditor": false,
                     "playOnStart": true,
-                    "footPlanting": true,
+                    "footPlanting": false,
                     "footLegs": "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R",
                     "footPelvis": "Hips",
                     "footGroundProbe": true,

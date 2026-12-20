@@ -1,0 +1,100 @@
+/*************************************************************************
+* \file:         AnimationEvent.cs
+* \author:       Chewn Thing Kwan
+* \par:          Email: kwan.c@digipen.edu
+* \date          20 December 2026
+* \version       1.0
+* \brief         What EntityScript.OnAnimationEvent gets: an event on a clip
+*                that an animation has just passed (animation plan step 3).
+*                Part of Crucible.ScriptCore.dll.
+*
+* \details
+*        public override void OnAnimationEvent(AnimationEvent e)
+*        {
+*            if (e.Is("Hit")) DealDamage();                     // a moment
+*            if (e.Name == "Active") hitArea.On = e.Began;       // a window: began / ended
+*            if (e.Is("Footstep")) Thud(e.Text);                 // "L" or "R"
+*        }
+*
+*    The events live beside the model, by clip name (<model>.animevents),
+*    and fire as the clip's own clock passes them: Speed 0 (a hit stop) and
+*    Pause hold them with the pose. Heard by the scripts of the entity whose
+*    animation it is (e.Source) and of each of its ancestors, so a mech's
+*    script hears its arm's Hit; at the start of the frame after the
+*    animation passed it, before OnUpdate; only while Playing.
+*
+*    From the engine's AnimationEventMessage (Animation/AnimationEventMessage.h).
+*
+**************************************************************************/
+namespace Crucible
+{
+    /// <summary>What kind of animation event: a moment, or a window beginning or ending.</summary>
+    public enum AnimationEventKind
+    {
+        /// <summary>A moment: the clip's clock passed it (Hit, Fire, Footstep ...).</summary>
+        Moment = 0,
+        /// <summary>A window began: the clock entered it (Active, Trail, Cancel ...).</summary>
+        Began = 1,
+        /// <summary>A window ended: the clock left it, or its clip stopped playing.</summary>
+        Ended = 2
+    }
+
+    /// <summary>An event on a clip that an animation passed. Unity's AnimationEvent.</summary>
+    public struct AnimationEvent
+    {
+        /// <summary>The event's name: "Hit", "Footstep" ...</summary>
+        public string Name { get; private set; }
+        /// <summary>A moment, or a window that began or ended.</summary>
+        public AnimationEventKind Kind { get; private set; }
+        /// <summary>The entity whose animation it is (the part: an arm, the legs). It may be gone since: check IsAlive.</summary>
+        public Entity Source { get; private set; }
+        /// <summary>The clip's name in the model.</summary>
+        public string Clip { get; private set; }
+        /// <summary>The controller state that played it ("" for a clip played without a controller).</summary>
+        public string State { get; private set; }
+        /// <summary>Where the event is in its clip, in seconds (a window: where it starts).</summary>
+        public float Time { get; private set; }
+        /// <summary>A window's length in seconds; 0 for a moment.</summary>
+        public float Duration { get; private set; }
+        /// <summary>The event's own number (set in the events file), 0 if none.</summary>
+        public float Number { get; private set; }
+        /// <summary>The event's own text (a footstep's side: "L", "R" ...), "" if none.</summary>
+        public string Text { get; private set; }
+        /// <summary>The event's asset id (an effect prefab, a sound), 0 if none.</summary>
+        public ulong Asset { get; private set; }
+
+        /// <summary>True for a moment.</summary>
+        public bool IsMoment { get { return Kind == AnimationEventKind.Moment; } }
+        /// <summary>True when a window began.</summary>
+        public bool Began { get { return Kind == AnimationEventKind.Began; } }
+        /// <summary>True when a window ended.</summary>
+        public bool Ended { get { return Kind == AnimationEventKind.Ended; } }
+
+        /// <summary>A moment, or a window beginning, called `name` (the usual question).</summary>
+        public bool Is(string name)
+        {
+            return Kind != AnimationEventKind.Ended && Name == name;
+        }
+
+        internal AnimationEvent(AnimationEventKind kind, Entity source, string name, string clip, string state,
+                                float time, float duration, float number, string text, ulong asset) : this()
+        {
+            Kind = kind;
+            Source = source;
+            Name = name ?? string.Empty;
+            Clip = clip ?? string.Empty;
+            State = state ?? string.Empty;
+            Time = time;
+            Duration = duration;
+            Number = number;
+            Text = text ?? string.Empty;
+            Asset = asset;
+        }
+
+        public override string ToString()
+        {
+            string what = Kind == AnimationEventKind.Began ? " began" : Kind == AnimationEventKind.Ended ? " ended" : "";
+            return Name + what + " (" + Clip + " at " + Time.ToString("0.000") + " s" + (Text.Length > 0 ? ", " + Text : "") + ")";
+        }
+    }
+}

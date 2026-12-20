@@ -1,15 +1,18 @@
-// AnimationTests: the animator (Engine/src/Animation/AnimatorController) and the controller file
+// AnimationTests: the animator (Engine/src/Animation/AnimatorController), the clips' events
+// (Engine/src/Animation/AnimationEvents, step 3) and the controller file
 // (Engine/src/Resources/AnimatorControllerIO), run on small models made here, with no engine,
 // window or GPU. Animation plan, step 1 (18 Dec 2026).
 //
 //     AnimationTests                      the tests below
 //     AnimationTests <Assets folder>      also reads every .animcontroller under it and checks that
-//                                         writing it back changes nothing but what step 1 added
+//                                         writing it back changes nothing but what step 1 added,
+//                                         and every .animevents (each loads and writes back the same)
 //
 // Each clip of the test model moves its one node to x = 10 x (clip number + 1) and holds it there,
 // so the pose's x says which clip is playing, and a blend shows as a value in between.
 // Prints what failed; returns 1 if anything did.
 #include "Animation/AnimatorController.h"
+#include "Animation/AnimationEvents.h"
 #include "Animation/ModelPose.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -23,6 +26,7 @@
 #include <functional>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace Crucible;
@@ -1062,6 +1066,494 @@ static void TestFootPlanting()
 // ------------------------------------------------------------------------------------------ the project's files
 // Every controller in the project loads, and written back says the same as before (as JSON, the
 // Editor's own "editor" block left aside): nothing in step 1 changes an existing controller.
+// ------------------------------------------------------------------------------------------ events on clips (step 3)
+static AnimationEventLibrary EventsFromText(const std::string& text, bool& ok, std::string& error)
+{
+    auto r = DecodeAnimationEvents({reinterpret_cast<const unsigned char*>(text.data()), text.size()});
+    ok = r.ok; error = r.error;
+    return r.library;
+}
+static AnimationClipEvent Ev(const std::string& name, float time, float duration = 0.0f, const std::string& text = "")
+{
+    AnimationClipEvent e; e.name = name; e.time = time; e.duration = duration; e.text = text; return e;
+}
+// "Hit" / "Hit+" (began) / "Hit-" (ended), as a list, for comparing.
+static std::string Said(const std::vector<FiredClipEvent>& fired)
+{
+    std::string out;
+    for (const auto& f : fired)
+    {
+        if (!out.empty()) out += " ";
+        out += f.event.name + (f.kind == AnimationEventKind::Began ? "+" : f.kind == AnimationEventKind::Ended ? "-" : "");
+    }
+    return out;
+}
+static std::shared_ptr<const ClipEventTable> Table(std::vector<std::vector<AnimationClipEvent>> byClip)
+{
+    auto t = std::make_shared<ClipEventTable>(); t->byClip = std::move(byClip); return t;
+}
+static ClipEventSpan SpanOf(uint64_t serial, double from, double to, bool loop = true, bool reverse = false, bool fresh = false,
+                            uint32_t clip = 0, float duration = 1.0f)
+{
+    ClipEventSpan s; s.serial = serial; s.clip = clip; s.duration = duration; s.from = from; s.to = to;
+    s.loop = loop; s.reverse = reverse; s.fresh = fresh; return s;
+}
+
+static void TestEventFile()
+{
+    bool ok; std::string error;
+    const std::string text = R"({"version": 1, "model": "Legs", "clips": {
+        "Walk": [{"name": "Footstep", "time": 0.5, "text": "R", "auto": "feet"},
+                 {"name": "Footstep", "time": 0.0, "text": "L", "auto": "feet"}],
+        "Attack": [{"name": "Active", "time": 0.2, "duration": 0.15, "number": 2.5, "asset": 18446744073709551615}]}})";
+    const auto library = EventsFromText(text, ok, error);
+    Check(ok, "event file: reads: " + error);
+    Check(library.model == "Legs" && library.clips.size() == 2 && library.clips[0].first == "Attack" && library.clips[1].first == "Walk",
+          "event file: the clips, in name order");
+    const auto* walk = library.Find("Walk");
+    Check(walk && walk->size() == 2 && (*walk)[0].text == "L" && (*walk)[0].time == 0.0f && (*walk)[1].text == "R" && (*walk)[0].autoSource == "feet",
+          "event file: each clip's events in time order, with their text and tool");
+    const auto* attack = library.Find("Attack");
+    Check(attack && (*attack)[0].IsWindow() && Near((*attack)[0].duration, 0.15) && Near((*attack)[0].number, 2.5) &&
+          (*attack)[0].asset == 18446744073709551615ull && !(*walk)[0].IsWindow(), "event file: a window with its number and a 64-bit asset id");
+    Check(!library.Find("Jog") && library.EventCount() == 3, "event file: Find, EventCount");
+    const auto written = EncodeAnimationEvents(library);
+    const auto back = EventsFromText(written, ok, error);
+    Check(ok && SameAnimationEvents(back, library), "event file: survives a save and load");
+    Check(written.find("\"duration\"") != std::string::npos && written.find("\"number\"") != std::string::npos &&
+          std::count(written.begin(), written.end(), '\n') > 5, "event file: written readably, optional keys only when set");
+    Check(EncodeAnimationEvents(back) == written, "event file: writing is stable");
+
+    const auto refused = [&](const std::string& t, const std::string& why) {
+        EventsFromText(t, ok, error);
+        Check(!ok && !error.empty(), "event file: refused: " + why);
+    };
+    refused(R"({"version": 2, "clips": {}})", "another version");
+    refused(R"({"version": 1})", "no clips");
+    refused(R"({"version": 1, "clips": {"A": [{"name": "", "time": 0}]}})", "an empty name");
+    refused(R"({"version": 1, "clips": {"A": [{"name": "Hit", "time": -0.1}]}})", "a negative time");
+    refused(R"({"version": 1, "clips": {"A": [{"name": "Hit", "time": 0.1, "duration": -1}]}})", "a negative duration");
+    refused(R"({"version": 1, "clips": {"A": [{"name": "Hit"}]}})", "no time");
+    refused(R"({"version": 1, "clips": {"A": [{"name": "Hit", "time": 0, "asset": -3}]}})", "a negative asset id");
+    refused(R"({"version": 1, "clips": {"A": [], "A": []}})", "a clip listed twice");
+    refused(R"({"version": 1, "clips": {"A": [{"name": ")" + std::string(65, 'x') + R"(", "time": 0}]}})", "a name over 64 characters");
+    refused(R"({"version": 1, "clips": {"A": [{"name": "Hit", "time": 1e999}]}})", "a number too big");
+    refused(R"({"version": 1, "clips": {"A": {"name": "Hit"}}})", "events not in a list");
+    refused("{\"version\": 1, \"clips\": ", "broken JSON");
+    std::string big = "{\"version\": 1, \"clips\": {\"A\": [";
+    for (int i = 0; i < 1025; ++i) big += std::string(i ? "," : "") + "{\"name\": \"E\", \"time\": 0}";
+    refused(big + "]}}", "more than 1024 events in a clip");
+    std::vector<unsigned char> huge(MaxAnimationEventBytes + 1, ' ');
+    Check(!DecodeAnimationEvents(huge).ok, "event file: refused: over 1 MiB");
+
+    // The table: by clip number, by name; clips the model does not have, and events past the end, are said.
+    const auto model = MakeModel({"Idle", "Walk", "Attack"}, 1.0f);
+    AnimationEventLibrary l;
+    l.clips = {{"Walk", {Ev("Footstep", 0.0f), Ev("Footstep", 0.5f)}}, {"Jump", {Ev("Land", 0.1f)}}, {"Attack", {Ev("Hit", 1.5f)}}};
+    std::vector<std::string> warnings;
+    const auto table = BuildClipEventTable(model, l, &warnings);
+    Check(table && table->byClip.size() == 3 && table->byClip[0].empty() && table->byClip[1].size() == 2 && table->byClip[2].size() == 1 && !table->Empty(),
+          "event table: each clip's events at its number, found by name");
+    Check(warnings.size() == 2 && warnings[0].find("'Jump'") != std::string::npos && warnings[1].find("past the clip's end") != std::string::npos,
+          "event table: a clip the model lacks and an event past the end are said");
+    Check(BuildClipEventTable(model, AnimationEventLibrary{})->Empty(), "event table: no events: empty");
+}
+
+static void TestEventCursor()
+{
+    ClipEventCursor c;
+    c.Start(0.25, 1);
+    Check(c.serial != 0 && c.pending && c.fresh && Near(c.position, 0.25) && c.direction == 1, "cursor: starts where asked, pending");
+    const uint64_t first = c.serial;
+    Check(Near(c.Move(0.5, 1, true), 0.25) && Near(c.position, 0.75), "cursor: moves on");
+    Check(Near(c.Move(-1.0, 1, true), 0.75) && Near(c.position, 0.75), "cursor: a negative step does not move it");
+    Check(Near(c.Move(0.125, -1, true), 0.25) && Near(c.position, 0.375) && c.direction == -1,
+          "cursor: turning round on a loop: the same place counted from the other end (0.75 -> 0.25), then on");
+    c.position = 2.75;
+    Check(Near(c.Move(0.0, 1, true), 2.25) && c.direction == 1, "cursor: turning round keeps the cycle count (2.75 -> 2.25)");
+    Check(Near(c.Move(0.0, 0, true), 2.25) && c.direction == 1, "cursor: direction 0 keeps the way it was going");
+    c.Start(0.0, -1);
+    Check(c.serial != first && c.direction == -1, "cursor: a new start is a new playing");
+    c.position = 0.3;
+    Check(Near(c.Move(0.2, 1, false), 0.7) && Near(c.position, 0.9), "cursor: turning round on a clip that does not loop: 0.3 -> 0.7");
+    c.Start(7.0, 0);
+    Check(Near(c.position, 1.0) && c.direction == 1, "cursor: a start is held to 0..1; direction 0 starts forwards");
+}
+
+static void TestEventTracker()
+{
+    AnimationEventTracker t; std::vector<FiredClipEvent> fired;
+    const auto marks = Table({{Ev("A", 0.0f), Ev("B", 0.25f), Ev("C", 0.5f), Ev("D", 0.75f)}});
+    auto span = SpanOf(1, 0.0, 0.5);
+    t.Track(marks, &span, fired);
+    Check(Said(fired) == "B C", "tracker: what the clock passed, in order; not what it started on");
+    fired.clear(); span = SpanOf(2, 0.0, 0.5, true, false, true);
+    t.Track(marks, &span, fired);
+    Check(Said(fired) == "A B C", "tracker: a playing's first update also fires what is exactly where it starts");
+    fired.clear(); span = SpanOf(2, 0.5, 1.25);
+    t.Track(marks, &span, fired);
+    Check(Said(fired) == "D A B" && fired[0].serial == 2, "tracker: around the loop: D, then the next cycle's A (the end is the next start) and B");
+    fired.clear(); span = SpanOf(2, 1.25, 1.25);
+    t.Track(marks, &span, fired);
+    Check(fired.empty(), "tracker: a clock that did not move fires nothing (speed 0, a hit stop)");
+    fired.clear(); span = SpanOf(2, 1.25, 21.25);
+    t.Track(marks, &span, fired);
+    Check(fired.size() == 16, "tracker: a very long update fires at most four cycles' events");
+    // Exact steps landing on the events: each fires once.
+    {
+        AnimationEventTracker e; std::vector<FiredClipEvent> out;
+        double at = 0.0;
+        for (int i = 0; i < 40; ++i) { auto s = SpanOf(9, at, at + 0.125, true, false, i == 0); e.Track(marks, &s, out); at += 0.125; }
+        Check(out.size() == 21 && Said(out).rfind("A B C D A", 0) == 0, "tracker: steps landing exactly on events fire each once (0 to 5 cycles: 21)");
+    }
+    // A clip that does not loop: the end fires once.
+    {
+        AnimationEventTracker e; std::vector<FiredClipEvent> out;
+        const auto ends = Table({{Ev("Start", 0.0f), Ev("End", 1.0f), Ev("Late", 3.0f)}});
+        auto s = SpanOf(3, 0.0, 0.9, false, false, true); e.Track(ends, &s, out);
+        s = SpanOf(3, 0.9, 1.0, false); e.Track(ends, &s, out);
+        s = SpanOf(3, 1.0, 1.0, false); e.Track(ends, &s, out);
+        Check(Said(out) == "Start End Late", "tracker: no loop: its end fires once (an event past the end fires there); held at the end, nothing more");
+    }
+    // Backwards: from the clip's end towards its start.
+    {
+        AnimationEventTracker e; std::vector<FiredClipEvent> out;
+        auto s = SpanOf(4, 0.0, 0.3, true, true); e.Track(marks, &s, out);
+        Check(Said(out) == "D", "tracker: backwards: 0.3 of the way back from the end passes D (0.75 s), not B");
+        out.clear(); s = SpanOf(4, 0.3, 1.0, true, true); e.Track(marks, &s, out);
+        Check(Said(out) == "C B A", "tracker: backwards: C, B, then A at the start");
+    }
+    // Windows.
+    {
+        AnimationEventTracker e; std::vector<FiredClipEvent> out;
+        // W is 0.25 to 0.5 s of a 1 s clip, M at 0.375 s (numbers a float holds exactly).
+        const auto windows = Table({{Ev("W", 0.25f, 0.25f), Ev("M", 0.375f)}});
+        auto s = SpanOf(5, 0.0, 0.375, true, false, true); e.Track(windows, &s, out);
+        Check(Said(out) == "W+ M" && e.OpenWindows() == 1 && out[0].kind == AnimationEventKind::Began, "tracker: a window begins as the clock enters it");
+        out.clear(); s = SpanOf(5, 0.375, 0.625); e.Track(windows, &s, out);
+        Check(Said(out) == "W-" && e.OpenWindows() == 0 && out[0].kind == AnimationEventKind::Ended, "tracker: and ends as it leaves");
+        out.clear(); s = SpanOf(5, 0.625, 1.75); e.Track(windows, &s, out);
+        Check(Said(out) == "W+ M W-", "tracker: a long update passes a whole window: began, then ended");
+        out.clear(); s = SpanOf(5, 1.75, 2.3125); e.Track(windows, &s, out);
+        Check(Said(out) == "W+" && e.OpenWindows() == 1, "tracker: the next cycle enters it again");
+        out.clear(); s = SpanOf(6, 0.0, 0.125, true, false, true); e.Track(windows, &s, out);
+        Check(Said(out) == "W-" && out[0].serial == 5, "tracker: a new playing ends the windows of the old one first");
+        out.clear(); s = SpanOf(7, 0.375, 0.4375, true, false, true); e.Track(windows, &s, out);
+        Check(Said(out) == "M W+", "tracker: a playing that starts inside a window opens it (after what is at its start)");
+        out.clear(); s = SpanOf(7, 0.4375, 0.4375, true, false, false, 1); e.Track(windows, &s, out);
+        Check(Said(out) == "W-", "tracker: a window ends when its clip stops being the source (another clip of the same playing)");
+        out.clear(); s = SpanOf(8, 0.375, 0.375, true, false, false); e.Track(windows, &s, out);
+        out.clear(); e.Track(Table({{Ev("W", 0.25f, 0.25f)}}), &s, out);
+        Check(Said(out) == "W- W+", "tracker: a reloaded table ends what was open, then opens it again from the new one");
+        out.clear(); e.Track(windows, nullptr, out);
+        Check(Said(out) == "W-" && e.OpenWindows() == 0, "tracker: nothing on screen: open windows end");
+        s = SpanOf(8, 0.375, 0.375, true); e.Track(windows, &s, out); out.clear();
+        e.EndAll(out);
+        Check(Said(out) == "W-", "tracker: EndAll");
+        e.Track(windows, &s, out); out.clear();
+        e.Clear();
+        Check(e.OpenWindows() == 0 && out.empty(), "tracker: Clear forgets without Ended");
+        // A loop's window to the end of the cycle, and one from its start: the first ends before the second begins.
+        AnimationEventTracker f; out.clear();
+        const auto wrap = Table({{Ev("Head", 0.0f, 0.2f), Ev("Tail", 0.8f, 0.2f)}});
+        s = SpanOf(10, 0.7, 0.9); f.Track(wrap, &s, out);
+        out.clear(); s = SpanOf(10, 0.9, 1.1); f.Track(wrap, &s, out);
+        Check(Said(out) == "Tail- Head+", "tracker: at a loop's end, a window ending there ends before one beginning there");
+        // Backwards, a window's Began is at its end.
+        AnimationEventTracker g; out.clear();
+        s = SpanOf(11, 0.0, 0.625, true, true); g.Track(windows, &s, out);
+        Check(Said(out) == "W+ M", "tracker: backwards, a window begins at its end time (0.5 s), then M (0.375 s)");
+        out.clear(); s = SpanOf(11, 0.625, 0.875, true, true); g.Track(windows, &s, out);
+        Check(Said(out) == "W-", "tracker: and ends at its start time (0.25 s)");
+        // Not a loop: windows end at the clip's end at the latest.
+        AnimationEventTracker h; out.clear();
+        const auto last = Table({{Ev("Tail", 0.8f, 0.5f), Ev("AtEnd", 1.0f, 0.3f)}});
+        s = SpanOf(12, 0.0, 0.9, false, false, true); h.Track(last, &s, out);
+        out.clear(); s = SpanOf(12, 0.9, 1.0, false); h.Track(last, &s, out);
+        Check(Said(out) == "Tail- AtEnd+ AtEnd-", "tracker: no loop: a window ends at the clip's end; one that starts there begins and ends at once");
+    }
+}
+
+// The animator's spans through a tracker: what fired, with the time of the update that fired it.
+struct EventRun
+{
+    AnimatorInstance a; AnimationEventTracker t; ModelPose pose;
+    std::shared_ptr<const ClipEventTable> table;
+    std::vector<FiredClipEvent> fired; std::vector<double> when;
+    double clock = 0.0;
+    void Step(double dt, float speed = 1.0f, bool advance = true)
+    {
+        a.Update(dt, speed, advance, pose);
+        clock += advance ? dt : 0.0;
+        for (const auto& s : a.EventSpans())
+        {
+            const size_t before = fired.size();
+            t.Track(table, &s, fired);
+            when.resize(fired.size(), clock);
+            (void)before;
+        }
+    }
+    std::string Said() const { return ::Said(fired); }
+};
+
+static void TestAnimatorEvents()
+{
+    // Walk (1 s): Footstep L at 0, R at 0.5. Attack (0.5 s, not looping): Start at 0, Active 0.125..0.375, Hit at 0.25.
+    // Run (1 s): L at 0.25, R at 0.75, Flight 0.3125..0.5. (Times a float holds exactly.)
+    const auto model = MakeModel({"Walk", "Attack", "Run"}, 1.0f);
+    auto clips = MakeModel({"Walk", "Attack", "Run"}, 1.0f);
+    clips.animations[1].duration = 0.5f; clips.animations[1].endTime = 0.5f;
+    AnimationEventLibrary l;
+    l.clips = {{"Walk", {Ev("Footstep", 0.0f, 0, "L"), Ev("Footstep", 0.5f, 0, "R")}},
+               {"Attack", {Ev("Start", 0.0f), Ev("Active", 0.125f, 0.25f), Ev("Hit", 0.25f)}},
+               {"Run", {Ev("Footstep", 0.25f, 0, "L"), Ev("Footstep", 0.75f, 0, "R"), Ev("Flight", 0.3125f, 0.1875f)}}};
+    const auto table = BuildClipEventTable(clips, l);
+    AnimatorController c;
+    c.parameters = {Param("Attack", AnimatorParameterType::Trigger), Param("Run", AnimatorParameterType::Bool)};
+    c.states = {State("Walk", 0), State("Attack", 1, "", 1, false), State("Run", 2)};
+    AnimatorTransition attack = Go(InvalidModelIndex, 1, 0, 0.1f, true);
+    AnimatorTransition back = Go(1, 0, InvalidModelIndex, 0.1f); back.hasExitTime = true; back.exitTime = 1.0f;
+    AnimatorTransition run = Go(0, 2, InvalidModelIndex, 0.2f); { AnimatorCondition on; on.parameter = 1; on.mode = AnimatorConditionMode::If; run.conditions = {on}; }
+    run.keepPhase = true;
+    c.transitions = {attack, back, run};
+
+    // Steps of the walk, at several frame rates: the same events at the same times.
+    std::vector<std::string> said;
+    for (double fps : {30.0, 60.0, 144.0, 7.0})
+    {
+        EventRun r; r.table = table; r.a.Reset(c, clips);
+        const int frames = int(std::lround(2.2 * fps));
+        for (int i = 0; i < frames; ++i) r.Step(1.0 / fps);
+        said.push_back(r.Said());
+        bool onTime = r.fired.size() == 5;
+        for (size_t i = 0; i < r.fired.size() && onTime; ++i)
+            onTime = r.when[i] >= 0.5 * double(i) - 1e-9 && r.when[i] < 0.5 * double(i) + 1.0 / fps + 1e-9;
+        Check(onTime, "animator events: at " + std::to_string(int(fps)) + " fps each footstep fires in the update that reaches it");
+    }
+    Check(said[0] == "Footstep Footstep Footstep Footstep Footstep" && said[1] == said[0] && said[2] == said[0] && said[3] == said[0],
+          "animator events: frame rate does not change what fires (L at 0, R at 0.5, ... over 2.2 s)");
+    {
+        EventRun r; r.table = table; r.a.Reset(c, clips);
+        r.Step(0.25);
+        Check(r.fired.size() == 1 && r.fired[0].event.text == "L" && r.fired[0].state == 0 && r.fired[0].clip == 0 &&
+              r.fired[0].clipName == "Walk" && r.fired[0].stateName == "Walk",
+              "animator events: the entry state's event at its start fires on the first update, with its state and clip (number and name)");
+        r.Step(1.0, 0.0f);
+        r.Step(1.0, 1.0f, false);
+        Check(r.fired.size() == 1, "animator events: speed 0 and a paused update fire nothing");
+        r.Step(0.25, 1.0f);
+        Check(r.fired.size() == 2 && r.fired[1].event.text == "R", "animator events: then carry on from where they stood");
+        r.Step(0.5, -1.0f);
+        Check(r.fired.size() == 3 && r.fired[2].event.text == "L",
+              "animator events: played backwards from R, the clip turns round there (R not again) and reaches L at its start");
+    }
+    // Backwards: a clip turned round mid-cycle passes again, the other way, what it had just passed.
+    {
+        AnimationEventLibrary marked;
+        marked.clips = {{"Walk", {Ev("Footstep", 0.0f, 0, "L"), Ev("Mark", 0.25f), Ev("Footstep", 0.5f, 0, "R")}}};
+        EventRun r; r.table = BuildClipEventTable(clips, marked); r.a.Reset(c, clips);
+        r.Step(0.375);
+        Check(r.Said() == "Footstep Mark", "animator events: forwards to 0.375 s: L, Mark");
+        r.Step(0.25, -1.0f);
+        Check(r.Said() == "Footstep Mark Mark", "animator events: then backwards to 0.125 s: Mark again, not R");
+        r.Step(0.25, -1.0f);
+        Check(r.Said() == "Footstep Mark Mark Footstep" && r.fired[3].event.text == "L", "animator events: and back past 0 s: L");
+        AnimatorController reverse = c; reverse.states[0].speed = -1.0f;
+        EventRun b; b.table = r.table; b.a.Reset(reverse, clips);
+        b.Step(0.875);
+        Check(b.Said() == "Footstep Footstep Mark" && b.fired[1].event.text == "R",
+              "animator events: a state with speed -1 plays from the end: L (its end is 0 s on a loop), R at 0.5 s, then Mark at 0.25 s");
+        AnimatorController attackBack = c; attackBack.entryState = 1; attackBack.states[1].speed = -1.0f;
+        EventRun d; d.table = table; d.a.Reset(attackBack, clips);
+        d.Step(0.125); d.Step(0.125); d.Step(0.25);
+        Check(d.Said() == "Active+ Hit Active- Start Footstep",
+              "animator events: an attack (no loop) played backwards from its entry: its window, Hit, Start at its end, then the walk it exits to");
+        AnimatorController cutBack = c; cutBack.states[1].speed = -1.0f;
+        EventRun e; e.table = table; e.a.Reset(cutBack, clips);
+        e.Step(0.125);
+        e.a.CrossFade(1, 0.0f);
+        e.Step(0.125); e.Step(0.125); e.Step(0.25);
+        Check(e.Said() == "Footstep Active+ Hit Active- Start Footstep",
+              "animator events: the same attack started by Play (a cut, no fade): the same events, backwards");
+        EventRun g; g.table = table; g.a.Reset(cutBack, clips);
+        g.Step(0.125);
+        g.a.CrossFade(1, 0.1f);
+        g.Step(0.125); g.Step(0.125); g.Step(0.25);
+        Check(g.Said() == "Footstep Active+ Hit Active- Start Footstep",
+              "animator events: and by a crossfade: the same events, backwards");
+    }
+    // An attack from a walk: the walk stops firing when the fade begins; the attack fires from its start,
+    // fade or not; its window ends with it, and the walk is back at its start after the exit.
+    {
+        EventRun r; r.table = table; r.a.Reset(c, clips);
+        r.Step(0.25);
+        r.a.SetTrigger("Attack");
+        r.Step(0.0625);
+        Check(r.Said() == "Footstep Start", "animator events: an attack starts with a 0.1 s fade: its frame-0 Start fires at once");
+        Check(r.fired.size() == 2 && r.fired[1].state == 1 && r.fired[1].serial != r.fired[0].serial, "animator events: as a new playing of the Attack state");
+        r.Step(0.25);   // the walk would pass R at 0.5 here; it is fading out
+        Check(r.Said() == "Footstep Start Active+ Hit", "animator events: the walk being faded out fires nothing; the attack's Active and Hit do");
+        r.Step(0.125);
+        Check(r.Said() == "Footstep Start Active+ Hit Active-" && r.fired[4].clipName == "Attack" && r.fired[4].stateName == "Attack",
+              "animator events: the window ends as the attack's clock leaves it (its Ended names its clip and state)");
+        r.Step(0.125);
+        Check(r.a.NextState() == 0 && r.Said() == "Footstep Start Active+ Hit Active- Footstep",
+              "animator events: at the attack's end it fades back to the walk, which starts at its L");
+    }
+    // Interrupted inside its window: the window ends at once.
+    {
+        EventRun r; r.table = table; r.a.Reset(c, clips);
+        r.a.SetTrigger("Attack"); r.Step(0.0625);
+        r.Step(0.125);
+        Check(r.Said() == "Footstep Start Active+", "animator events: inside the attack's window");
+        r.a.CrossFade(0, 0.2f, 0.5f);
+        r.Step(0.01);
+        Check(r.Said() == "Footstep Start Active+ Active- Footstep", "animator events: Play elsewhere: the window ends, then the new state's start (R at 0.5) fires");
+    }
+    // Play while paused: nothing until it moves again, then the new state's start.
+    {
+        EventRun r; r.table = table; r.a.Reset(c, clips);
+        r.Step(0.1);
+        r.a.CrossFade(1, 0.0f); r.Step(0.1, 1.0f, false);
+        Check(r.Said() == "Footstep", "animator events: Play while paused fires nothing yet");
+        r.Step(0.05);
+        Check(r.Said() == "Footstep Start", "animator events: its start fires when it moves again");
+    }
+    // A switch that keeps the cycle's place does not fire again what is exactly at its starting place.
+    {
+        EventRun r; r.table = table; r.a.Reset(c, clips);
+        r.Step(0.25);
+        r.a.SetBool("Run", true); r.Step(0.0);
+        Check(r.Said() == "Footstep" && r.a.NextState() == 2,
+              "animator events: walk -> run keeping the place (0.25): the run's L, exactly at the place it carries on from, does not fire");
+        r.Step(0.0625);
+        Check(r.Said() == "Footstep Flight+" && r.fired[1].clip == 2, "animator events: then the run's own events, from there");
+    }
+    {
+        // The walk passes its R exactly at 0.5 and switches there: the run (R at 0.75) does not fire anything at 0.5.
+        AnimationEventLibrary same;
+        same.clips = {{"Walk", {Ev("Footstep", 0.5f, 0, "R")}}, {"Run", {Ev("Footstep", 0.5f, 0, "R")}}};
+        EventRun r; r.table = BuildClipEventTable(clips, same); r.a.Reset(c, clips);
+        r.Step(0.5);
+        r.a.SetBool("Run", true); r.Step(0.0);
+        r.Step(0.1);
+        Check(r.Said() == "Footstep" && r.a.NextState() == 2, "animator events: a kept place exactly on a step: that step fires once, not twice");
+    }
+    // Blend trees: the heaviest motion's events.
+    {
+        AnimatorController t;
+        t.parameters = {Param("Speed", AnimatorParameterType::Float)};
+        AnimatorState move = State("Move", 0, "Walk");
+        move.blend.type = AnimatorBlendType::Simple1D; move.blend.parameterX = 0;
+        move.blend.motions = {Motion(0, "Walk", 0), Motion(2, "Run", 1)};
+        t.states = {move};
+        EventRun r; r.table = table; r.a.Reset(t, clips);
+        r.a.SetFloat("Speed", 0.4f); r.Step(0.4);
+        Check(r.Said() == "Footstep" && r.fired[0].clip == 0, "animator events: a tree fires its heaviest motion's events (the walk's L at 0)");
+        r.a.SetFloat("Speed", 0.6f); r.Step(0.05);
+        Check(r.Said() == "Footstep Flight+" && r.fired[1].clip == 2, "animator events: when the run becomes the heaviest, its window it is inside opens");
+        r.a.SetFloat("Speed", 0.4f); r.Step(0.0);
+        Check(r.Said() == "Footstep Flight+ Flight-", "animator events: and ends when the walk is heaviest again");
+    }
+    // Reverse motions in a tree: a motion with speed -1 runs its clip backwards.
+    {
+        AnimatorController t;
+        t.parameters = {Param("Speed", AnimatorParameterType::Float)};
+        AnimatorState reversed = State("Back", 0, "Walk");
+        reversed.blend.type = AnimatorBlendType::Simple1D; reversed.blend.parameterX = 0;
+        reversed.blend.motions = {Motion(0, "Walk", 0, -1.0f), Motion(2, "Run", 1)};
+        t.states = {reversed};
+        AnimationEventLibrary marked;
+        marked.clips = {{"Walk", {Ev("Footstep", 0.0f, 0, "L"), Ev("Mark", 0.25f), Ev("Footstep", 0.5f, 0, "R")}}};
+        EventRun r; r.table = BuildClipEventTable(clips, marked); r.a.Reset(t, clips);
+        r.Step(0.125);
+        Check(r.Said() == "Footstep" && r.fired[0].event.text == "L", "animator events: a backwards motion starts at its clip's end, which on a loop is L's 0 s");
+        r.Step(0.5);
+        Check(r.Said() == "Footstep Footstep" && r.fired[1].event.text == "R", "animator events: backwards, R (0.5 s) comes half way, before Mark (0.25 s)");
+        r.Step(0.25);
+        Check(r.Said() == "Footstep Footstep Mark", "animator events: then Mark, three quarters of the way back");
+    }
+}
+
+// Random controllers and events: windows always pair up, nothing fires that the clip does not have.
+static void TestEventsRandom()
+{
+    uint32_t seed = 7;
+    const auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+    const auto F = [&](float a, float b) { return a + (b - a) * float(rnd() % 100000) / 100000.0f; };
+    const auto U = [&](int a, int b) { return a + int(rnd() % uint32_t(b - a + 1)); };
+    int windowsOk = 0, runs = 0; bool valid = true;
+    size_t moments = 0, began = 0;
+    for (int run = 0; run < 400; ++run)
+    {
+        std::vector<std::string> names; const int clips = U(1, 4);
+        for (int i = 0; i < clips; ++i) names.push_back("C" + std::to_string(i));
+        auto model = MakeModel(names, 1.0f);
+        for (auto& a : model.animations) { a.duration = F(0.05f, 1.5f); a.endTime = a.duration; }
+        AnimationEventLibrary l;
+        for (int i = 0; i < clips; ++i)
+        {
+            std::vector<AnimationClipEvent> list;
+            for (int k = U(0, 4); k > 0; --k)
+            {
+                const float d = model.animations[i].duration;
+                list.push_back(Ev("E" + std::to_string(k), F(0, d * 1.1f), U(0, 1) ? F(0, d * 0.6f) : 0.0f));
+            }
+            l.clips.push_back({names[i], list});
+        }
+        const auto table = BuildClipEventTable(model, l);
+        AnimatorController c;
+        c.parameters = {Param("T", AnimatorParameterType::Trigger), Param("S", AnimatorParameterType::Float)};
+        const int states = U(1, 4);
+        for (int s = 0; s < states; ++s)
+        {
+            AnimatorState st = State("S" + std::to_string(s), uint32_t(U(0, clips - 1)), "", U(0, 5) ? F(-2, 2) : 0.0f, U(0, 1) != 0);
+            if (clips > 1 && U(0, 3) == 0)
+            {
+                st.blend.type = AnimatorBlendType::Simple1D; st.blend.parameterX = 1;
+                st.blend.motions = {Motion(0, "", 0, U(0, 1) ? 1.0f : -1.0f), Motion(1, "", 1)};
+            }
+            c.states.push_back(st);
+        }
+        for (int k = U(0, 6); k > 0; --k)
+        {
+            AnimatorTransition tr = Go(U(0, 3) ? uint32_t(U(0, states - 1)) : InvalidModelIndex, uint32_t(U(0, states - 1)), U(0, 1) ? 0u : InvalidModelIndex,
+                                       U(0, 2) ? F(0, 0.4f) : 0.0f, U(0, 1) != 0);
+            tr.hasExitTime = U(0, 1) != 0; tr.exitTime = F(0, 2); tr.keepPhase = U(0, 2) == 0; tr.canTransitionToSelf = true;
+            c.transitions.push_back(tr);
+        }
+        EventRun r; r.table = table;
+        if (!r.a.Reset(c, model)) continue;
+        ++runs;
+        for (int f = 0; f < 300; ++f)
+        {
+            if (U(0, 9) == 0) r.a.SetTrigger("T");
+            if (U(0, 6) == 0) r.a.SetFloat("S", F(-0.5f, 1.5f));
+            if (U(0, 25) == 0) r.a.CrossFade(uint32_t(U(0, states - 1)), U(0, 1) ? F(0, 0.3f) : 0.0f, F(0, 1));
+            r.Step(U(0, 30) ? F(0.0f, 0.12f) : F(0.5f, 9.0f), U(0, 12) ? F(-1.5f, 2.0f) : 0.0f, U(0, 15) != 0);
+        }
+        r.t.EndAll(r.fired);
+        // Every Began has exactly one Ended after it (same playing, clip and event); no Ended without a Began.
+        std::vector<std::tuple<uint64_t, uint32_t, uint32_t>> open; bool pairs = true;
+        for (const auto& e : r.fired)
+        {
+            valid = valid && e.clip < table->byClip.size() && e.index < table->byClip[e.clip].size() && table->byClip[e.clip][e.index].name == e.event.name;
+            const auto key = std::make_tuple(e.serial, e.clip, e.index);
+            const auto found = std::find(open.begin(), open.end(), key);
+            if (e.kind == AnimationEventKind::Began) { pairs = pairs && found == open.end(); open.push_back(key); }
+            else if (e.kind == AnimationEventKind::Ended) { pairs = pairs && found != open.end(); if (found != open.end()) open.erase(found); }
+            else pairs = pairs && !table->byClip[e.clip][e.index].IsWindow();
+            moments += e.kind == AnimationEventKind::Moment; began += e.kind == AnimationEventKind::Began;
+        }
+        if (pairs && open.empty()) ++windowsOk;
+    }
+    Check(runs > 300 && windowsOk == runs, "events, random controllers: every window's Began gets one Ended, never twice (" +
+          std::to_string(windowsOk) + " of " + std::to_string(runs) + ")");
+    Check(valid, "events, random controllers: every event fired is one of its clip's");
+    Check(moments > 1000 && began > 1000, "events, random controllers: many moments (" + std::to_string(moments) + ") and windows (" +
+          std::to_string(began) + ") fired");
+}
+
 static void TestProjectFiles(const std::string& assets)
 {
     int files = 0;
@@ -1088,6 +1580,25 @@ static void TestProjectFiles(const std::string& assets)
     }
     std::printf("project: %d controller files read\n", files);
     Check(files > 0, "project: found controller files");
+
+    // The clips' events files (step 3): each loads, and writing it back changes nothing (but line endings).
+    int eventFiles = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(assets))
+    {
+        if (entry.path().extension() != ".animevents") continue;
+        std::ifstream in(entry.path(), std::ios::binary);
+        std::stringstream buffer; buffer << in.rdbuf();
+        std::string text = buffer.str();
+        bool ok; std::string error;
+        const auto library = EventsFromText(text, ok, error);
+        const std::string name = entry.path().filename().string();
+        Check(ok, "project: " + name + " loads: " + error);
+        if (!ok) continue;
+        ++eventFiles;
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+        Check(EncodeAnimationEvents(library) == text, "project: " + name + " is written back exactly as it is");
+    }
+    std::printf("project: %d clip event files read\n", eventFiles);
 }
 
 int main(int argc, char** argv)
@@ -1106,6 +1617,11 @@ int main(int argc, char** argv)
     TestStride();
     TestTwoBoneIK();
     TestFootPlanting();
+    TestEventFile();
+    TestEventCursor();
+    TestEventTracker();
+    TestAnimatorEvents();
+    TestEventsRandom();
     if (argc > 1) TestProjectFiles(argv[1]);
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;

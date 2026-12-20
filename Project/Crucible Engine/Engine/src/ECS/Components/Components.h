@@ -223,6 +223,11 @@ namespace Crucible
 		bool footFailed = false;
 		Math::vec3 footLastPosition{0.0f};
 		bool footHasLastPosition = false;
+
+		// ---- Events on clips (animation plan step 3). Runtime only. ----
+		AnimationEventTracker eventTracker;      // the windows open on this entity's clips
+		ClipEventCursor eventCursor;             // the clip played without a controller
+		std::vector<FiredClipEvent> eventsFired; // scratch
 	};
 
 	struct MeshRenderer

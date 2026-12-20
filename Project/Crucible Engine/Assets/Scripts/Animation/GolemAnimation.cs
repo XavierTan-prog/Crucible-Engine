@@ -25,6 +25,10 @@
 
             Animation plan step 2 (19 Dec 2026): a move of the calls that were in
             EnemyAnimation.cs, same order and values.
+
+            Events (animation plan step 3, 20 Dec 2026): the golems' clips carry events too
+            (ENEMY_Fodder.animevents: footsteps, Fire, Impact, Land, Cancel ...); a script on the
+            golem hears its parts' as OnAnimationEvent. Their names: GolemAnimation.Events.
 */
 /* End Header **************************************************************************/
 
@@ -33,6 +37,22 @@ namespace Crucible.Scripts
     public static class GolemAnimation
     {
         public const int HitFront = 0, HitBack = 1, HitLeft = 2, HitRight = 3;
+
+        /// <summary>
+        /// The names of the events on the golems' clips (Tools/animation_events.py: the Blender markers
+        /// and the feet), heard as EntityScript.OnAnimationEvent by a script on the golem.
+        /// </summary>
+        public static class Events
+        {
+            public const string Footstep = "Footstep";       // a foot touched down (walk, jog, strafes; a plant in the idle); Text "FL", "FR", "BL" or "BR"
+            public const string Fire = "Fire";               // a shot leaves (Fodder_BlasterFire, Fodder_CannonFire)
+            public const string ChargeStart = "ChargeStart"; // the cannon starts to charge
+            public const string Impact = "Impact";           // a hit reaction's blow (Fodder_HitReact_*)
+            public const string Land = "Land";               // it settles again (the hit reactions, the cannon's recoil)
+            public const string Cancel = "Cancel";           // the reaction or shot may be cut from here
+            // The idle's small moves (Fodder_Idle), for sounds: Look (Text "L" / "R"), FootTap (Text "FL"), Sag, JerkUp.
+            public const string Look = "Look", FootTap = "FootTap", Sag = "Sag", JerkUp = "JerkUp";
+        }
 
         /// <summary>
         /// Every frame: how fast it really moves (m/s) and how sideways (-1..1, +1 straight to its
