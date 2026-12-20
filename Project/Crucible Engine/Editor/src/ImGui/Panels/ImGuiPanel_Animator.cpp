@@ -37,6 +37,30 @@ namespace Crucible {
             }
             return changed;
         }
+        // A blend tree's axis: Float and Integer parameters only (step 7b).
+        bool NumericParameterCombo(const char* label, uint32_t& parameter, const AnimatorController& controller) {
+            const bool known = parameter < controller.parameters.size();
+            const char* name = known ? controller.parameters[parameter].name.c_str() : "(choose a parameter)";
+            bool changed = false;
+            if (ImGui::BeginCombo(label, name)) {
+                for (uint32_t i = 0; i < controller.parameters.size(); ++i) {
+                    const auto type = controller.parameters[i].type;
+                    if (type != AnimatorParameterType::Float && type != AnimatorParameterType::Integer) continue;
+                    ImGui::PushID(static_cast<int>(i));
+                    if (ImGui::Selectable(controller.parameters[i].name.c_str(), parameter == i)) { parameter = i; changed = true; }
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+            return changed;
+        }
+        uint32_t FirstNumericParameter(const AnimatorController& controller, uint32_t skip = InvalidModelIndex) {
+            for (uint32_t i = 0; i < controller.parameters.size(); ++i) {
+                const auto type = controller.parameters[i].type;
+                if (i != skip && (type == AnimatorParameterType::Float || type == AnimatorParameterType::Integer)) return i;
+            }
+            return InvalidModelIndex;
+        }
         void NextToolbarItem(const char* label) {
             ImGui::SameLine();
             if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(label).x + 2 * ImGui::GetStyle().FramePadding.x)
@@ -124,6 +148,7 @@ namespace Crucible {
             return false;
         }
         if (model) m_document.BindClipNames(*model);   // states keep their clip by name across re-exports
+        m_document.SyncBlendFallbacks();                // a blend tree's own clip = its first motion's (older readers play it)
         if (!ValidateAnimatorController(m_document.Data().controller, m_error, model.get())) return false;
         return m_document.Serialize(text, m_error, sourceModel);
     }
@@ -390,6 +415,13 @@ namespace Crucible {
             draw->AddText(ImGui::GetFont(), ImGui::GetFontSize() * m_zoom, Add(p, {10 * m_zoom, 9 * m_zoom}), IM_COL32(245, 246, 249, 255), name);
             std::string info = i < 0 ? "Source only" : c.states[i].clip == InvalidModelIndex && c.states[i].clipName.empty() ? "Rest pose" :
                 !c.states[i].clipName.empty() ? c.states[i].clipName : "Clip " + std::to_string(c.states[i].clip);
+            if (i >= 0 && c.states[i].IsBlendTree()) {   // a blend tree: its axes and how many motions
+                const auto& b = c.states[i].blend;
+                const auto axis = [&](uint32_t p) { return p < c.parameters.size() ? c.parameters[p].name : std::string("?"); };
+                info = std::string(b.type == AnimatorBlendType::Freeform2D ? "Blend 2D: " + axis(b.parameterX) + ", " + axis(b.parameterY)
+                                                                            : "Blend: " + axis(b.parameterX)) +
+                       " (" + std::to_string(b.motions.size()) + ")";
+            }
             if (i >= 0 && static_cast<uint32_t>(i) == c.entryState) info += " | Entry";
             if (active) info += " | Current"; if (destination) info += " | Next";
             draw->AddText(ImGui::GetFont(), ImGui::GetFontSize() * .85f * m_zoom, Add(p, {10 * m_zoom, 43 * m_zoom}), IM_COL32(210, 215, 224, 255), info.c_str());
@@ -469,16 +501,128 @@ namespace Crucible {
             EditText("Name", s.name);
             const auto source = ClipSourceModel();
             const auto model = source ? resources.GetModel(source) : nullptr;
-            if (model) {
-                const auto clipName = [&](uint32_t index) { return index == InvalidModelIndex ? std::string("Rest pose") : index < model->animations.size() ? std::to_string(index) + ": " + model->animations[index].name : std::string("Invalid clip index"); };
+            const auto clipName = [&](uint32_t index) { return index == InvalidModelIndex ? std::string("Rest pose") : model && index < model->animations.size() ? std::to_string(index) + ": " + model->animations[index].name : model ? std::string("Invalid clip index") : "Clip " + std::to_string(index); };
+            // A clip picker (or a number without a model) for the state's clip or a motion's.
+            const auto clipField = [&](const char* label, uint32_t& clip, std::string& name) {
+                if (model) {
+                    if (ImGui::BeginCombo(label, clipName(clip).c_str())) {
+                        if (ImGui::Selectable("Rest pose", clip == InvalidModelIndex)) { clip = InvalidModelIndex; name.clear(); }
+                        for (uint32_t i = 0; i < model->animations.size(); ++i) { ImGui::PushID(static_cast<int>(i)); if (ImGui::Selectable(clipName(i).c_str(), clip == i)) { clip = i; name = model->animations[i].name; } ImGui::PopID(); }
+                        ImGui::EndCombo();
+                    }
+                } else { int number = clip == InvalidModelIndex ? -1 : static_cast<int>(clip); if (ImGui::InputInt(label, &number)) { clip = number < 0 ? InvalidModelIndex : static_cast<uint32_t>(number); name.clear(); } }
+            };
+            if (s.IsBlendTree()) {
+                ImGui::TextDisabled("Plays its blend tree (below).");
+                ImGui::SetItemTooltip("The state's own clip is only what an Editor or game built before blend trees plays; Save sets it to the first motion's.");
+            } else if (model) {
                 if (ImGui::BeginCombo("Clip", clipName(s.clip).c_str())) {
                     if (ImGui::Selectable("Rest pose", s.clip == InvalidModelIndex)) { s.clip = InvalidModelIndex; s.clipName.clear(); }
                     for (uint32_t i = 0; i < model->animations.size(); ++i) { ImGui::PushID(static_cast<int>(i)); if (ImGui::Selectable(clipName(i).c_str(), s.clip == i)) { s.clip = i; s.clipName = model->animations[i].name; } ImGui::PopID(); }
                     ImGui::EndCombo();
                 }
             } else { int clip = s.clip == InvalidModelIndex ? -1 : static_cast<int>(s.clip); if (ImGui::InputInt("Clip (-1 rest)", &clip)) { s.clip = clip < 0 ? InvalidModelIndex : static_cast<uint32_t>(clip); s.clipName.clear(); } }
-            if (!s.clipName.empty()) { ImGui::TextDisabled("Bound by name: %s", s.clipName.c_str()); ImGui::SetItemTooltip("The state finds its clip by this name, so a re-export that adds or reorders clips keeps it. The number is the fallback."); }
+            if (!s.IsBlendTree() && !s.clipName.empty()) { ImGui::TextDisabled("Bound by name: %s", s.clipName.c_str()); ImGui::SetItemTooltip("The state finds its clip by this name, so a re-export that adds or reorders clips keeps it. The number is the fallback."); }
             ImGui::DragFloat("Speed", &s.speed, .01f); ImGui::Checkbox("Loop", &s.loop);
+            // ---- Blend tree (animation plan step 7b) ----
+            ImGui::SeparatorText("Blend tree");
+            const char* blendTypes[] = {"None (plays its clip)", "1D (by one parameter)", "2D (by two parameters)"};
+            int blendType = static_cast<int>(s.blend.type);
+            if (ImGui::Combo("Blend", &blendType, blendTypes, 3)) {
+                s.blend.type = static_cast<AnimatorBlendType>(blendType);
+                if (s.IsBlendTree()) {
+                    if (s.blend.motions.empty()) { AnimatorMotion first; first.clip = s.clip; first.clipName = s.clipName; s.blend.motions.push_back(first); }
+                    if (s.blend.parameterX >= c.parameters.size()) s.blend.parameterX = FirstNumericParameter(c);
+                    if (s.blend.type == AnimatorBlendType::Freeform2D && s.blend.parameterY >= c.parameters.size())
+                        s.blend.parameterY = FirstNumericParameter(c, s.blend.parameterX);
+                }
+            }
+            ImGui::SetItemTooltip("Blend several clips by a parameter (Speed, a direction ...) instead of playing one. The motions share one cycle, so their feet stay in step and a change of weight never jumps.");
+            if (s.IsBlendTree()) {
+                auto& b = s.blend;
+                const bool twoD = b.type == AnimatorBlendType::Freeform2D;
+                if (FirstNumericParameter(c) == InvalidModelIndex) ImGui::TextWrapped("Add a Float or Integer parameter to blend by.");
+                NumericParameterCombo(twoD ? "X parameter" : "Parameter", b.parameterX, c);
+                if (twoD) NumericParameterCombo("Y parameter", b.parameterY, c);
+                // Live weights, when the selected entity runs this saved controller.
+                std::vector<float> live;
+                if (LiveCurrent() != InvalidModelIndex) {
+                    auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
+                    if (const auto* a = m_core.GetWorld().Read<AnimatedModel>(inspector->GetSelectedEntity()))
+                        a->controller.MotionWeights(static_cast<uint32_t>(m_state), live);
+                }
+                // Stride matching (step 7c): the cycle follows the real ground speed, within the cadence range.
+                {
+                    const bool on = b.strideParameter != InvalidModelIndex;
+                    const char* name = on && b.strideParameter < c.parameters.size() ? c.parameters[b.strideParameter].name.c_str() : "Off";
+                    if (ImGui::BeginCombo("Match stride to", name)) {
+                        if (ImGui::Selectable("Off", !on)) b.strideParameter = InvalidModelIndex;
+                        for (uint32_t i = 0; i < c.parameters.size(); ++i) {
+                            const auto type = c.parameters[i].type;
+                            if (type != AnimatorParameterType::Float && type != AnimatorParameterType::Integer) continue;
+                            ImGui::PushID(static_cast<int>(i));
+                            if (ImGui::Selectable(c.parameters[i].name.c_str(), b.strideParameter == i)) b.strideParameter = i;
+                            ImGui::PopID();
+                        }
+                        ImGui::EndCombo();
+                    }
+                    ImGui::SetItemTooltip("The parameter with the real ground speed (m/s). The cycle then plays faster or slower so the feet cover that ground, within the cadence range; foot planting lengthens the stride for the rest. Needs each motion's Feet speed.");
+                    if (b.strideParameter != InvalidModelIndex) {
+                        ImGui::DragFloatRange2("Cadence", &b.cadenceMin, &b.cadenceMax, 0.01f, 0.05f, 10.0f, "%.2f x", "%.2f x", ImGuiSliderFlags_AlwaysClamp);
+                        ImGui::SetItemTooltip("How much slower and faster than its natural rate the cycle may play to match the ground speed (must include 1).");
+                    }
+                    if (LiveCurrent() != InvalidModelIndex) {
+                        auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
+                        if (const auto* a = m_core.GetWorld().Read<AnimatedModel>(inspector->GetSelectedEntity()))
+                            ImGui::TextDisabled("Live: cadence %.2f x, feet %.2f units/s", a->controller.Cadence(static_cast<uint32_t>(m_state)),
+                                                a->controller.GroundSpeed());
+                    }
+                }
+                int remove = -1, moveUp = -1;
+                const int columns = live.empty() ? 5 : 6;
+                if (ImGui::BeginTable("Motions", columns, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
+                    ImGui::TableSetupColumn("Clip", ImGuiTableColumnFlags_WidthStretch, 3.0f);
+                    ImGui::TableSetupColumn(twoD ? "X, Y" : "Threshold", ImGuiTableColumnFlags_WidthStretch, twoD ? 2.0f : 1.2f);
+                    ImGui::TableSetupColumn("Speed", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+                    ImGui::TableSetupColumn("Feet speed", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+                    if (!live.empty()) ImGui::TableSetupColumn("Live", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+                    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 46.0f);
+                    ImGui::TableHeadersRow();
+                    for (int m = 0; m < static_cast<int>(b.motions.size()); ++m) {
+                        auto& motion = b.motions[m]; ImGui::PushID(m); ImGui::TableNextRow();
+                        ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); clipField("##clip", motion.clip, motion.clipName);
+                        if (!motion.clipName.empty()) ImGui::SetItemTooltip("Bound by name: %s", motion.clipName.c_str());
+                        ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1);
+                        if (twoD) ImGui::DragFloat2("##at", &motion.position.x, .01f);
+                        else ImGui::DragFloat("##at", &motion.threshold, .01f);
+                        ImGui::SetItemTooltip(twoD ? "Where in (X, Y) this motion plays alone" : "The parameter value where this motion plays alone");
+                        ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); ImGui::DragFloat("##speed", &motion.speed, .01f);
+                        ImGui::SetItemTooltip("x this motion's own rate (a negative speed plays it backwards)");
+                        ImGui::TableNextColumn(); ImGui::SetNextItemWidth(-1); ImGui::DragFloat("##ground", &motion.groundSpeed, .01f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                        ImGui::SetItemTooltip("How fast this clip's planted feet move over the ground at rate 1, in model units a second (0 = unknown). Tools/make_controllers.py measures it from the feet.");
+                        if (!live.empty()) { ImGui::TableNextColumn(); ImGui::ProgressBar(m < static_cast<int>(live.size()) ? live[m] : 0.0f, {-1, 0}); }
+                        ImGui::TableNextColumn();
+                        ImGui::BeginDisabled(m == 0); if (ImGui::SmallButton("^")) moveUp = m; ImGui::EndDisabled(); ImGui::SameLine();
+                        ImGui::BeginDisabled(b.motions.size() <= 1); if (ImGui::SmallButton("x")) remove = m; ImGui::EndDisabled();
+                        ImGui::PopID();
+                    }
+                    ImGui::EndTable();
+                }
+                if (moveUp > 0) std::swap(b.motions[moveUp], b.motions[moveUp - 1]);
+                if (remove >= 0) b.motions.erase(b.motions.begin() + remove);
+                ImGui::BeginDisabled(b.motions.size() >= 64);
+                if (ImGui::Button("Add motion")) {
+                    AnimatorMotion next = b.motions.empty() ? AnimatorMotion{} : b.motions.back();
+                    if (twoD) next.position.x += 1.0f; else next.threshold += 1.0f;
+                    b.motions.push_back(next);
+                }
+                ImGui::EndDisabled();
+                if (!twoD) {
+                    ImGui::SameLine();
+                    if (ImGui::Button("Sort by threshold"))
+                        std::stable_sort(b.motions.begin(), b.motions.end(), [](const auto& x, const auto& y) { return x.threshold < y.threshold; });
+                }
+            }
             if (ImGui::Button("Set entry")) c.entryState = static_cast<uint32_t>(m_state);
             if (ImGui::Button("Create transition")) { m_connectFrom = static_cast<uint32_t>(m_state); m_connecting = true; }
             if (ImGui::Button("Duplicate state")) m_state = static_cast<int>(m_document.DuplicateState(static_cast<uint32_t>(m_state)));
@@ -492,6 +636,8 @@ namespace Crucible {
             ImGui::Checkbox("Allow self transition", &t.canTransitionToSelf);
             ImGui::Checkbox("Can interrupt a blend", &t.interruptible);
             ImGui::SetItemTooltip("May start while a crossfade is still running, if it leaves Any State or the state being faded to. Off: it waits for the blend to finish.");
+            ImGui::Checkbox("Keep the cycle's place", &t.keepPhase);
+            ImGui::SetItemTooltip("The destination starts where the state being left is in its cycle (instead of at Offset), so switching between walk, run and strafe does not restart the stride.");
             ImGui::SeparatorText("Conditions (AND)");
             int remove = -1;
             for (int i = 0; i < static_cast<int>(t.conditions.size()); ++i) {

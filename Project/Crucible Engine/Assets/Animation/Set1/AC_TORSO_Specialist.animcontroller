@@ -106,7 +106,7 @@
       "name": "MaceSlam2_Attack_L",
       "clip": 11,
       "clipName": "TorsoSpecialist_MaceSlam2_Attack_L",
-      "speed": 1.0,
+      "speed": 1.2,
       "loop": false
     },
     {
@@ -120,7 +120,7 @@
       "name": "MaceSlam1_AttackChain_L",
       "clip": 7,
       "clipName": "TorsoSpecialist_MaceSlam1_AttackChain_L",
-      "speed": 1.0,
+      "speed": 1.2,
       "loop": false
     },
     {
@@ -190,7 +190,7 @@
       "name": "MaceSlam2_Attack_R",
       "clip": 12,
       "clipName": "TorsoSpecialist_MaceSlam2_Attack_R",
-      "speed": 1.0,
+      "speed": 1.2,
       "loop": false
     },
     {
@@ -204,7 +204,7 @@
       "name": "MaceSlam1_AttackChain_R",
       "clip": 8,
       "clipName": "TorsoSpecialist_MaceSlam1_AttackChain_R",
-      "speed": 1.0,
+      "speed": 1.2,
       "loop": false
     },
     {

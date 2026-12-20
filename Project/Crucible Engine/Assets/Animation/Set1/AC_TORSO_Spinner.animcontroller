@@ -106,7 +106,7 @@
       "name": "MaceSpin_Hit_L",
       "clip": 5,
       "clipName": "TorsoSpinner_MaceSpin_Hit_L",
-      "speed": 1.0,
+      "speed": 1.2,
       "loop": true
     },
     {
@@ -176,7 +176,7 @@
       "name": "MaceSpin_Hit_R",
       "clip": 6,
       "clipName": "TorsoSpinner_MaceSpin_Hit_R",
-      "speed": 1.0,
+      "speed": 1.2,
       "loop": true
     },
     {
@@ -336,13 +336,14 @@
       ]
     },
     {
-      "from": 0,
+      "from": "Any",
       "to": 8,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": false,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -520,13 +521,14 @@
       ]
     },
     {
-      "from": 0,
+      "from": "Any",
       "to": 18,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": false,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,

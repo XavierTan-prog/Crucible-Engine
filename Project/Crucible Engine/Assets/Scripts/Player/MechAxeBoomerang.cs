@@ -183,8 +183,7 @@ namespace Crucible.Scripts
             ShowAxeOnArm(flight.Part, true);
             if (caught && flight.Part.Entity.IsAlive)
             {
-                Animator model = AnimatorOf(flight.Part.Entity.FindChild("Model"));
-                if (model != null) model.SetTrigger("Catch");
+                MechAnimation.AxeCatch(AnimatorOf(flight.Part.Entity.FindChild("Model")));
             }
             flight.Weapon.SetReadyIn(now, caught ? Math.Max(0f, axeCatchSeconds) : 0f);
         }

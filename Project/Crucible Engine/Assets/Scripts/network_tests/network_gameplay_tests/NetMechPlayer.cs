@@ -162,8 +162,10 @@ namespace Crucible.Scripts.NetGameplay
         // No jumpHeight: jumping is the Fast Legs ability now (PartData.AbilityPower golem lengths).
 
         // --- Quick Boost (dodge) --------------------------------------------------- //
-        public float quickBoostPeakSpeed = 50f;
-        public float quickBoostDuration = 0.25f;
+        // 20 Dec 2026: a little gentler than the original 50 m/s for 0.25 s, the same distance (peak x duration
+        // x the curve). Change the two together to keep it.
+        public float quickBoostPeakSpeed = 40f;
+        public float quickBoostDuration = 0.3125f;
         public float quickBoostRecovery = 0.4f;
         public float quickBoostExitBlendStart = 0.8f;   // normal movement returns over the last 20%
         public float boostStopDeceleration = 64f;       // braking back to walking after a boost
@@ -1261,6 +1263,7 @@ namespace Crucible.Scripts.NetGameplay
         // the Integer "Pose" with these values and the Float "Speed" (m/s, for the gait's playback rate).
         public enum LegPose { Neutral = 0, Locomotion = 1, Boost = 2, BoostStop = 3, Jump = 4 }
         public LegPose CurrentLegPose { get; private set; }
+        readonly RollingBall legsBall = new RollingBall();
 
         void UpdateLegsAnimation()
         {
@@ -1291,8 +1294,9 @@ namespace Crucible.Scripts.NetGameplay
             legWasBoosting = boosting;
             CurrentLegPose = next;
 
-            bool ok = legsAnimator.SetInteger("Pose", (int)next);
-            ok = legsAnimator.SetFloat("Speed", speed) && ok;
+            bool ok = MechAnimation.Legs(legsAnimator, (int)next, speed, MechAnimation.Strafe(Velocity, Transform.Forward),
+                                        MechAnimation.Ahead(Velocity, Transform.Forward));
+            legsBall.Update(legsAnimator, Velocity, IsGrounded, dt);   // the ball legs' ball rolls with the ground (RollingBall.cs)
             if (!ok && !legsWarned) Log.Warning("MechPlayer: '" + legsEntityName + "' needs an AnimatedModel controller with an Integer 'Pose' and a Float 'Speed'.");
             legsWarned = !ok;
 

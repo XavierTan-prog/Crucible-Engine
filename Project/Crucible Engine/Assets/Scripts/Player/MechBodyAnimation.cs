@@ -342,17 +342,6 @@ namespace Crucible.Scripts
             return torsoRig.FindChild(MountName(socket));
         }
 
-        // 1 sword, 2 mace, 3 throwing axe (the Weapon parameter of the AC_ controllers); 0 = no body move.
-        static int BodyWeaponKind(PartData def)
-        {
-            switch (def != null ? def.Id : "")
-            {
-                case "sword":        return 1;
-                case "mace":         return 2;
-                case "throwing_axe": return 3;
-                default:             return 0;
-            }
-        }
 
         // TryUseWeapon, once an attack is accepted (after the part's own PlayAttack).
         void AnimateBodyAttack(MechWeapon weapon, MechPart mounted, float now)
@@ -364,16 +353,15 @@ namespace Crucible.Scripts
             {
                 // Only from rest: the recoil would otherwise wait for the swing to end and play late.
                 if (torso == null || now < torsoBusyUntil) return;
-                torso.SetInteger("ShoulderSide", socket == MechSocket.ShoulderR ? 1 : 0);
-                torso.SetTrigger("ShoulderFire");
+                MechAnimation.ShoulderRecoil(torso, socket == MechSocket.ShoulderR ? 1 : 0);
                 return;
             }
             if (socket != MechSocket.ArmL && socket != MechSocket.ArmR) return;
 
             int side = socket == MechSocket.ArmR ? 1 : 0;
-            int kind = BodyWeaponKind(weapon.Def);
+            int kind = MechAnimation.WeaponKind(weapon.Def);
             Animator model = mounted != null ? AnimatorOf(mounted.Entity.FindChild("Model")) : null;
-            if (model != null) model.SetInteger("Side", side);   // the axe's own throw is left- or right-handed
+            MechAnimation.WeaponSide(model, side);   // the axe's own throw is left- or right-handed
             if (kind == 0) return;
 
             if (torsoRig != null && kind == 2)
@@ -404,18 +392,7 @@ namespace Crucible.Scripts
                     maceHeldUntil = now + weapon.ShotInterval + 0.25f;
                     torsoBusyUntil = maceHeldUntil + 1f;
                 }
-                if (torso != null)
-                {
-                    torso.SetBool("AttackHeld", true);
-                    if (starting) { torso.SetInteger("Weapon", kind); torso.SetInteger("Side", side); torso.SetTrigger("Attack"); }
-                }
-                if (model != null)
-                {
-                    model.ResetTrigger("Fire");   // MechPart.PlayAttack asked for a slam; this is the spin
-                    model.SetInteger("Style", 1);
-                    model.SetBool("AttackHeld", true);
-                    if (starting) model.SetTrigger("Attack");
-                }
+                MechAnimation.MaceSpinCombo(torso, model, side, starting);   // kind is the mace here
                 return;
             }
 
@@ -446,26 +423,13 @@ namespace Crucible.Scripts
 
             // The Spinner's head stays put; the Specialist's follows its torso.
             Animator head = torsoRig == null ? PartModelAnimator(MechSocket.Head) : null;
-            foreach (Animator animator in new[] { torso, head })
-            {
-                if (animator == null) continue;
-                animator.SetInteger("Weapon", kind);
-                animator.SetInteger("Side", side);
-                animator.SetInteger("Combo", combo);
-                animator.SetTrigger("Attack");
-            }
-            if (kind == 2 && model != null)
-            {
-                model.ResetTrigger("Fire");   // the mace plays the same slam as the torso, not always slam 1
-                model.SetInteger("Style", 0);
-                model.SetInteger("Combo", combo);
-                model.SetTrigger("Attack");
-            }
+            MechAnimation.BodyAttack(torso, kind, side, combo);
+            MechAnimation.BodyAttack(head, kind, side, combo);
+            if (kind == MechAnimation.Mace) MechAnimation.MaceSlam(model, combo);   // the mace plays the same slam as the torso, not always slam 1
             if (torsoRig != null && kind == 1 && combo == 3)
             {
                 // The Spinner's sword hit 3 is the triple spin: a blaster on the other arm points outward for it.
-                Animator other = PartModelAnimator(side == 0 ? MechSocket.ArmR : MechSocket.ArmL);
-                if (other != null) other.SetTrigger("SwordSpin");
+                MechAnimation.SwordSpinOutward(PartModelAnimator(side == 0 ? MechSocket.ArmR : MechSocket.ArmL));
             }
         }
 
@@ -478,6 +442,9 @@ namespace Crucible.Scripts
             else if (kind == 1)        { h = combo == 1 ? 22 : combo == 2 ? 20 : 23; c = combo == 1 ? 27 : combo == 2 ? 25 : 28; }
             else if (kind == 2)        { h = 25; c = 31; }     // all three slams
             hit = h / 30f; free = c / 30f;
+            // The Specialist's mace: slam 2 and the chained slam 1 play faster than the first (their states' speed in
+            // the controllers, Tools/make_controllers.py MACE_CHAIN_SPEED), so their frames come sooner.
+            if (kind == 2 && combo >= 2) { hit /= MechMaceCombo.ChainSpeed; free /= MechMaceCombo.ChainSpeed; }
             return c > 0;
         }
 
@@ -485,7 +452,7 @@ namespace Crucible.Scripts
         bool IsBodyMoveWeapon(MechWeapon weapon)
         {
             return weapon != null && weapon.Def != null && (weapon.Socket == MechSocket.ArmL || weapon.Socket == MechSocket.ArmR)
-                   && BodyWeaponKind(weapon.Def) != 0;
+                   && MechAnimation.WeaponKind(weapon.Def) != MechAnimation.NoBodyMove;
         }
 
         // TryUseWeapon: true while the body's current move has not reached its cancel frame, so this attack
@@ -514,6 +481,7 @@ namespace Crucible.Scripts
             if (weapon == null) return;
             if (bodyClock - bufferedMeleeAt > meleeBufferSeconds || !IsStillEquipped(weapon)) { bufferedMelee = null; return; }
             if (BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f) return;
+            if (MechHitStop.BlocksNewActions(Entity)) return;   // a hit stop refuses it: keep it for when the stop ends (it was dropped here)
             bufferedMelee = null;
             TryUseWeapon(weapon, now, false);
         }
@@ -616,7 +584,7 @@ namespace Crucible.Scripts
                 if (Health.IsDead || !IsStillEquipped(pending.Weapon)) continue;   // swapped off before it landed
                 UseHitSoundOf(pending.Weapon);
                 if (pending.AllRound) BeginAllRoundHit(pending.Weapon, now);
-                else StartMelee(pending.Weapon, Transform.WorldPosition);
+                else StartMelee(pending.Weapon, Transform.WorldPosition, meleeFollowsAnimation);   // on the clip's hit frame: no slide after it
                 hitSoundPart = null;
             }
         }
@@ -693,8 +661,8 @@ namespace Crucible.Scripts
             {
                 maceHeld = false;
                 Animator torso = AnimatorOf(TorsoVisual());
-                if (torso != null) torso.SetBool("AttackHeld", false);
-                if (maceHeldModel != null) maceHeldModel.SetBool("AttackHeld", false);
+                MechAnimation.MaceSpinHeld(torso, false);
+                MechAnimation.MaceSpinHeld(maceHeldModel, false);
                 maceHeldModel = null;
                 if (maceCombo.Running)
                 {
@@ -871,20 +839,8 @@ namespace Crucible.Scripts
 
         void SetSpinAnimation(bool on)
         {
-            Animator torso = AnimatorOf(TorsoVisual());
-            if (torso != null)
-            {
-                torso.SetBool("Spin", on);
-                if (on) torso.SetBool("AttackHeld", false);
-            }
-            foreach (MechSocket socket in new[] { MechSocket.ArmL, MechSocket.ArmR })
-            {
-                Animator model = PartModelAnimator(socket);
-                if (model == null) continue;
-                model.SetBool("Spin", on);                 // the blaster swings out along the arm
-                model.SetBool("AttackHeld", false);
-                if (!on) model.ResetTrigger("Fire");       // shots asked for mid-spin must not replay afterwards
-            }
+            MechAnimation.Spin(AnimatorOf(TorsoVisual()),
+                               new[] { PartModelAnimator(MechSocket.ArmL), PartModelAnimator(MechSocket.ArmR) }, on);
         }
     }
 }

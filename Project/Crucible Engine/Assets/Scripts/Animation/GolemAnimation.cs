@@ -1,0 +1,106 @@
+/* Start Header ************************************************************************/
+/*!
+\file       GolemAnimation.cs
+\brief      The one door the golems' scripts go through for their animation. The enemy says
+            WHAT happened (it moves, it was hit, an attack winds up, lands or is called off);
+            which parameter of the golems' controllers that means is decided here
+            (AC_ENEMY_Fodder / AC_ENEMY_Elite and the older Enemy Fodder, Shoulder Cannon;
+            Tools/make_controllers.py writes the Set 1 ones).
+
+            A golem has several animated parts (its "Body", "Head", the weapon model, an
+            elite's legs); each call goes to all of them and a part whose controller lacks a
+            parameter ignores it, as Unity's Animator does. The calls (Enemy, EnemyAnimation.cs):
+
+                GolemAnimation.Moving(parts, speed, strafe, elite, ahead);   // every frame
+                GolemAnimation.HitReact(parts, direction);            // 0 front, 1 back, 2 left, 3 right
+                GolemAnimation.Slash(parts, attackType);              // a melee attack winds up
+                GolemAnimation.Charge(parts);                         // a cannon attack winds up
+                GolemAnimation.CannonFire(parts);                     // ... and fires
+                GolemAnimation.SpinWindup(parts);                     // the spinner's wind-up
+                GolemAnimation.Cancel(parts);                         // an attack was called off
+                GolemAnimation.WeaponFire(weapon);                    // the weapon model's own Fire clip
+
+            Local to this machine, like MechAnimation. Not here: the death freeze
+            (Animator.Speed, Enemy.cs).
+
+            Animation plan step 2 (19 Dec 2026): a move of the calls that were in
+            EnemyAnimation.cs, same order and values.
+*/
+/* End Header **************************************************************************/
+
+namespace Crucible.Scripts
+{
+    public static class GolemAnimation
+    {
+        public const int HitFront = 0, HitBack = 1, HitLeft = 2, HitRight = 3;
+
+        /// <summary>
+        /// Every frame: how fast it really moves (m/s) and how sideways (-1..1, +1 straight to its
+        /// left). An elite's legs (a player's legs controller) also get Pose 1 moving / 0 standing.
+        /// </summary>
+        public static void Moving(Entity[] parts, float speed, float strafe, bool elite, float ahead = 1f)
+        {
+            SetFloat(parts, "Speed", speed);
+            SetFloat(parts, "Strafe", strafe);
+            // How far ahead it moves (+1 ahead, -1 back), only to the parts that use it (AC_LEGS_Ball).
+            if (parts != null)
+                foreach (Entity part in parts)
+                    if (part.Animator.HasParameter("Forward")) part.Animator.SetFloat("Forward", ahead);
+            if (elite) SetInteger(parts, "Pose", speed > 0.4f ? 1 : 0);   // the players' legs controllers: 0 stand, 1 move
+        }
+
+        /// <summary>True if the body's controller has a Float "Speed" (its walk); for a one-time warning.</summary>
+        public static bool HasWalk(Animator body, float speed)
+        {
+            return body != null && body.SetFloat("Speed", speed);
+        }
+
+        /// <summary>A hit, from 0 the front, 1 behind, 2 the left, 3 the right.</summary>
+        public static void HitReact(Entity[] parts, int direction)
+        {
+            SetInteger(parts, "HitDirection", direction);
+            Trigger(parts, "Hit");
+        }
+
+        /// <summary>A melee attack starts: which slash (0 the claw, 1 / 2 sword left / right, 3 the overhead slam).</summary>
+        public static void Slash(Entity[] parts, int attackType)
+        {
+            SetInteger(parts, "AttackType", attackType);
+            Trigger(parts, "Attack");
+        }
+
+        /// <summary>A cannon attack starts its charge.</summary>
+        public static void Charge(Entity[] parts) { Trigger(parts, "Charge"); }
+
+        /// <summary>The cannon fires.</summary>
+        public static void CannonFire(Entity[] parts) { Trigger(parts, "Fire"); }
+
+        /// <summary>The spinner winds up.</summary>
+        public static void SpinWindup(Entity[] parts) { Trigger(parts, "Spin"); }
+
+        /// <summary>An attack or a charge was called off, so it does not hang in its loop.</summary>
+        public static void Cancel(Entity[] parts) { Trigger(parts, "Cancel"); }
+
+        /// <summary>The equipped weapon model's own Fire clip (the mace's or sword's swing, a crossbow's shot).</summary>
+        public static void WeaponFire(Animator weapon)
+        {
+            if (weapon != null) weapon.SetTrigger("Fire");
+        }
+
+        static void SetFloat(Entity[] parts, string name, float value)
+        {
+            if (parts == null) return;
+            foreach (Entity part in parts) part.Animator.SetFloat(name, value);
+        }
+        static void SetInteger(Entity[] parts, string name, int value)
+        {
+            if (parts == null) return;
+            foreach (Entity part in parts) part.Animator.SetInteger(name, value);
+        }
+        static void Trigger(Entity[] parts, string name)
+        {
+            if (parts == null) return;
+            foreach (Entity part in parts) part.Animator.SetTrigger(name);
+        }
+    }
+}

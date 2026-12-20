@@ -163,22 +163,37 @@ namespace Crucible {
                 if (model.animations[clip].name == name) { index = clip; ++found; }
             return found == 1;
         };
-        for (auto& state : m_data.controller.states) {
+        const auto bind = [&](uint32_t& clip, std::string& clipName) {
             uint32_t index = InvalidModelIndex;
-            if (!state.clipName.empty()) {
-                if (unique(state.clipName, index) && state.clip != index) { state.clip = index; ++changed; }
-            } else if (state.clip < model.animations.size() && !model.animations[state.clip].name.empty() &&
-                       unique(model.animations[state.clip].name, index)) {
-                state.clipName = model.animations[state.clip].name; ++changed;
+            if (!clipName.empty()) {
+                if (unique(clipName, index) && clip != index) { clip = index; ++changed; }
+            } else if (clip < model.animations.size() && !model.animations[clip].name.empty() &&
+                       unique(model.animations[clip].name, index)) {
+                clipName = model.animations[clip].name; ++changed;
             }
+        };
+        for (auto& state : m_data.controller.states) {
+            bind(state.clip, state.clipName);
+            for (auto& motion : state.blend.motions) bind(motion.clip, motion.clipName);   // blend tree motions too (step 7b)
+        }
+        return changed;
+    }
+    size_t AnimatorDocument::SyncBlendFallbacks() {
+        size_t changed = 0;
+        for (auto& state : m_data.controller.states) {
+            if (!state.IsBlendTree() || state.blend.motions.empty()) continue;
+            const auto& first = state.blend.motions.front();
+            if (state.clip != first.clip || state.clipName != first.clipName) { state.clip = first.clip; state.clipName = first.clipName; ++changed; }
         }
         return changed;
     }
     size_t AnimatorDocument::AddMissingClips(const ModelResource& model, AnimatorGraphPoint origin) {
         if (!ValidPoint(origin)) return 0;
         std::vector<bool> present(model.animations.size(), false);
-        for (const auto& state : m_data.controller.states)
+        for (const auto& state : m_data.controller.states) {
             if (state.clip < present.size()) present[state.clip] = true;
+            for (const auto& motion : state.blend.motions) if (motion.clip < present.size()) present[motion.clip] = true;
+        }
         size_t added = 0;
         for (uint32_t clip = 0; clip < model.animations.size(); ++clip) {
             if (present[clip]) continue;
@@ -204,6 +219,12 @@ namespace Crucible {
             std::erase_if(t.conditions, [&](const auto& condition) { return condition.parameter == parameter; });
             for (auto& condition : t.conditions) if (condition.parameter > parameter) --condition.parameter;
         }
+        // Blend tree axes: the removed one is unset (Save then asks for another), later ones move down.
+        for (auto& s : c.states)
+            for (uint32_t* axis : {&s.blend.parameterX, &s.blend.parameterY}) {
+                if (*axis == parameter) *axis = InvalidModelIndex;
+                else if (*axis != InvalidModelIndex && *axis > parameter) --*axis;
+            }
     }
     void AnimatorDocument::ChangeParameterType(uint32_t parameter, AnimatorParameterType type) {
         auto& c = m_data.controller;

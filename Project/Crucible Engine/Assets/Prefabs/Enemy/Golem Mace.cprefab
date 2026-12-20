@@ -253,7 +253,10 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": true,
+                    "footLegs": "LegFront_Upper.L/LegFront_Lower.L, LegBack_Upper.L/LegBack_Lower.L, LegFront_Upper.R/LegFront_Lower.R, LegBack_Upper.R/LegBack_Lower.R",
+                    "strideMaxCadence": 2.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"

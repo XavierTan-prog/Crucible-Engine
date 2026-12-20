@@ -4428,6 +4428,159 @@
             }
         },
         {
+            "id": "28368E37BFA8BDA3",
+            "parent": "06C738E5CC65C2BB",
+            "siblingIndex": 5,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Reset Button"
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 200.0,
+                        "y": 273.7025451660156
+                    },
+                    "size": {
+                        "x": 280.0,
+                        "y": 70.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": true
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "textureAsset": 1935273386715250697
+                },
+                "UIButton": {
+                    "onClick": "None",
+                    "sceneAsset": 0,
+                    "actionId": "",
+                    "normal": {
+                        "x": 0.5098039507865906,
+                        "y": 0.37254902720451355,
+                        "z": 0.22745098173618317,
+                        "w": 1.0
+                    },
+                    "hovered": {
+                        "x": 0.8999999761581421,
+                        "y": 0.8999999761581421,
+                        "z": 0.8999999761581421,
+                        "w": 1.0
+                    },
+                    "pressed": {
+                        "x": 0.699999988079071,
+                        "y": 0.699999988079071,
+                        "z": 0.699999988079071,
+                        "w": 1.0
+                    },
+                    "disabled": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5,
+                        "w": 0.5
+                    },
+                    "interactable": true
+                },
+                "UIText": {
+                    "text": "Reset",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "fontAsset": 11391592331814764547,
+                    "fontSize": 30.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": true,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": true,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10.0,
+                    "maxFontSize": 40.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.0,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.8500000238418579,
+                        "z": 0.4000000059604645,
+                        "w": 0.800000011920929
+                    },
+                    "glowWidth": 3.0,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6000000238418579
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 11441175937985266355,
+                    "fileId": 3413026081365068633,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
             "id": "2EC738E5CC65C2B5",
             "parent": "7EC738E5CC6603D9",
             "siblingIndex": 5,
@@ -9501,6 +9654,62 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy8",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 17813855869472875793,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight8",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 3.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy9",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 13891135908104764598,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight9",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 2.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -14292,6 +14501,62 @@
                                     "entityId": 0,
                                     "assetId": 0,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy8",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 17813855869472875793,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight8",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 3.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy9",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 13891135908104764598,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight9",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 2.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -15477,7 +15742,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -17094,7 +17368,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 7366748405787127736,
+                    "prefabHash": 7715017036538522418,
                     "overrides": [
                         "EntityTag/tag"
                     ]
@@ -17425,6 +17699,62 @@
                                     "boolean": false,
                                     "integer": 0,
                                     "single": 14.170000076293945,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy8",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 17813855869472875793,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight8",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 3.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy9",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 13891135908104764598,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight9",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 2.5,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -17769,6 +18099,62 @@
                                     "boolean": false,
                                     "integer": 0,
                                     "single": 14.170000076293945,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy8",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 17813855869472875793,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight8",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 3.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "enemy9",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 13891135908104764598,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.Wave",
+                                    "name": "weight9",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 2.5,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -18595,7 +18981,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": true,
+                    "footLegs": "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R",
+                    "footPelvis": "Hips",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.25,
+                    "footMaxPelvisDrop": 0.30000001192092896,
+                    "strideMaxCadence": 2.0,
+                    "strideBeforeCadence": 1.25
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -24038,7 +24433,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -24049,6 +24453,120 @@
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
                     "fileId": 2183807441157560321,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "D5BF9D1A76BB43D9",
+            "parent": "06C738E5CC65C2BB",
+            "siblingIndex": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Key Binds Hint"
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": -190.0,
+                        "y": 273.7025451660156
+                    },
+                    "size": {
+                        "x": 460.0,
+                        "y": 90.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "fontAsset": 11391592331814764547,
+                    "fontSize": 24.0,
+                    "horizontalAlign": "Left",
+                    "verticalAlign": "Middle",
+                    "wrap": true,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": true,
+                    "bold": false,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10.0,
+                    "maxFontSize": 40.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.0,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.8500000238418579,
+                        "z": 0.4000000059604645,
+                        "w": 0.800000011920929
+                    },
+                    "glowWidth": 3.0,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6000000238418579
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 11441175937985266355,
+                    "fileId": 10300925260627323929,
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []
@@ -27334,7 +27852,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -28731,273 +29258,6 @@
                 "PrefabInstance": {
                     "prefabAsset": 11441175937985266355,
                     "fileId": 2794264653433913801,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
-            "id": "28368E37BFA8BDA3",
-            "parent": "06C738E5CC65C2BB",
-            "siblingIndex": 5,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "EntityName": {
-                    "name": "Reset Button"
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 200.0,
-                        "y": 273.7025451660156
-                    },
-                    "size": {
-                        "x": 280.0,
-                        "y": 70.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": true
-                },
-                "UIImage": {
-                    "colour": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0,
-                        "w": 1.0
-                    },
-                    "textureAsset": 1935273386715250697
-                },
-                "UIButton": {
-                    "onClick": "None",
-                    "sceneAsset": 0,
-                    "actionId": "",
-                    "normal": {
-                        "x": 0.5098039507865906,
-                        "y": 0.37254902720451355,
-                        "z": 0.22745098173618317,
-                        "w": 1.0
-                    },
-                    "hovered": {
-                        "x": 0.8999999761581421,
-                        "y": 0.8999999761581421,
-                        "z": 0.8999999761581421,
-                        "w": 1.0
-                    },
-                    "pressed": {
-                        "x": 0.699999988079071,
-                        "y": 0.699999988079071,
-                        "z": 0.699999988079071,
-                        "w": 1.0
-                    },
-                    "disabled": {
-                        "x": 0.5,
-                        "y": 0.5,
-                        "z": 0.5,
-                        "w": 0.5
-                    },
-                    "interactable": true
-                },
-                "UIText": {
-                    "text": "Reset",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0,
-                        "w": 1.0
-                    },
-                    "fontAsset": 11391592331814764547,
-                    "fontSize": 30.0,
-                    "horizontalAlign": "Center",
-                    "verticalAlign": "Middle",
-                    "wrap": true,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": true,
-                    "bold": true,
-                    "underline": false,
-                    "bestFit": false,
-                    "minFontSize": 10.0,
-                    "maxFontSize": 40.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 2.0,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.8500000238418579,
-                        "z": 0.4000000059604645,
-                        "w": 0.800000011920929
-                    },
-                    "glowWidth": 3.0,
-                    "glowSoftness": 0.5,
-                    "shadow": false,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6000000238418579
-                    },
-                    "shadowOffset": {
-                        "x": 2.0,
-                        "y": 2.0
-                    },
-                    "shadowSoftness": 0.0
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 11441175937985266355,
-                    "fileId": 3413026081365068633,
-                    "isRoot": false,
-                    "prefabHash": 0,
-                    "overrides": []
-                },
-                "EntityTag": {
-                    "tag": "Untagged"
-                }
-            }
-        },
-        {
-            "id": "D5BF9D1A76BB43D9",
-            "parent": "06C738E5CC65C2BB",
-            "siblingIndex": 6,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "EntityName": {
-                    "name": "Key Binds Hint"
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": -190.0,
-                        "y": 273.7025451660156
-                    },
-                    "size": {
-                        "x": 460.0,
-                        "y": 90.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIText": {
-                    "text": "",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0,
-                        "w": 1.0
-                    },
-                    "fontAsset": 11391592331814764547,
-                    "fontSize": 24.0,
-                    "horizontalAlign": "Left",
-                    "verticalAlign": "Middle",
-                    "wrap": true,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": true,
-                    "bold": false,
-                    "underline": false,
-                    "bestFit": false,
-                    "minFontSize": 10.0,
-                    "maxFontSize": 40.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 2.0,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.8500000238418579,
-                        "z": 0.4000000059604645,
-                        "w": 0.800000011920929
-                    },
-                    "glowWidth": 3.0,
-                    "glowSoftness": 0.5,
-                    "shadow": false,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6000000238418579
-                    },
-                    "shadowOffset": {
-                        "x": 2.0,
-                        "y": 2.0
-                    },
-                    "shadowSoftness": 0.0
-                },
-                "PrefabInstance": {
-                    "prefabAsset": 11441175937985266355,
-                    "fileId": 10300925260627323929,
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []

@@ -29,6 +29,8 @@
 *    v1.1  Animator.Speed (Unity's animator.speed), for the combat hit stop.
 *    v1.2  Play / CrossFade by state name and the read-only questions
 *          (animation plan step 1, 18 Dec 2026).
+*    v1.3  FindBone, GetBone, SetBoneRotation, ClearBoneRotation: the pose
+*          hook (animation plan step 7a, 19 Dec 2026).
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -38,6 +40,7 @@
 #include "Scripting/Bindings/EntityContext.h"
 #include "ECS/World.h"
 #include "ECS/Components/Components.h"
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <mono/metadata/appdomain.h>
@@ -255,6 +258,129 @@ namespace Crucible::ScriptBindings
 				return 0;
 			}
 		}
+
+		// ---- the pose hook (step 7a) ---------------------------------------------------- //
+		// The entity's animated model, its renderer and its evaluated model, or false.
+		bool PosedModel(int32_t index, int32_t generation, Entity& entity, const AnimatedModel*& animation,
+		                const MeshRenderer*& renderer)
+		{
+			if (!EntityContext::ResolveEntity(index, generation, entity)) return false;
+			World* world = EntityContext::GetWorld();
+			animation = world->Read<AnimatedModel>(entity);
+			renderer = world->Read<MeshRenderer>(entity);
+			return animation && renderer && animation->evaluatedModel;
+		}
+
+		/*********************************************************************
+		 \brief  C# Animator.FindBone(name): the first node of the model with
+		         that name. -1 = none; -2 = the model is not evaluated yet (ask
+		         again next frame).
+		 *********************************************************************/
+		int32_t ManagedAnimatorFindBone(int32_t index, int32_t generation, MonoString* name) noexcept
+		{
+			try
+			{
+				Entity entity; const AnimatedModel* animation; const MeshRenderer* renderer;
+				if (!name || mono_string_length(name) > 1024) return -1;
+				if (!PosedModel(index, generation, entity, animation, renderer)) return -2;
+				GcRoot root(reinterpret_cast<MonoObject*>(name));
+				std::string text;
+				if (!FromManagedString(reinterpret_cast<MonoString*>(root.Get()), text)) return -1;
+				const auto& nodes = animation->evaluatedModel->nodes;
+				for (size_t i = 0; i < nodes.size(); ++i)
+					if (nodes[i].name == text) return static_cast<int32_t>(i);
+				return -1;
+			}
+			catch (...)
+			{
+				return -1;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  C# Animator.GetBone(bone, out position, out rotation): where the
+		         bone is in the world in the pose the last update made.
+		 *********************************************************************/
+		int32_t ManagedAnimatorBoneWorld(int32_t index, int32_t generation, int32_t bone,
+		                                 ScriptVec3* position, ScriptQuat* rotation) noexcept
+		{
+			try
+			{
+				Entity entity; const AnimatedModel* animation; const MeshRenderer* renderer;
+				if (!position || !rotation || bone < 0 || !PosedModel(index, generation, entity, animation, renderer) ||
+				    !animation->poseValid)
+					return 0;
+				Math::mat4 entityWorld; glm::mat4 rootInverse; glm::vec3 p; glm::quat q;
+				if (!EntityContext::GetWorld()->TryGetWorldMatrix(entity, entityWorld) ||
+				    !ModelRootInverse(animation->pose, renderer->modelRoot, rootInverse) ||
+				    !ModelNodeWorld(animation->pose, glm::mat4(entityWorld) * rootInverse, static_cast<uint32_t>(bone), p, q))
+					return 0;
+				*position = {p.x, p.y, p.z};
+				*rotation = {q.x, q.y, q.z, q.w};   // copy by name: glm is (w, x, y, z)
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  C# Animator.SetBoneRotation(bone, worldRotation): from the next
+		         update on, the bone has this world rotation after the animation,
+		         every frame until ClearBoneRotation. At most 64 bones a model.
+		 *********************************************************************/
+		int32_t ManagedAnimatorSetBoneRotation(int32_t index, int32_t generation, int32_t bone,
+		                                       const ScriptQuat* rotation) noexcept
+		{
+			try
+			{
+				Entity entity; const AnimatedModel* animation; const MeshRenderer* renderer;
+				if (!rotation || bone < 0 || !PosedModel(index, generation, entity, animation, renderer) ||
+				    static_cast<size_t>(bone) >= animation->evaluatedModel->nodes.size())
+					return 0;
+				const glm::quat q(rotation->w, rotation->x, rotation->y, rotation->z);   // glm is (w, x, y, z)
+				if (!std::isfinite(q.x) || !std::isfinite(q.y) || !std::isfinite(q.z) || !std::isfinite(q.w) ||
+				    glm::length(q) < 1e-6f)
+					return 0;
+				AnimatedModel* writable = EntityContext::GetWorld()->Write<AnimatedModel>(entity);
+				if (!writable) return 0;
+				for (auto& existing : writable->worldBoneRotations)
+					if (existing.node == static_cast<uint32_t>(bone)) { existing.rotation = glm::normalize(q); return 1; }
+				if (writable->worldBoneRotations.size() >= 64) return 0;
+				writable->worldBoneRotations.push_back({static_cast<uint32_t>(bone), glm::normalize(q)});
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  C# Animator.ClearBoneRotation(bone): the clip moves the bone
+		         again. -1 = every bone. Returns 1 if something was cleared.
+		 *********************************************************************/
+		int32_t ManagedAnimatorClearBoneRotation(int32_t index, int32_t generation, int32_t bone) noexcept
+		{
+			try
+			{
+				Entity entity;
+				if (!EntityContext::ResolveEntity(index, generation, entity)) return 0;
+				AnimatedModel* animation = EntityContext::GetWorld()->Write<AnimatedModel>(entity);
+				if (!animation || animation->worldBoneRotations.empty()) return 0;
+				auto& list = animation->worldBoneRotations;
+				const size_t before = list.size();
+				if (bone < 0) list.clear();
+				else list.erase(std::remove_if(list.begin(), list.end(),
+				                               [&](const WorldBoneRotation& r) { return r.node == static_cast<uint32_t>(bone); }), list.end());
+				return list.size() != before ? 1 : 0;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
 	}
 
 	void SetAnimator(IScriptAnimatorBinding* binding)
@@ -276,6 +402,14 @@ namespace Crucible::ScriptBindings
 		                       reinterpret_cast<const void*>(ManagedAnimatorState));
 		mono_add_internal_call("Crucible.Animator::QueryInternal",
 		                       reinterpret_cast<const void*>(ManagedAnimatorQuery));
+		mono_add_internal_call("Crucible.Animator::FindBoneInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorFindBone));
+		mono_add_internal_call("Crucible.Animator::BoneWorldInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorBoneWorld));
+		mono_add_internal_call("Crucible.Animator::SetBoneRotationInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorSetBoneRotation));
+		mono_add_internal_call("Crucible.Animator::ClearBoneRotationInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorClearBoneRotation));
 	}
 }
 #endif

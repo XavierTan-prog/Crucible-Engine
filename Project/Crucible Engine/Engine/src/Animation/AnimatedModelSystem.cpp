@@ -3,6 +3,7 @@
 #include "Resources/ResourceManager.h"
 #include "Systems/PlayMode.h"
 #include "Diagnostics/Logger.h"
+#include "ECS/ECSPhysicsSystem.h"
 #include <algorithm>
 #include <cmath>
 
@@ -78,6 +79,123 @@ namespace Crucible {
         return true;
     }
 
+    namespace {
+        // Foot planting's ground probe: a ray down through the foot, the actor itself ignored.
+        struct GroundProbe { const ECSPhysicsSystem* physics = nullptr; Entity ignore{}; };
+        bool ProbeGround(void* user, const glm::vec3& from, const glm::vec3& to, glm::vec3& hit) {
+            const auto* probe = static_cast<const GroundProbe*>(user);
+            const glm::vec3 along = to - from;
+            const float length = glm::length(along);
+            if (!probe || !probe->physics || !(length > 1e-5f)) return false;
+            EntityHit found; EntityFilter filter; filter.ignore = probe->ignore;
+            if (!probe->physics->Raycast(from, along / length, found, length, filter)) return false;
+            hit = found.point;
+            return true;
+        }
+        // "Upper/Lower, Upper/Lower" -> pairs of joint nodes (a node without a mesh wins a shared name).
+        uint32_t FindJoint(const ModelResource& model, const std::string& name) {
+            uint32_t any = InvalidModelIndex;
+            for (uint32_t i = 0; i < model.nodes.size(); ++i) {
+                if (model.nodes[i].name != name) continue;
+                if (model.nodes[i].mesh == InvalidModelIndex) return i;
+                if (any == InvalidModelIndex) any = i;
+            }
+            return any;
+        }
+        std::string Trim(const std::string& text) {
+            const auto first = text.find_first_not_of(" \t\r\n");
+            if (first == std::string::npos) return {};
+            return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+        }
+        bool ParseLegs(const ModelResource& model, const std::string& text, std::vector<std::pair<uint32_t, uint32_t>>& legs, std::string& error) {
+            legs.clear();
+            size_t start = 0;
+            while (start <= text.size()) {
+                const size_t end = std::min(text.find_first_of(",;", start), text.size());
+                const std::string leg = Trim(text.substr(start, end - start));
+                start = end + 1;
+                if (leg.empty()) { if (end >= text.size()) break; continue; }
+                const size_t slash = leg.find('/');
+                if (slash == std::string::npos) { error = "'" + leg + "' is not Upper/Lower"; return false; }
+                const std::string upper = Trim(leg.substr(0, slash)), lower = Trim(leg.substr(slash + 1));
+                const uint32_t u = FindJoint(model, upper), l = FindJoint(model, lower);
+                if (u == InvalidModelIndex || l == InvalidModelIndex)
+                    { error = "the model has no bone '" + (u == InvalidModelIndex ? upper : lower) + "'"; return false; }
+                legs.emplace_back(u, l);
+                if (end >= text.size()) break;
+            }
+            if (legs.empty()) { error = "no legs named"; return false; }
+            return true;
+        }
+    }
+
+    void AnimatedModelSystem::PlantFeet(World& world, Entity entity, const MeshRenderer& renderer, AnimatedModel& animation,
+                                        const ModelResource& model, bool advance, bool playing) {
+        if (!animation.footPlanting || Trim(animation.footLegs).empty()) {
+            if (!animation.footSetup.empty()) { animation.footPlanter = FootPlanter{}; animation.footSetup.clear(); }
+            animation.footHasLastPosition = false;
+            return;
+        }
+        if (!animation.poseValid) return;
+        const std::string key = std::to_string(renderer.modelAsset) + "|" + std::to_string(reinterpret_cast<std::uintptr_t>(&model)) + "|" +
+                                animation.footLegs + "|" + animation.footPelvis;
+        if (key != animation.footSetup) {   // first time, or the model or the bones changed
+            animation.footSetup = key; animation.footFailed = false; animation.footHasLastPosition = false;
+            std::vector<std::pair<uint32_t, uint32_t>> legs; std::string error;
+            const uint32_t pelvis = Trim(animation.footPelvis).empty() ? InvalidModelIndex : FindJoint(model, Trim(animation.footPelvis));
+            if (!Trim(animation.footPelvis).empty() && pelvis == InvalidModelIndex) error = "the model has no bone '" + Trim(animation.footPelvis) + "'";
+            else if (ParseLegs(model, animation.footLegs, legs, error)) animation.footPlanter.Setup(model, legs, pelvis, &error);
+            // A model with none of the named bones (the player's ball legs, after a swap) is simply not planted.
+            bool anyBone = false;
+            for (size_t at = 0; at < animation.footLegs.size() && !anyBone;) {
+                const size_t end = std::min(animation.footLegs.find_first_of(",;/", at), animation.footLegs.size());
+                const std::string bone = Trim(animation.footLegs.substr(at, end - at));
+                anyBone = !bone.empty() && FindJoint(model, bone) != InvalidModelIndex;
+                at = end + 1;
+            }
+            if (!error.empty() && !anyBone) { animation.footFailed = true; error.clear(); }
+            if (!error.empty()) {
+                animation.footFailed = true;
+                WarnOnce("f:" + key, "[Animation] Foot planting on model '" + m_resources.GetName(renderer.modelAsset) + "': " + error +
+                                     "; the feet are left to the animation. Said once per model and setting.");
+            }
+        }
+        if (animation.footFailed || !animation.footPlanter.Ready()) return;
+        Math::mat4 entityWorld; glm::mat4 rootInverse;
+        if (!world.TryGetWorldMatrix(entity, entityWorld) || !ModelRootInverse(animation.pose, renderer.modelRoot, rootInverse)) return;
+        const glm::mat4 modelToWorld = glm::mat4(entityWorld) * rootInverse;
+        const float scale = glm::length(glm::vec3(modelToWorld[0]));
+        // The body's velocity from how far it moved since the last frame; a jump of more than 5 m is a teleport.
+        const glm::vec3 position(entityWorld[3]);
+        const double dt = advance ? world.DeltaTime() : 0.0;
+        glm::vec3 velocity(0.0f);
+        if (animation.footHasLastPosition && dt > 0) {
+            const glm::vec3 moved = position - animation.footLastPosition;
+            if (glm::length(moved) > 5.0f) animation.footPlanter.Release();
+            else velocity = moved / static_cast<float>(dt);
+        }
+        animation.footLastPosition = position; animation.footHasLastPosition = true;
+        FootPlantingSettings settings;
+        settings.plantHeight = animation.footPlantHeight;
+        settings.maxStride = std::max(1.0f, animation.footMaxStride);
+        settings.maxPelvisDrop = std::max(0.0f, animation.footMaxPelvisDrop);
+        GroundProbe probe;
+        const bool probing = animation.footGroundProbe && m_physics && playing;
+        if (probing) {   // ignore the actor the legs belong to (its top entity; a mech's character body comes with it)
+            probe.physics = m_physics; probe.ignore = entity;
+            for (int depth = 0; depth < 64; ++depth) {
+                const auto* node = world.Read<HierarchyNode>(probe.ignore);
+                if (!node || !world.IsAlive(node->parent)) break;
+                probe.ignore = node->parent;
+            }
+        }
+        const float footSpeed = animation.controller.Initialized() ? animation.controller.GroundSpeed() : 0.0f;
+        if (!animation.footPlanter.Update(model, animation.pose, modelToWorld, velocity, footSpeed, scale, dt, settings,
+                                          probing ? &ProbeGround : nullptr, &probe)) {
+            animation.poseValid = false; animation.pose = ModelPose{};
+        }
+    }
+
     void AnimatedModelSystem::Describe(SystemDesc& desc) const {
         desc.Uses<ModelQuery>().Affinity(SystemAffinity::MainThread);
     }
@@ -105,13 +223,27 @@ namespace Crucible {
                 animation.controller = AnimatorInstance{};
                 animation.controllerDefinition.reset();
                 animation.controllerFailed = false;
+                animation.worldBoneRotations.clear();   // node numbers belong to the old model / session
+                animation.footPlanter.Release(); animation.footHasLastPosition = false;   // so do planted feet
             }
+            // The pose hook: bones a script turned are put in place after the animation, before
+            // sockets and drawing read the pose (animation plan step 7a).
+            const auto turnBones = [&](const ModelResource& posed) {
+                if (animation.worldBoneRotations.empty() || !animation.poseValid) return;
+                Math::mat4 entityWorld; glm::mat4 rootInverse;
+                if (!world.TryGetWorldMatrix(entity, entityWorld) ||
+                    !ModelRootInverse(animation.pose, renderer.modelRoot, rootInverse)) return;
+                if (!ApplyWorldBoneRotations(posed, animation.pose, glm::mat4(entityWorld) * rootInverse, animation.worldBoneRotations)) {
+                    animation.poseValid = false; animation.pose = ModelPose{};
+                }
+            };
             if (!model) {
                 animation.time = 0.0f; animation.playing = false; animation.poseValid = false;
                 animation.pose = ModelPose{};
                 animation.controller = AnimatorInstance{};
                 animation.controllerDefinition.reset();
                 animation.poseFailed = false;
+                animation.worldBoneRotations.clear();
                 return;
             }
             const bool advance = animation.playing && !stopped &&
@@ -155,8 +287,15 @@ namespace Crucible {
                         }
                     }
                 }
+                // Stride matching (step 7c): world units per model unit along the ground.
+                Math::mat4 placed;
+                animation.controller.SetGroundScale(world.TryGetWorldMatrix(entity, placed) ? glm::length(glm::vec3(placed[0])) : 0.0f);
+                animation.controller.SetCadenceCap(animation.strideMaxCadence);
+                animation.controller.SetStrideAllowance(animation.footPlanting ? animation.strideBeforeCadence : 1.0f);
                 animation.poseValid = definition && !animation.controllerFailed &&
                     animation.controller.Update(world.DeltaTime(), animation.speed, advance, animation.pose);
+                PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing);
+                turnBones(*model);
                 animation.time = animation.controller.Time();
                 if (!animation.poseValid) animation.pose = ModelPose{};
                 if (definition && !animation.controllerFailed && !animation.poseValid && !animation.poseFailed)
@@ -175,6 +314,8 @@ namespace Crucible {
             }
             animation.poseValid = EvaluateModelPose(*model, validClip ? animation.clip : InvalidModelIndex,
                                                     animation.time, animation.pose);
+            PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing);
+            turnBones(*model);
             if (!animation.poseValid && !animation.poseFailed)
                 CRU_WARN("[Animation] Model {} produced non-finite transforms; skipping its pose", renderer.modelAsset);
             animation.poseFailed = !animation.poseValid;

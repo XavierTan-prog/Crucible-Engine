@@ -28,12 +28,13 @@ Model: `LEGS_Biped.glb`. Legs. Pose and Speed are what MechPlayer sends, as with
 | `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3 |
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
+| `Forward` | Float | 1.0 | +1 moving straight ahead, -1 straight back, 0 sideways (MechAnimation.Ahead); 1 when standing |
 
-States: Neutral, Locomotion Walk, Locomotion Slow, Locomotion, Locomotion Fast, Locomotion Run, Locomotion Sprint, Strafe Left Walk, Strafe Left Slow, Strafe Left, Strafe Left Fast, Strafe Left Run, Strafe Left Sprint, Strafe Right Walk, Strafe Right Slow, Strafe Right, Strafe Right Fast, Strafe Right Run, Strafe Right Sprint, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
+States: Neutral, Locomotion, Strafe Left, Strafe Right, Backward, Back Left, Back Right, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
 
 ## AC_LEGS_Ball
 
-Model: `LEGS_Ball.glb`. Legs. Pose and Speed are what MechPlayer sends, as with the old "Mech Legs" controller, but the cycle plays slower for the same speed (see the tiers in make_controllers.py); the rest is new.
+Model: `LEGS_Ball.glb`. Legs (ball). As AC_LEGS_Biped, but the lean goes by Forward: ahead (Forward above 0.3) leans forward, sideways (between -0.3 and 0.3) strafes, backwards (below -0.3) leans back. The ball rolls by RollingBall.cs.
 
 | Parameter | Type | Default | What it does |
 |---|---|---|---|
@@ -45,8 +46,9 @@ Model: `LEGS_Ball.glb`. Legs. Pose and Speed are what MechPlayer sends, as with 
 | `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3 |
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
+| `Forward` | Float | 1.0 | +1 moving straight ahead, -1 straight back, 0 sideways (MechAnimation.Ahead); 1 when standing |
 
-States: Neutral, Locomotion Walk, Locomotion Slow, Locomotion, Locomotion Fast, Locomotion Run, Locomotion Sprint, Strafe Left Walk, Strafe Left Slow, Strafe Left, Strafe Left Fast, Strafe Left Run, Strafe Left Sprint, Strafe Right Walk, Strafe Right Slow, Strafe Right, Strafe Right Fast, Strafe Right Run, Strafe Right Sprint, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
+States: Neutral, Locomotion, Strafe Left, Strafe Right, Backward, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
 
 ## AC_TORSO_Specialist
 
@@ -199,7 +201,7 @@ Model: `ENEMY_Fodder.glb`. Fodder enemy. Behaves like the old "Enemy Fodder" con
 | `Attack` | Trigger |  | melee attack |
 | `AttackType` | Integer | 0 | which melee clip Attack plays: 0 slash (as before), 1 sword slash left, 2 sword slash right, 3 sword slam |
 
-States: Idle, Walk, Jog, StrafeWalkLeft, StrafeWalkRight, StrafeJogLeft, StrafeJogRight, HitFront, HitBack, HitLeft, HitRight, CannonChargeStart, CannonChargeLoop, CannonFire, MeleeSlash, SwordSlash_L, SwordSlash_R, SwordSlam.
+States: Idle, Move, StrafeLeft, StrafeRight, HitFront, HitBack, HitLeft, HitRight, CannonChargeStart, CannonChargeLoop, CannonFire, MeleeSlash, SwordSlash_L, SwordSlash_R, SwordSlam.
 
 ## AC_ENEMY_Elite
 

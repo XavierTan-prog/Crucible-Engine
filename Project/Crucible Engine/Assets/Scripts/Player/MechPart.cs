@@ -181,7 +181,7 @@ namespace Crucible.Scripts
                 if (flash != null) Entity.Destroy(flash, Math.Max(0.1f, fireVfxSeconds));
             }
             Entity model = Entity.FindChild("Model");
-            if (model != null && model.HasComponent<Animator>() && !model.Animator.SetTrigger("Fire") && !fireWarned)
+            if (model != null && model.HasComponent<Animator>() && !MechAnimation.WeaponFire(model.Animator) && !fireWarned)
             {
                 // False before the controller's first update, or without a "Fire" Trigger parameter.
                 fireWarned = true;
@@ -294,7 +294,7 @@ namespace Crucible.Scripts
             if (idlePlaying == playing) return;
             idlePlaying = playing;
             Entity model = Entity.FindChild("Model");
-            if (model != null) model.Animator.SetBool("Idle", playing);
+            if (model != null) MechAnimation.WeaponIdle(model.Animator, playing);
         }
         bool idlePlaying, fireWarned;
 

@@ -9,7 +9,8 @@
 *    The combo is one Start clip and then a Hit clip that loops for as long
 *    as attacks keep coming, with one hit in each (AC_TORSO_Spinner and
 *    AC_ARM_CrystalMace: MaceSpin_Start 42 frames with its hit on 30,
-*    MaceSpin_Hit 30 frames with its hit on 20, MaceSpin_End 28; 30 fps).
+*    MaceSpin_Hit 30 frames with its hit on 20, MaceSpin_End 28; 30 fps;
+*    the looping Hit state plays at ChainSpeed, 1.2 x, since 20 Dec 2026).
 *    A script cannot ask the animator where it is, so this keeps the same
 *    timeline: every hit is given the time its clip strikes, counted from
 *    the moment the combo started and never from the moment a button was
@@ -28,10 +29,15 @@ namespace Crucible.Scripts
 {
     public sealed class MechMaceCombo
     {
+        // Every mace attack after the first of a chain plays this much faster (20 Dec 2026): here the looping
+        // MaceSpin_Hit, and the Specialist's slam 2 and chained slam 1 (MechBodyAnimation.MoveTiming). The
+        // controllers hold the same number as their states' speed (Tools/make_controllers.py,
+        // MACE_CHAIN_SPEED): change the two together, or the hits land off the clips.
+        public const float ChainSpeed   = 1.2f;
         public const float StartSeconds = 42f / 30f;   // MaceSpin_Start
         public const float StartHit     = 30f / 30f;   // its hit frame
-        public const float LoopSeconds  = 30f / 30f;   // MaceSpin_Hit, once round
-        public const float LoopHit      = 20f / 30f;   // its hit frame
+        public const float LoopSeconds  = 30f / 30f / ChainSpeed;   // MaceSpin_Hit, once round
+        public const float LoopHit      = 20f / 30f / ChainSpeed;   // its hit frame
         public const float EndSeconds   = 28f / 30f;   // MaceSpin_End
         public const float RestFade     = 0.15f;       // MaceSpin_End's blend back to Idle
         // The next attack may be asked for from one frame after a hit lands...

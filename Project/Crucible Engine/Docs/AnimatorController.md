@@ -303,6 +303,15 @@ faded to; its exit time, if any, is then measured on that state's clock. It blen
 the pose on screen (as `CrossFade` from a script always has), so there is no jump.
 Transitions from the state being left never interrupt.
 
+### Keep the cycle's place (19 Dec 2026)
+
+**Keep the cycle's place** (`"keepPhase": true`) on a transition starts the destination at the
+same fraction of its cycle as the state being left (the state being faded to, if a blend runs)
+instead of at its Offset. For switching between walk, run and strafe states: the stride goes
+on instead of restarting at frame 0 (the mech's speed tiers stuttered at every switch). The two
+clips should share their foot timing (both start on the same foot). `make_controllers.py` sets
+it on the legs' walk / jog / strafe switches and the golems' moving states.
+
 ### Triggers that reset when the state changes
 
 A trigger stays set until a transition uses it, so one fired when nothing could use it
@@ -331,5 +340,127 @@ Console, once per controller and name (before, the call returned false silently)
 `AnimationTests.exe Assets` to also read and write back every controller in the
 project. Binding by name (re-export, missing, duplicate, by number), the questions,
 interruption (both kinds, from the state being left, on the destination's clock),
-trigger reset, frame-rate independence, and the file. Run after changing the animator
+trigger reset, keep the cycle's place, the pose hook, blend trees (weights, the shared cycle, the mix,
+binding, the file), frame-rate independence, and the file. Run after changing the animator
 or the controller file.
+
+## Animation plan, step 7b (19 Dec 2026): blend trees
+
+A state can blend several clips by a parameter instead of playing one: **Blend** in the
+state's settings in the Animator panel (None, 1D, 2D).
+
+- **1D** (one Float or Integer parameter, e.g. `Speed`): each motion has a **threshold**,
+  where it plays alone; between two thresholds the two motions are mixed in proportion;
+  below the first or past the last, that one plays alone. Thresholds must increase from
+  one motion to the next (**Sort by threshold** puts them in order).
+- **2D** (two parameters): each motion has a point (X, Y); the weights are gradient bands
+  (Unity's "freeform cartesian"), so a motion right at its point plays alone and the
+  weights always add up to 1. For direction and speed together.
+- Each motion has its own **Speed** (x its rate; negative plays it backwards).
+- **One cycle for all motions.** The state's place is a fraction of a cycle; each motion is
+  sampled at that fraction of its own clip, and one cycle lasts the weighted mix of the
+  motions' lengths (clip length / |motion speed|). So the feet stay in step across the
+  blend, and a change of weight (speeding up) changes the pace without ever jumping.
+  This assumes the clips start on the same foot, as the Set 1 walk / jog / strafe clips do.
+- A tree's `Speed` and `Loop` work as for a clip; exit times count cycles; "Keep the
+  cycle's place" carries the fraction into and out of a tree.
+- The panel shows each motion's live weight when the selected entity runs the saved
+  controller, and the graph node says "Blend: Speed (6)".
+
+**In the file** (still version 1): a state gains an optional `"blend"`:
+`{"type": "1D" | "2D", "parameter": n, "parameterY": n (2D), "motions": [{"clip": n,
+"clipName": "...", "threshold": x (1D) | "position": [x, y] (2D), "speed": s}]}`.
+Motions are bound by name like states (a re-export keeps them). The state's own
+`"clip"` is set to the first motion's on save: an Editor or game built before blend
+trees ignores `"blend"` and plays that clip, so mixed versions play something sensible
+rather than failing. Files without trees are written exactly as before.
+
+**Engine:** `AnimatorState::blend` (`AnimatorBlendTree`, `AnimatorMotion`),
+`AnimatorBlendWeights`, `AnimatorInstance::MotionWeights`; `Time()` on a tree is the
+fraction of its cycle; `StateLength` is the cycle at the current weights; `StateClip`
+the heaviest motion's clip. Rotations are mixed as a weighted sum turned to one
+hemisphere and normalised (the short way round); a node with an authored matrix keeps
+the heaviest motion's.
+
+**Set 1 controllers** (`Tools/make_controllers.py`): `AC_LEGS_Biped` and `AC_LEGS_Ball`
+replace their six speed copies per direction (`Locomotion Walk / Slow / ... / Sprint`
+and the strafes) with one 1D tree by `Speed` each: `Locomotion`, `Strafe Left`,
+`Strafe Right` (47 states and 482 transitions became 32 and 77 on the biped). The
+motions sit at the middle of each old speed band at that band's rate (walk 1.2 x at
+2 m/s; jog 0.95 / 1.25 / 1.6 / 2.0 / 2.4 x at 3.5 / 5.5 / 7.75 / 10.5 / 13 m/s), so at
+those speeds the legs step exactly as before, and between them the pace changes
+smoothly. `AC_ENEMY_Fodder`: `Move`, `StrafeLeft`, `StrafeRight` blend walk (2 m/s) into
+jog (3.8 m/s), where they switched at 2.9 m/s before. The pace still comes from the
+clip rates, not from the distance the feet cover: that is step 7c.
+
+## Animation plan, steps 7c and 7d (19 Dec 2026): stride matching and foot planting
+
+**Stride matching (7c).** Each blend tree motion can say how fast its clip's planted feet
+move over the ground at rate 1, in model units a second (**Feet speed** in the motions
+table; `"groundSpeed"` in the file). `Tools/make_controllers.py` measures it from the
+feet of `LEGS_Biped` and `ENEMY_Fodder` (the tip of each lower leg's mesh while that foot
+is down), so a re-export re-measures it.
+
+- A tree's **Match stride to** names the parameter holding the real ground speed in m/s
+  (the legs' and golems' `Speed`). The cycle then plays at `speed / (feet speed x world
+  scale)` times its natural rate, held to the **Cadence** range (for example 0.8..1.6 x).
+  The rest of the difference is left to the stride: foot planting lengthens it. Off (the
+  default, and in every Set 1 controller so far): the tree plays as in step 7b.
+- The world scale is the entity's (set every frame by `AnimatedModelSystem`), so a golem
+  drawn at 0.25 x covers a quarter of the ground per step.
+- `AnimatorInstance::Cadence(state)`, `GroundSpeed()` (how fast the feet on screen move
+  now, model units a second, crossfades mixed by weight, times the playback speed: 0 in a
+  hit stop). The panel shows both for the selected entity.
+- In the file: a tree's optional `"stride": {"parameter": n, "cadence": [min, max]}`
+  and a motion's optional `"groundSpeed"`. Written only when used.
+
+**Foot planting (7d).** On the `AnimatedModel` component (Inspector, saved with the
+scene or prefab): **footPlanting** (off by default), **footLegs** (`Upper/Lower` bone
+pairs, e.g. `LegUpper.L/LegLower.L, LegUpper.R/LegLower.R`; 1..8 legs), **footPelvis**
+(optional, e.g. `Hips`), **footGroundProbe**, **footPlantHeight**, **footMaxStride**,
+**footMaxPelvisDrop**. Each frame, after the pose and before the pose hook, sockets and
+drawing (`FootPlanter` in `ModelPose.h`):
+
+- the foot is the tip of the lower bone's own meshes (found once, from the rest pose);
+- stride: s = the body's ground speed / the animation's feet speed (`GroundSpeed()`),
+  held to 1 / footMaxStride .. footMaxStride; each foot's offset from under its hip, along
+  the travel, is scaled by s;
+- a foot that comes down (below footPlantHeight in the model) is planted there, on the
+  ground found by a ray down through it (Play only; the actor itself ignored), and held in
+  the world while it stays down: the two-bone solve (`SolveTwoBoneIK`) bends hip and knee
+  to reach it, keeping the leg's plane;
+- it lets go when it lifts in the animation, or when holding it would stretch the leg
+  past 98 % (or the animation's own reach, if that is more): it then blends back over
+  0.12 s and plants again (turning in place steps instead of sliding);
+- planting stops while the body moves more than about 1.6 x footMaxStride faster than the
+  feet (a dash, a leap, a knock-back with still feet), and after a jump of over 5 m (a
+  teleport); the pelvis sinks up to footMaxPelvisDrop to keep held feet in reach.
+
+**What it can and cannot do (measured 19 Dec on the real rigs).** A straight biped leg
+reaches about 1.36 model units ahead of or behind its hip, so a planted stride can grow
+to about 1.5 x the jog's (1.3 looks natural). The characters move much faster than their
+clips' feet at their drawn scale: the player mech's biped legs (0.55 x) cover 1.8 m/s
+at the jog's own rate against about 10 m/s of movement (5.5 x); melee golems (0.25 x)
+1.0 m/s against 6 (6 x); ranged golems (0.5 x) 2.0 against 3.5..5 (1.75..2.5 x); elites
+2.5 x. No stride closes gaps like these: either the steps get faster (a wide cadence
+range), the feet glide at speed (planting only when slow), or the clips, speeds or scales
+change. Which one is a design choice; see the animation plan.
+
+**A per-character cap (20 Dec 2026).** The mech and the elites share `AC_LEGS_Biped`, and
+the melee and ranged golems share `AC_ENEMY_Fodder`, so how fast a character may step is
+set on its `AnimatedModel`: **strideMaxCadence** (at most this many times the clip's own
+rate; 0 = the controller's range, 0.5..5 x). The matched trees now play every motion at
+rate 1, so the cadence is "x the clip". The user's choice ("a mix"): 2 x on the player
+mech (`Mech Player`, `NetworkedPlayer`, `Player/Legs Rig Biped`, `NetMechPlayer`) and the
+melee golems (`Golem Mace`, `Golem Sword`, `Golem Throwing Axe`, `Net Golem Mace`), so
+they step at most at the mech's old top-speed pace and glide faster than that (planting
+lets go past about 2 x the feet); the elites and ranged golems are matched fully.
+
+**Stride before cadence (20 Dec 2026).** By default the pace follows the speed first.
+`AnimatedModel::strideBeforeCadence` (with foot planting on) lets the steps widen up to
+that many times the clip's first, and only then raises the pace. The biped mech and the
+elites now move at the jog's own pace with 1.25 x steps (Fast Legs 2.3 m/s; elites 2.3 /
+1.8), set with `strideBeforeCadence` and `footMaxStride` 1.25; the mech's auto-run
+(4.6 m/s) doubles the pace (`strideMaxCadence` 2). Measured on the rig: the jog holds a
+1.25 x stretch with no slide to speak of; the walk (feet down 82 % of its cycle) only
+about 1.2 x.

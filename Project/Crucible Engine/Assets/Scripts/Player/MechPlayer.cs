@@ -128,8 +128,10 @@ namespace Crucible.Scripts
         // No jumpHeight: jumping is the Fast Legs ability now (PartData.AbilityPower golem lengths).
 
         // --- Quick Boost (dodge) --------------------------------------------------- //
-        public float quickBoostPeakSpeed = 50f;
-        public float quickBoostDuration = 0.25f;
+        // 20 Dec 2026: a little gentler than the original 50 m/s for 0.25 s, the same distance (peak x duration
+        // x the curve). Change the two together to keep it.
+        public float quickBoostPeakSpeed = 40f;
+        public float quickBoostDuration = 0.3125f;
         public float quickBoostRecovery = 0.4f;
         public float quickBoostExitBlendStart = 0.8f;   // normal movement returns over the last 20%
         public float boostStopDeceleration = 64f;       // braking back to walking after a boost
@@ -1140,6 +1142,7 @@ namespace Crucible.Scripts
         // the Integer "Pose" with these values and the Float "Speed" (m/s, for the gait's playback rate).
         public enum LegPose { Neutral = 0, Locomotion = 1, Boost = 2, BoostStop = 3, Jump = 4 }
         public LegPose CurrentLegPose { get; private set; }
+        readonly RollingBall legsBall = new RollingBall();
 
         void UpdateLegsAnimation()
         {
@@ -1170,8 +1173,9 @@ namespace Crucible.Scripts
             legWasBoosting = boosting;
             CurrentLegPose = next;
 
-            bool ok = legsAnimator.SetInteger("Pose", (int)next);
-            ok = legsAnimator.SetFloat("Speed", speed) && ok;
+            bool ok = MechAnimation.Legs(legsAnimator, (int)next, speed, MechAnimation.Strafe(Velocity, Transform.Forward),
+                                        MechAnimation.Ahead(Velocity, Transform.Forward));
+            legsBall.Update(legsAnimator, Velocity, IsGrounded, dt);   // the ball legs' ball rolls with the ground (RollingBall.cs)
             if (!ok && !legsWarned) Log.Warning("MechPlayer: '" + legsEntityName + "' needs an AnimatedModel controller with an Integer 'Pose' and a Float 'Speed'.");
             legsWarned = !ok;
 
@@ -1226,7 +1230,14 @@ namespace Crucible.Scripts
         // free. False when it is that kept attack being started.
         internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true)
         {
-            if (!IsStillEquipped(weapon) || Health.IsDead || MechHitStop.BlocksNewActions(Entity)) return false;
+            if (!IsStillEquipped(weapon) || Health.IsDead) return false;
+            if (MechHitStop.BlocksNewActions(Entity))
+            {
+                // A sword, mace or axe press during a hit stop is kept, like one during a swing: a combo's own hit
+                // stops it, and a press lost here could let the combo go (UpdateBufferedMelee starts it after).
+                if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon);
+                return false;
+            }
             // An assisted swing or a punch sequence occupies the mech's melee attack slot.
             if (weapon.IsMelee && (meleeWeapon != null || punchWeapon != null)) return false;
             // One body move at a time: a sword, mace or axe attack waits for the body's current move to reach its
@@ -1348,7 +1359,11 @@ namespace Crucible.Scripts
         float meleeDamage, meleeExtension, meleeApproachTime;
         float meleeCentreAhead;                 // this swing's hit box: how far ahead its middle is (MeleeCentreAhead, MechGroundImpact.cs)
 
-        void StartMelee(MechWeapon weapon, Vector3 origin)
+        // landNow: the swing was timed to its clip's hit frame (MechBodyAnimation's pending hits). The reach assist then
+        // reaches its target at once instead of sliding for meleeApproachDuration: the slide would land the damage and
+        // the ground impact that long AFTER the weapon is seen to land (20 Dec 2026: "hit detection and particles
+        // desynced" against a target just out of reach). The clip's wind-up has already been the wait.
+        void StartMelee(MechWeapon weapon, Vector3 origin, bool landNow = false)
         {
             // Fixed at the swing's start, as Unity's strikeDamage / StrikeRotation: a Damage Amp running
             // out, or the mech turning, during the approach changes nothing.
@@ -1364,8 +1379,9 @@ namespace Crucible.Scripts
             // The mace's box (and its ground impact) is centred where its head lands, straight ahead; other weapons keep meleeCenterZ.
             meleeCentreAhead = MeleeCentreAhead(weapon, origin);
             meleeExtension = FindMeleeApproach(origin, meleeForward, out meleeTarget, meleeCentreAhead);
-            if (meleeExtension > 0.01f) { meleeWeapon = weapon; meleeApproachTime = 0f; return; }
-            MeleeHit(meleeDamage, origin, meleeForward, 0f, meleeCentreAhead);
+            if (meleeExtension > 0.01f && !landNow) { meleeWeapon = weapon; meleeApproachTime = 0f; return; }
+            // On the hit frame: the box reaches as far as the slide would have; the ground breaks where the weapon lands.
+            MeleeHit(meleeDamage, origin, meleeForward, landNow ? Math.Max(0f, meleeExtension) : 0f, meleeCentreAhead);
             PlayGroundImpact(weapon, origin, meleeForward, 0f, meleeCentreAhead);
         }
 

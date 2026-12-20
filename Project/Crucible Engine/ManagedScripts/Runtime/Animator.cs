@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (v1.1: Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.2 (18 December 2026: Play, CrossFade and the read-only questions)
+* \version       1.3 (18 Dec 2026: Play, CrossFade, the questions; 19 Dec: bones turned by code)
 * \brief         C# access to an entity's Animator controller parameters,
 *                and its playback Speed. Part of Crucible.ScriptCore.dll.
 *
@@ -25,6 +25,12 @@
 *    answer what the last update left: something asked for this frame shows
 *    from the next one. Before an animator's first update they answer as if
 *    there were none ("" and 0).
+*
+*    Bones turned by code (the pose hook): FindBone gives a bone's number,
+*    GetBone where it is in the world, and SetBoneRotation gives it a WORLD
+*    rotation that replaces the clip's, every frame from the next update
+*    until ClearBoneRotation (its children follow; sockets and drawing see
+*    it). Local to this machine. Used by RollingBall (the ball legs).
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -127,6 +133,37 @@ namespace Crucible
         /// <summary>True if the controller has a parameter named `name` (of any type).</summary>
         public bool HasParameter(string name) { return !string.IsNullOrEmpty(name) && Query(4, name, 0f) != 0f; }
 
+        /// <summary>
+        /// The number of the model's bone (node) called `name`: -1 if there is none, -2 if the model
+        /// has not been evaluated yet (ask again next frame).
+        /// </summary>
+        public int FindBone(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return -1;
+            return FindBoneInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), name);
+        }
+        /// <summary>Where a bone is in the world, and its world rotation, in the pose the last update made.</summary>
+        public bool GetBone(int bone, out Vector3 position, out Quaternion rotation)
+        {
+            position = Vector3.Zero; rotation = Quaternion.Identity;
+            return bone >= 0 && BoneWorldInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), bone,
+                                                  out position, out rotation) != 0;
+        }
+        /// <summary>
+        /// From the next update on, the bone has this WORLD rotation after the animation (replacing the
+        /// clip's), every frame until ClearBoneRotation. False if the bone or the rotation is not valid.
+        /// </summary>
+        public bool SetBoneRotation(int bone, Quaternion worldRotation)
+        {
+            return bone >= 0 && SetBoneRotationInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), bone,
+                                                        ref worldRotation) != 0;
+        }
+        /// <summary>The clip moves the bone again. -1 = every bone this animator's scripts turned.</summary>
+        public bool ClearBoneRotation(int bone)
+        {
+            return ClearBoneRotationInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), bone) != 0;
+        }
+
         private float Query(int what, string name, float otherwise)
         {
             float v;
@@ -156,5 +193,14 @@ namespace Crucible
         private static extern string StateInternal(int index, int generation, int which);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int QueryInternal(int index, int generation, int what, string name, out float value);
+        // Implemented in C++: ManagedAnimatorFindBone, BoneWorld, SetBoneRotation, ClearBoneRotation, same file.
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int FindBoneInternal(int index, int generation, string name);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int BoneWorldInternal(int index, int generation, int bone, out Vector3 position, out Quaternion rotation);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int SetBoneRotationInternal(int index, int generation, int bone, ref Quaternion rotation);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int ClearBoneRotationInternal(int index, int generation, int bone);
     }
 }

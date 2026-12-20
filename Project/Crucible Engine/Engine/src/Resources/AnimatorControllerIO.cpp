@@ -19,6 +19,7 @@ namespace Crucible {
         using Value = rapidjson::Value;
         constexpr const char* types[] = {"Float", "Integer", "Bool", "Trigger"};
         constexpr const char* modes[] = {"If", "IfNot", "Greater", "Less", "Equals", "NotEqual"};
+        constexpr const char* blendTypes[] = {"None", "1D", "2D"};
         const Value& Required(const Value& object, const char* name) {
             if (!object.IsObject() || !object.HasMember(name)) throw std::runtime_error(std::string("Missing field: ") + name);
             return object[name];
@@ -66,11 +67,24 @@ namespace Crucible {
     bool SameAnimatorControllerDefinition(const AnimatorController& a, const AnimatorController& b) {
         return a.entryState == b.entryState &&
             SameArray(a.parameters, b.parameters, [](const auto& x, const auto& y) { return x.name == y.name && x.type == y.type && SameValue(x.initial, y.initial) && x.resetOnStateChange == y.resetOnStateChange; }) &&
-            SameArray(a.states, b.states, [](const auto& x, const auto& y) { return x.name == y.name && x.clip == y.clip && x.clipName == y.clipName && SameNumber(x.speed, y.speed) && x.loop == y.loop; }) &&
+            SameArray(a.states, b.states, [](const auto& x, const auto& y) {
+                return x.name == y.name && x.clip == y.clip && x.clipName == y.clipName && SameNumber(x.speed, y.speed) && x.loop == y.loop &&
+                    x.blend.type == y.blend.type && (x.blend.type == AnimatorBlendType::None || (x.blend.parameterX == y.blend.parameterX &&
+                    (x.blend.type != AnimatorBlendType::Freeform2D || x.blend.parameterY == y.blend.parameterY) &&
+                    x.blend.strideParameter == y.blend.strideParameter &&
+                    (x.blend.strideParameter == InvalidModelIndex ||
+                     (SameNumber(x.blend.cadenceMin, y.blend.cadenceMin) && SameNumber(x.blend.cadenceMax, y.blend.cadenceMax))) &&
+                    SameArray(x.blend.motions, y.blend.motions, [twoD = x.blend.type == AnimatorBlendType::Freeform2D](const auto& p, const auto& q) {
+                        // Only what the file keeps: a 1D motion's threshold, a 2D motion's position.
+                        return p.clip == q.clip && p.clipName == q.clipName && SameNumber(p.speed, q.speed) && SameNumber(p.groundSpeed, q.groundSpeed) &&
+                            (twoD ? SameNumber(p.position.x, q.position.x) && SameNumber(p.position.y, q.position.y)
+                                  : SameNumber(p.threshold, q.threshold));
+                    })));
+            }) &&
             SameArray(a.transitions, b.transitions, [](const auto& x, const auto& y) {
                 return x.from == y.from && x.to == y.to && SameNumber(x.duration, y.duration) && SameNumber(x.offset, y.offset) &&
                     x.hasExitTime == y.hasExitTime && SameNumber(x.exitTime, y.exitTime) && x.canTransitionToSelf == y.canTransitionToSelf &&
-                    x.interruptible == y.interruptible &&
+                    x.interruptible == y.interruptible && x.keepPhase == y.keepPhase &&
                     SameArray(x.conditions, y.conditions, [](const auto& p, const auto& q) { return p.parameter == q.parameter && p.mode == q.mode && SameValue(p.threshold, q.threshold); });
             });
     }
@@ -99,6 +113,37 @@ namespace Crucible {
                 if (s.HasMember("clipName")) state.clipName = Text(s["clipName"]);
                 if (s.HasMember("speed")) state.speed = Number(s["speed"]);
                 if (s.HasMember("loop")) state.loop = Boolean(s["loop"]);
+                if (s.HasMember("blend")) {   // a blend tree (step 7b); an older reader ignores it and plays "clip"
+                    const auto& b = s["blend"];
+                    if (!b.IsObject()) throw std::runtime_error("State blend must be an object");
+                    state.blend.type = static_cast<AnimatorBlendType>(Enum(Required(b, "type"), blendTypes));
+                    state.blend.parameterX = UInt(Required(b, "parameter"));
+                    if (b.HasMember("parameterY")) state.blend.parameterY = UInt(b["parameterY"]);
+                    if (b.HasMember("stride")) {   // stride matching (step 7c)
+                        const auto& stride = b["stride"];
+                        if (!stride.IsObject()) throw std::runtime_error("Blend stride must be an object");
+                        state.blend.strideParameter = UInt(Required(stride, "parameter"));
+                        if (stride.HasMember("cadence")) {
+                            const auto& cadence = stride["cadence"];
+                            if (!cadence.IsArray() || cadence.Size() != 2) throw std::runtime_error("Stride cadence must be [min, max]");
+                            state.blend.cadenceMin = Number(cadence[0]); state.blend.cadenceMax = Number(cadence[1]);
+                        }
+                    }
+                    for (const auto& m : Array(b, "motions", 64).GetArray()) {
+                        AnimatorMotion motion;
+                        motion.clip = UInt(Required(m, "clip"));
+                        if (m.HasMember("clipName")) motion.clipName = Text(m["clipName"]);
+                        if (m.HasMember("threshold")) motion.threshold = Number(m["threshold"]);
+                        if (m.HasMember("position")) {
+                            const auto& position = m["position"];
+                            if (!position.IsArray() || position.Size() != 2) throw std::runtime_error("Motion position must be [x, y]");
+                            motion.position = {Number(position[0]), Number(position[1])};
+                        }
+                        if (m.HasMember("speed")) motion.speed = Number(m["speed"]);
+                        if (m.HasMember("groundSpeed")) motion.groundSpeed = Number(m["groundSpeed"]);
+                        state.blend.motions.push_back(std::move(motion));
+                    }
+                }
                 c.states.push_back(std::move(state));
             }
             for (const auto& t : Array(doc, "transitions", 16384).GetArray()) {
@@ -114,6 +159,7 @@ namespace Crucible {
                 if (t.HasMember("exitTime")) transition.exitTime = Number(t["exitTime"]);
                 if (t.HasMember("canTransitionToSelf")) transition.canTransitionToSelf = Boolean(t["canTransitionToSelf"]);
                 if (t.HasMember("interruptible")) transition.interruptible = Boolean(t["interruptible"]);
+                if (t.HasMember("keepPhase")) transition.keepPhase = Boolean(t["keepPhase"]);
                 for (const auto& entry : Array(t, "conditions", 64).GetArray()) {
                     AnimatorCondition condition;
                     condition.parameter = UInt(Required(entry, "parameter"));
@@ -158,7 +204,31 @@ namespace Crucible {
             w.StartObject(); w.Key("name"); w.String(s.name.c_str(), static_cast<rapidjson::SizeType>(s.name.size()));
             w.Key("clip"); w.Uint(s.clip);
             if (!s.clipName.empty()) { w.Key("clipName"); w.String(s.clipName.c_str(), static_cast<rapidjson::SizeType>(s.clipName.size())); }
-            w.Key("speed"); w.Double(s.speed); w.Key("loop"); w.Bool(s.loop); w.EndObject();
+            w.Key("speed"); w.Double(s.speed); w.Key("loop"); w.Bool(s.loop);
+            if (s.IsBlendTree()) {   // written only when there is one, so other files stay byte-for-byte as before
+                const auto& b = s.blend;
+                const bool twoD = b.type == AnimatorBlendType::Freeform2D;
+                w.Key("blend"); w.StartObject();
+                w.Key("type"); w.String(blendTypes[static_cast<uint8_t>(b.type)]);
+                w.Key("parameter"); w.Uint(b.parameterX);
+                if (twoD) { w.Key("parameterY"); w.Uint(b.parameterY); }
+                if (b.strideParameter != InvalidModelIndex) {
+                    w.Key("stride"); w.StartObject(); w.Key("parameter"); w.Uint(b.strideParameter);
+                    w.Key("cadence"); w.StartArray(); w.Double(b.cadenceMin); w.Double(b.cadenceMax); w.EndArray(); w.EndObject();
+                }
+                w.Key("motions"); w.StartArray();
+                for (const auto& m : b.motions) {
+                    w.StartObject(); w.Key("clip"); w.Uint(m.clip);
+                    if (!m.clipName.empty()) { w.Key("clipName"); w.String(m.clipName.c_str(), static_cast<rapidjson::SizeType>(m.clipName.size())); }
+                    if (twoD) { w.Key("position"); w.StartArray(); w.Double(m.position.x); w.Double(m.position.y); w.EndArray(); }
+                    else { w.Key("threshold"); w.Double(m.threshold); }
+                    w.Key("speed"); w.Double(m.speed);
+                    if (m.groundSpeed != 0.0f) { w.Key("groundSpeed"); w.Double(m.groundSpeed); }
+                    w.EndObject();
+                }
+                w.EndArray(); w.EndObject();
+            }
+            w.EndObject();
         }
         w.EndArray(); w.Key("transitions"); w.StartArray();
         for (const auto& t : c.transitions) {
@@ -167,6 +237,7 @@ namespace Crucible {
             w.Key("hasExitTime"); w.Bool(t.hasExitTime); w.Key("exitTime"); w.Double(t.exitTime);
             w.Key("canTransitionToSelf"); w.Bool(t.canTransitionToSelf);
             if (t.interruptible) { w.Key("interruptible"); w.Bool(true); }
+            if (t.keepPhase) { w.Key("keepPhase"); w.Bool(true); }
             w.Key("conditions"); w.StartArray();
             for (const auto& condition : t.conditions) {
                 w.StartObject(); w.Key("parameter"); w.Uint(condition.parameter); w.Key("mode"); w.String(modes[static_cast<uint8_t>(condition.mode)]);

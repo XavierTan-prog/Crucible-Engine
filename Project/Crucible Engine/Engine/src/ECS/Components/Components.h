@@ -203,6 +203,26 @@ namespace Crucible
 		bool controllerFailed = false;
 		AnimatorInstance controller;
 		std::shared_ptr<const AnimatorController> controllerDefinition; // pins a saved revision until reset
+		// Bones turned by scripts after the animation (C# Animator.SetBoneRotation): world rotations,
+		// applied every frame until cleared. Emptied when the model, controller or play session changes.
+		std::vector<WorldBoneRotation> worldBoneRotations;
+
+		// ---- Foot planting (animation plan step 7d). Saved and shown in the Inspector. ----
+		bool footPlanting = false;          // hold the feet on the ground while the animation has them down
+		std::string footLegs;               // "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R": each leg's upper/lower bone
+		std::string footPelvis;             // optional: the bone that sinks to keep held feet in reach (e.g. "Hips")
+		bool footGroundProbe = true;        // in Play, find the ground under each foot (steps, slopes)
+		float footPlantHeight = 0.15f;      // model units above the model's ground below which a foot is down
+		float footMaxStride = 1.3f;         // the stride may lengthen up to this many times the clip's
+		float footMaxPelvisDrop = 0.0f;     // model units the pelvis may sink (0 = never)
+		float strideMaxCadence = 0.0f;      // stride matching: at most this many times the clip's own rate (0 = the controller's range)
+		float strideBeforeCadence = 1.0f;   // stride matching: steps widen up to this many times the clip's before the pace rises
+		// Runtime only
+		FootPlanter footPlanter;
+		std::string footSetup;              // what footPlanter was set up from (model + bones); empty = not yet
+		bool footFailed = false;
+		Math::vec3 footLastPosition{0.0f};
+		bool footHasLastPosition = false;
 	};
 
 	struct MeshRenderer

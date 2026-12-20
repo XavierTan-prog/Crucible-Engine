@@ -935,7 +935,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": true,
+                    "footLegs": "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R",
+                    "footPelvis": "Hips",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.25,
+                    "footMaxPelvisDrop": 0.30000001192092896,
+                    "strideMaxCadence": 2.0,
+                    "strideBeforeCadence": 1.25
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -995,7 +1004,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -1228,7 +1246,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -1716,7 +1743,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 9985606727360876943,

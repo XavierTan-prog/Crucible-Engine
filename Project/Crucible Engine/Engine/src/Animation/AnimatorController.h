@@ -1,5 +1,6 @@
 #pragma once
 #include "Animation/ModelPose.h"
+#include <cmath>
 #include <string_view>
 
 namespace Crucible {
@@ -19,6 +20,39 @@ namespace Crucible {
         // Off by default, so a trigger set in one state may still fire in a later one (as before).
         bool resetOnStateChange = false;
     };
+    // ---- Blend trees (animation plan step 7b, 19 Dec 2026) ----
+    // A state can blend several clips by one parameter (1D) or two (2D) instead of playing one.
+    enum class AnimatorBlendType : uint8_t {
+        None,      // the state plays its own clip
+        Simple1D,  // by one parameter: each motion sits at a threshold; the two around the value are mixed
+        Freeform2D // by two parameters: each motion sits at a point; weights by gradient bands (Unity's
+                   // "freeform cartesian"), so a motion right at the point plays alone
+    };
+    struct AnimatorMotion {
+        uint32_t clip = InvalidModelIndex; // fallback number, as AnimatorState::clip
+        std::string clipName;              // by name first, as AnimatorState::clipName
+        float threshold = 0.0f;            // Simple1D: where on the parameter it plays alone
+        glm::vec2 position{0.0f};          // Freeform2D: where in (parameterX, parameterY) it plays alone
+        float speed = 1.0f;                // x this motion's own rate (its length counts as length / |speed|)
+        // Step 7c: how fast the clip's planted feet move over the ground at rate 1, in model units per
+        // second (measured from the feet: Tools/make_controllers.py). 0 = unknown: no stride matching.
+        float groundSpeed = 0.0f;
+    };
+    struct AnimatorBlendTree {
+        AnimatorBlendType type = AnimatorBlendType::None;
+        uint32_t parameterX = InvalidModelIndex; // a Float or Integer parameter
+        uint32_t parameterY = InvalidModelIndex; // Freeform2D only
+        // Simple1D: thresholds strictly increasing. Freeform2D: positions all different. 1..64.
+        std::vector<AnimatorMotion> motions;
+        // ---- Stride matching (step 7c) ----
+        // A Float parameter holding the real ground speed (m/s in the world), or InvalidModelIndex for
+        // none. With it, the cycle plays faster or slower so the feet cover that ground, but only by
+        // cadenceMin..cadenceMax times; the rest of a speed change is left to the stride (foot planting
+        // lengthens it). Needs the motions' groundSpeed and the instance's ground scale.
+        uint32_t strideParameter = InvalidModelIndex;
+        float cadenceMin = 1.0f, cadenceMax = 1.0f;
+    };
+
     struct AnimatorState {
         std::string name;
         uint32_t clip = InvalidModelIndex; // rest pose is a valid state
@@ -27,6 +61,12 @@ namespace Crucible {
         std::string clipName;
         float speed = 1.0f;
         bool loop = true;
+        // With a blend tree, the motions play and `clip` is only what an older reader plays.
+        // All motions share one cycle: the state's place is a fraction of it (0..1), each motion is
+        // sampled at that fraction of its own clip, and one cycle lasts the weighted mix of the
+        // motions' lengths. So feet stay in step across the blend and a weight change never jumps.
+        AnimatorBlendTree blend;
+        bool IsBlendTree() const { return blend.type != AnimatorBlendType::None; }
     };
     struct AnimatorCondition {
         uint32_t parameter = InvalidModelIndex;
@@ -44,6 +84,10 @@ namespace Crucible {
         // May start while a crossfade is still running, if it leaves Any State or the
         // crossfade's destination (its exit time is then measured on the destination's clock).
         bool interruptible = false;
+        // The destination starts at the same point of its cycle as the state being left (the fraction
+        // of its current loop) instead of at `offset`: for switching between walk / run / strafe
+        // states without restarting the stride.
+        bool keepPhase = false;
         std::vector<AnimatorCondition> conditions; // AND; array order sets priority
     };
     // Shared immutable definition, independent of ECS, renderer and editor.
@@ -59,9 +103,15 @@ namespace Crucible {
     // otherwise by number. A name that is missing or not unique, or a number that disagrees
     // with the name, adds a line to `warnings`. Fails (false, `error`) only when a state can
     // play no clip of this model at all. clips[i] = InvalidModelIndex is the rest pose.
+    // A blend-tree state's entry in `clips` is its first motion's clip; its motions' clips go to
+    // motionClips[state] (empty for a state without a tree), resolved by the same rules.
     ENGINE_API bool ResolveAnimatorClips(const AnimatorController&, const ModelResource& model,
                                          std::vector<uint32_t>& clips, std::string& error,
-                                         std::vector<std::string>* warnings = nullptr);
+                                         std::vector<std::string>* warnings = nullptr,
+                                         std::vector<std::vector<uint32_t>>* motionClips = nullptr);
+    // A blend tree's weights for the given parameter values (one per motion, summing to 1; empty
+    // for a state without a tree). Exposed for the tests and the Editor.
+    ENGINE_API void AnimatorBlendWeights(const AnimatorBlendTree&, float x, float y, std::vector<float>& weights);
 
     // Mutable value-owned instance. Keep the definition/model alive and immutable
     // until Reset. Copies have independent parameters, clocks and blend buffers.
@@ -87,22 +137,52 @@ namespace Crucible {
         bool Initialized() const { return m_definition != nullptr; }
         uint32_t CurrentState() const { return m_current; }
         uint32_t NextState() const { return m_next; }
+        // Seconds into the current state's clip; for a blend tree, the fraction of its cycle (0..1).
         float Time() const { return m_clock.time; }
         double NormalizedProgress() const { return m_clock.progress; }
         float TransitionWeight() const;
         const AnimatorController* Definition() const { return m_definition; }
         // The state named `name`, or InvalidModelIndex.
         uint32_t FindState(std::string_view name) const;
-        // The model clip a state plays here (after name binding), or InvalidModelIndex.
+        // The model clip a state plays here (after name binding), or InvalidModelIndex. For a blend
+        // tree, the clip of its heaviest motion right now.
         uint32_t StateClip(uint32_t state) const;
-        // Seconds one pass of the state takes at playback speed 1: its clip's length / |state speed|.
-        // 0 for the rest pose or a speed of 0; -1 for no such state.
+        // Seconds one pass of the state takes at playback speed 1: its clip's length / |state speed|
+        // (a blend tree: its cycle at the current weights). 0 for the rest pose or a speed of 0;
+        // -1 for no such state.
         float StateLength(uint32_t state) const;
+        // A blend tree's motion weights now (from the current parameters). False, and empty, for a
+        // state without a tree.
+        bool MotionWeights(uint32_t state, std::vector<float>& weights) const;
+        // ---- Stride matching (step 7c) ----
+        // World metres per model unit along the ground (the entity's world scale); set every frame by
+        // AnimatedModelSystem. 0 (the default) turns stride matching off.
+        void SetGroundScale(float scale) { m_groundScale = std::isfinite(scale) && scale > 0 ? scale : 0.0f; }
+        float GroundScale() const { return m_groundScale; }
+        // A per-character cap on the cadence (AnimatedModel::strideMaxCadence): the trees' cadenceMax,
+        // but no more than this (at least 1). 0 = the controllers' own range.
+        void SetCadenceCap(float cap) { m_cadenceCap = std::isfinite(cap) && cap > 0 ? std::max(1.0f, cap) : 0.0f; }
+        // How many times longer than the clip's the stride may be before the cadence rises
+        // (AnimatedModel::strideBeforeCadence; foot planting makes the longer stride). 1 = none.
+        void SetStrideAllowance(float stride) { m_strideAllowance = std::isfinite(stride) && stride > 1 ? std::min(stride, 4.0f) : 1.0f; }
+        // How many times its natural rate a blend tree's cycle plays now for stride matching (1 without).
+        float Cadence(uint32_t state) const;
+        // How far the feet of what is on screen move over the ground per second now, in model units, at
+        // the last update's playback speed (0 where no motion knows its ground speed). Crossfades mix
+        // both states by weight. Foot planting divides the real speed by this to lengthen the stride.
+        float GroundSpeed() const;
     private:
         struct Clock { float time = 0.0f; double progress = 0.0; };
         Clock EntryClock(uint32_t state, float offset, float speed) const;
         void StepClock(uint32_t state, Clock&, double elapsed, float speed) const;
-        float ClipDuration(uint32_t state) const;
+        float ClipDuration(uint32_t state) const;          // the state's own clip (not a blend tree's)
+        float TreeLength(uint32_t state) const;            // seconds of one cycle at the current weights
+        float MotionLength(uint32_t state, size_t motion) const;
+        float ParameterNumber(uint32_t parameter) const;   // a Float or Integer value; 0 otherwise
+        float NaturalGroundSpeed(uint32_t state) const;     // a tree's feet at rate 1 and state speed 1 (model units / s)
+        float StateGroundSpeed(uint32_t state) const;       // ... at its state speed and cadence (no playback speed)
+        void TreeWeights(uint32_t state, std::vector<float>& weights) const;
+        bool SampleState(uint32_t state, const Clock&, std::vector<ModelLocalTransform>& local);
         bool Conditions(const AnimatorTransition&) const;
         bool ExitReady(const AnimatorTransition&, uint32_t state, const Clock&, double previous, bool firstUpdate) const;
         void Begin(const AnimatorTransition&, float speed);
@@ -111,11 +191,15 @@ namespace Crucible {
         const ModelResource* m_model = nullptr;
         std::vector<AnimatorValue> m_parameters;
         std::vector<uint32_t> m_clips; // per state, resolved against m_model
+        std::vector<std::vector<uint32_t>> m_motionClips; // per state: its blend tree's motions' clips
+        std::vector<float> m_weights;                     // scratch for SampleState
+        std::vector<ModelLocalTransform> m_motionLocal;   // scratch for SampleState
         uint32_t m_current = InvalidModelIndex, m_next = InvalidModelIndex;
         Clock m_clock, m_nextClock;
         double m_fadeTime = 0.0;
         float m_fadeDuration = 0.0f;
         bool m_firstUpdate = true, m_frozen = false;
+        float m_groundScale = 0.0f, m_lastSpeed = 1.0f, m_cadenceCap = 0.0f, m_strideAllowance = 1.0f;
         std::vector<ModelLocalTransform> m_source, m_target, m_lastLocal;
     };
 #ifdef _MSC_VER

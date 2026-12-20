@@ -6449,7 +6449,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -8429,6 +8438,7 @@
                     "rate": 0.0,
                     "burstCount": 60,
                     "maxParticles": 200,
+                    "subEmitter": "Off",
                     "shape": "Point",
                     "shapeRadius": 0.25,
                     "boxExtents": {
@@ -8447,10 +8457,16 @@
                     "sizeMin": 0.02500000037252903,
                     "sizeMax": 0.05000000074505806,
                     "endSizeScale": 0.30000001192092896,
+                    "sizeOverLife": [],
                     "gravityScale": 1.0,
                     "drag": 0.800000011920929,
                     "spinDeg": 0.0,
+                    "alignToVelocity": false,
                     "stretch": 0.03999999910593033,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
                     "colourStart": {
                         "x": 1.0,
                         "y": 0.8500000238418579,
@@ -8461,11 +8477,20 @@
                         "y": 0.30000001192092896,
                         "z": 0.05000000074505806
                     },
+                    "colourOverLife": [],
                     "alphaStart": 1.0,
                     "alphaEnd": 0.0,
+                    "alphaOverLife": [],
                     "brightness": 12.0,
                     "blend": "Additive",
                     "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -12518,7 +12543,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -16925,7 +16959,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -18815,7 +18858,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -18823,7 +18875,10 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": [
-                        "AnimatedModel/controllerAsset"
+                        "AnimatedModel/controllerAsset",
+                        "AnimatedModel/footPlanting",
+                        "AnimatedModel/footLegs",
+                        "AnimatedModel/strideMaxCadence"
                     ]
                 },
                 "EntityTag": {
@@ -20830,7 +20885,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -20907,7 +20971,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -20915,7 +20988,10 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": [
-                        "AnimatedModel/controllerAsset"
+                        "AnimatedModel/controllerAsset",
+                        "AnimatedModel/footPlanting",
+                        "AnimatedModel/footLegs",
+                        "AnimatedModel/strideMaxCadence"
                     ]
                 },
                 "EntityTag": {
@@ -22159,6 +22235,118 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "healVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 14323479699606815943,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "damageAmpVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6253029167364785365,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "spinVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6253029167364785365,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "jumpVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 4523646910467065067,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "hurtVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 1064882396639937763,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "spinRing",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 517653879853330296,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "axeBoomerang",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3472455303768694924,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "corpseKit",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 18389355696912826124,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
                                     "name": "moveInput",
                                     "type": "InputAction",
                                     "boolean": false,
@@ -22397,118 +22585,6 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "healVfx",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 14323479699606815943,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "damageAmpVfx",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 6253029167364785365,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "spinVfx",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 6253029167364785365,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "jumpVfx",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 4523646910467065067,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "hurtVfx",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 1064882396639937763,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "spinRing",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 517653879853330296,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "axeBoomerang",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 3472455303768694924,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
-                                    "name": "corpseKit",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 18389355696912826124,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.MechPlayer",
                                     "name": "legsRigBiped",
                                     "type": "Prefab",
                                     "boolean": false,
@@ -22585,7 +22661,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 7775381413754938933,
+                    "prefabHash": 7715017036538522418,
                     "overrides": [
                         "Transform/scale",
                         "CharacterController/height",
@@ -22797,7 +22873,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": true,
+                    "footLegs": "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R",
+                    "footPelvis": "Hips",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.25,
+                    "footMaxPelvisDrop": 0.30000001192092896,
+                    "strideMaxCadence": 2.0,
+                    "strideBeforeCadence": 1.25
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -22865,7 +22950,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -23298,7 +23392,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -30253,7 +30356,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -31143,7 +31255,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -31530,7 +31651,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -31901,7 +32031,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -32286,7 +32425,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -32643,7 +32791,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -35718,7 +35875,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -35726,7 +35892,10 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": [
-                        "AnimatedModel/controllerAsset"
+                        "AnimatedModel/controllerAsset",
+                        "AnimatedModel/footPlanting",
+                        "AnimatedModel/footLegs",
+                        "AnimatedModel/strideMaxCadence"
                     ]
                 },
                 "EntityTag": {
@@ -37072,7 +37241,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -37080,7 +37258,10 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": [
-                        "AnimatedModel/controllerAsset"
+                        "AnimatedModel/controllerAsset",
+                        "AnimatedModel/footPlanting",
+                        "AnimatedModel/footLegs",
+                        "AnimatedModel/strideMaxCadence"
                     ]
                 },
                 "EntityTag": {
@@ -42824,7 +43005,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -46101,6 +46291,7 @@
                     "rate": 0.0,
                     "burstCount": 60,
                     "maxParticles": 200,
+                    "subEmitter": "Off",
                     "shape": "Point",
                     "shapeRadius": 0.25,
                     "boxExtents": {
@@ -46119,10 +46310,16 @@
                     "sizeMin": 0.02500000037252903,
                     "sizeMax": 0.05000000074505806,
                     "endSizeScale": 0.30000001192092896,
+                    "sizeOverLife": [],
                     "gravityScale": 1.0,
                     "drag": 0.800000011920929,
                     "spinDeg": 0.0,
+                    "alignToVelocity": false,
                     "stretch": 0.03999999910593033,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
                     "colourStart": {
                         "x": 1.0,
                         "y": 0.8500000238418579,
@@ -46133,11 +46330,20 @@
                         "y": 0.30000001192092896,
                         "z": 0.05000000074505806
                     },
+                    "colourOverLife": [],
                     "alphaStart": 1.0,
                     "alphaEnd": 0.0,
+                    "alphaOverLife": [],
                     "brightness": 12.0,
                     "blend": "Additive",
                     "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -47949,6 +48155,7 @@
                     "rate": 0.0,
                     "burstCount": 60,
                     "maxParticles": 200,
+                    "subEmitter": "Off",
                     "shape": "Point",
                     "shapeRadius": 0.25,
                     "boxExtents": {
@@ -47967,10 +48174,16 @@
                     "sizeMin": 0.02500000037252903,
                     "sizeMax": 0.05000000074505806,
                     "endSizeScale": 0.30000001192092896,
+                    "sizeOverLife": [],
                     "gravityScale": 1.0,
                     "drag": 0.800000011920929,
                     "spinDeg": 0.0,
+                    "alignToVelocity": false,
                     "stretch": 0.03999999910593033,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
                     "colourStart": {
                         "x": 1.0,
                         "y": 0.8500000238418579,
@@ -47981,11 +48194,20 @@
                         "y": 0.30000001192092896,
                         "z": 0.05000000074505806
                     },
+                    "colourOverLife": [],
                     "alphaStart": 1.0,
                     "alphaEnd": 0.0,
+                    "alphaOverLife": [],
                     "brightness": 12.0,
                     "blend": "Additive",
                     "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
                     "flipbookCols": 1,
                     "flipbookRows": 1,
                     "softDistance": 0.0,
@@ -48513,7 +48735,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -58802,7 +59033,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -58810,7 +59050,10 @@
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": [
-                        "AnimatedModel/controllerAsset"
+                        "AnimatedModel/controllerAsset",
+                        "AnimatedModel/footPlanting",
+                        "AnimatedModel/footLegs",
+                        "AnimatedModel/strideMaxCadence"
                     ]
                 },
                 "EntityTag": {
@@ -59268,7 +59511,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -67435,7 +67687,9 @@
                     "fileId": 6445698757101519179,
                     "isRoot": false,
                     "prefabHash": 0,
-                    "overrides": []
+                    "overrides": [
+                        "ScriptComponent/scripts"
+                    ]
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -68401,7 +68655,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -71899,7 +72162,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -74292,7 +74564,16 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0
                 },
                 "SocketAttachment": {
                     "enabled": true,

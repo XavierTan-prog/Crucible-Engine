@@ -66,10 +66,6 @@ namespace Crucible.Scripts
             if (weapon != null && weapon.HasComponent<Animator>()) equippedWeaponAnimator = weapon.Animator;
         }
 
-        void SetFloat(string name, float value) { foreach (Entity part in animatedParts) part.Animator.SetFloat(name, value); }
-        void SetInteger(string name, int value) { foreach (Entity part in animatedParts) part.Animator.SetInteger(name, value); }
-        void Trigger(string name) { foreach (Entity part in animatedParts) part.Animator.SetTrigger(name); }
-
         void UpdateAnimation()
         {
             if (body == null || !IsReady) return;
@@ -83,11 +79,10 @@ namespace Crucible.Scripts
 
             Vector3 left = Transform.WorldRotation * new Vector3(1f, 0f, 0f);
             float strafe = speed > 0.01f ? Vector3.Dot(velocity, left) / speed : 0f;
+            float ahead = speed > 0.01f ? Vector3.Dot(velocity, Facing) / speed : 1f;   // the golem faces +Z (Facing)
 
-            SetFloat("Speed", speed);
-            SetFloat("Strafe", strafe);
-            if (elite) SetInteger("Pose", speed > 0.4f ? 1 : 0);   // the players' legs controllers: 0 stand, 1 move
-            if (!warnedNoAnimator && !body.Animator.SetFloat("Speed", speed))
+            GolemAnimation.Moving(animatedParts, speed, strafe, elite, ahead);   // an elite's legs get Pose too
+            if (!warnedNoAnimator && !GolemAnimation.HasWalk(body.Animator, speed))
             {
                 warnedNoAnimator = true;
                 Log.Warning("[Enemy] " + Entity.Name + ": its \"Body\" has no Animator with a Speed parameter - no walk animation");
@@ -115,8 +110,7 @@ namespace Crucible.Scripts
                 else if (ahead <= -0.7071f) direction = 1;    // within 45 degrees of straight behind
                 else direction = side > 0f ? 2 : 3;
             }
-            SetInteger("HitDirection", direction);
-            Trigger("Hit");
+            GolemAnimation.HitReact(animatedParts, direction);
         }
 
         // Called from EnemyWeapon at the three moments of an attack.
@@ -124,11 +118,11 @@ namespace Crucible.Scripts
         {
             if (previewSpinnerWindup)
             {
-                if (attackAnimation == "Spinner") Trigger("Spin");
+                if (attackAnimation == "Spinner") GolemAnimation.SpinWindup(animatedParts);
                 return;
             }
-            if (attackAnimation == "Slash") { SetInteger("AttackType", NextAttackType()); Trigger("Attack"); }
-            else if (attackAnimation == "Cannon") Trigger("Charge");
+            if (attackAnimation == "Slash") GolemAnimation.Slash(animatedParts, NextAttackType());
+            else if (attackAnimation == "Cannon") GolemAnimation.Charge(animatedParts);
             if (melee && WeaponSwingTime <= 0f) SwingWeapon();   // else EnemyWeapon starts it so it connects on the hit
         }
 
@@ -137,19 +131,19 @@ namespace Crucible.Scripts
         {
             if (weaponSwung) return;
             weaponSwung = true;
-            equippedWeaponAnimator?.SetTrigger("Fire");
+            GolemAnimation.WeaponFire(equippedWeaponAnimator);
         }
 
         void AnimateAttackRelease()
         {
             if (!melee) SpawnFireVfx();   // EnemyWeapon.cs
-            if (attackAnimation == "Cannon") Trigger("Fire");
-            else if (!melee) equippedWeaponAnimator?.SetTrigger("Fire");
+            if (attackAnimation == "Cannon") GolemAnimation.CannonFire(animatedParts);
+            else if (!melee) GolemAnimation.WeaponFire(equippedWeaponAnimator);
         }
 
         void AnimateAttackCancel()
         {
-            if (attackAnimation == "Slash" || attackAnimation == "Cannon" || attackAnimation == "Spinner") Trigger("Cancel");
+            if (attackAnimation == "Slash" || attackAnimation == "Cannon" || attackAnimation == "Spinner") GolemAnimation.Cancel(animatedParts);
         }
 
     }

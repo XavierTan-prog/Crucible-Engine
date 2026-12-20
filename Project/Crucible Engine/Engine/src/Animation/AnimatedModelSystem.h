@@ -14,6 +14,7 @@
 namespace Crucible {
     class ResourceManager;
     class PlayMode;
+    class ECSPhysicsSystem;
     class AnimatedModelSystem final : public IECSSystem, public IScriptAnimatorBinding {
     public:
         AnimatedModelSystem(ResourceManager& resources, PlayMode& playMode, World* world = nullptr)
@@ -24,7 +25,13 @@ namespace Crucible {
         void Shutdown() noexcept override { m_pending.clear(); m_world = nullptr; }
         bool SetParameter(uint32_t index, uint32_t generation, const ScriptAnimatorCommand& command) override;
         bool Play(uint32_t index, uint32_t generation, const std::string& state, float seconds, float offset) override;
+        // For foot planting's ground probes (Play only). Core sets it once physics exists; null = no probes.
+        void SetPhysics(const ECSPhysicsSystem* physics) { m_physics = physics; }
     private:
+        const ECSPhysicsSystem* m_physics = nullptr;
+        // Foot planting, after the pose (animation plan step 7d).
+        void PlantFeet(World& world, Entity entity, const MeshRenderer& renderer, AnimatedModel& animation,
+                       const ModelResource& model, bool advance, bool playing);
         using ModelQuery = Query<const MeshRenderer, AnimatedModel>;
         ResourceManager& m_resources;
         PlayMode& m_playMode;

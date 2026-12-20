@@ -98,7 +98,7 @@ namespace Crucible.Scripts
             {
                 // The Set 1 power-up clip, on the parts that have one and are not mid-swing.
                 foreach (Animator animator in new[] { AnimatorOf(TorsoVisual()), PartModelAnimator(MechSocket.Head) })
-                    if (animator != null) animator.SetTrigger("PowerUp");
+                    MechAnimation.PowerUp(animator);
                 torsoBusyUntil = Time.ElapsedTime + 2f;
             }
         }

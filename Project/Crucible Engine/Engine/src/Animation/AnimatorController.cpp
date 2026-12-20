@@ -22,6 +22,34 @@ namespace Crucible {
             if (s.name.empty() || !names.insert(s.name).second) return fail("State names must be nonempty and unique");
             if (!std::isfinite(s.speed)) return fail("State speed must be finite");
             if (s.clipName.size() > 1024) return fail("State '" + s.name + "' has a clip name over 1024 characters");
+            if (s.blend.type > AnimatorBlendType::Freeform2D) return fail("State '" + s.name + "' has an unknown blend type");
+            if (!s.IsBlendTree()) continue;
+            const auto& b = s.blend;
+            const std::string who = "Blend tree of state '" + s.name + "'";
+            const auto numeric = [&](uint32_t p) {
+                return p < c.parameters.size() && (c.parameters[p].type == AnimatorParameterType::Float ||
+                                                   c.parameters[p].type == AnimatorParameterType::Integer);
+            };
+            if (b.motions.empty() || b.motions.size() > 64) return fail(who + " needs 1..64 motions");
+            if (!numeric(b.parameterX) || (b.type == AnimatorBlendType::Freeform2D && !numeric(b.parameterY)))
+                return fail(who + " needs a Float or Integer parameter" + (b.type == AnimatorBlendType::Freeform2D ? " for each axis" : ""));
+            if (b.strideParameter != InvalidModelIndex && !numeric(b.strideParameter))
+                return fail(who + ": stride matching needs a Float or Integer parameter (the ground speed)");
+            if (!std::isfinite(b.cadenceMin) || !std::isfinite(b.cadenceMax) || !(b.cadenceMin > 0) || b.cadenceMin > 1 || b.cadenceMax < 1 || b.cadenceMax > 10)
+                return fail(who + ": the cadence range must lie in 0..10 and include 1 (min above 0, at most 1; max at least 1)");
+            for (size_t m = 0; m < b.motions.size(); ++m) {
+                const auto& motion = b.motions[m];
+                if (!std::isfinite(motion.threshold) || !std::isfinite(motion.position.x) || !std::isfinite(motion.position.y) ||
+                    !std::isfinite(motion.speed) || !std::isfinite(motion.groundSpeed)) return fail(who + ": motion " + std::to_string(m) + " has a non-finite number");
+                if (motion.groundSpeed < 0) return fail(who + ": motion " + std::to_string(m) + " has a negative ground speed");
+                if (motion.clipName.size() > 1024) return fail(who + ": motion " + std::to_string(m) + " has a clip name over 1024 characters");
+                if (m == 0) continue;
+                if (b.type == AnimatorBlendType::Simple1D && !(motion.threshold > b.motions[m - 1].threshold))
+                    return fail(who + ": thresholds must increase from one motion to the next");
+                if (b.type == AnimatorBlendType::Freeform2D)
+                    for (size_t k = 0; k < m; ++k)
+                        if (b.motions[k].position == motion.position) return fail(who + ": two motions at the same point");
+            }
         }
         if (model) {
             std::vector<uint32_t> clips;
@@ -49,49 +77,113 @@ namespace Crucible {
     }
 
     bool ResolveAnimatorClips(const AnimatorController& c, const ModelResource& model, std::vector<uint32_t>& clips,
-                              std::string& error, std::vector<std::string>* warnings) {
+                              std::string& error, std::vector<std::string>* warnings,
+                              std::vector<std::vector<uint32_t>>* motionClips) {
         error.clear();
         clips.assign(c.states.size(), InvalidModelIndex);
+        if (motionClips) motionClips->assign(c.states.size(), {});
         const auto count = static_cast<uint32_t>(model.animations.size());
         const auto named = [&](uint32_t clip) {
             return clip < count ? std::to_string(clip) + " ('" + model.animations[clip].name + "')" : std::to_string(clip);
         };
         const auto warn = [&](const std::string& text) { if (warnings) warnings->push_back(text); };
-        for (size_t i = 0; i < c.states.size(); ++i) {
-            const auto& s = c.states[i];
-            const std::string who = "State '" + s.name + "'";
-            if (s.clipName.empty()) {
-                if (s.clip != InvalidModelIndex && s.clip >= count) {
-                    error = who + " references clip " + std::to_string(s.clip) + ", outside this model (" + std::to_string(count) + " clips)";
+        // One clip reference (a state's, or a blend tree motion's): by name if it names exactly one clip, else by number.
+        const auto resolve = [&](const std::string& who, uint32_t number, const std::string& name, uint32_t& out) {
+            if (name.empty()) {
+                if (number != InvalidModelIndex && number >= count) {
+                    error = who + " references clip " + std::to_string(number) + ", outside this model (" + std::to_string(count) + " clips)";
                     return false;
                 }
-                clips[i] = s.clip;
-                continue;
+                out = number;
+                return true;
             }
             std::vector<uint32_t> matches;
             for (uint32_t clip = 0; clip < count; ++clip)
-                if (model.animations[clip].name == s.clipName) matches.push_back(clip);
+                if (model.animations[clip].name == name) matches.push_back(clip);
             if (matches.size() == 1) {
-                clips[i] = matches[0];
-                if (s.clip != matches[0])
-                    warn(who + ": clip '" + s.clipName + "' is number " + std::to_string(matches[0]) + " in this model, the controller says " +
-                         (s.clip == InvalidModelIndex ? std::string("none") : std::to_string(s.clip)) + "; playing it by name (save the controller to update the number)");
+                out = matches[0];
+                if (number != matches[0])
+                    warn(who + ": clip '" + name + "' is number " + std::to_string(matches[0]) + " in this model, the controller says " +
+                         (number == InvalidModelIndex ? std::string("none") : std::to_string(number)) + "; playing it by name (save the controller to update the number)");
             } else if (matches.empty()) {
-                if (s.clip == InvalidModelIndex || s.clip >= count) {
-                    error = who + ": this model has no clip named '" + s.clipName + "', and clip " +
-                        (s.clip == InvalidModelIndex ? std::string("none") : std::to_string(s.clip)) + " is not in it either";
+                if (number == InvalidModelIndex || number >= count) {
+                    error = who + ": this model has no clip named '" + name + "', and clip " +
+                        (number == InvalidModelIndex ? std::string("none") : std::to_string(number)) + " is not in it either";
                     return false;
                 }
-                clips[i] = s.clip;
-                warn(who + ": this model has no clip named '" + s.clipName + "'; playing clip " + named(s.clip) + " by number");
+                out = number;
+                warn(who + ": this model has no clip named '" + name + "'; playing clip " + named(number) + " by number");
             } else {
-                const bool numberIsOne = std::find(matches.begin(), matches.end(), s.clip) != matches.end();
-                clips[i] = numberIsOne ? s.clip : matches[0];
-                warn(who + ": this model has " + std::to_string(matches.size()) + " clips named '" + s.clipName + "'; playing clip " +
-                     std::to_string(clips[i]) + (numberIsOne ? " (its number)" : " (the first)"));
+                const bool numberIsOne = std::find(matches.begin(), matches.end(), number) != matches.end();
+                out = numberIsOne ? number : matches[0];
+                warn(who + ": this model has " + std::to_string(matches.size()) + " clips named '" + name + "'; playing clip " +
+                     std::to_string(out) + (numberIsOne ? " (its number)" : " (the first)"));
             }
+            return true;
+        };
+        for (size_t i = 0; i < c.states.size(); ++i) {
+            const auto& s = c.states[i];
+            if (!s.IsBlendTree()) {
+                if (!resolve("State '" + s.name + "'", s.clip, s.clipName, clips[i])) return false;
+                continue;
+            }
+            // A blend tree plays its motions; the state's own clip is only an older reader's fallback.
+            std::vector<uint32_t> motions(s.blend.motions.size(), InvalidModelIndex);
+            for (size_t m = 0; m < motions.size(); ++m)
+                if (!resolve("State '" + s.name + "' motion " + std::to_string(m), s.blend.motions[m].clip, s.blend.motions[m].clipName, motions[m]))
+                    return false;
+            clips[i] = motions.empty() ? InvalidModelIndex : motions[0];
+            if (motionClips) (*motionClips)[i] = std::move(motions);
         }
         return true;
+    }
+
+    void AnimatorBlendWeights(const AnimatorBlendTree& b, float x, float y, std::vector<float>& weights) {
+        weights.assign(b.type == AnimatorBlendType::None ? 0 : b.motions.size(), 0.0f);
+        const size_t n = weights.size();
+        if (n == 0) return;
+        if (n == 1) { weights[0] = 1.0f; return; }
+        if (b.type == AnimatorBlendType::Simple1D) {
+            if (!(x > b.motions.front().threshold)) { weights.front() = 1.0f; return; } // below the first, or NaN
+            if (x >= b.motions.back().threshold) { weights.back() = 1.0f; return; }
+            for (size_t i = 0; i + 1 < n; ++i) {
+                const float a = b.motions[i].threshold, c = b.motions[i + 1].threshold;
+                if (x >= a && x < c) {
+                    const float t = (x - a) / (c - a);
+                    weights[i] = 1.0f - t; weights[i + 1] = t;
+                    return;
+                }
+            }
+            weights.back() = 1.0f;
+            return;
+        }
+        if (!std::isfinite(x) || !std::isfinite(y)) { weights[0] = 1.0f; return; }   // as 1D: never NaN weights
+        // Gradient bands: each motion's weight is the least, over the others, of how far the point is
+        // from it toward that other (1 at the motion, 0 at or past the other); then normalised.
+        const glm::vec2 p{x, y};
+        double sum = 0.0;
+        for (size_t i = 0; i < n; ++i) {
+            const glm::vec2 pi = b.motions[i].position;
+            float w = 1.0f;
+            for (size_t j = 0; j < n && w > 0.0f; ++j) {
+                if (j == i) continue;
+                const glm::vec2 d = b.motions[j].position - pi;
+                const float h = 1.0f - glm::dot(p - pi, d) / glm::dot(d, d);
+                w = std::min(w, std::clamp(h, 0.0f, 1.0f));
+            }
+            weights[i] = std::isfinite(w) ? w : 0.0f;
+            sum += weights[i];
+        }
+        if (sum > 1e-9) { for (auto& w : weights) w = static_cast<float>(w / sum); return; }
+        // Nowhere near any band (or a NaN point): the nearest motion alone.
+        size_t nearest = 0; float best = std::numeric_limits<float>::max();
+        for (size_t i = 0; i < n; ++i) {
+            const glm::vec2 d = b.motions[i].position - p;
+            const float distance = glm::dot(d, d);
+            if (distance < best) { best = distance; nearest = i; }
+        }
+        std::fill(weights.begin(), weights.end(), 0.0f);
+        weights[nearest] = 1.0f;
     }
 
     bool AnimatorInstance::Reset(const AnimatorController& definition, const ModelResource& model,
@@ -99,8 +191,8 @@ namespace Crucible {
         *this = AnimatorInstance{};
         std::string reason;
         if (!ValidateAnimatorController(definition, reason) ||
-            !ResolveAnimatorClips(definition, model, m_clips, reason, warnings)) {
-            m_clips.clear(); if (error) *error = reason; return false;
+            !ResolveAnimatorClips(definition, model, m_clips, reason, warnings, &m_motionClips)) {
+            m_clips.clear(); m_motionClips.clear(); if (error) *error = reason; return false;
         }
         if (error) error->clear();
         m_definition = &definition; m_model = &model;
@@ -115,24 +207,60 @@ namespace Crucible {
         return clip < m_model->animations.size() ? m_model->animations[clip].duration : 0.0f;
     }
 
+    float AnimatorInstance::ParameterNumber(uint32_t parameter) const {
+        if (parameter >= m_parameters.size()) return 0.0f;
+        const auto type = m_definition->parameters[parameter].type;
+        return type == AnimatorParameterType::Integer ? static_cast<float>(m_parameters[parameter].integer)
+             : type == AnimatorParameterType::Float ? m_parameters[parameter].number : 0.0f;
+    }
+
+    void AnimatorInstance::TreeWeights(uint32_t index, std::vector<float>& weights) const {
+        const auto& b = m_definition->states[index].blend;
+        AnimatorBlendWeights(b, ParameterNumber(b.parameterX),
+                             b.type == AnimatorBlendType::Freeform2D ? ParameterNumber(b.parameterY) : 0.0f, weights);
+    }
+
+    float AnimatorInstance::MotionLength(uint32_t index, size_t motion) const {
+        const uint32_t clip = index < m_motionClips.size() && motion < m_motionClips[index].size() ? m_motionClips[index][motion] : InvalidModelIndex;
+        const float duration = clip < m_model->animations.size() ? m_model->animations[clip].duration : 0.0f;
+        const float speed = std::abs(m_definition->states[index].blend.motions[motion].speed);
+        return duration > 0 && speed > 0 ? duration / speed : 0.0f;
+    }
+
+    // The weighted mix of the motions' lengths (motions with no length, such as the rest pose, left out).
+    float AnimatorInstance::TreeLength(uint32_t index) const {
+        std::vector<float> weights; TreeWeights(index, weights);
+        double length = 0.0, sum = 0.0;
+        for (size_t m = 0; m < weights.size(); ++m) {
+            const float l = MotionLength(index, m);
+            if (l > 0 && weights[m] > 0) { length += double(weights[m]) * l; sum += weights[m]; }
+        }
+        return sum > 0 ? static_cast<float>(length / sum) : 0.0f;
+    }
+
     AnimatorInstance::Clock AnimatorInstance::EntryClock(uint32_t index, float offset, float speed) const {
         const auto& state = m_definition->states[index];
-        const float duration = ClipDuration(index);
+        const float duration = state.IsBlendTree() ? 1.0f : ClipDuration(index);   // a tree's clock is a fraction of its cycle
         return {duration * (double(state.speed) * speed < 0 ? 1.0f - offset : offset), double(offset)};
     }
 
     void AnimatorInstance::StepClock(uint32_t index, Clock& clock, double elapsed, float speed) const {
         const auto& state = m_definition->states[index];
-        const float duration = ClipDuration(index);
+        // A blend tree's clock runs over one cycle (0..1) at 1 / its length per second; a clip's in seconds.
+        const bool tree = state.IsBlendTree();
+        const float length = tree ? TreeLength(index) : 0.0f;
+        const float duration = tree ? (length > 0 ? 1.0f : 0.0f) : ClipDuration(index);
+        // Stride matching: a tree's cycle runs at its cadence (1 when it does not match strides).
+        const double scale = tree && length > 0 ? double(Cadence(index)) / double(length) : 1.0;
         const double rate = double(state.speed) * speed;
         if (duration <= 0) { clock.time = 0; clock.progress = 1.0; return; }
-        const double travel = elapsed * std::abs(rate);
+        const double travel = elapsed * std::abs(rate) * scale;
         if (!std::isfinite(travel)) return;
         double distance = travel;
         if (!state.loop) distance = std::min(distance, rate < 0 ? double(clock.time) : double(duration - clock.time));
         // Separate the unwrapped exit clock from the wrapped sample clock.
         // Avoid narrowing a finite combined rate that exceeds float range.
-        clock.time = StepModelPlayback(clock.time, elapsed * std::abs(double(speed)),
+        clock.time = StepModelPlayback(clock.time, elapsed * std::abs(double(speed)) * scale,
                                        speed < 0 ? -state.speed : state.speed, duration, state.loop).time;
         const double progress = clock.progress + distance / duration;
         clock.progress = std::isfinite(progress) ? progress : std::numeric_limits<double>::max();
@@ -175,7 +303,14 @@ namespace Crucible {
 
     // An automatic transition starts: crossfade, then the triggers it tested are used up.
     void AnimatorInstance::Begin(const AnimatorTransition& transition, float speed) {
-        CrossFade(transition.to, transition.duration, transition.offset, speed);
+        float offset = transition.offset;
+        if (transition.keepPhase) {
+            // The place in the cycle of what is on screen: the state being faded to if a blend runs.
+            const Clock& from = m_next != InvalidModelIndex ? m_nextClock : m_clock;
+            const double phase = from.progress - std::floor(from.progress);
+            if (std::isfinite(phase)) offset = std::clamp(static_cast<float>(phase), 0.0f, 1.0f);
+        }
+        CrossFade(transition.to, transition.duration, offset, speed);
         for (const auto& c : transition.conditions)
             if (m_definition->parameters[c.parameter].type == AnimatorParameterType::Trigger)
                 m_parameters[c.parameter].boolean = false;
@@ -210,6 +345,7 @@ namespace Crucible {
 
     bool AnimatorInstance::Update(double elapsed, float speed, bool advance, ModelPose& output) {
         if (!m_definition) { output = {}; return false; }
+        if (std::isfinite(speed)) m_lastSpeed = speed;
         if (!std::isfinite(elapsed) || elapsed < 0 || !std::isfinite(speed) ||
             !std::isfinite(elapsed * std::abs(double(speed)))) advance = false;
         const double previous = m_clock.progress;
@@ -247,9 +383,7 @@ namespace Crucible {
                 }
             }
         }
-        const auto sample = [&](uint32_t state, const Clock& clock, auto& local) {
-            return SampleModelLocalPose(*m_model, m_clips[state], clock.time, local);
-        };
+        const auto sample = [&](uint32_t state, const Clock& clock, auto& local) { return SampleState(state, clock, local); };
         if (m_next == InvalidModelIndex) {
             if (!sample(m_current, m_clock, output.local)) { output = {}; return false; }
         } else {
@@ -272,6 +406,106 @@ namespace Crucible {
         return BuildModelPose(*m_model, output);
     }
 
+    // One state's local pose at its clock. A blend tree samples each motion that has weight at the
+    // same fraction of its own clip and mixes them: positions and scales by weight, rotations as a
+    // weighted sum turned to the same hemisphere, then normalised. A node with an authored matrix
+    // keeps the heaviest motion's.
+    bool AnimatorInstance::SampleState(uint32_t index, const Clock& clock, std::vector<ModelLocalTransform>& local) {
+        const auto& state = m_definition->states[index];
+        if (!state.IsBlendTree()) return SampleModelLocalPose(*m_model, m_clips[index], clock.time, local);
+        TreeWeights(index, m_weights);
+        const auto& motions = state.blend.motions;
+        const auto& clips = m_motionClips[index];
+        size_t heaviest = 0;
+        for (size_t m = 1; m < m_weights.size(); ++m) if (m_weights[m] > m_weights[heaviest]) heaviest = m;
+        const auto motionTime = [&](size_t m) {
+            const uint32_t clip = clips[m];
+            const float duration = clip < m_model->animations.size() ? m_model->animations[clip].duration : 0.0f;
+            const float phase = std::clamp(clock.time, 0.0f, 1.0f);
+            return duration * (motions[m].speed < 0 ? 1.0f - phase : phase);
+        };
+        if (!SampleModelLocalPose(*m_model, clips[heaviest], motionTime(heaviest), local)) return false;
+        const float first = m_weights[heaviest];
+        if (first >= 1.0f) return true;   // one motion alone: exactly its pose
+        for (auto& node : local) {
+            if (node.hasMatrix) continue;
+            node.translation *= first; node.scale *= first;
+            node.rotation = glm::normalize(node.rotation) * first;
+        }
+        for (size_t m = 0; m < m_weights.size(); ++m) {
+            const float w = m_weights[m];
+            if (m == heaviest || !(w > 0.0f)) continue;
+            if (!SampleModelLocalPose(*m_model, clips[m], motionTime(m), m_motionLocal)) return false;
+            for (size_t i = 0; i < local.size() && i < m_motionLocal.size(); ++i) {
+                auto& node = local[i];
+                if (node.hasMatrix) continue;
+                const auto& other = m_motionLocal[i];
+                node.translation += other.translation * w;
+                node.scale += other.scale * w;
+                glm::quat q = glm::normalize(other.rotation);
+                if (glm::dot(q, node.rotation) < 0.0f) q = -q;
+                node.rotation += q * w;
+            }
+        }
+        for (auto& node : local) {
+            if (node.hasMatrix) continue;
+            const float length = glm::length(node.rotation);
+            node.rotation = length > 1e-6f && std::isfinite(length) ? node.rotation / length : glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+        }
+        return true;
+    }
+
+    // A tree's feet at rate 1 and state speed 1: the distance the mixed cycle covers / its length.
+    // Each motion covers groundSpeed x its clip's length per cycle, whatever its own speed.
+    float AnimatorInstance::NaturalGroundSpeed(uint32_t index) const {
+        const auto& state = m_definition->states[index];
+        if (!state.IsBlendTree()) return 0.0f;
+        std::vector<float> weights; TreeWeights(index, weights);
+        double distance = 0.0, length = 0.0, sum = 0.0;
+        for (size_t m = 0; m < weights.size(); ++m) {
+            const float l = MotionLength(index, m);
+            if (!(l > 0 && weights[m] > 0)) continue;
+            const uint32_t clip = m_motionClips[index][m];
+            const float duration = clip < m_model->animations.size() ? m_model->animations[clip].duration : 0.0f;
+            distance += double(weights[m]) * double(state.blend.motions[m].groundSpeed) * duration;
+            length += double(weights[m]) * l; sum += weights[m];
+        }
+        return length > 0 && sum > 0 ? static_cast<float>(distance / length) : 0.0f;
+    }
+
+    float AnimatorInstance::Cadence(uint32_t index) const {
+        if (!m_definition || index >= m_definition->states.size()) return 1.0f;
+        const auto& state = m_definition->states[index];
+        const auto& b = state.blend;
+        if (!state.IsBlendTree() || b.strideParameter == InvalidModelIndex || !(m_groundScale > 0)) return 1.0f;
+        const double natural = double(NaturalGroundSpeed(index)) * std::abs(double(state.speed)) * m_groundScale;   // m/s at cadence 1
+        if (!(natural > 0) || !std::isfinite(natural)) return 1.0f;
+        const double wanted = std::abs(double(ParameterNumber(b.strideParameter))) / (natural * double(m_strideAllowance));
+        const double most = m_cadenceCap > 0 ? std::min(double(b.cadenceMax), double(m_cadenceCap)) : double(b.cadenceMax);
+        return static_cast<float>(std::clamp(std::isfinite(wanted) ? wanted : 1.0, double(b.cadenceMin), std::max(most, double(b.cadenceMin))));
+    }
+
+    float AnimatorInstance::StateGroundSpeed(uint32_t index) const {
+        return NaturalGroundSpeed(index) * std::abs(m_definition->states[index].speed) * Cadence(index);
+    }
+
+    float AnimatorInstance::GroundSpeed() const {
+        if (!m_definition || m_current >= m_definition->states.size()) return 0.0f;
+        float speed = StateGroundSpeed(m_current);
+        if (m_next != InvalidModelIndex) {
+            const float w = TransitionWeight();
+            speed = (m_frozen ? 0.0f : speed) * (1.0f - w) + StateGroundSpeed(m_next) * w;
+        }
+        return speed * std::abs(m_lastSpeed);
+    }
+
+    bool AnimatorInstance::MotionWeights(uint32_t state, std::vector<float>& weights) const {
+        weights.clear();
+        if (!m_definition || state >= m_definition->states.size() || !m_definition->states[state].IsBlendTree()) return false;
+        TreeWeights(state, weights);
+        return true;
+    }
+
     AnimatorValue* AnimatorInstance::Find(std::string_view name, AnimatorParameterType type) {
         if (!m_definition) return nullptr;
         for (size_t i = 0; i < m_definition->parameters.size(); ++i)
@@ -285,12 +519,17 @@ namespace Crucible {
         return InvalidModelIndex;
     }
     uint32_t AnimatorInstance::StateClip(uint32_t state) const {
-        return m_definition && state < m_clips.size() ? m_clips[state] : InvalidModelIndex;
+        if (!m_definition || state >= m_clips.size()) return InvalidModelIndex;
+        if (!m_definition->states[state].IsBlendTree()) return m_clips[state];
+        std::vector<float> weights; TreeWeights(state, weights);
+        size_t heaviest = 0;
+        for (size_t m = 1; m < weights.size(); ++m) if (weights[m] > weights[heaviest]) heaviest = m;
+        return heaviest < m_motionClips[state].size() ? m_motionClips[state][heaviest] : InvalidModelIndex;
     }
     float AnimatorInstance::StateLength(uint32_t state) const {
         if (!m_definition || state >= m_definition->states.size()) return -1.0f;
         const float speed = std::abs(m_definition->states[state].speed);
-        const float duration = ClipDuration(state);
+        const float duration = m_definition->states[state].IsBlendTree() ? TreeLength(state) : ClipDuration(state);
         return speed > 0 && duration > 0 ? duration / speed : 0.0f;
     }
     const AnimatorValue* AnimatorInstance::Parameter(uint32_t index) const {

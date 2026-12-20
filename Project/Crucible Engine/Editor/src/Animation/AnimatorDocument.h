@@ -36,6 +36,9 @@ namespace Crucible {
         // (if that name is unique in the model), and a state whose name now has another number gets
         // that number. Not an undo step. Returns how many states changed.
         size_t BindClipNames(const ModelResource& model);
+        // Before saving: a blend-tree state's own clip becomes its first motion's, which is what an
+        // Editor or game built before blend trees plays for it. Not an undo step. Returns how many changed.
+        size_t SyncBlendFallbacks();
         uint32_t DuplicateState(uint32_t state);
         void RemoveState(uint32_t state);
         void RemoveParameter(uint32_t parameter);

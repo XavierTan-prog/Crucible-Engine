@@ -1,0 +1,224 @@
+/* Start Header ************************************************************************/
+/*!
+\file       MechAnimation.cs
+\brief      The one door the mech's scripts go through for its animation. Gameplay says WHAT
+            happened (an attack, a shoulder shot, Spin, a catch); which animator parameter of
+            which controller that means is decided here. Every parameter name of the mech's
+            controllers (Assets/Animation/Set1, made by Tools/make_controllers.py; its README
+            lists them) is written in this file and nowhere else in gameplay.
+
+            If the combat scripts are rewritten, these are the calls to make again, each on
+            the part's Animator (null = that part has none, and the call does nothing):
+
+                MechAnimation.Legs(legs, pose, speed, strafe, ahead);     // every frame: stand / move / boost / brake / air, how sideways, how far ahead
+                MechAnimation.BodyAttack(torsoOrHead, weapon, side, combo);   // a sword, mace or axe move starts
+                MechAnimation.WeaponSide(weaponModel, side);              // which arm holds it (the axe throws left / right)
+                MechAnimation.MaceSlam(maceModel, combo);                 // the mace plays the body's slam
+                MechAnimation.MaceSpinCombo(torso, maceModel, side, starting);   // the Spinner's mace combo: start / keep going
+                MechAnimation.MaceSpinHeld(animator, false);             // ... and let go
+                MechAnimation.SwordSpinOutward(otherArmModel);            // the Spinner's sword hit 3: the other arm's blaster
+                MechAnimation.ShoulderRecoil(torso, side);                // a shoulder weapon fired
+                MechAnimation.Spin(torso, armModels, on);                 // the Spinner's ability
+                MechAnimation.PowerUp(animator);                          // the power-up clip (Damage Amp)
+                MechAnimation.WeaponFire(weaponModel);                    // any accepted attack: the weapon's own Fire clip
+                MechAnimation.WeaponIdle(weaponModel, playing);           // the weapon's idle
+                MechAnimation.AxeCatch(axeModel);                         // the throwing axe came back
+
+            WeaponKind(part) is the controllers' Weapon number of a part (1 sword, 2 mace,
+            3 throwing axe, 0 = it moves no body).
+
+            Every call is local to this machine. On a network object the Host's parameters are
+            synced (NetAnimator), so a client's copy follows without calling these.
+
+            Not here: the hit stop's freeze (MechHitStop sets Animator.Speed, a property of
+            every animator and no parameter name) and the golems (GolemAnimation.cs).
+
+            Animation plan step 2 (19 Dec 2026): a move of the calls that were in
+            MechPlayer.cs, MechBodyAnimation.cs, MechAbilityVfx.cs, MechAxeBoomerang.cs,
+            MechPart.cs and the network copies NetMechPlayer.cs / NetMechPart.cs, in the same
+            order with the same values: nothing plays differently.
+*/
+/* End Header **************************************************************************/
+
+namespace Crucible.Scripts
+{
+    public static class MechAnimation
+    {
+        // ---- the controllers' Weapon numbers ------------------------------------------- //
+        public const int NoBodyMove = 0, Sword = 1, Mace = 2, ThrowingAxe = 3;
+
+        /// <summary>The Weapon number of the AC_ controllers for a part: 1 sword, 2 mace, 3 throwing axe; 0 = no body move.</summary>
+        public static int WeaponKind(PartData def)
+        {
+            switch (def != null ? def.Id : "")
+            {
+                case "sword":        return Sword;
+                case "mace":         return Mace;
+                case "throwing_axe": return ThrowingAxe;
+                default:             return NoBodyMove;
+            }
+        }
+
+        // ---- legs ------------------------------------------------------------------------ //
+        /// <summary>
+        /// The legs, every frame: pose 0 stand, 1 move, 2 boost, 3 boost stop, 4 in the air
+        /// (MechPlayer.LegPose), the ground speed in m/s, and how sideways the mech moves (-1..1,
+        /// +1 straight to its left; past +-0.6 the strafe states play). False if the legs'
+        /// controller lacks an Integer "Pose" or a Float "Speed". Strafe is only sent to a
+        /// controller that has it (the AC_LEGS_ ones; the older "Mech Legs" has none).
+        /// ahead (-1..1, +1 straight ahead, -1 straight back; see Ahead) likewise goes only to a
+        /// controller with a Float "Forward" (AC_LEGS_Ball: backwards holds the idle pose).
+        /// </summary>
+        public static bool Legs(Animator legs, int pose, float speed, float strafe, float ahead = 1f)
+        {
+            if (legs == null) return false;
+            bool ok = legs.SetInteger("Pose", pose);
+            ok = legs.SetFloat("Speed", speed) && ok;
+            if (legs.HasParameter("Strafe")) legs.SetFloat("Strafe", strafe);
+            if (legs.HasParameter("Forward")) legs.SetFloat("Forward", ahead);
+            return ok;
+        }
+
+        /// <summary>
+        /// How far ahead a movement goes, for Legs: -1..1, +1 straight along `forward`, -1 straight
+        /// back, 0 straight sideways. Standing still counts as ahead (1).
+        /// </summary>
+        public static float Ahead(Vector3 velocity, Vector3 forward)
+        {
+            Vector3 flat = new Vector3(velocity.X, 0f, velocity.Z);
+            float speed = flat.Length;
+            Vector3 along = new Vector3(forward.X, 0f, forward.Z);
+            if (speed < 0.01f || along.Length < 1e-4f) return 1f;
+            return Vector3.Dot(flat, along.Normalized) / speed;
+        }
+
+        /// <summary>
+        /// How sideways a movement is, for Legs: -1..1, +1 straight to the left of `forward`
+        /// (the strafe-left clips), 0 when standing or moving straight ahead or back.
+        /// </summary>
+        public static float Strafe(Vector3 velocity, Vector3 forward)
+        {
+            Vector3 flat = new Vector3(velocity.X, 0f, velocity.Z);
+            float speed = flat.Length;
+            if (speed < 0.01f) return 0f;
+            Vector3 left = Vector3.Cross(Vector3.Up, new Vector3(forward.X, 0f, forward.Z)).Normalized;
+            return Vector3.Dot(flat, left) / speed;
+        }
+
+        // ---- the body (torso, head) ------------------------------------------------------ //
+        /// <summary>A sword, mace or axe move on the torso or head: which weapon, which arm (0 left, 1 right), which hit of the combo.</summary>
+        public static void BodyAttack(Animator body, int weapon, int side, int combo)
+        {
+            if (body == null) return;
+            body.SetInteger("Weapon", weapon);
+            body.SetInteger("Side", side);
+            body.SetInteger("Combo", combo);
+            body.SetTrigger("Attack");
+        }
+
+        /// <summary>A shoulder weapon fired (0 left, 1 right): the torso's recoil.</summary>
+        public static void ShoulderRecoil(Animator torso, int side)
+        {
+            if (torso == null) return;
+            torso.SetInteger("ShoulderSide", side);
+            torso.SetTrigger("ShoulderFire");
+        }
+
+        /// <summary>
+        /// The Spinner's mace combo, on each attack of it: the torso and the mace are told to keep
+        /// hitting, and on its first attack (starting) to begin it.
+        /// </summary>
+        public static void MaceSpinCombo(Animator torso, Animator mace, int side, bool starting)
+        {
+            if (torso != null)
+            {
+                torso.SetBool("AttackHeld", true);
+                if (starting) { torso.SetInteger("Weapon", Mace); torso.SetInteger("Side", side); torso.SetTrigger("Attack"); }
+            }
+            if (mace != null)
+            {
+                mace.ResetTrigger("Fire");   // WeaponFire asked for a slam; this is the spin
+                mace.SetInteger("Style", 1);
+                mace.SetBool("AttackHeld", true);
+                if (starting) mace.SetTrigger("Attack");
+            }
+        }
+
+        /// <summary>The Spinner's mace combo: false = no more attacks came, wind down (torso or mace).</summary>
+        public static void MaceSpinHeld(Animator animator, bool held)
+        {
+            if (animator != null) animator.SetBool("AttackHeld", held);
+        }
+
+        /// <summary>
+        /// The Spinner's ability (Spin) on or off: the torso spins, and every arm's model swings
+        /// out with it (the blaster). Arm models without the parameters ignore it.
+        /// </summary>
+        public static void Spin(Animator torso, Animator[] armModels, bool on)
+        {
+            if (torso != null)
+            {
+                torso.SetBool("Spin", on);
+                if (on) torso.SetBool("AttackHeld", false);
+            }
+            if (armModels == null) return;
+            foreach (Animator model in armModels)
+            {
+                if (model == null) continue;
+                model.SetBool("Spin", on);                 // the blaster swings out along the arm
+                model.SetBool("AttackHeld", false);
+                if (!on) model.ResetTrigger("Fire");       // shots asked for mid-spin must not replay afterwards
+            }
+        }
+
+        /// <summary>The power-up clip, on a part that has one (torso, head).</summary>
+        public static void PowerUp(Animator animator)
+        {
+            if (animator != null) animator.SetTrigger("PowerUp");
+        }
+
+        // ---- the weapon parts' own models ------------------------------------------------ //
+        /// <summary>
+        /// An accepted attack: the weapon model's Fire clip. False before the controller's first
+        /// update, or without a "Fire" Trigger parameter (MechPart warns once).
+        /// </summary>
+        public static bool WeaponFire(Animator model)
+        {
+            return model != null && model.SetTrigger("Fire");
+        }
+
+        /// <summary>The weapon model's idle clip, on or off.</summary>
+        public static void WeaponIdle(Animator model, bool playing)
+        {
+            if (model != null) model.SetBool("Idle", playing);
+        }
+
+        /// <summary>Which arm holds the weapon (0 left, 1 right): the axe's throw is left- or right-handed.</summary>
+        public static void WeaponSide(Animator model, int side)
+        {
+            if (model != null) model.SetInteger("Side", side);
+        }
+
+        /// <summary>The mace plays the same slam as the body (combo 1, 2, or 3 = slam 1 chained), not always slam 1.</summary>
+        public static void MaceSlam(Animator mace, int combo)
+        {
+            if (mace == null) return;
+            mace.ResetTrigger("Fire");   // WeaponFire asked for slam 1
+            mace.SetInteger("Style", 0);
+            mace.SetInteger("Combo", combo);
+            mace.SetTrigger("Attack");
+        }
+
+        /// <summary>The Spinner's sword hit 3 is the triple spin: a blaster on the OTHER arm points outward for it.</summary>
+        public static void SwordSpinOutward(Animator otherArmModel)
+        {
+            if (otherArmModel != null) otherArmModel.SetTrigger("SwordSpin");
+        }
+
+        /// <summary>The throwing axe was caught on its arm.</summary>
+        public static void AxeCatch(Animator axe)
+        {
+            if (axe != null) axe.SetTrigger("Catch");
+        }
+    }
+}
