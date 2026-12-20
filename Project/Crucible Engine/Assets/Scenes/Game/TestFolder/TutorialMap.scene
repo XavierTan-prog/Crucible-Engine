@@ -6458,7 +6458,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -12552,7 +12557,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -16968,7 +16978,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -18867,7 +18882,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -18878,7 +18898,10 @@
                         "AnimatedModel/controllerAsset",
                         "AnimatedModel/footPlanting",
                         "AnimatedModel/footLegs",
-                        "AnimatedModel/strideMaxCadence"
+                        "AnimatedModel/footPelvis",
+                        "AnimatedModel/strideMaxCadence",
+                        "AnimatedModel/footSettleDepth",
+                        "AnimatedModel/footStepDistance"
                     ]
                 },
                 "EntityTag": {
@@ -20894,7 +20917,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -20980,7 +21008,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -20991,7 +21024,10 @@
                         "AnimatedModel/controllerAsset",
                         "AnimatedModel/footPlanting",
                         "AnimatedModel/footLegs",
-                        "AnimatedModel/strideMaxCadence"
+                        "AnimatedModel/footPelvis",
+                        "AnimatedModel/strideMaxCadence",
+                        "AnimatedModel/footSettleDepth",
+                        "AnimatedModel/footStepDistance"
                     ]
                 },
                 "EntityTag": {
@@ -22652,6 +22688,168 @@
                                     "entityId": 0,
                                     "assetId": 3032489264381411333,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPlayer",
+                                    "name": "movementVolume",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        },
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "FootstepEffects",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3793881511682264752,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound2",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5146072023557438637,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound3",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6649534282744830842,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound4",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5785923074405112623,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "volume",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.75,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "pitch",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 1.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "soundMinDistance",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 12.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "dust",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 8507641870726831006,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "dustSize",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.5,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "pitchVariation",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.10000000149011612,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -22661,7 +22859,7 @@
                     "prefabAsset": 16408217611189506125,
                     "fileId": 16046677203094256929,
                     "isRoot": true,
-                    "prefabHash": 10735865371244743645,
+                    "prefabHash": 3506678132694624561,
                     "overrides": [
                         "Transform/scale",
                         "CharacterController/height",
@@ -22874,7 +23072,7 @@
                     "loop": true,
                     "previewInEditor": false,
                     "playOnStart": true,
-                    "footPlanting": false,
+                    "footPlanting": true,
                     "footLegs": "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R",
                     "footPelvis": "Hips",
                     "footGroundProbe": true,
@@ -22882,7 +23080,12 @@
                     "footMaxStride": 1.25,
                     "footMaxPelvisDrop": 0.30000001192092896,
                     "strideMaxCadence": 2.0,
-                    "strideBeforeCadence": 1.25
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.05999999865889549,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.15000000596046448,
+                    "footStepHeight": 0.10000000149011612,
+                    "footStepSeconds": 0.25
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -22959,7 +23162,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -23401,7 +23609,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -30365,7 +30578,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -31264,7 +31482,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -31660,7 +31883,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -32040,7 +32268,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -32434,7 +32667,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -32800,7 +33038,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "EntityTag": {
                     "tag": "Untagged"
@@ -35884,7 +36127,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -35895,7 +36143,10 @@
                         "AnimatedModel/controllerAsset",
                         "AnimatedModel/footPlanting",
                         "AnimatedModel/footLegs",
-                        "AnimatedModel/strideMaxCadence"
+                        "AnimatedModel/footPelvis",
+                        "AnimatedModel/strideMaxCadence",
+                        "AnimatedModel/footSettleDepth",
+                        "AnimatedModel/footStepDistance"
                     ]
                 },
                 "EntityTag": {
@@ -37250,7 +37501,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -37261,7 +37517,10 @@
                         "AnimatedModel/controllerAsset",
                         "AnimatedModel/footPlanting",
                         "AnimatedModel/footLegs",
-                        "AnimatedModel/strideMaxCadence"
+                        "AnimatedModel/footPelvis",
+                        "AnimatedModel/strideMaxCadence",
+                        "AnimatedModel/footSettleDepth",
+                        "AnimatedModel/footStepDistance"
                     ]
                 },
                 "EntityTag": {
@@ -43014,7 +43273,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -48744,7 +49008,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -59042,7 +59311,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "PrefabInstance": {
                     "prefabAsset": 12564058752782925993,
@@ -59053,7 +59327,10 @@
                         "AnimatedModel/controllerAsset",
                         "AnimatedModel/footPlanting",
                         "AnimatedModel/footLegs",
-                        "AnimatedModel/strideMaxCadence"
+                        "AnimatedModel/footPelvis",
+                        "AnimatedModel/strideMaxCadence",
+                        "AnimatedModel/footSettleDepth",
+                        "AnimatedModel/footStepDistance"
                     ]
                 },
                 "EntityTag": {
@@ -59520,7 +59797,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "PrefabInstance": {
                     "prefabAsset": 16408217611189506125,
@@ -68664,7 +68946,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -72171,7 +72458,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -74573,7 +74865,12 @@
                     "footMaxStride": 1.2999999523162842,
                     "footMaxPelvisDrop": 0.0,
                     "strideMaxCadence": 0.0,
-                    "strideBeforeCadence": 1.0
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,

@@ -217,11 +217,20 @@ namespace Crucible
 		float footMaxPelvisDrop = 0.0f;     // model units the pelvis may sink (0 = never)
 		float strideMaxCadence = 0.0f;      // stride matching: at most this many times the clip's own rate (0 = the controller's range)
 		float strideBeforeCadence = 1.0f;   // stride matching: steps widen up to this many times the clip's before the pace rises
+		// Weight (animation plan step 7e): with foot planting on.
+		float footSettleDepth = 0.0f;       // model units footPelvis dips at each footfall and springs back (0 = never)
+		float footSettleSeconds = 0.1f;     // ... from the footfall to the lowest point
+		float footStepDistance = 0.0f;      // x the leg's length: a planted foot this far from where the pose wants it (the body
+		                                    // turned on the spot) steps there; 0 = it is held until out of reach, then glides back
+		float footStepHeight = 0.12f;       // x the leg's length: how high such a step lifts the foot
+		float footStepSeconds = 0.2f;       // how long such a step takes
 		// Runtime only
 		FootPlanter footPlanter;
 		std::string footSetup;              // what footPlanter was set up from (model + bones); empty = not yet
 		bool footFailed = false;
 		Math::vec3 footLastPosition{0.0f};
+		Math::vec3 footVelocity{0.0f};      // the body's, eased (step 7e: physics moves it in whole 1/60 s steps)
+		float footSinceMove = 0.0f;         // seconds since the body last moved (EaseFootVelocity)
 		bool footHasLastPosition = false;
 
 		// ---- Events on clips (animation plan step 3). Runtime only. ----

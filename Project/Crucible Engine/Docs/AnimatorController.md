@@ -432,7 +432,8 @@ drawing (`FootPlanter` in `ModelPose.h`):
   to reach it, keeping the leg's plane;
 - it lets go when it lifts in the animation, or when holding it would stretch the leg
   past 98 % (or the animation's own reach, if that is more): it then blends back over
-  0.12 s and plants again (turning in place steps instead of sliding);
+  0.12 s and plants again (step 7e, below: a foot is down only while also still on the
+  ground, the blend back moves with the body, and turning on the spot can take real steps);
 - planting stops while the body moves more than about 1.6 x footMaxStride faster than the
   feet (a dash, a leap, a knock-back with still feet), and after a jump of over 5 m (a
   teleport); the pelvis sinks up to footMaxPelvisDrop to keep held feet in reach.
@@ -709,3 +710,99 @@ Checked on the real models (`eventsim`, outside the repository): every attack th
 plays the state they name, `EventTime` gives the old numbers, and each event fires from that
 state 1 to 2 frames after its time, counted from the update that took the trigger.
 
+
+## Animation plan, step 7e (21 Dec 2026): weight, and foot planting that keeps time
+
+**Why the player's legs snapped (found 21 Dec, on the real legs and controller).** With foot
+planting on (the user had turned it off on `Mech Player`: "not timed well and the legs had
+snapping animation when running"):
+
+- a foot counted as down as soon as it was below `footPlantHeight`, so the heavy run's foot was
+  held while it was still reaching forward near the ground (at 8 m/s, three frames before it
+  touched), 0.45 model units behind and 0.12 above where the clip puts it, for its whole stance;
+- a foot that let go blended back to the animation from where it had been held in the WORLD, a
+  place the body had left: at a run it was dragged behind for 0.12 s, then snapped forward (at
+  the dash, 0.6 m in one frame);
+- the biped prefabs' `strideBeforeCadence` 1.25 (set for the old jog-only speeds) slowed every
+  clip to 0.8 x with planting on and stretched each step 1.25 x past the clip, beyond the leg's
+  reach at touchdown, so the foot let go and waited 0.12 s before planting late;
+- the body's speed was read from one frame's movement, but physics moves bodies in whole 1/60 s
+  steps: at any other frame rate a frame moves none, one or two of them, so the speed jumped
+  between 0 and twice the real one, and planting let go and grabbed again.
+
+**What foot planting does now** (`FootPlanter` in `ModelPose.h/.cpp`):
+
+- a foot is down only while it is low AND still on the ground: it moves slower than 0.3 x the
+  body's speed + 0.15 leg lengths a second (`FootPlantingSettings::stillSpeed`, `stillFloor`),
+  over the ground and up, with the body's own turning left out (so turning on the spot counts as
+  standing). It plants as the clip's foot lands and lets go the first frame it moves on;
+- a planted foot is held where it touched from the first frame; only its height eases onto the
+  ground the probe found (`plantSeconds`);
+- a foot that lets go blends back from where it was drawn last frame, relative to the body, so it
+  moves on with the animation at once;
+- the stride eases to a new speed over about 0.08 s (a crossfade changes the feet's speed fast),
+  and the body's speed is eased from the time between its moves (`EaseFootVelocity`: within 5 %
+  at 144 fps, exact at 60);
+- `SolveTwoBoneIK` keeps turns under 0.45 mrad (they were dropped: a held foot sat up to a
+  millimetre off).
+
+On the biped prefabs `strideBeforeCadence` is back to 1 (the heavy run clips match their speeds,
+so planting on or off plays them at the same pace), and `Mech Player` has `footPlanting` on again.
+Measured on `LEGS_Biped` with `AC_LEGS_Biped`: start, run, a turn into a strafe, a stop, a dash,
+its brake and a run again, at 40, 60 and 144 fps with the body moving in physics steps: planted
+feet slide nothing, and a foot's place against the clip's never changes by more than 5 cm in a
+frame (before: 0.6 to 0.85 m at the dash, planted feet sliding up to 0.19 m). Every gait at 0.95
+to 16 m/s, forward, sideways and back: at most 1 to 4.4 cm.
+
+**Weight.** New on `AnimatedModel` (Inspector, saved; all off by default, so nothing else
+changes):
+
+- **footSettleDepth**, **footSettleSeconds**: at each footfall `footPelvis` dips this many model
+  units and springs back (lowest at `footSettleSeconds`, back by about three times that, 3 %
+  past rest at most). Feet landing within 0.06 s of each other (a trot's diagonal pair) dip it
+  once; a pelvis already that low is not pushed further, so quick steps keep it low with a small
+  dip at each instead of sinking it. Applied after the feet are read: a planted foot stays put
+  and the knee bends; a swinging foot keeps its animated place. Footfalls are the clip's own
+  plants and the steps below.
+- **footStepDistance**, **footStepHeight**, **footStepSeconds**: while the clip's feet stand (an
+  idle, an attack: the controller's feet speed is 0), a planted foot more than
+  `footStepDistance` leg lengths from where the pose wants it (the body turned on the spot)
+  lifts on an arc `footStepHeight` leg lengths high and lands there after `footStepSeconds`.
+  The foot furthest out goes first; neighbours (the same side or end) never step together, so a
+  biped steps one foot at a time and four legs in diagonal pairs; a foot held past its reach
+  whose neighbour is stepping lets go as before. 0.3 s after the last step, a foot still 0.4 x
+  that far out steps home too (the tidying step after a turn). With `footStepDistance` 0 a foot
+  is held until out of reach, then glides back, as before. Measured on the golem rig turning
+  180 degrees at the golems' 240 degrees/s: before, feet were held until 0.7 to 1.5 leg lengths
+  out of place (the legs swept round under the body); now they step in diagonal pairs.
+- A step of its own sends `Footstep` from the legs' entity (Play only), with the foot's label
+  as its text: `L` / `R` (the model's +X is its left), or `FL` `FR` `BL` `BR` with more than two
+  legs (front = the model's +Z), the same as the clips' `Footstep` text. No clip, no state.
+
+Set on the prefabs (the biped legs: `Mech Player`, `NetworkedPlayer`, `Player/Legs Rig Biped`,
+`NetMechPlayer`, both elites; the golem body: the six golems and the two network golems, with
+`footPelvis` `Hip`):
+
+| | footSettleDepth | footSettleSeconds | footStepDistance | footStepHeight | footStepSeconds |
+|---|---|---|---|---|---|
+| biped legs (`Hips` at 3.1 model units) | 0.06 | 0.1 | 0.15 | 0.1 | 0.25 |
+| golem body (`Hip` at 1.43) | 0.1 | 0.1 | 0.15 | 0.12 | 0.2 |
+
+Scenes that place these prefabs pick the new values up when the Editor opens them (the prefab
+changed); save them to keep it.
+
+**Where a foot is.** The legs `footLegs` names are found with foot planting on or off, so
+`Animator.FootPosition("L")` (C#; `ManagedAnimatorFootWorld` in `AnimatorBindings.cpp` v1.5,
+`FootPlanter::FindLeg` / `FootWorld`) works on the player's legs either way. The sounds and dust
+that use it are `FootstepEffects` (`Docs/Animation.md`).
+
+**Tests.** `AnimationTests`: the stance (a low foot still reaching is not planted; it plants as it
+stands and lets go the frame it moves on; the drawn foot never jumps), the plant held from its
+first frame, the eased body speed (144, 40 and 60 fps physics steps; standing again after a
+stop) and a stance held at 144 fps sliding nothing, labels and neighbours, `FindLeg` and
+`FootWorld`, steps on the spot (they lift about `footStepHeight` and all land; never two
+neighbours; the furthest first; the tidying step; none with `footStepDistance` 0 or while the
+feet walk), the spring (depth and time of the dip, two feet once, quick steps not sinking, the
+swinging foot kept, none at depth 0, quarter-second frames calm), `Release`, and the stride
+easing. The tests of step 7d that moved the body over a still pose now move the clip's foot as a
+stance does.

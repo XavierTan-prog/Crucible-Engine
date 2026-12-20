@@ -8,15 +8,15 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0,
-                        "w": 1
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
                         "x": 0.5,
@@ -26,13 +26,13 @@
                 },
                 "RigidBody": {
                     "velocity": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
-                    "mass": 200,
+                    "mass": 200.0,
                     "useGravity": true,
-                    "drag": 0,
+                    "drag": 0.0,
                     "angularDrag": 0.05000000074505806,
                     "isKinematic": false,
                     "constraints": {
@@ -52,14 +52,14 @@
                         "z": 1.7326987981796265
                     },
                     "radius": 0.5,
-                    "height": 2,
+                    "height": 2.0,
                     "center": {
-                        "x": 0,
-                        "y": 0,
-                        "z": -0.2288586348295212
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": -0.22885863482952118
                     },
                     "friction": 0.20000000298023224,
-                    "bounciness": 0,
+                    "bounciness": 0.0,
                     "layer": "Enemy",
                     "isTrigger": false
                 },
@@ -80,12 +80,13 @@
                                     "type": "Bool",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 0,
-                                    "real": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 0
+                                    "assetId": 0,
+                                    "componentType": ""
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.Enemy",
@@ -93,12 +94,13 @@
                                     "type": "String",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 0,
-                                    "real": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 0
+                                    "assetId": 0,
+                                    "componentType": ""
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.Enemy",
@@ -106,12 +108,13 @@
                                     "type": "Bool",
                                     "boolean": true,
                                     "integer": 0,
-                                    "single": 0,
-                                    "real": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 0
+                                    "assetId": 0,
+                                    "componentType": ""
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.Enemy",
@@ -119,12 +122,13 @@
                                     "type": "String",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 0,
-                                    "real": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
                                     "text": "None",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 0
+                                    "assetId": 0,
+                                    "componentType": ""
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.Enemy",
@@ -141,27 +145,150 @@
                                     "componentType": "Crucible.Scripts.EnemyData"
                                 }
                             ]
+                        },
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "FootstepEffects",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3793881511682264752,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound2",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5146072023557438637,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound3",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6649534282744830842,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound4",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5785923074405112623,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "dust",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 8507641870726831006,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "volume",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.25,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "pitch",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 1.25,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "dustSize",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.44999998807907104,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
                         }
                     ]
                 },
                 "FlowFieldAgent": {
-                    "speed": 4,
-                    "acceleration": 15,
-                    "angularSpeed": 240,
-                    "baseOffset": 1,
+                    "speed": 4.0,
+                    "acceleration": 15.0,
+                    "angularSpeed": 240.0,
+                    "baseOffset": 1.0,
                     "startWith": "Nothing",
                     "stoppingDistance": 2.200000047683716,
-                    "slowingDistance": 12,
-                    "neighbourRadius": 10,
+                    "slowingDistance": 12.0,
+                    "neighbourRadius": 10.0,
                     "avoidancePriority": 50,
                     "alignmentWeight": 0.4000000059604645,
-                    "radius": 1.6,
-                    "avoidanceDistance": 3,
+                    "radius": 1.600000023841858,
+                    "avoidanceDistance": 3.0,
                     "avoidanceWeight": 2.200000047683716
                 },
                 "StateGraphAgent": {
-                    "graph": "984427556323995077",
+                    "graph": 984427556323995077,
                     "logStateChanges": false
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -171,15 +298,15 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 0,
+                        "x": 0.0,
                         "y": -0.9718225002288818,
                         "z": -0.2288585901260376
                     },
                     "rotation": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0,
-                        "w": 1
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
                         "x": 0.5,
@@ -202,113 +329,40 @@
                     "materialAsset": 0
                 },
                 "MaterialParams": {
-                    "emissiveScale": 1,
-                    "custom": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0
-                    }
-                },
-                "AnimatedModel": {
-                    "controllerAsset": 13252970485244390386,
-                    "clip": 8,
-                    "speed": 1,
-                    "loop": true,
-                    "previewInEditor": true,
-                    "playOnStart": true
-                },
-                "EntityName": {
-                    "name": "Body"
-                }
-            }
-        },
-        {
-            "id": "A8C3D90FF1CC56DB",
-            "parent": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0,
-                        "y": 0.6199839115142822,
-                        "z": 0
-                    },
-                    "rotation": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0,
-                        "w": 1
-                    },
-                    "scale": {
-                        "x": 2,
-                        "y": 0.10000000149011612,
-                        "z": 0.10000000149011612
-                    }
-                },
-                "MeshRenderer": {
-                    "visible": true,
-                    "modelAsset": 0,
-                    "modelRoot": 4294967295,
-                    "materialOverrides": [],
-                    "colour": {
-                        "x": 0.30000001192092896,
-                        "y": 1,
-                        "z": 0.3499999940395355,
-                        "w": 0.5
-                    },
-                    "meshAsset": 3578055278504480029,
-                    "materialAsset": 6507507179800756269
-                },
-                "EntityName": {
-                    "name": "Health Bar"
-                }
-            }
-        },
-        {
-            "id": "D2FEDFE4F9E69E51",
-            "parent": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0,
-                        "y": -0.94,
-                        "z": 1.5
-                    },
-                    "rotation": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0,
-                        "w": 1
-                    },
-                    "scale": {
-                        "x": 2,
-                        "y": 0.02,
-                        "z": 3
-                    }
-                },
-                "MeshRenderer": {
-                    "visible": false,
-                    "modelAsset": 0,
-                    "modelRoot": 4294967295,
-                    "materialOverrides": [],
-                    "colour": {
-                        "x": 0.800000011920929,
-                        "y": 0.20000000298023224,
-                        "z": 1.0,
-                        "w": 0.5
-                    },
-                    "meshAsset": 3578055278504480029,
-                    "materialAsset": 3910068380431113270
-                },
-                "EntityName": {
-                    "name": "Telegraph"
-                },
-                "MaterialParams": {
                     "emissiveScale": 1.0,
                     "custom": {
                         "x": 0.0,
                         "y": 0.0,
                         "z": 0.0
                     }
+                },
+                "EntityName": {
+                    "name": "Body"
+                },
+                "AnimatedModel": {
+                    "controllerAsset": 13252970485244390386,
+                    "clip": 8,
+                    "speed": 1.0,
+                    "loop": true,
+                    "previewInEditor": true,
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -318,20 +372,20 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": 0.70710677,
-                        "y": 0,
-                        "z": 0,
-                        "w": 0.70710677
+                        "x": 0.7071067690849304,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.7071067690849304
                     },
                     "scale": {
-                        "x": 1,
-                        "y": 1,
-                        "z": 1
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
                     }
                 },
                 "MeshRenderer": {
@@ -349,20 +403,37 @@
                     "materialAsset": 0
                 },
                 "MaterialParams": {
-                    "emissiveScale": 1,
+                    "emissiveScale": 1.0,
                     "custom": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     }
+                },
+                "EntityName": {
+                    "name": "Head"
                 },
                 "AnimatedModel": {
                     "controllerAsset": 0,
                     "clip": 0,
-                    "speed": 1,
+                    "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": false,
+                    "footLegs": "",
+                    "footPelvis": "",
+                    "footGroundProbe": true,
+                    "footPlantHeight": 0.15000000596046448,
+                    "footMaxStride": 1.2999999523162842,
+                    "footMaxPelvisDrop": 0.0,
+                    "strideMaxCadence": 0.0,
+                    "strideBeforeCadence": 1.0,
+                    "footSettleDepth": 0.0,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.0,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "SocketAttachment": {
                     "enabled": true,
@@ -370,8 +441,104 @@
                     "modelAsset": 4175691030365061123,
                     "node": 17
                 },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "A8C3D90FF1CC56DB",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.6199839115142822,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 2.0,
+                        "y": 0.10000000149011612,
+                        "z": 0.10000000149011612
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.30000001192092896,
+                        "y": 1.0,
+                        "z": 0.3499999940395355,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 6507507179800756269
+                },
                 "EntityName": {
-                    "name": "Head"
+                    "name": "Health Bar"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "D2FEDFE4F9E69E51",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": -0.9399999976158142,
+                        "z": 1.5
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 2.0,
+                        "y": 0.019999999552965164,
+                        "z": 3.0
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": false,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 0.800000011920929,
+                        "y": 0.20000000298023224,
+                        "z": 1.0,
+                        "w": 0.5
+                    },
+                    "meshAsset": 3578055278504480029,
+                    "materialAsset": 3910068380431113270
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Telegraph"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -381,18 +548,18 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 0,
+                        "x": 0.0,
                         "y": 0.6199839115142822,
-                        "z": 0
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0,
-                        "w": 1
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
-                        "x": 2,
+                        "x": 2.0,
                         "y": 0.10000000149011612,
                         "z": 0.10000000149011612
                     }
@@ -413,6 +580,9 @@
                 },
                 "EntityName": {
                     "name": "Health Bar Missing"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         }

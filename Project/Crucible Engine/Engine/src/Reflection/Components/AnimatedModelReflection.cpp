@@ -30,5 +30,16 @@ RTTR_REGISTRATION {
         .property("strideMaxCadence", &AnimatedModel::strideMaxCadence)
             (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Stride matching: this character's steps play at most this many times their clip's own rate,\nwhatever the controller allows (0 = the controller's range). Faster than that, the feet glide.")))
         .property("strideBeforeCadence", &AnimatedModel::strideBeforeCadence)
-            (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Stride matching: the steps widen up to this many times the clip's (foot planting makes the\nwider step) before the pace rises. 1 = the pace follows the speed straight away. Keep it at or below footMaxStride.")));
+            (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Stride matching: the steps widen up to this many times the clip's (foot planting makes the\nwider step) before the pace rises. 1 = the pace follows the speed straight away. Keep it at or below footMaxStride.")))
+        // Weight (animation plan step 7e)
+        .property("footSettleDepth", &AnimatedModel::footSettleDepth)
+            (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Foot planting: model units the pelvis (footPelvis) dips at each footfall and springs back:\nweight. Feet landing together dip it once. 0 = never.")))
+        .property("footSettleSeconds", &AnimatedModel::footSettleSeconds)
+            (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Foot planting: seconds from a footfall to the pelvis's lowest point (the way back takes about twice that).")))
+        .property("footStepDistance", &AnimatedModel::footStepDistance)
+            (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Foot planting: when the body turns on the spot, a planted foot this far (x the leg's length) from where\nthe pose wants it lifts and steps there, sending a Footstep event (text: the foot, as the clips' own).\nNeighbouring feet never step together. 0 = no such steps: a foot is held until out of reach, then glides back.")))
+        .property("footStepHeight", &AnimatedModel::footStepHeight)
+            (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Foot planting: how high (x the leg's length) a step on the spot lifts the foot.")))
+        .property("footStepSeconds", &AnimatedModel::footStepSeconds)
+            (rttr::metadata(MetaDataTypes::TOOLTIP, std::string("Foot planting: how long a step on the spot takes, in seconds.")));
 }

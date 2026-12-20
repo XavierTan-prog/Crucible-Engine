@@ -131,16 +131,18 @@ namespace Crucible {
     }
 
     void AnimatedModelSystem::PlantFeet(World& world, Entity entity, const MeshRenderer& renderer, AnimatedModel& animation,
-                                        const ModelResource& model, bool advance, bool playing) {
-        if (!animation.footPlanting || Trim(animation.footLegs).empty()) {
+                                        const ModelResource& model, bool advance, bool playing, SystemContext& ctx) {
+        // The legs are found whenever they are named (Animator.FootPosition reads them); the feet are held only
+        // with footPlanting on.
+        if (Trim(animation.footLegs).empty()) {
             if (!animation.footSetup.empty()) { animation.footPlanter = FootPlanter{}; animation.footSetup.clear(); }
             animation.footHasLastPosition = false;
             return;
         }
         if (!animation.poseValid) return;
         const std::string key = std::to_string(renderer.modelAsset) + "|" + std::to_string(reinterpret_cast<std::uintptr_t>(&model)) + "|" +
-                                animation.footLegs + "|" + animation.footPelvis;
-        if (key != animation.footSetup) {   // first time, or the model or the bones changed
+                                animation.footLegs + "|" + animation.footPelvis + (animation.footPlanting ? "|on" : "|off");
+        if (key != animation.footSetup) {   // first time, or the model, the bones or the switch changed
             animation.footSetup = key; animation.footFailed = false; animation.footHasLastPosition = false;
             std::vector<std::pair<uint32_t, uint32_t>> legs; std::string error;
             const uint32_t pelvis = Trim(animation.footPelvis).empty() ? InvalidModelIndex : FindJoint(model, Trim(animation.footPelvis));
@@ -157,29 +159,38 @@ namespace Crucible {
             if (!error.empty() && !anyBone) { animation.footFailed = true; error.clear(); }
             if (!error.empty()) {
                 animation.footFailed = true;
-                WarnOnce("f:" + key, "[Animation] Foot planting on model '" + m_resources.GetName(renderer.modelAsset) + "': " + error +
-                                     "; the feet are left to the animation. Said once per model and setting.");
+                if (animation.footPlanting)   // named but not planted: quietly no feet (FootPosition says so)
+                    WarnOnce("f:" + key, "[Animation] Foot planting on model '" + m_resources.GetName(renderer.modelAsset) + "': " + error +
+                                         "; the feet are left to the animation. Said once per model and setting.");
             }
         }
         if (animation.footFailed || !animation.footPlanter.Ready()) return;
+        if (!animation.footPlanting) { animation.footPlanter.Release(); animation.footHasLastPosition = false; return; }
         Math::mat4 entityWorld; glm::mat4 rootInverse;
         if (!world.TryGetWorldMatrix(entity, entityWorld) || !ModelRootInverse(animation.pose, renderer.modelRoot, rootInverse)) return;
         const glm::mat4 modelToWorld = glm::mat4(entityWorld) * rootInverse;
         const float scale = glm::length(glm::vec3(modelToWorld[0]));
-        // The body's velocity from how far it moved since the last frame; a jump of more than 5 m is a teleport.
+        // The body's velocity from how far it moved since the last frame, eased (EaseFootVelocity: physics moves
+        // bodies in whole 1/60 s steps); a jump of more than 5 m is a teleport.
         const glm::vec3 position(entityWorld[3]);
         const double dt = advance ? world.DeltaTime() : 0.0;
-        glm::vec3 velocity(0.0f);
+        glm::vec3 velocity = animation.footHasLastPosition ? glm::vec3(animation.footVelocity) : glm::vec3(0.0f);
+        if (!animation.footHasLastPosition) animation.footSinceMove = 0.0f;
         if (animation.footHasLastPosition && dt > 0) {
             const glm::vec3 moved = position - animation.footLastPosition;
-            if (glm::length(moved) > 5.0f) animation.footPlanter.Release();
-            else velocity = moved / static_cast<float>(dt);
+            if (glm::length(moved) > 5.0f) { animation.footPlanter.Release(); velocity = glm::vec3(0.0f); animation.footSinceMove = 0.0f; }
+            else velocity = EaseFootVelocity(velocity, animation.footSinceMove, moved, dt);
         }
-        animation.footLastPosition = position; animation.footHasLastPosition = true;
+        animation.footLastPosition = position; animation.footVelocity = velocity; animation.footHasLastPosition = true;
         FootPlantingSettings settings;
         settings.plantHeight = animation.footPlantHeight;
         settings.maxStride = std::max(1.0f, animation.footMaxStride);
         settings.maxPelvisDrop = std::max(0.0f, animation.footMaxPelvisDrop);
+        settings.settleDepth = std::isfinite(animation.footSettleDepth) ? std::max(0.0f, animation.footSettleDepth) : 0.0f;
+        settings.settleSeconds = std::isfinite(animation.footSettleSeconds) ? std::max(0.0f, animation.footSettleSeconds) : 0.0f;
+        settings.stepDistance = std::isfinite(animation.footStepDistance) ? std::max(0.0f, animation.footStepDistance) : 0.0f;
+        settings.stepHeight = std::isfinite(animation.footStepHeight) ? std::clamp(animation.footStepHeight, 0.0f, 1.0f) : 0.0f;
+        settings.stepSeconds = std::isfinite(animation.footStepSeconds) ? std::clamp(animation.footStepSeconds, 0.0f, 5.0f) : 0.0f;
         GroundProbe probe;
         const bool probing = animation.footGroundProbe && m_physics && playing;
         if (probing) {   // ignore the actor the legs belong to (its top entity; a mech's character body comes with it)
@@ -194,7 +205,20 @@ namespace Crucible {
         if (!animation.footPlanter.Update(model, animation.pose, modelToWorld, velocity, footSpeed, scale, dt, settings,
                                           probing ? &ProbeGround : nullptr, &probe)) {
             animation.poseValid = false; animation.pose = ModelPose{};
+            return;
         }
+        // A step of its own (turning on the spot) is a footfall the clip does not have: it sends the clips' own
+        // Footstep, with the foot's label as its text, so sounds and dust follow it too (Play only, as clip events).
+        if (playing)
+            for (const auto& leg : animation.footPlanter.Legs()) {
+                if (!leg.stepped) continue;
+                AnimationEventMessage message;
+                message.source = entity;
+                message.kind = AnimationEventKind::Moment;
+                message.name = "Footstep";
+                message.text = leg.label;
+                ctx.events.EmitEngine(std::move(message));
+            }
     }
 
     void AnimatedModelSystem::SendEvents(Entity entity, const MeshRenderer& renderer, AnimatedModel& animation, const ModelResource* model,
@@ -340,7 +364,7 @@ namespace Crucible {
                 // Events on clips (step 3): what the controller's clips passed in this update.
                 if (animation.poseValid) SendEvents(entity, renderer, animation, model.get(), animation.controller.EventSpans(), false, ctx);
                 else SendEvents(entity, renderer, animation, model.get(), {}, true, ctx);
-                PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing);
+                PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing, ctx);
                 turnBones(*model);
                 animation.time = animation.controller.Time();
                 if (!animation.poseValid) animation.pose = ModelPose{};
@@ -380,7 +404,7 @@ namespace Crucible {
                                                     animation.time, animation.pose);
             SendEvents(entity, renderer, animation, model.get(), moved ? std::span<const ClipEventSpan>(&span, 1) : std::span<const ClipEventSpan>(),
                        !validClip || !animation.poseValid, ctx);
-            PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing);
+            PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing, ctx);
             turnBones(*model);
             if (!animation.poseValid && !animation.poseFailed)
                 CRU_WARN("[Animation] Model {} produced non-finite transforms; skipping its pose", renderer.modelAsset);

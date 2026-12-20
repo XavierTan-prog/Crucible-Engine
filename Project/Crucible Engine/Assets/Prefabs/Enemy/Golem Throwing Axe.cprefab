@@ -215,6 +215,126 @@
                                     "componentType": "Crucible.Scripts.EnemyData"
                                 }
                             ]
+                        },
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "FootstepEffects",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 3793881511682264752,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound2",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5146072023557438637,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound3",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 6649534282744830842,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "sound4",
+                                    "type": "AudioClip",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5785923074405112623,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "volume",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.25,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "pitch",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 1.25,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "dust",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 8507641870726831006,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.FootstepEffects",
+                                    "name": "dustSize",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.44999998807907104,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
                         }
                     ]
                 },
@@ -298,7 +418,13 @@
                     "playOnStart": true,
                     "footPlanting": true,
                     "footLegs": "LegFront_Upper.L/LegFront_Lower.L, LegBack_Upper.L/LegBack_Lower.L, LegFront_Upper.R/LegFront_Lower.R, LegBack_Upper.R/LegBack_Lower.R",
-                    "strideMaxCadence": 2.0
+                    "strideMaxCadence": 2.0,
+                    "footPelvis": "Hip",
+                    "footSettleDepth": 0.10000000149011612,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.15000000596046448,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "EntityTag": {
                     "tag": "Untagged"

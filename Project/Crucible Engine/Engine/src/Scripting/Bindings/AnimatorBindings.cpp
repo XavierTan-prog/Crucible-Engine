@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (v1.1: Animator.Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.4
+* \version       1.5
 * \brief         Internal call behind the C# Animator class
 *                (ManagedScripts/Runtime/Animator.cs).
 *
@@ -37,6 +37,9 @@
 *    v1.4  EventTime / EventEnd: where a state's clip has an event, from the
 *          model's events (ResourceManager::GetModelEventTable), so gameplay
 *          can time itself by the clips (animation plan step 5, 21 Dec 2026).
+*    v1.5  FootPosition: where a foot is, by its label, from the legs the
+*          AnimatedModel's footLegs names (FootPlanter; animation plan step
+*          7e, 21 Dec 2026), for footstep sounds and dust.
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -378,6 +381,38 @@ namespace Crucible::ScriptBindings
 		}
 
 		/*********************************************************************
+		 \brief  C# Animator.FootPosition(foot, out position): where the foot
+		         with that label ("L", "R", "FL" ...) is in the world in the pose
+		         the last update made (after foot planting). The legs are those
+		         the AnimatedModel's footLegs names, planted or not.
+		 *********************************************************************/
+		int32_t ManagedAnimatorFootWorld(int32_t index, int32_t generation, MonoString* foot, ScriptVec3* position) noexcept
+		{
+			try
+			{
+				Entity entity; const AnimatedModel* animation; const MeshRenderer* renderer;
+				if (!foot || !position || mono_string_length(foot) > 64 || !PosedModel(index, generation, entity, animation, renderer) ||
+				    !animation->poseValid || animation->footFailed || !animation->footPlanter.Ready())
+					return 0;
+				GcRoot root(reinterpret_cast<MonoObject*>(foot));
+				std::string label;
+				if (!FromManagedString(reinterpret_cast<MonoString*>(root.Get()), label)) return 0;
+				const int leg = animation->footPlanter.FindLeg(label);
+				Math::mat4 entityWorld; glm::mat4 rootInverse; glm::vec3 p;
+				if (leg < 0 || !EntityContext::GetWorld()->TryGetWorldMatrix(entity, entityWorld) ||
+				    !ModelRootInverse(animation->pose, renderer->modelRoot, rootInverse) ||
+				    !animation->footPlanter.FootWorld(animation->pose, glm::mat4(entityWorld) * rootInverse, static_cast<size_t>(leg), p))
+					return 0;
+				*position = {p.x, p.y, p.z};
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		/*********************************************************************
 		 \brief  C# Animator.SetBoneRotation(bone, worldRotation): from the next
 		         update on, the bone has this world rotation after the animation,
 		         every frame until ClearBoneRotation. At most 64 bones a model.
@@ -460,6 +495,8 @@ namespace Crucible::ScriptBindings
 		                       reinterpret_cast<const void*>(ManagedAnimatorFindBone));
 		mono_add_internal_call("Crucible.Animator::BoneWorldInternal",
 		                       reinterpret_cast<const void*>(ManagedAnimatorBoneWorld));
+		mono_add_internal_call("Crucible.Animator::FootWorldInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorFootWorld));
 		mono_add_internal_call("Crucible.Animator::SetBoneRotationInternal",
 		                       reinterpret_cast<const void*>(ManagedAnimatorSetBoneRotation));
 		mono_add_internal_call("Crucible.Animator::ClearBoneRotationInternal",

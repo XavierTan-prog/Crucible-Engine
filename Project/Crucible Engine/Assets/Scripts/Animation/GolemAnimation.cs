@@ -48,7 +48,7 @@ namespace Crucible.Scripts
         /// </summary>
         public static class Events
         {
-            public const string Footstep = "Footstep";       // a foot touched down (walk, jog, strafes; a plant in the idle); Text "FL", "FR", "BL" or "BR"
+            public const string Footstep = "Footstep";       // a foot touched down (walk, jog, strafes; a plant in the idle; a step on the spot); Text "FL", "FR", "BL" or "BR"
             public const string Fire = "Fire";               // a shot leaves (Fodder_BlasterFire, Fodder_CannonFire)
             public const string ChargeStart = "ChargeStart"; // the cannon starts to charge
             public const string Impact = "Impact";           // a hit reaction's blow (Fodder_HitReact_*)

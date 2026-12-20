@@ -940,6 +940,13 @@ static void TestTwoBoneIK()
     Check(NearV(FootOf(q, tip), target), "ik: with scaled bones too");
 
     Check(SolveTwoBoneIK(model, p, 7, 2, tip, target) && SolveTwoBoneIK(model, p, 1, 2, tip, glm::vec3(std::nanf(""))), "ik: bad bones or a NaN target change nothing and do not fail");
+    {   // a target a hair's breadth from the foot (0.4 mrad of hip turn) is reached too: small turns are kept
+        ModelPose h = pose;
+        SolveTwoBoneIK(model, h, 1, 2, tip, glm::vec3(rest.x, rest.y, 0.019f));
+        const glm::vec3 near(rest.x, rest.y, 0.0182f);
+        SolveTwoBoneIK(model, h, 1, 2, tip, near);
+        Check(NearV(FootOf(h, tip), near, 1e-5), "ik: a target a hair's breadth away is reached exactly");
+    }
 
     // OffsetModelNode: in model space, whatever the parent's turn and scale.
     p = pose;
@@ -976,35 +983,47 @@ static void TestFootPlanting()
     const double dt = 1.0 / 60.0;
     ModelPose rest; EvaluateModelPose(model, InvalidModelIndex, 0, rest);
     const glm::vec3 restFoot = FootOf(rest, tip);
-    const auto run = [&](FootPlanter& f, float x, float velocity, float feet, ModelPose& out, float scale = 1.0f, FootGroundProbe probe = nullptr, void* user = nullptr) {
-        out = rest;
+    // The animation's foot in a stance: on the ground at z (model space), as a clip moving it back at its feet's speed has it.
+    const auto stance = [&](float z) { ModelPose p = rest; SolveTwoBoneIK(model, p, 1, 2, tip, glm::vec3(restFoot.x, restFoot.y, z)); return p; };
+    const auto runPose = [&](FootPlanter& f, const ModelPose& animation, float x, float velocity, float feet, ModelPose& out, float scale = 1.0f,
+                             FootGroundProbe probe = nullptr, void* user = nullptr) {
+        out = animation;
         const glm::mat4 world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, x)) * glm::scale(glm::mat4(1.0f), glm::vec3(scale));
         const bool ok = f.Update(model, out, world, glm::vec3(0, 0, velocity), feet, scale, dt, s, probe, user);
         return std::make_pair(ok, glm::vec3(world * glm::vec4(FootOf(out, tip), 1)));
     };
+    const auto run = [&](FootPlanter& f, float x, float velocity, float feet, ModelPose& out, float scale = 1.0f, FootGroundProbe probe = nullptr, void* user = nullptr) {
+        return runPose(f, rest, x, velocity, feet, out, scale, probe, user);
+    };
 
-    // The body walks forward at 1 / s; the animation's feet move at 1 / s too: a planted foot stays put.
+    // The body walks forward at 1 / s; the animation's foot moves back at 1 / s too (a stance): it plants and stays put.
     planter.Setup(model, {{1, 2}}, InvalidModelIndex);
-    ModelPose out; float x = 0;
-    auto first = run(planter, x, 1, 1, out);
-    Check(first.first && planter.Legs()[0].planted, "feet: a foot that is down plants");
+    ModelPose out; float x = 0, z = 0.3f;
+    auto first = runPose(planter, stance(z), x, 1, 1, out);
+    Check(first.first && !planter.Legs()[0].planted, "feet: the first frame of a moving body has no speed for the foot yet: not planted");
+    x += float(dt); z -= float(dt);
+    first = runPose(planter, stance(z), x, 1, 1, out);
+    Check(first.first && planter.Legs()[0].planted && planter.Legs()[0].landed, "feet: a foot that is down and still on the ground plants");
     bool still = true, lengths = true;
     for (int i = 0; i < 20; ++i) {
-        x += float(dt); auto r = run(planter, x, 1, 1, out);
-        still = still && NearV(r.second, first.second, 1e-3);
+        x += float(dt); z -= float(dt); auto r = runPose(planter, stance(z), x, 1, 1, out);
+        still = still && NearV(r.second, first.second, 1e-3) && planter.Legs()[0].planted && !planter.Legs()[0].landed;
         lengths = lengths && Near(glm::length(Pos(out, 2) - Pos(out, 1)), 1, 1e-4) && Near(glm::length(FootOf(out, tip) - Pos(out, 2)), 1, 1e-4);
     }
     Check(still, "feet: while the body moves 0.33, the planted foot stays where it touched down (no slide)");
     Check(lengths, "feet: ... and the leg keeps its bones' lengths");
 
-    // Too far: it lets go, blends back under the body, and plants again.
-    bool released = false, replanted = false; glm::vec3 last = first.second;
-    for (int i = 0; i < 120 && !replanted; ++i) {
-        x += float(dt); auto r = run(planter, x, 1, 1, out);
-        if (!planter.Legs()[0].planted) released = true;
+    // Slower than the feet's floor (0.2 / s, the foot standing in the animation): held, and past its reach it lets go,
+    // blends back under the body and plants again further on.
+    FootPlanter creep; creep.Setup(model, {{1, 2}}, InvalidModelIndex);
+    x = 0; auto c0 = run(creep, x, 0.2f, 0.2f, out);
+    bool released = false, replanted = false; glm::vec3 last = c0.second;
+    for (int i = 0; i < 900 && !replanted; ++i) {
+        x += 0.2f * float(dt); auto r = run(creep, x, 0.2f, 0.2f, out);
+        if (!creep.Legs()[0].planted) released = true;
         else if (released) { replanted = true; last = r.second; }
     }
-    Check(released && replanted && last.z > first.second.z + 0.3f, "feet: past its reach the foot lets go and plants again further on (a step)");
+    Check(c0.first && released && replanted && last.z > c0.second.z + 0.3f, "feet: past its reach the foot lets go and plants again further on (a step)");
 
     // Pushed while the animation's feet stand still (footSpeed 0): not planted; the foot goes with the body.
     FootPlanter pushed; pushed.Setup(model, {{1, 2}}, InvalidModelIndex);
@@ -1027,8 +1046,12 @@ static void TestFootPlanting()
 
     // At world scale 0.5: lengths and speeds scale with it.
     FootPlanter half; half.Setup(model, {{1, 2}}, InvalidModelIndex);
-    auto h0 = run(half, 0, 0.5f, 1, out, 0.5f); bool held = true;
-    for (int i = 1; i <= 10; ++i) { auto r = run(half, 0.5f * float(dt) * float(i), 0.5f, 1, out, 0.5f); held = held && NearV(r.second, h0.second, 1e-3); }
+    runPose(half, stance(0.3f), 0, 0.5f, 1, out, 0.5f);
+    auto h0 = runPose(half, stance(0.3f - float(dt)), 0.5f * float(dt), 0.5f, 1, out, 0.5f); bool held = half.Legs()[0].planted;
+    for (int i = 2; i <= 11; ++i) {
+        auto r = runPose(half, stance(0.3f - float(dt) * float(i)), 0.5f * float(dt) * float(i), 0.5f, 1, out, 0.5f);
+        held = held && NearV(r.second, h0.second, 1e-3);
+    }
     Check(held && Near(half.Stride(), 1.0), "feet: at scale 0.5, 0.5 m/s on feet of 1 unit/s is stride 1, and the foot holds");
 
     // Stride: 1.2 x faster than the feet: a lifted foot's offset along the travel grows 1.2 x.
@@ -1041,8 +1064,17 @@ static void TestFootPlanting()
     stride.Update(bent, b1, glm::mat4(1.0f), glm::vec3(0, 0, 1.2f), 1.0f, 1.0f, dt, lifted);
     const float before = FootOf(b0, tip).z - Pos(b0, 1).z, after = FootOf(b1, tip).z - Pos(b1, 1).z;
     Check(Near(stride.Stride(), 1.2) && std::abs(before) > 0.05f && Near(after, before * 1.2f, 1e-3), "feet: stride 1.2: the foot's reach along the travel is 1.2 x");
-    stride.Update(bent, b1 = b0, glm::mat4(1.0f), glm::vec3(0, 0, 6.0f), 4.0f, 1.0f, dt, lifted);   // 1.5 x: within maxSlide
-    Check(Near(stride.Stride(), lifted.maxStride), "feet: the stride is held to maxStride");
+    for (int i = 0; i < 60; ++i) stride.Update(bent, b1 = b0, glm::mat4(1.0f), glm::vec3(0, 0, 6.0f), 4.0f, 1.0f, dt, lifted);   // 1.5 x: within maxSlide
+    Check(Near(stride.Stride(), lifted.maxStride, 1e-4), "feet: the stride is held to maxStride");
+    {   // a change in the feet's speed (a crossfade into another gait) eases the stride over about 0.08 s, not in one frame
+        FootPlanter eased; eased.Setup(bent, {{1, 2}}, InvalidModelIndex);
+        eased.Update(bent, b1 = b0, glm::mat4(1.0f), glm::vec3(0, 0, 1.2f), 1.0f, 1.0f, dt, lifted);
+        eased.Update(bent, b1 = b0, glm::mat4(1.0f), glm::vec3(0, 0, 1.0f), 1.0f, 1.0f, dt, lifted);
+        const float oneFrame = eased.Stride();
+        for (int i = 0; i < 30; ++i) eased.Update(bent, b1 = b0, glm::mat4(1.0f), glm::vec3(0, 0, 1.0f), 1.0f, 1.0f, dt, lifted);
+        Check(oneFrame < 1.2f - 0.01f && oneFrame > 1.1f && Near(eased.Stride(), 1.0, 1e-3), "feet: the stride eases to a new speed (" +
+              std::to_string(oneFrame) + " a frame after 1.2 -> 1.0), and gets there");
+    }
 
     // The pelvis sinks when a planted foot is out of reach, by at most maxPelvisDrop.
     ModelResource withPelvis = model;
@@ -1063,6 +1095,300 @@ static void TestFootPlanting()
     ModelPose broken = rest; broken.global.clear();
     Check(pelvis.Update(withPelvis, broken, glm::mat4(1.0f), glm::vec3(0), 0, 1, dt, s), "feet: an unevaluated pose is left alone");
     Check(pelvis.Update(withPelvis, po = rest, glm::mat4(0.0f), glm::vec3(0), 0, 1, dt, s), "feet: a singular placement is left alone");
+}
+
+// ------------------------------------------------------------------------------------------ weight (step 7e)
+// A body made in code: Root, Pelvis at (0, 2, 0), and legs hanging from it as MakeLeg's (Upper turned to point down,
+// Lower 1 below, a foot mesh 1 below that), each Upper at `places[k]` (x, z) from the pelvis: its foot rests there on
+// the ground. Leg k is (2 + 3k, 3 + 3k).
+static ModelResource MakeBody(const std::vector<glm::vec2>& places, float bend = 20.0f)
+{
+    ModelResource model;
+    ModelNode root; root.name = "Root"; root.children = {1};
+    ModelNode pelvis; pelvis.name = "Pelvis"; pelvis.parent = 0; pelvis.local.translation = {0, 2, 0};
+    model.nodes = {root, pelvis};
+    model.nodeOrder = {0, 1};
+    for (size_t k = 0; k < places.size(); ++k) {
+        const uint32_t u = uint32_t(model.nodes.size());
+        ModelNode upper; upper.name = "Upper" + std::to_string(k); upper.parent = 1; upper.children = {u + 1};
+        upper.local.translation = {places[k].x, 0, places[k].y};
+        upper.local.rotation = glm::angleAxis(glm::radians(180.0f), glm::vec3(0, 0, 1)) * glm::angleAxis(glm::radians(-bend * 0.5f), glm::vec3(1, 0, 0));
+        ModelNode lower; lower.name = "Lower" + std::to_string(k); lower.parent = u; lower.children = {u + 2};
+        lower.local.translation = {0, 1, 0};
+        lower.local.rotation = glm::angleAxis(glm::radians(bend), glm::vec3(1, 0, 0));
+        ModelNode foot; foot.name = "Foot" + std::to_string(k); foot.parent = u + 1; foot.mesh = 0;
+        model.nodes.push_back(upper); model.nodes.push_back(lower); model.nodes.push_back(foot);
+        model.nodes[1].children.push_back(u);
+        model.nodeOrder.insert(model.nodeOrder.end(), {u, u + 1, u + 2});
+    }
+    ModelMesh mesh; ModelPrimitive prim;
+    for (float y : {0.0f, 0.5f, 1.0f}) { ModelVertex v; v.position = {0.05f, y, 0}; prim.vertices.push_back(v); }
+    prim.indices = {0, 1, 2};
+    mesh.primitives.push_back(prim); model.meshes.push_back(mesh);
+    model.sceneRoots = {0};
+    return model;
+}
+static std::vector<std::pair<uint32_t, uint32_t>> BodyLegs(size_t count)
+{
+    std::vector<std::pair<uint32_t, uint32_t>> legs;
+    for (size_t k = 0; k < count; ++k) legs.push_back({uint32_t(2 + 3 * k), uint32_t(3 + 3 * k)});
+    return legs;
+}
+
+static void TestFootWeight()
+{
+    const double dt = 1.0 / 60.0;
+    const glm::vec3 tip(0, 1, 0);
+    // ---- where each foot is on the body: labels, neighbours, FindLeg, FootWorld
+    const auto biped = MakeBody({{0.4f, 0.0f}, {-0.4f, 0.0f}});
+    const auto quad = MakeBody({{0.4f, 0.6f}, {0.4f, -0.6f}, {-0.4f, 0.6f}, {-0.4f, -0.6f}});
+    FootPlanter two, four;
+    Check(two.Setup(biped, BodyLegs(2), 1) && four.Setup(quad, BodyLegs(4), 1), "weight: the test bodies set up");
+    Check(two.Legs()[0].label == "L" && two.Legs()[1].label == "R", "weight: two legs are L (model +X) and R");
+    Check(two.Legs()[0].neighbours == 2u && two.Legs()[1].neighbours == 1u, "weight: two legs are each other's neighbours (one steps at a time)");
+    Check(four.Legs()[0].label == "FL" && four.Legs()[1].label == "BL" && four.Legs()[2].label == "FR" && four.Legs()[3].label == "BR",
+          "weight: four legs are FL BL FR BR (front = model +Z)");
+    Check(four.Legs()[0].neighbours == ((1u << 1) | (1u << 2)) && four.Legs()[3].neighbours == ((1u << 1) | (1u << 2)) &&
+          four.Legs()[1].neighbours == ((1u << 0) | (1u << 3)), "weight: four legs: neighbours are the same side or end, so FL and BR may step together");
+    Check(four.FindLeg("BR") == 3 && four.FindLeg("L") == -1 && two.FindLeg("R") == 1, "weight: FindLeg by label");
+    {
+        ModelPose rest; EvaluateModelPose(quad, InvalidModelIndex, 0, rest);
+        const glm::mat4 world = glm::translate(glm::mat4(1.0f), glm::vec3(3, 0, 1)) * glm::rotate(glm::mat4(1.0f), 0.7f, glm::vec3(0, 1, 0)) *
+                                glm::scale(glm::mat4(1.0f), glm::vec3(0.5f));
+        glm::vec3 at;
+        Check(four.FootWorld(rest, world, 3, at) && NearV(at, glm::vec3(world * rest.global[12] * glm::vec4(tip, 1)), 1e-5) &&
+              !four.FootWorld(rest, world, 4, at), "weight: FootWorld is the foot's tip in the world; no such leg: false");
+    }
+
+    // ---- the stance: low AND still on the ground. The body moves at 1 / s; the animation's foot, low (y 0.05 above the
+    // foot's rest), first still reaches forward (moving +z in the model: 2 / s over the ground), then stands on the
+    // ground (moving back at 0.8 / s: it slides a little, as clips do), then moves on: planted only while it stands,
+    // let go the first frame it moves on, from where it was held.
+    {
+        const auto leg = MakeLeg();
+        ModelPose rest; EvaluateModelPose(leg, InvalidModelIndex, 0, rest);
+        const glm::vec3 restFoot = FootOf(rest, tip);
+        FootPlanter f; f.Setup(leg, {{1, 2}}, InvalidModelIndex);
+        FootPlantingSettings s; s.plantSeconds = 0.0f; s.releaseSeconds = 0.1f;
+        float x = 0, z = -0.2f; int k = 0;
+        bool plantedWhileReaching = false, plantedOnStance = false, letGoAtOnce = false, smooth = true;
+        glm::vec3 lastDrawn(0), lastAnimated(0);
+        for (; k < 60; ++k) {
+            const int phase = k < 15 ? 0 : k < 35 ? 1 : 2;          // reach, stance (the clip's foot slides a little), moving on
+            x += float(dt);
+            z += float(dt) * (phase == 1 ? -0.8f : 1.0f);
+            ModelPose p = rest; SolveTwoBoneIK(leg, p, 1, 2, tip, glm::vec3(restFoot.x, restFoot.y + 0.05f, z));
+            const glm::mat4 world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, x));
+            const glm::vec3 animated = glm::vec3(world * glm::vec4(FootOf(p, tip), 1));
+            f.Update(leg, p, world, glm::vec3(0, 0, 1), 1.0f, 1.0f, dt, s);
+            const glm::vec3 drawn = glm::vec3(world * glm::vec4(FootOf(p, tip), 1));
+            const bool planted = f.Legs()[0].planted;
+            if (phase == 0 && k > 1 && planted) plantedWhileReaching = true;
+            if (phase == 1 && k >= 17 && planted) plantedOnStance = true;
+            if (k == 35) letGoAtOnce = !planted;
+            // From one frame to the next the drawn foot moves as the animation's does, give or take the blend back (at most
+            // its whole offset over releaseSeconds a frame): never a jump.
+            if (k > 1) smooth = smooth && glm::length((drawn - lastDrawn) - (animated - lastAnimated)) < 0.012f;
+            lastDrawn = drawn; lastAnimated = animated;
+        }
+        Check(!plantedWhileReaching, "weight: a low foot still reaching forward over the ground is not planted (a run's last frames before contact)");
+        Check(plantedOnStance, "weight: ... it plants as it stands on the ground");
+        Check(letGoAtOnce, "weight: ... and is let go the first frame it moves on, not when it rises past plantHeight");
+        Check(smooth, "weight: ... the drawn foot never jumps: it moves on with the animation (and the body), blending back");
+        Check(NearV(lastDrawn, lastAnimated, 1e-4), "weight: ... and is the animation's again after releaseSeconds");
+    }
+
+    // ---- held where it touched from the first frame: only its height eases onto the ground (plantSeconds)
+    {
+        const auto leg = MakeLeg();
+        ModelPose rest; EvaluateModelPose(leg, InvalidModelIndex, 0, rest);
+        Ground ground; ground.height = 0.2f;
+        FootPlanter f; f.Setup(leg, {{1, 2}}, InvalidModelIndex);
+        FootPlantingSettings s; s.plantSeconds = 0.1f;
+        glm::vec3 first(0); bool held = true; float lastY = -1, heights = 0;
+        for (int k = 0; k < 12; ++k) {
+            ModelPose p = rest;
+            f.Update(leg, p, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, dt, s, &ProbeFlat, &ground);
+            const glm::vec3 drawn = FootOf(p, tip);
+            if (k == 0) first = drawn;
+            held = held && Near(drawn.x, first.x, 1e-4) && Near(drawn.z, first.z, 1e-4) && drawn.y >= lastY - 1e-5f;
+            lastY = drawn.y; heights = drawn.y;
+        }
+        Check(held && Near(heights, 0.2f + FootOf(rest, tip).y, 1e-3), "weight: a plant holds the foot where it touched from the first frame; its height eases onto the ground");
+    }
+
+    // ---- the body's speed, eased: physics moves it in 1/60 s steps (none, one or two a frame at other frame rates)
+    {
+        const auto stepped = [](double fps, double seconds, float speed, double stopAt, float& worst, float& atEnd) {
+            glm::vec3 eased(0); float since = 0; double owed = 0, t = 0; worst = 0;
+            for (int k = 0; t < seconds; ++k, t += 1.0 / fps) {
+                owed += 1.0 / fps; int steps = 0;
+                while (owed >= 1.0 / 60.0 - 1e-9) { owed -= 1.0 / 60.0; ++steps; }
+                const float v = t < stopAt ? speed : 0.0f;
+                eased = EaseFootVelocity(eased, since, glm::vec3(0, 0, v / 60.0f * float(steps)), 1.0 / fps);
+                if (t >= 0.5 && t < stopAt) worst = std::max(worst, std::abs(eased.z - speed) / speed);
+            }
+            atEnd = eased.z;
+        };
+        float worst144, worst40, worst60, stopped, ignore;
+        stepped(144, 1.5, 8, 99, worst144, ignore);
+        stepped(40, 1.5, 8, 99, worst40, ignore);
+        stepped(60, 1.5, 8, 99, worst60, ignore);
+        stepped(144, 1.5, 8, 1.0, ignore, stopped);
+        Check(worst144 < 0.05f && worst40 < 0.1f && worst60 < 1e-3f, "weight: the body's speed, from frames that move none, one or two physics steps, is eased to within 5 % at 144 fps (" +
+              std::to_string(worst144) + "), 10 % at 40 (" + std::to_string(worst40) + "), exact at 60 (" + std::to_string(worst60) + ")");
+        Check(std::abs(stopped) < 0.05f * 8, "weight: ... and back to standing within 0.5 s of stopping (" + std::to_string(stopped) + ")");
+        float since = 0;
+        Check(EaseFootVelocity(glm::vec3(1, 2, 3), since, glm::vec3(5), 0.0) == glm::vec3(1, 2, 3) &&
+              EaseFootVelocity(glm::vec3(1), since, glm::vec3(std::nanf("")), 1.0 / 60) == glm::vec3(1), "weight: no time or a NaN: the eased speed stays");
+        // ... so a stance at 144 fps with the body moving in steps: held, without letting go, sliding nothing.
+        const auto leg = MakeLeg();
+        ModelPose rest; EvaluateModelPose(leg, InvalidModelIndex, 0, rest);
+        const glm::vec3 restFoot = FootOf(rest, tip);
+        FootPlanter f; f.Setup(leg, {{1, 2}}, InvalidModelIndex);
+        FootPlantingSettings s;
+        const double step = 1.0 / 144.0;
+        double body = 0, shown = 0, lastShown = 0, owed = 0; glm::vec3 v(0, 0, 1); float z = 0.2f, sinceMove = 0;   // already moving at 1 / s
+        bool planted = false, letGo = false; glm::vec3 at(0); float slid = 0;
+        for (int k = 0; k < 60; ++k) {
+            body += step; z -= float(step);   // 1 / s forward; the clip's foot back at 1 / s
+            owed += step; while (owed >= 1.0 / 60.0 - 1e-9) { owed -= 1.0 / 60.0; shown = body; }
+            v = EaseFootVelocity(v, sinceMove, glm::vec3(0, 0, float(shown - lastShown)), step); lastShown = shown;
+            ModelPose p = rest; SolveTwoBoneIK(leg, p, 1, 2, tip, glm::vec3(restFoot.x, restFoot.y, z));
+            const glm::mat4 world = glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, float(shown)));
+            f.Update(leg, p, world, v, 1.0f, 1.0f, step, s);
+            const glm::vec3 drawn = glm::vec3(world * glm::vec4(FootOf(p, tip), 1));
+            if (f.Legs()[0].planted) { if (planted) slid = std::max(slid, glm::length(drawn - at)); else at = drawn; planted = true; }
+            else if (planted) letGo = true;
+        }
+        Check(planted && !letGo && slid < 1e-3f, "weight: at 144 fps with the body moving in physics steps a stance is held throughout, sliding nothing (" + std::to_string(slid) + ")");
+    }
+
+    // ---- steps of their own: the body turns on the spot (the clip's feet standing)
+    const auto turn = [&](const ModelResource& body, size_t legs, float degreesPerSecond, float seconds, const FootPlantingSettings& s,
+                          float footSpeed, int& steps, int& landings, int& together, float& highest, float& furthest, bool& firstIsFurthest) {
+        FootPlanter f; f.Setup(body, BodyLegs(legs), 1);
+        ModelPose rest; EvaluateModelPose(body, InvalidModelIndex, 0, rest);
+        steps = landings = together = 0; highest = 0; furthest = 0; firstIsFurthest = true;
+        float yaw = 0; std::vector<bool> was(legs, false);
+        const int frames = int(seconds / dt) + 90;
+        for (int k = 0; k < frames; ++k) {
+            if (k >= 10 && k < 10 + int(seconds / dt)) yaw += glm::radians(degreesPerSecond) * float(dt);
+            const glm::mat4 world = glm::rotate(glm::mat4(1.0f), yaw, glm::vec3(0, 1, 0));
+            ModelPose p = rest;
+            std::vector<float> away(legs);
+            for (size_t i = 0; i < legs; ++i) {
+                const glm::vec3 posed = glm::vec3(world * rest.global[3 + 3 * i] * glm::vec4(tip, 1));
+                const auto& L = f.Legs()[i];
+                away[i] = L.planted ? glm::length(glm::vec2(L.plant.x - posed.x, L.plant.z - posed.z)) / L.length : 0.0f;
+            }
+            f.Update(body, p, world, glm::vec3(0), footSpeed, 1.0f, dt, s);
+            for (size_t i = 0; i < legs; ++i) {
+                const auto& L = f.Legs()[i];
+                if (L.stepping && !was[i]) {
+                    ++steps;
+                    for (size_t j = 0; j < legs; ++j) if (j != i && !f.Legs()[j].stepping && away[j] > away[i] + 1e-4f && away[j] > s.stepDistance) firstIsFurthest = false;
+                }
+                if (L.stepped) ++landings;
+                was[i] = L.stepping;
+                const glm::vec3 drawn = glm::vec3(world * p.global[3 + 3 * i] * glm::vec4(tip, 1));
+                if (L.stepping) highest = std::max(highest, drawn.y / L.length);
+                const glm::vec3 posed = glm::vec3(world * rest.global[3 + 3 * i] * glm::vec4(tip, 1));
+                if (k >= frames - 2) furthest = std::max(furthest, glm::length(glm::vec2(drawn.x - posed.x, drawn.z - posed.z)) / L.length);
+            }
+            for (size_t i = 0; i < legs; ++i) for (size_t j = i + 1; j < legs; ++j)
+                if (f.Legs()[i].stepping && f.Legs()[j].stepping && (f.Legs()[i].neighbours & (1u << j))) ++together;
+        }
+    };
+    FootPlantingSettings stepS; stepS.stepDistance = 0.15f; stepS.stepHeight = 0.1f; stepS.stepSeconds = 0.2f;
+    int steps, landings, together; float highest, furthest; bool firstIsFurthest;
+    turn(quad, 4, 120, 1.0f, stepS, 0.0f, steps, landings, together, highest, furthest, firstIsFurthest);
+    Check(steps >= 4 && landings == steps, "weight: turning on the spot, the feet step (" + std::to_string(steps) + "), and every step lands");
+    Check(together == 0, "weight: ... never two neighbours at once");
+    Check(highest > 0.08f && highest < 0.12f, "weight: ... each lifting the foot about stepHeight (" + std::to_string(highest) + " leg lengths)");
+    Check(firstIsFurthest, "weight: ... the foot furthest out first");
+    Check(furthest <= 0.4f * stepS.stepDistance + 1e-3f, "weight: ... and a while after the turn stops, every foot is within 0.4 x stepDistance of the pose (the tidying step)");
+    turn(biped, 2, 120, 1.0f, stepS, 0.0f, steps, landings, together, highest, furthest, firstIsFurthest);
+    Check(steps >= 2 && landings == steps && together == 0, "weight: two legs step one at a time");
+    {   // two neighbours both out of place (the body turned 40 degrees in a frame): the one further out steps first
+        const auto uneven = MakeBody({{0.9f, 0.0f}, {-0.3f, 0.0f}});
+        FootPlanter f; f.Setup(uneven, BodyLegs(2), 1);
+        ModelPose rest; EvaluateModelPose(uneven, InvalidModelIndex, 0, rest);
+        ModelPose p = rest;
+        f.Update(uneven, p, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, dt, stepS);
+        p = rest;
+        f.Update(uneven, p, glm::rotate(glm::mat4(1.0f), glm::radians(40.0f), glm::vec3(0, 1, 0)), glm::vec3(0), 0.0f, 1.0f, dt, stepS);
+        Check(f.Legs()[0].stepping && !f.Legs()[1].stepping, "weight: two out of place at once: the foot further out steps first");
+    }
+    FootPlantingSettings noStep = stepS; noStep.stepDistance = 0.0f;
+    turn(quad, 4, 120, 1.0f, noStep, 0.0f, steps, landings, together, highest, furthest, firstIsFurthest);
+    Check(steps == 0 && landings == 0, "weight: stepDistance 0: no steps of its own (held, then let go out of reach, as before)");
+    turn(quad, 4, 120, 1.0f, stepS, 1.0f, steps, landings, together, highest, furthest, firstIsFurthest);
+    Check(steps == 0, "weight: no steps of its own while the clip's feet walk (footSpeed > 0)");
+
+    // ---- the footfall spring
+    {
+        FootPlantingSettings s; s.settleDepth = 0.1f; s.settleSeconds = 0.1f; s.plantSeconds = 0.0f;
+        ModelPose rest; EvaluateModelPose(biped, InvalidModelIndex, 0, rest);
+        FootPlanter f; f.Setup(biped, BodyLegs(2), 1);
+        float deepest = 0, when = 0, after = 1; bool pelvisFollows = true;
+        for (int k = 0; k < 60; ++k) {
+            ModelPose p = rest;
+            f.Update(biped, p, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, dt, s);   // both feet plant on the first frame
+            if (f.Settle() > deepest) { deepest = f.Settle(); when = float(k + 1) * float(dt); }
+            if (k == 47) after = f.Settle();
+            pelvisFollows = pelvisFollows && Near(Pos(p, 1).y, 2.0f - f.Settle(), 1e-4);
+        }
+        Check(Near(deepest, 0.1, 0.005) && std::abs(when - 0.1f) <= float(dt) * 1.5f, "weight: a footfall dips the pelvis settleDepth, lowest settleSeconds after (" +
+              std::to_string(deepest) + " at " + std::to_string(when) + " s); two feet landing together dip it once");
+        {   // ... and so do two landing two frames apart (a trot's pair is never quite together)
+            FootPlanter apart; apart.Setup(biped, BodyLegs(2), 1);
+            float most = 0;
+            for (int k = 0; k < 40; ++k) {
+                ModelPose p = rest;
+                if (k < 2) SolveTwoBoneIK(biped, p, 5, 6, tip, glm::vec3(-0.4f, 0.5f, 0.0f));   // the right foot comes down two frames late
+                apart.Update(biped, p, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, dt, s);
+                most = std::max(most, apart.Settle());
+            }
+            Check(Near(most, 0.1, 0.01), "weight: two feet landing 2 frames apart dip it once (" + std::to_string(most) + ")");
+        }
+        Check(std::abs(after) < 0.005f, "weight: ... and it is back within 5 % of rest after 0.8 s (" + std::to_string(after) + ")");
+        Check(pelvisFollows, "weight: ... the pelvis bone is down by just that");
+        // Quick footfalls (a foot every 0.1 s): kept low, never sunk past the depth.
+        FootPlanter q; q.Setup(biped, BodyLegs(2), 1);
+        FootPlantingSettings lifted = s; float most = 0;
+        for (int k = 0; k < 240; ++k) {
+            ModelPose p = rest;
+            if ((k / 3) % 2 == 1) SolveTwoBoneIK(biped, p, 2, 3, tip, glm::vec3(0.4f, 0.5f, 0.0f));   // the left foot lifts and lands every 0.1 s
+            q.Update(biped, p, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, dt, lifted);
+            most = std::max(most, q.Settle());
+        }
+        Check(most > 0.08f && most <= 0.11f, "weight: quick footfalls keep the pelvis low without sinking it deeper (" + std::to_string(most) + ")");
+        // A swinging foot keeps its animated place while the pelvis dips: the leg bends instead.
+        FootPlanter w; w.Setup(biped, BodyLegs(2), 1);
+        bool swingKept = true; float dippedWith = 0;
+        for (int k = 0; k < 20; ++k) {
+            ModelPose p = rest;
+            SolveTwoBoneIK(biped, p, 5, 6, tip, glm::vec3(-0.4f, 0.6f, 0.2f));   // the right foot up in the air
+            const glm::vec3 animatedRight = glm::vec3(p.global[6] * glm::vec4(tip, 1));
+            w.Update(biped, p, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, dt, s);
+            dippedWith = std::max(dippedWith, w.Settle());
+            swingKept = swingKept && !w.Legs()[1].planted && NearV(glm::vec3(p.global[6] * glm::vec4(tip, 1)), animatedRight, 1e-4);
+        }
+        Check(swingKept && dippedWith > 0.05f, "weight: a swinging foot keeps its animated place while the pelvis dips");
+        // settleDepth 0: no dip at all; a long frame: no ringing.
+        FootPlanter none; none.Setup(biped, BodyLegs(2), 1);
+        FootPlantingSettings zero = s; zero.settleDepth = 0.0f; ModelPose p0 = rest;
+        none.Update(biped, p0, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, dt, zero);
+        Check(none.Settle() == 0.0f && Pos(p0, 1).y == 2.0f, "weight: settleDepth 0: the pelvis never dips");
+        FootPlanter longFrame; longFrame.Setup(biped, BodyLegs(2), 1);
+        bool calm = true;
+        for (int k = 0; k < 8; ++k) { ModelPose p = rest; longFrame.Update(biped, p, glm::mat4(1.0f), glm::vec3(0), 0.0f, 1.0f, 0.25, s);
+                                      calm = calm && std::isfinite(longFrame.Settle()) && std::abs(longFrame.Settle()) <= 0.11f; }
+        Check(calm, "weight: quarter-second frames: the spring stays finite and within its depth");
+        f.Release();
+        Check(f.Settle() == 0.0f && !f.Legs()[0].planted && !f.Legs()[0].stepping, "weight: Release lets the pelvis and every foot go");
+    }
 }
 
 // ------------------------------------------------------------------------------------------ the project's files
@@ -1850,6 +2176,7 @@ int main(int argc, char** argv)
     TestStride();
     TestTwoBoneIK();
     TestFootPlanting();
+    TestFootWeight();
     TestEventFile();
     TestEventCursor();
     TestEventTracker();

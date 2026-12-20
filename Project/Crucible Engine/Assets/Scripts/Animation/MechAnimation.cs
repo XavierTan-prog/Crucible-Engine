@@ -64,7 +64,7 @@ namespace Crucible.Scripts
         /// </summary>
         public static class Events
         {
-            public const string Footstep = "Footstep";       // a foot touched down (the legs' walk / jog / run / strafe / back clips); Text "L" or "R"
+            public const string Footstep = "Footstep";       // a foot touched down (the legs' walk / jog / run / strafe / back clips, or a step on the spot); Text "L" or "R"
             public const string Fire = "Fire";               // a shot leaves (Cannon_Fire, Torso_CannonFire_L / _R, Blaster_Fire)
             public const string Cancel = "Cancel";           // the move may be cut from here (Dash, JumpLand, PowerUp, the cannon's fire)
             public const string ChargeStart = "ChargeStart"; // a shoulder cannon starts to charge (Cannon_ChargeStart)

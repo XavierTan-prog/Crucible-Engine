@@ -5,8 +5,8 @@
 * \author:       Hugo Low Ren Hao (v1.1: Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.4 (18 Dec 2026: Play, CrossFade, the questions; 19 Dec: bones turned by code;
-*                21 Dec: where a state's clip has its events)
+* \version       1.5 (18 Dec 2026: Play, CrossFade, the questions; 19 Dec: bones turned by code;
+*                21 Dec: where a state's clip has its events; then where a foot is)
 * \brief         C# access to an entity's Animator controller parameters,
 *                and its playback Speed. Part of Crucible.ScriptCore.dll.
 *
@@ -39,6 +39,12 @@
 *    rotation that replaces the clip's, every frame from the next update
 *    until ClearBoneRotation (its children follow; sockets and drawing see
 *    it). Local to this machine. Used by RollingBall (the ball legs).
+*
+*    FootPosition("L") gives where a foot is in the world, as drawn (foot
+*    planting included), for the legs the AnimatedModel's footLegs names,
+*    planted or not. The labels are those of the clips' Footstep events:
+*    "L" / "R", or "FL" "FR" "BL" "BR" for more than two legs. Used by
+*    FootstepEffects (a sound and dust where the foot came down).
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -184,6 +190,18 @@ namespace Crucible
             return ClearBoneRotationInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), bone) != 0;
         }
 
+        /// <summary>
+        /// Where the foot labelled `foot` ("L", "R"; "FL", "FR", "BL", "BR" with more than two legs: the
+        /// clips' Footstep text) is in the world, as last drawn (foot planting included). The legs are
+        /// those the AnimatedModel's Foot Legs names, planted or not. False if there is no such foot.
+        /// </summary>
+        public bool FootPosition(string foot, out Vector3 position)
+        {
+            position = Vector3.Zero;
+            return !string.IsNullOrEmpty(foot) &&
+                   FootWorldInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), foot, out position) != 0;
+        }
+
         private float EventQuery(string state, string name, int end)
         {
             if (string.IsNullOrEmpty(state) || string.IsNullOrEmpty(name)) return -1f;
@@ -231,5 +249,8 @@ namespace Crucible
         private static extern int SetBoneRotationInternal(int index, int generation, int bone, ref Quaternion rotation);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int ClearBoneRotationInternal(int index, int generation, int bone);
+        // Implemented in C++: ManagedAnimatorFootWorld, same file.
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int FootWorldInternal(int index, int generation, string foot, out Vector3 position);
     }
 }

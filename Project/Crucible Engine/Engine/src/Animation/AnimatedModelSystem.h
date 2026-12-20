@@ -38,7 +38,7 @@ namespace Crucible {
         ClipPreview m_preview;
         // Foot planting, after the pose (animation plan step 7d).
         void PlantFeet(World& world, Entity entity, const MeshRenderer& renderer, AnimatedModel& animation,
-                       const ModelResource& model, bool advance, bool playing);
+                       const ModelResource& model, bool advance, bool playing, SystemContext& ctx);
         // Events on clips (animation plan step 3): runs the entity's tracker over what its clips did in
         // this update (`spans`; `nothingShown` = no clip is on screen, so open windows end) and sends what
         // fired on the engine bus (AnimationEventMessage), while Playing. In the Editor it only forgets.

@@ -97,6 +97,53 @@ cosmetic one (a sound, dust) can be played wherever it is heard; one that change
 hit lands) should be acted on only where that actor's gameplay runs (the Host, or the owner),
 as damage is today.
 
+## Footsteps: sound and dust (animation plan step 7e, 21 Dec 2026)
+
+`FootstepEffects` (`Assets/Scripts/Animation`) on an actor's top entity plays every `Footstep`
+it hears: the clips' own (every walk, jog, run, strafe and back clip has one where each foot
+lands; the golems' idle at its foot taps) and those foot planting sends when a planted foot
+steps on the spot (the body turned while the clip's feet stood: AnimatedModel **Foot Step
+Distance**), whose `Text` is the foot's label too. At the foot (`Animator.FootPosition(e.Text,
+out position)`; the legs' own place if the foot is not known) it plays one of up to four
+sounds (random, at **Pitch**, a little higher or lower each time; 3D; not beyond **Sound
+Within** of the camera; feet landing together sound once), a dust puff and, if **Shake** is
+above 0, a camera shake that fades to nothing at **Shake Within** metres (none of the prefabs
+shakes: the user's choice). Decoration only, on every machine from its own animators.
+
+- **Sounds:** at most `FootstepEffects.MostVoices` (8) at once in the whole game. When all are
+  taken, a step that will be heard louder than the quietest one playing (nearer the camera, or
+  set louder) takes its place, so golems further off never drown out the steps nearest the
+  player. The camera hears (its AudioListener), about 10 m from the player's feet: `Mech
+  Player`'s **Sound Min Distance** is 12, so its own steps are heard in full; the golems' 4.
+- **Dust:** each actor makes one copy of the **Dust** prefab the first time it needs it, as a
+  child of its top entity, and every footstep moves that copy to the foot and `Emit`s one puff
+  (the prefab's **Burst Count** particles). Nothing is spawned for a step, and the copy goes
+  with the actor. `Prefabs/VFX/Footstep_Dust` is a single ParticleEmitter saved stopped (no
+  `EffectLife`): 8 particles 0.8 to 1.3 m across with the `smoke` texture, thrown out along the
+  ground, for 0.6 to 1 s. **Dust Size** scales the particles' size and speed and the puff's
+  spread, and below 1 their number (Burst Count x Dust Size, at least 2): the mech and elites
+  1, ranged golems 0.75, melee golems 0.45. (`Effect.Play`'s size scales only where particles
+  start: the first version, played through `Effect.Play`, gave every actor the same 0.35 to
+  0.7 m soft dots, and kept a pooled copy for every puff playing at once, about 110 in a
+  Liberation run.)
+
+Set on `Mech Player` and the eight golem prefabs (elites, melee and ranged golems), with
+`Audio/SFX/Footsteps/Footstep_Heavy_1..4.wav` (one step each, cut from the 15 s
+`837389__artem_zaitsev__heavy-robot-footsteps.wav`) and `Prefabs/VFX/Footstep_Dust`. The mech's
+looping walk sound (`MechPlayer.movementVolume`, `Golem1Legs_Move.wav`, four steps baked into
+1.5 s that never matched the feet) is 0 on `Mech Player`: the steps' own sounds replace it
+(volume 0.4; the loop was 0.3).
+
+A mech placed in a scene (the missions, the test scenes) keeps what was saved with it until the
+scene is opened in the Editor (which brings it up to date with the prefab) and saved. Playing
+from the main menu loads the scenes as saved.
+
+`Animator.FootPosition(foot, out position)`: where the foot labelled `foot` is in the world,
+as last drawn (planting included). The labels: `L` / `R` (the model's +X is its left), or
+`FL` `FR` `BL` `BR` with more than two legs (front = the model's +Z): the same as the clips'
+`Footstep` text. The legs are those the AnimatedModel's **Foot Legs** names, with foot
+planting on or off.
+
 ## Bones turned by code (the pose hook, 19 Dec 2026)
 
 `Animator.FindBone(name)`, `GetBone(bone, out position, out rotation)`, `SetBoneRotation(bone,

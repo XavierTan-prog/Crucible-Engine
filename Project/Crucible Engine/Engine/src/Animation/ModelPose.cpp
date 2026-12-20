@@ -1,6 +1,8 @@
 #include "Animation/ModelPose.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <limits>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
@@ -208,11 +210,11 @@ namespace Crucible {
     // ---- Legs: two-bone IK and foot planting (step 7d) ----
     namespace {
         bool FiniteVector(const glm::vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
-        // The shortest rotation taking direction a to direction b (both non-zero).
+        // The shortest rotation taking direction a to direction b (both non-zero). (Small turns are kept: below
+        // 0.45 mrad they used to be dropped, leaving a held foot up to a millimetre off as the pose passed it.)
         glm::quat FromTo(const glm::vec3& a, const glm::vec3& b) {
             const glm::vec3 x = glm::normalize(a), y = glm::normalize(b);
             const float d = glm::dot(x, y);
-            if (d >= 1.0f - 1e-7f) return glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
             if (d <= -1.0f + 1e-7f) {   // opposite: half a turn about any axis across a
                 glm::vec3 axis = glm::cross(x, glm::vec3(1.0f, 0.0f, 0.0f));
                 if (glm::dot(axis, axis) < 1e-6f) axis = glm::cross(x, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -271,10 +273,39 @@ namespace Crucible {
         return BuildModelPose(model, pose);
     }
 
+    namespace {
+        // The footfall spring (step 7e): damped at 0.75 of critical (it comes back about 3 % past rest), stepped
+        // exactly, so a long frame cannot make it ring. From rest, a kick of rate k dips lowest at 1.0927 / w,
+        // by 0.4406 x k / w.
+        constexpr float SettleDamping = 0.75f, SettlePeakTime = 1.0927f, SettlePeakDepth = 0.4406f;
+        void StepSpring(float& x, float& v, float w, float dt) {
+            const float a = SettleDamping * w, b = w * std::sqrt(1.0f - SettleDamping * SettleDamping);
+            const float e = std::exp(-a * dt), c = std::cos(b * dt), sn = std::sin(b * dt);
+            const float x0 = x, v0 = v;
+            x = e * (x0 * c + (v0 + a * x0) / b * sn);
+            v = e * (v0 * c - (a * v0 + w * w * x0) / b * sn);
+        }
+    }
+
+    glm::vec3 EaseFootVelocity(const glm::vec3& eased, float& sinceMove, const glm::vec3& moved, double dt) {
+        const glm::vec3 was = FiniteVector(eased) ? eased : glm::vec3(0.0f);
+        if (!(dt > 0) || !std::isfinite(dt) || !FiniteVector(moved)) return was;
+        const float seconds = static_cast<float>(std::min(dt, 0.25));
+        sinceMove = std::isfinite(sinceMove) ? std::min(sinceMove + seconds, 1.0f) : seconds;
+        if (glm::dot(moved, moved) > 1e-12f) {   // moved: its speed over the time since it last moved
+            const float over = std::max(sinceMove, seconds);
+            sinceMove = 0.0f;
+            return was + (moved / over - was) * (1.0f - std::exp(-over / 0.06f));
+        }
+        if (sinceMove < 0.05f) return was;          // between two physics steps: still moving
+        return was * std::exp(-seconds / 0.06f);    // stopped
+    }
+
     bool FootPlanter::Setup(const ModelResource& model, const std::vector<std::pair<uint32_t, uint32_t>>& legs, uint32_t pelvis,
                             std::string* error) {
         const auto fail = [&](const std::string& text) { if (error) *error = text; m_legs.clear(); return false; };
-        m_legs.clear(); m_pelvis = InvalidModelIndex; m_stride = 1.0f; m_pelvisDrop = 0.0f;
+        m_legs.clear(); m_pelvis = InvalidModelIndex; m_stride = 1.0f; m_pelvisDrop = 0.0f; m_settle = m_settleRate = 0.0f;
+        m_sinceFootfall = m_sinceStep = 1.0f; m_strideSet = false;
         if (legs.empty() || legs.size() > 8) return fail("Foot planting needs 1..8 legs");
         ModelPose rest;
         if (!EvaluateModelPose(model, InvalidModelIndex, 0.0f, rest)) return fail("The model's rest pose is invalid");
@@ -303,8 +334,23 @@ namespace Crucible {
             leg.length = glm::length(K - H) + glm::length(T - K);
             const glm::vec3 axis = glm::cross(H - K, T - K);
             leg.bendAxis = glm::dot(axis, axis) > 1e-10f ? glm::normalize(axis) : glm::vec3(0.0f);
+            leg.rest = T;
             if (!(leg.length > 1e-4f)) return fail("A leg has no length");
             m_legs.push_back(leg);
+        }
+        // Where each foot is on the body (from the middle of the feet at rest): its label, and which legs are its
+        // neighbours (same side or same end), which never step at the same time. Two legs: always one at a time.
+        glm::vec3 middle(0.0f);
+        for (const auto& leg : m_legs) middle += leg.rest / float(m_legs.size());
+        for (size_t i = 0; i < m_legs.size(); ++i) {
+            auto& leg = m_legs[i];
+            const bool left = leg.rest.x >= middle.x, front = leg.rest.z >= middle.z;
+            leg.label = std::string(m_legs.size() > 2 ? (front ? "F" : "B") : "") + (left ? "L" : "R");
+            for (size_t j = 0; j < m_legs.size(); ++j) {
+                if (j == i) continue;
+                const bool sameSide = (m_legs[j].rest.x >= middle.x) == left, sameEnd = (m_legs[j].rest.z >= middle.z) == front;
+                if (m_legs.size() <= 2 || sameSide || sameEnd) leg.neighbours |= 1u << j;
+            }
         }
         m_pelvis = pelvis < count ? pelvis : InvalidModelIndex;
         if (error) error->clear();
@@ -312,19 +358,39 @@ namespace Crucible {
     }
 
     void FootPlanter::Release() {
-        for (auto& leg : m_legs) { leg.planted = false; leg.weight = 0.0f; leg.wait = 0.0f; }
-        m_stride = 1.0f; m_pelvisDrop = 0.0f;
+        for (auto& leg : m_legs) {
+            leg.planted = leg.stepping = leg.still = leg.hasLast = leg.landed = leg.stepped = false;
+            leg.weight = leg.wait = leg.release = leg.stepTime = 0.0f;
+            leg.correction = leg.releaseOffset = glm::vec3(0.0f);
+        }
+        m_stride = 1.0f; m_pelvisDrop = 0.0f; m_settle = m_settleRate = 0.0f; m_sinceFootfall = 1.0f; m_sinceStep = 1.0f;
+        m_strideSet = false;
+    }
+
+    int FootPlanter::FindLeg(const std::string& label) const {
+        for (size_t i = 0; i < m_legs.size(); ++i) if (m_legs[i].label == label) return int(i);
+        return -1;
+    }
+
+    bool FootPlanter::FootWorld(const ModelPose& pose, const glm::mat4& modelToWorld, size_t leg, glm::vec3& position) const {
+        if (leg >= m_legs.size() || m_legs[leg].lower >= pose.global.size()) return false;
+        const glm::vec3 at = Point(modelToWorld, Point(pose.global[m_legs[leg].lower], m_legs[leg].tip));
+        if (!FiniteVector(at)) return false;
+        position = at;
+        return true;
     }
 
     bool FootPlanter::Update(const ModelResource& model, ModelPose& pose, const glm::mat4& modelToWorld, const glm::vec3& bodyVelocity,
                              float footSpeed, float groundScale, double deltaSeconds, const FootPlantingSettings& s,
                              FootGroundProbe probe, void* user) {
+        for (auto& leg : m_legs) leg.landed = leg.stepped = false;
         if (m_legs.empty() || pose.global.size() != model.nodes.size()) return true;
         const float dt = std::isfinite(deltaSeconds) && deltaSeconds > 0 ? static_cast<float>(std::min(deltaSeconds, 0.25)) : 0.0f;
         const glm::mat4 toModel = glm::inverse(modelToWorld);
         if (!Finite(modelToWorld) || !Finite(toModel) || !(groundScale > 0) || !std::isfinite(groundScale)) return true;
         const glm::vec3 up = glm::normalize(glm::mat3(modelToWorld) * glm::vec3(0.0f, 1.0f, 0.0f));
         if (!FiniteVector(up)) return true;
+        const glm::mat3 basis(modelToWorld), unbasis(toModel);   // directions model -> world and back (with the scale)
         // The body's travel over the ground, and how much longer than the clip's the stride must be.
         const glm::vec3 velocity = FiniteVector(bodyVelocity) ? bodyVelocity - up * glm::dot(bodyVelocity, up) : glm::vec3(0.0f);
         const float speed = glm::length(velocity);
@@ -334,13 +400,33 @@ namespace Crucible {
         float ratio = moving ? (feet > 0 ? speed / feet : std::numeric_limits<float>::infinity()) : 1.0f;
         // Too fast for the legs (or moving while the animation's feet stand still): no planting.
         const bool active = !(ratio > maxStride * std::max(1.0f, s.maxSlide));
-        m_stride = active ? std::clamp(ratio, 1.0f / maxStride, maxStride) : 1.0f;
+        const float strideGoal = active ? std::clamp(ratio, 1.0f / maxStride, maxStride) : 1.0f;
+        m_stride = m_strideSet ? m_stride + (strideGoal - m_stride) * (1.0f - std::exp(-dt / 0.08f)) : strideGoal;
+        m_strideSet = true;
         const glm::vec3 direction = moving ? velocity / speed : glm::vec3(0.0f);
         const auto toward = [&](float value, float goal, float seconds) {
             if (!(seconds > 0)) return goal;
             const float step = dt / seconds;
             return value < goal ? std::min(goal, value + step) : std::max(goal, value - step);
         };
+        // Whether the clip has each foot on the ground: low, and still (over the ground, lifting included: the body's
+        // speed plus how the animation moves the foot relative to the body, the body's own turning left out, so
+        // turning on the spot counts as standing). Read before the pelvis is moved here, as the clip has it.
+        const size_t n = m_legs.size();
+        std::array<bool, 8> low{};
+        for (size_t i = 0; i < n; ++i) {
+            auto& leg = m_legs[i];
+            const glm::vec3 footModel = Point(pose.global[leg.lower], leg.tip);
+            low[i] = active && footModel.y < s.plantHeight;
+            const glm::vec3 hipAt = Point(modelToWorld, glm::vec3(pose.global[leg.upper][3])), at = Point(modelToWorld, footModel);
+            const glm::vec3 scaled = Point(toModel, at + direction * (glm::dot(at - hipAt, direction) * (m_stride - 1.0f)));
+            if (dt > 0.0f && FiniteVector(scaled)) {
+                float ground = speed;   // no last frame: as fast as the body
+                if (leg.hasLast) ground = glm::length(velocity + basis * ((scaled - leg.lastScaled) / dt));
+                leg.still = ground <= std::max(0.0f, s.stillSpeed) * speed + std::max(0.0f, s.stillFloor) * leg.length * groundScale;
+                leg.lastScaled = scaled; leg.hasLast = true;
+            }
+        }
         // Pelvis: sink so the planted feet stay within reach (from where they would be now).
         if (m_pelvis != InvalidModelIndex && s.maxPelvisDrop > 0) {
             float need = 0.0f;
@@ -357,36 +443,143 @@ namespace Crucible {
         } else m_pelvisDrop = 0.0f;
         if (m_pelvisDrop > 1e-5f && !OffsetModelNode(model, pose, m_pelvis, glm::vec3(0.0f, -m_pelvisDrop, 0.0f))) return false;
 
-        for (auto& leg : m_legs) {
+        // Where the animation puts each foot now (with the longer or shorter stride).
+        std::array<glm::vec3, 8> foot{}, hip{}, target{};
+        std::array<float, 8> lift{}, reach{}, out{};
+        for (size_t i = 0; i < n; ++i) {
+            const auto& leg = m_legs[i];
             const glm::vec3 footModel = Point(pose.global[leg.lower], leg.tip);
-            const glm::vec3 hip = Point(modelToWorld, glm::vec3(pose.global[leg.upper][3]));
-            glm::vec3 foot = Point(modelToWorld, footModel);
+            hip[i] = Point(modelToWorld, glm::vec3(pose.global[leg.upper][3]));
+            const glm::vec3 animated = Point(modelToWorld, footModel);
             // The longer (or shorter) stride: the foot's offset along the travel, scaled.
-            foot += direction * (glm::dot(foot - hip, direction) * (m_stride - 1.0f));
-            const bool down = active && footModel.y < s.plantHeight;
-            leg.wait = std::max(0.0f, leg.wait - dt);
-            if (down && !leg.planted && leg.wait <= 0.0f) {
-                leg.plant = foot;
-                if (probe) {
-                    glm::vec3 hit;
-                    const glm::vec3 from = foot + up * (s.probeUp * groundScale), to = foot - up * (s.probeDown * groundScale);
-                    if (probe(user, from, to, hit) && FiniteVector(hit)) leg.plant = hit + up * (std::max(0.0f, footModel.y) * groundScale);
-                }
-                leg.planted = true;
-            } else if (!down) leg.planted = false;
-            // Held too far: let go, and the animation brings the foot back under the hip (a step).
-            // (never stricter than the animation itself, which may stretch the leg further than maxReach)
-            const float reach = std::max(s.maxReach * leg.length * groundScale, glm::length(Point(modelToWorld, footModel) - hip) * 1.02f);
-            if (leg.planted && glm::length(leg.plant - hip) > reach) {
-                leg.planted = false; leg.wait = s.releaseSeconds;   // blend to the animation before planting again
+            foot[i] = animated + direction * (glm::dot(animated - hip[i], direction) * (m_stride - 1.0f));
+            lift[i] = footModel.y;
+            // Held too far: let go (never stricter than the animation itself, which may stretch the leg further than maxReach).
+            reach[i] = std::max(s.maxReach * leg.length * groundScale, glm::length(animated - hip[i]) * 1.02f);
+        }
+        const auto onGround = [&](const glm::vec3& at, float lifted) {   // on the ground the probe finds there, keeping the animated lift
+            if (probe) {
+                glm::vec3 hit;
+                const glm::vec3 from = at + up * (s.probeUp * groundScale), to = at - up * (s.probeDown * groundScale);
+                if (probe(user, from, to, hit) && FiniteVector(hit)) return hit + up * (std::max(0.0f, lifted) * groundScale);
             }
-            if (leg.planted) leg.weight = toward(leg.weight, 1.0f, s.plantSeconds);
-            else leg.weight = toward(leg.weight, 0.0f, s.releaseSeconds);
-            const glm::vec3 held = leg.planted ? leg.plant : leg.lastTarget;
-            const glm::vec3 target = foot + (held - foot) * leg.weight;
-            leg.lastTarget = leg.planted ? leg.plant : (leg.weight > 0 ? leg.lastTarget : target);
-            if (!active && leg.weight <= 0.0f) continue;   // the animation as it is
-            if (!SolveTwoBoneIK(model, pose, leg.upper, leg.lower, leg.tip, Point(toModel, target), 1.0f, leg.bendAxis)) return false;
+            return at;
+        };
+        const auto drawn = [&](const FootPlantingLeg& leg, size_t i) {   // where the foot is put now, as things stand
+            if (leg.stepping) return leg.lastTarget;
+            if (leg.planted) return leg.plant + up * (glm::dot(foot[i] - leg.plant, up) * (1.0f - leg.weight));
+            return foot[i] + basis * (leg.releaseOffset * leg.release);
+        };
+        // Let go: blend back to the animation from where it was put last frame, relative to the body, so it moves
+        // on with the animation at once (not held a frame longer, nor pulled back to a place the body has left:
+        // at a run that dragged the foot behind and then snapped it forward).
+        const auto letGo = [&](FootPlantingLeg& leg) {
+            leg.releaseOffset = leg.correction;
+            leg.release = glm::dot(leg.releaseOffset, leg.releaseOffset) > 0.0f ? 1.0f : 0.0f;
+            leg.planted = leg.stepping = false;
+        };
+
+        // Steps of its own only while the clip's feet stand (an idle, an attack): walking, the clip's steps do it.
+        // A while after the last one, a foot nearer its place steps home too (a turn's last, tidying step).
+        const bool steps = s.stepDistance > 0.0f && !(feet > 0.0f);
+        m_sinceStep = std::min(m_sinceStep + dt, 1.0f);
+        const float stepAt = s.stepDistance * (m_sinceStep >= 0.3f ? 0.4f : 1.0f);
+        for (size_t i = 0; i < n; ++i) {
+            auto& leg = m_legs[i];
+            leg.wait = std::max(0.0f, leg.wait - dt);
+            const bool stance = low[i] && leg.still;
+            if (leg.stepping) { if (!low[i]) letGo(leg); }   // the clip lifts it (a walk begins): the animation takes it
+            else if (leg.planted) { if (!stance) letGo(leg); }   // it lifts or moves on in the animation
+            else if (stance && leg.wait <= 0.0f) {
+                if (leg.release > 0.0f) { leg.plant = drawn(leg, i); leg.weight = 1.0f; }   // still blending back: held where it is
+                else leg.plant = onGround(foot[i], lift[i]);
+                leg.release = 0.0f; leg.planted = true; leg.landed = true;
+            }
+            if (!leg.planted) continue;
+            const bool tooFar = glm::length(leg.plant - hip[i]) > reach[i];
+            glm::vec3 off = leg.plant - foot[i];
+            off -= up * glm::dot(off, up);
+            const float away = glm::length(off) / (leg.length * groundScale);
+            if (steps && away > stepAt) out[i] = away + (tooFar ? 1000.0f : 0.0f);          // it steps (held past its reach: soon)
+            else if (tooFar) { letGo(leg); leg.wait = s.releaseSeconds; }                // it plants again further on
+        }
+        // Steps of their own: the foot furthest out first; a foot whose neighbour is stepping waits (or, held past
+        // its reach, lets go as above).
+        if (steps) {
+            uint32_t busy = 0;
+            for (size_t i = 0; i < n; ++i) if (m_legs[i].stepping) busy |= 1u << i;
+            for (;;) {
+                size_t best = n; float most = 0.0f;
+                for (size_t i = 0; i < n; ++i) if (out[i] > most) { most = out[i]; best = i; }
+                if (best == n) break;
+                out[best] = 0.0f;
+                auto& leg = m_legs[best];
+                if (busy & leg.neighbours) {
+                    if (most >= 1000.0f) { letGo(leg); leg.wait = s.releaseSeconds; }
+                    continue;
+                }
+                leg.stepFrom = drawn(leg, best);
+                leg.lastTarget = leg.stepFrom;
+                leg.stepTime = 0.0f; leg.stepping = true; leg.planted = false; leg.weight = 1.0f;
+                busy |= 1u << best;
+            }
+        }
+        for (size_t i = 0; i < n; ++i) {
+            auto& leg = m_legs[i];
+            if (leg.stepping) {
+                m_sinceStep = 0.0f;
+                leg.stepTime += dt;
+                const float p = s.stepSeconds > 0.0f ? std::clamp(leg.stepTime / s.stepSeconds, 0.0f, 1.0f) : 1.0f;
+                const glm::vec3 end = onGround(foot[i], lift[i]);
+                if (p >= 1.0f) {   // landed: a new plant
+                    leg.stepping = false; leg.planted = true; leg.plant = end;
+                    leg.landed = leg.stepped = true;
+                    target[i] = end;
+                } else {
+                    const float e = p * p * (3.0f - 2.0f * p);
+                    target[i] = leg.stepFrom + (end - leg.stepFrom) * e +
+                                up * (std::max(0.0f, s.stepHeight) * leg.length * groundScale * std::sin(3.14159265f * p));
+                }
+                leg.weight = 1.0f;
+            } else if (leg.planted) {
+                // Held where it came down from the first frame; only its height eases onto the plant's (the ground the
+                // probe found) over plantSeconds.
+                leg.weight = toward(leg.weight, 1.0f, s.plantSeconds);
+                target[i] = leg.plant + up * (glm::dot(foot[i] - leg.plant, up) * (1.0f - leg.weight));
+            } else {
+                leg.release = toward(leg.release, 0.0f, s.releaseSeconds);
+                leg.weight = leg.release;
+                target[i] = foot[i] + basis * (leg.releaseOffset * leg.release);
+            }
+            leg.lastTarget = target[i];
+            leg.correction = unbasis * (target[i] - foot[i]);
+        }
+
+        // Weight: the pelvis dips at a footfall and springs back; feet landing together (within 0.06 s: a trot's
+        // diagonal pair) kick it once. Applied after the feet were read, so a swinging foot keeps its animated
+        // height (the leg bends instead).
+        bool fell = false;
+        for (const auto& leg : m_legs) fell = fell || leg.landed;
+        m_sinceFootfall = std::min(m_sinceFootfall + dt, 1.0f);
+        if (m_pelvis != InvalidModelIndex && s.settleDepth > 0.0f && s.settleSeconds > 0.0f) {
+            const float w = SettlePeakTime / s.settleSeconds;
+            // A kick dips a pelvis at rest by settleDepth; one already that low is not pushed further (quick
+            // footfalls keep it down, dipping a little at each, instead of sinking deeper and deeper).
+            if (fell && m_sinceFootfall > 0.06f) {
+                m_settleRate += s.settleDepth * w / SettlePeakDepth * std::clamp(1.0f - m_settle / s.settleDepth, 0.0f, 1.0f);
+                m_sinceFootfall = 0.0f;
+            }
+            if (dt > 0.0f) StepSpring(m_settle, m_settleRate, w, dt);
+            if (!std::isfinite(m_settle) || !std::isfinite(m_settleRate)) m_settle = m_settleRate = 0.0f;
+        } else m_settle = m_settleRate = 0.0f;
+        const bool dipping = std::abs(m_settle) > 1e-6f;
+        if (dipping && !OffsetModelNode(model, pose, m_pelvis, glm::vec3(0.0f, -m_settle, 0.0f))) return false;
+
+        for (size_t i = 0; i < n; ++i) {
+            const auto& leg = m_legs[i];
+            const bool held = leg.stepping || leg.planted || leg.release > 0.0f;
+            if (!active && !held && !dipping) continue;   // the animation as it is
+            if (!SolveTwoBoneIK(model, pose, leg.upper, leg.lower, leg.tip, Point(toModel, target[i]), 1.0f, leg.bendAxis)) return false;
         }
         return true;
     }
