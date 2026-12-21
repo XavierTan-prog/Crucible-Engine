@@ -5,6 +5,12 @@
 
 namespace Crucible {
     struct AnimatorGraphPoint { float x = 0, y = 0; bool operator==(const AnimatorGraphPoint&) const = default; };
+    // A layer's graph layout (animation plan step 6), as Snapshot::positions / anyState are the base layer's.
+    struct AnimatorLayerLayout {
+        std::vector<AnimatorGraphPoint> positions;
+        AnimatorGraphPoint anyState{0, -140};
+        bool operator==(const AnimatorLayerLayout&) const = default;
+    };
     // Editor-only asset document. Scene/entity undo and runtime state never live here.
     class AnimatorDocument {
     public:
@@ -17,6 +23,8 @@ namespace Crucible {
             // file beside that model (the events belong to its clips, not to this controller), saved with it.
             // Only models the Timeline has shown are here.
             std::vector<std::pair<uint64_t, AnimationEventLibrary>> events;
+            // The layers' graph layouts (step 6), one per controller.layers entry.
+            std::vector<AnimatorLayerLayout> layers;
         };
         AnimatorDocument() { New(); }
         void New();
@@ -53,6 +61,25 @@ namespace Crucible {
         void RemoveParameter(uint32_t parameter);
         void ChangeParameterType(uint32_t parameter, AnimatorParameterType type);
         uint32_t AddTransition(uint32_t from, uint32_t to);
+        // ---- Layers (animation plan step 6) ----
+        // The state machine the graph shows: -1 the base layer, else that layer. AddState, AddClipState,
+        // AddMissingClips, DuplicateState, RemoveState and AddTransition change it; the parameters are always
+        // the base controller's (copied into every layer by SyncLayers).
+        int Layer() const { return m_layer; }
+        void SelectLayer(int layer);                          // kept within -1 .. layers - 1
+        AnimatorController& Machine();                        // the selected layer's (the base: the controller)
+        const AnimatorController& Machine() const;
+        std::vector<AnimatorGraphPoint>& Positions();         // its graph layout
+        const std::vector<AnimatorGraphPoint>& Positions() const;
+        AnimatorGraphPoint& AnyState();
+        // A new layer on top (at most 16): one state with no clip, so it shows nothing until it plays something.
+        // Selects it. Returns its number, or -1.
+        int AddLayer(AnimatorLayerBlend blend);
+        void RemoveLayer(int layer);
+        void MoveLayer(int layer, int to);                    // to another place in the order (bottom first)
+        // Every layer gets the controller's parameters again and a layout for each of its states. Changes nothing
+        // when they are already so. EndEdit and Serialize do it; call it before validating a draft.
+        void SyncLayers();
         // ---- The clips' events (step 4) ----
         // A model's events being edited, or null until AdoptEvents.
         AnimationEventLibrary* Events(uint64_t model);
@@ -71,5 +98,6 @@ namespace Crucible {
         Snapshot m_data, m_saved;
         std::optional<Snapshot> m_before;
         std::vector<Snapshot> m_undo, m_redo;
+        int m_layer = -1;   // the selected layer (not part of the document: Undo keeps it, within range)
     };
 }

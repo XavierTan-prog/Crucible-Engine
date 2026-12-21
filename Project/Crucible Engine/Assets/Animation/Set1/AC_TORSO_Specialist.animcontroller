@@ -215,20 +215,6 @@
       "loop": false
     },
     {
-      "name": "CannonFire_L",
-      "clip": 0,
-      "clipName": "Torso_CannonFire_L",
-      "speed": 1.0,
-      "loop": false
-    },
-    {
-      "name": "CannonFire_R",
-      "clip": 1,
-      "clipName": "Torso_CannonFire_R",
-      "speed": 1.0,
-      "loop": false
-    },
-    {
       "name": "PowerUp",
       "clip": 15,
       "clipName": "TorsoSpecialist_PowerUp",
@@ -662,128 +648,8 @@
       ]
     },
     {
-      "from": 0,
-      "to": 25,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 4,
-          "mode": "If"
-        },
-        {
-          "parameter": 5,
-          "mode": "Equals",
-          "value": 0
-        }
-      ]
-    },
-    {
-      "from": 25,
-      "to": 25,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 4,
-          "mode": "If"
-        },
-        {
-          "parameter": 5,
-          "mode": "Equals",
-          "value": 0
-        }
-      ]
-    },
-    {
-      "from": 26,
-      "to": 25,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 4,
-          "mode": "If"
-        },
-        {
-          "parameter": 5,
-          "mode": "Equals",
-          "value": 0
-        }
-      ]
-    },
-    {
-      "from": 0,
-      "to": 26,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 4,
-          "mode": "If"
-        },
-        {
-          "parameter": 5,
-          "mode": "Equals",
-          "value": 1
-        }
-      ]
-    },
-    {
-      "from": 25,
-      "to": 26,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 4,
-          "mode": "If"
-        },
-        {
-          "parameter": 5,
-          "mode": "Equals",
-          "value": 1
-        }
-      ]
-    },
-    {
-      "from": 26,
-      "to": 26,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 4,
-          "mode": "If"
-        },
-        {
-          "parameter": 5,
-          "mode": "Equals",
-          "value": 1
-        }
-      ]
-    },
-    {
       "from": "Any",
-      "to": 27,
+      "to": 25,
       "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
@@ -1039,32 +905,112 @@
     {
       "from": 25,
       "to": 0,
-      "duration": 0.15,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": []
-    },
-    {
-      "from": 26,
-      "to": 0,
-      "duration": 0.15,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": []
-    },
-    {
-      "from": 27,
-      "to": 0,
       "duration": 0.2,
       "offset": 0.0,
       "hasExitTime": true,
       "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
+    }
+  ],
+  "layers": [
+    {
+      "name": "Recoil",
+      "blend": "Additive",
+      "weight": 1.0,
+      "mask": [
+        "TorsoLower",
+        "TorsoUpper",
+        "Shoulder.L",
+        "Shoulder.R"
+      ],
+      "entryState": 0,
+      "states": [
+        {
+          "name": "Empty",
+          "clip": 4294967295,
+          "speed": 1.0,
+          "loop": true
+        },
+        {
+          "name": "CannonFire_L",
+          "clip": 0,
+          "clipName": "Torso_CannonFire_L",
+          "speed": 1.0,
+          "loop": false
+        },
+        {
+          "name": "CannonFire_R",
+          "clip": 1,
+          "clipName": "Torso_CannonFire_R",
+          "speed": 1.0,
+          "loop": false
+        }
+      ],
+      "transitions": [
+        {
+          "from": "Any",
+          "to": 1,
+          "duration": 0.03,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": true,
+          "interruptible": true,
+          "conditions": [
+            {
+              "parameter": 4,
+              "mode": "If"
+            },
+            {
+              "parameter": 5,
+              "mode": "Equals",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "from": "Any",
+          "to": 2,
+          "duration": 0.03,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": true,
+          "interruptible": true,
+          "conditions": [
+            {
+              "parameter": 4,
+              "mode": "If"
+            },
+            {
+              "parameter": 5,
+              "mode": "Equals",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": true,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": []
+        },
+        {
+          "from": 2,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": true,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": []
+        }
+      ]
     }
   ]
 }

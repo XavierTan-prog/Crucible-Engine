@@ -46,7 +46,7 @@ namespace Crucible.Scripts
             string kind = e.Began ? " began" : e.Ended ? " ended" : "";
             float fps = clipFps > 0f && !float.IsInfinity(clipFps) ? clipFps : 30f;
             Log.Info("[Animation event] frame " + Time.FrameCount + ", " + Time.ElapsedTime.ToString("0.000") + " s: " + part +
-                     "  " + e.Clip + (e.State.Length > 0 ? " (" + e.State + ")" : "") +
+                     "  " + e.Clip + (e.State.Length > 0 ? " (" + e.State + ")" : "") + (e.Layer > 0 ? " layer " + e.Layer : "") +
                      "  " + e.Name + kind + (e.Text.Length > 0 ? " [" + e.Text + "]" : "") +
                      "  at " + e.Time.ToString("0.000") + " s = frame " + Math.Round(e.Time * fps) +
                      (e.Duration > 0f ? " (for " + Math.Round(e.Duration * fps) + " frames)" : ""));

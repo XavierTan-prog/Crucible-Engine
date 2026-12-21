@@ -222,16 +222,17 @@ namespace Crucible {
     }
 
     void AnimatedModelSystem::SendEvents(Entity entity, const MeshRenderer& renderer, AnimatedModel& animation, const ModelResource* model,
-                                         std::span<const ClipEventSpan> spans, bool nothingShown, SystemContext& ctx) {
+                                         std::span<const ClipEventSpan> spans, bool nothingShown, SystemContext& ctx,
+                                         AnimationEventTracker& tracker, std::int32_t layer) {
         const PlayState state = m_playMode.State();
-        if (state == PlayState::Edit) { animation.eventTracker.Clear(); return; }   // a game thing: none in the Editor
+        if (state == PlayState::Edit) { tracker.Clear(); return; }                  // a game thing: none in the Editor
         if (state != PlayState::Playing) return;                                    // paused: nothing moves, nothing fires
         const auto table = model ? m_resources.GetModelEventTable(renderer.modelAsset) : nullptr;
-        if (!table && animation.eventTracker.OpenWindows() == 0) return;            // most models: no events at all
+        if (!table && tracker.OpenWindows() == 0) return;                           // most models: no events at all
         auto& fired = animation.eventsFired;
         fired.clear();
-        if (nothingShown) animation.eventTracker.Track(table, nullptr, fired);
-        else for (const auto& span : spans) animation.eventTracker.Track(table, &span, fired);
+        if (nothingShown) tracker.Track(table, nullptr, fired);
+        else for (const auto& span : spans) tracker.Track(table, &span, fired);
         for (auto& e : fired) {
             AnimationEventMessage message;
             message.source = entity;
@@ -244,9 +245,26 @@ namespace Crucible {
             message.number = e.event.number;
             message.text = std::move(e.event.text);
             message.asset = e.event.asset;
+            message.layer = layer;
             ctx.events.EmitEngine(std::move(message));
         }
         fired.clear();
+    }
+
+    void AnimatedModelSystem::SendLayerEvents(Entity entity, const MeshRenderer& renderer, AnimatedModel& animation,
+                                              const ModelResource* model, bool shown, SystemContext& ctx) {
+        auto& trackers = animation.layerEventTrackers;
+        const size_t layers = animation.controller.Initialized() ? animation.controller.LayerCount() : 0;
+        // Layers gone (another controller, or none): their windows end first.
+        for (size_t l = layers; l < trackers.size(); ++l)
+            SendEvents(entity, renderer, animation, model, {}, true, ctx, trackers[l], static_cast<std::int32_t>(l + 1));
+        trackers.resize(layers);
+        for (size_t l = 0; l < layers; ++l) {
+            const AnimatorInstance* layer = animation.controller.Layer(l);
+            const bool on = shown && layer && animation.controller.LayerWeight(l) > 0.0f;
+            SendEvents(entity, renderer, animation, model, on ? std::span<const ClipEventSpan>(layer->EventSpans()) : std::span<const ClipEventSpan>(),
+                       !on, ctx, trackers[l], static_cast<std::int32_t>(l + 1));
+        }
     }
 
     void AnimatedModelSystem::Describe(SystemDesc& desc) const {
@@ -263,12 +281,15 @@ namespace Crucible {
         m_preview.asked = false;
         m_query->ForEach([&](Entity entity, const MeshRenderer& renderer, AnimatedModel& animation) {
             const auto model = renderer.modelAsset ? m_resources.GetModel(renderer.modelAsset) : nullptr;
+            const bool firstTime = !animation.initialized;
             // Same id, new definition: its file was hot reloaded, and the controller still points at the old one.
             const bool changedAsset = !animation.initialized || animation.evaluatedAsset != renderer.modelAsset
                 || animation.evaluatedModel != model;
             const bool changedClip = animation.evaluatedClip != animation.clip;
             const bool changedController = animation.evaluatedController != animation.controllerAsset;
             if (changedAsset || changedController || restart) animation.playing = animation.playOnStart;
+            // Layer weights scripts asked for (step 6) belong to a controller and a play session.
+            if (stopped || (changedController && !firstTime)) animation.layerWeights.clear();
             animation.initialized = true;
             animation.evaluatedAsset = renderer.modelAsset;
             animation.evaluatedModel = model;
@@ -280,7 +301,10 @@ namespace Crucible {
                 animation.controllerFailed = false;
                 animation.worldBoneRotations.clear();   // node numbers belong to the old model / session
                 animation.footPlanter.Release(); animation.footHasLastPosition = false;   // so do planted feet
-                if (restart) animation.eventTracker.Clear();   // windows of the last session: no Ended into this one
+                if (restart) {   // windows of the last session: no Ended into this one
+                    animation.eventTracker.Clear();
+                    for (auto& tracker : animation.layerEventTrackers) tracker.Clear();
+                }
             }
             // The pose hook: bones a script turned are put in place after the animation, before
             // sockets and drawing read the pose (animation plan step 7a).
@@ -300,7 +324,8 @@ namespace Crucible {
                 animation.controllerDefinition.reset();
                 animation.poseFailed = false;
                 animation.worldBoneRotations.clear();
-                SendEvents(entity, renderer, animation, nullptr, {}, true, ctx);   // nothing shown: open windows end
+                SendEvents(entity, renderer, animation, nullptr, {}, true, ctx, animation.eventTracker);   // nothing shown: open windows end
+                SendLayerEvents(entity, renderer, animation, nullptr, false, ctx);
                 return;
             }
             // The Animator panel's Timeline scrubbing a clip on this entity (Edit mode): that clip at that time,
@@ -359,11 +384,16 @@ namespace Crucible {
                 animation.controller.SetGroundScale(world.TryGetWorldMatrix(entity, placed) ? glm::length(glm::vec3(placed[0])) : 0.0f);
                 animation.controller.SetCadenceCap(animation.strideMaxCadence);
                 animation.controller.SetStrideAllowance(animation.footPlanting ? animation.strideBeforeCadence : 1.0f);
+                // Layer weights from scripts (step 6), before the update that uses them.
+                for (size_t l = 0; l < animation.layerWeights.size() && l < animation.controller.LayerCount(); ++l)
+                    if (!std::isnan(animation.layerWeights[l])) animation.controller.SetLayerWeight(l, animation.layerWeights[l]);
                 animation.poseValid = definition && !animation.controllerFailed &&
                     animation.controller.Update(world.DeltaTime(), animation.speed, advance, animation.pose);
-                // Events on clips (step 3): what the controller's clips passed in this update.
-                if (animation.poseValid) SendEvents(entity, renderer, animation, model.get(), animation.controller.EventSpans(), false, ctx);
-                else SendEvents(entity, renderer, animation, model.get(), {}, true, ctx);
+                // Events on clips (step 3): what the controller's clips passed in this update (each layer's too).
+                if (animation.poseValid) SendEvents(entity, renderer, animation, model.get(), animation.controller.EventSpans(), false, ctx,
+                                                    animation.eventTracker);
+                else SendEvents(entity, renderer, animation, model.get(), {}, true, ctx, animation.eventTracker);
+                SendLayerEvents(entity, renderer, animation, model.get(), animation.poseValid, ctx);
                 PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing, ctx);
                 turnBones(*model);
                 animation.time = animation.controller.Time();
@@ -403,7 +433,8 @@ namespace Crucible {
             animation.poseValid = EvaluateModelPose(*model, validClip ? animation.clip : InvalidModelIndex,
                                                     animation.time, animation.pose);
             SendEvents(entity, renderer, animation, model.get(), moved ? std::span<const ClipEventSpan>(&span, 1) : std::span<const ClipEventSpan>(),
-                       !validClip || !animation.poseValid, ctx);
+                       !validClip || !animation.poseValid, ctx, animation.eventTracker);
+            SendLayerEvents(entity, renderer, animation, model.get(), false, ctx);   // no controller: no layers (their windows end)
             PlantFeet(world, entity, renderer, animation, *model, advance, state == PlayState::Playing, ctx);
             turnBones(*model);
             if (!animation.poseValid && !animation.poseFailed)

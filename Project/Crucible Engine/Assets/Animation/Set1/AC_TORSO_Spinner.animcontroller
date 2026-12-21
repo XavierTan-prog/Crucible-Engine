@@ -187,13 +187,6 @@
       "loop": false
     },
     {
-      "name": "ShoulderFire",
-      "clip": 9,
-      "clipName": "TorsoSpinner_ShoulderFire",
-      "speed": 1.0,
-      "loop": false
-    },
-    {
       "name": "SpinStart",
       "clip": 12,
       "clipName": "TorsoSpinner_SpinStart",
@@ -589,36 +582,6 @@
     {
       "from": 0,
       "to": 21,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 21,
-      "to": 21,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 0,
-      "to": 22,
       "duration": 0.08,
       "offset": 0.0,
       "hasExitTime": false,
@@ -632,8 +595,8 @@
       ]
     },
     {
-      "from": 22,
-      "to": 23,
+      "from": 21,
+      "to": 22,
       "duration": 0.0,
       "offset": 0.0,
       "hasExitTime": true,
@@ -642,8 +605,8 @@
       "conditions": []
     },
     {
-      "from": 23,
-      "to": 24,
+      "from": 22,
+      "to": 23,
       "duration": 0.0,
       "offset": 0.0,
       "hasExitTime": true,
@@ -817,7 +780,7 @@
       "conditions": []
     },
     {
-      "from": 21,
+      "from": 23,
       "to": 0,
       "duration": 0.15,
       "offset": 0.0,
@@ -825,16 +788,61 @@
       "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
-    },
+    }
+  ],
+  "layers": [
     {
-      "from": 24,
-      "to": 0,
-      "duration": 0.15,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": []
+      "name": "Recoil",
+      "blend": "Additive",
+      "weight": 1.0,
+      "mask": [
+        "TorsoLower",
+        "TorsoUpper"
+      ],
+      "entryState": 0,
+      "states": [
+        {
+          "name": "Empty",
+          "clip": 4294967295,
+          "speed": 1.0,
+          "loop": true
+        },
+        {
+          "name": "ShoulderFire",
+          "clip": 9,
+          "clipName": "TorsoSpinner_ShoulderFire",
+          "speed": 1.0,
+          "loop": false
+        }
+      ],
+      "transitions": [
+        {
+          "from": "Any",
+          "to": 1,
+          "duration": 0.03,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": true,
+          "interruptible": true,
+          "conditions": [
+            {
+              "parameter": 6,
+              "mode": "If"
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": true,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": []
+        }
+      ]
     }
   ]
 }

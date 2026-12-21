@@ -93,7 +93,7 @@ namespace Crucible {
     bool AnimatorPanel::TimelineClip(uint64_t& model, uint32_t& clip) {
         model = ClipSourceModel(); clip = InvalidModelIndex;
         const auto loaded = model ? m_core.GetResources().GetModel(model) : nullptr;
-        const auto& c = m_document.Data().controller;
+        const auto& c = m_document.Machine();   // the layer the graph shows (step 6)
         if (!loaded || m_state < 0 || m_state >= static_cast<int>(c.states.size())) return false;
         const auto& s = c.states[m_state];
         if (s.IsBlendTree()) {
@@ -132,7 +132,7 @@ namespace Crucible {
     bool AnimatorPanel::StateHasEvents(uint32_t state) {
         const auto model = ClipSourceModel();
         const auto loaded = model ? m_core.GetResources().GetModel(model) : nullptr;
-        const auto& c = m_document.Data().controller;
+        const auto& c = m_document.Machine();   // the layer the graph shows (step 6)
         if (!loaded || state >= c.states.size()) return false;
         std::shared_ptr<const AnimationEventLibrary> file;
         const AnimationEventLibrary* library = m_document.Events(model);
@@ -179,7 +179,7 @@ namespace Crucible {
         uint64_t model = 0; uint32_t clip = InvalidModelIndex;
         const bool have = TimelineClip(model, clip);
         const auto loaded = model ? m_core.GetResources().GetModel(model) : nullptr;
-        const auto& c = m_document.Data().controller;
+        const auto& c = m_document.Machine();   // the layer the graph shows (step 6)
         const bool tree = m_state >= 0 && m_state < static_cast<int>(c.states.size()) && c.states[m_state].IsBlendTree();
         if (tree && loaded && !c.states[m_state].blend.motions.empty()) {   // a blend tree: which motion's clip
             const auto& motions = c.states[m_state].blend.motions;

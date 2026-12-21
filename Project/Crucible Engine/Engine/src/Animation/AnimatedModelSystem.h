@@ -39,11 +39,17 @@ namespace Crucible {
         // Foot planting, after the pose (animation plan step 7d).
         void PlantFeet(World& world, Entity entity, const MeshRenderer& renderer, AnimatedModel& animation,
                        const ModelResource& model, bool advance, bool playing, SystemContext& ctx);
-        // Events on clips (animation plan step 3): runs the entity's tracker over what its clips did in
-        // this update (`spans`; `nothingShown` = no clip is on screen, so open windows end) and sends what
-        // fired on the engine bus (AnimationEventMessage), while Playing. In the Editor it only forgets.
+        // Events on clips (animation plan step 3): runs `tracker` over what its clips did in this update
+        // (`spans`; `nothingShown` = no clip is on screen, so open windows end) and sends what fired on the
+        // engine bus (AnimationEventMessage, from controller layer `layer`: 0 the base), while Playing. In the
+        // Editor it only forgets.
         void SendEvents(Entity entity, const MeshRenderer& renderer, AnimatedModel& animation, const ModelResource* model,
-                        std::span<const ClipEventSpan> spans, bool nothingShown, SystemContext& ctx);
+                        std::span<const ClipEventSpan> spans, bool nothingShown, SystemContext& ctx,
+                        AnimationEventTracker& tracker, std::int32_t layer = 0);
+        // The same for each of the controller's layers above the base (step 6): a layer's clips while its weight
+        // is above 0 (and the pose is good); otherwise its open windows end.
+        void SendLayerEvents(Entity entity, const MeshRenderer& renderer, AnimatedModel& animation, const ModelResource* model,
+                             bool shown, SystemContext& ctx);
         using ModelQuery = Query<const MeshRenderer, AnimatedModel>;
         ResourceManager& m_resources;
         PlayMode& m_playMode;

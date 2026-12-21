@@ -20,6 +20,7 @@ namespace Crucible {
         constexpr const char* types[] = {"Float", "Integer", "Bool", "Trigger"};
         constexpr const char* modes[] = {"If", "IfNot", "Greater", "Less", "Equals", "NotEqual"};
         constexpr const char* blendTypes[] = {"None", "1D", "2D"};
+        constexpr const char* layerBlends[] = {"Override", "Additive"};
         const Value& Required(const Value& object, const char* name) {
             if (!object.IsObject() || !object.HasMember(name)) throw std::runtime_error(std::string("Missing field: ") + name);
             return object[name];
@@ -62,6 +63,7 @@ namespace Crucible {
             }
             return out;
         }
+        void ReadMachine(const Value& object, AnimatorController& c);   // below
     }
 
     bool SameAnimatorControllerDefinition(const AnimatorController& a, const AnimatorController& b) {
@@ -86,6 +88,10 @@ namespace Crucible {
                     x.hasExitTime == y.hasExitTime && SameNumber(x.exitTime, y.exitTime) && x.canTransitionToSelf == y.canTransitionToSelf &&
                     x.interruptible == y.interruptible && x.keepPhase == y.keepPhase &&
                     SameArray(x.conditions, y.conditions, [](const auto& p, const auto& q) { return p.parameter == q.parameter && p.mode == q.mode && SameValue(p.threshold, q.threshold); });
+            }) &&
+            SameArray(a.layers, b.layers, [](const AnimatorLayer& x, const AnimatorLayer& y) {   // step 6
+                return x.name == y.name && x.blend == y.blend && SameNumber(x.weight, y.weight) && x.mask == y.mask &&
+                    SameAnimatorControllerDefinition(x.machine, y.machine);
             });
     }
 
@@ -98,7 +104,6 @@ namespace Crucible {
             if (doc.HasParseError()) throw std::runtime_error(std::string("Invalid controller JSON: ") + rapidjson::GetParseError_En(doc.GetParseError()));
             if (UInt(Required(doc, "version")) != 1) throw std::runtime_error("Unsupported controller version");
             AnimatorController c;
-            c.entryState = UInt(Required(doc, "entryState"));
             for (const auto& p : Array(doc, "parameters", 4096).GetArray()) {
                 AnimatorParameter parameter;
                 parameter.name = Text(Required(p, "name"));
@@ -107,7 +112,32 @@ namespace Crucible {
                 if (p.HasMember("resetOnStateChange")) parameter.resetOnStateChange = Boolean(p["resetOnStateChange"]);
                 c.parameters.push_back(std::move(parameter));
             }
-            for (const auto& s : Array(doc, "states", 4096).GetArray()) {
+            ReadMachine(doc, c);
+            if (doc.HasMember("layers")) {   // step 6; an older reader ignores them and plays the base layer alone
+                for (const auto& l : Array(doc, "layers", 16).GetArray()) {
+                    AnimatorLayer layer;
+                    layer.name = Text(Required(l, "name"));
+                    if (l.HasMember("blend")) layer.blend = static_cast<AnimatorLayerBlend>(Enum(l["blend"], layerBlends));
+                    if (l.HasMember("weight")) layer.weight = Number(l["weight"]);
+                    if (l.HasMember("mask"))
+                        for (const auto& bone : Array(l, "mask", 4096).GetArray()) layer.mask.push_back(Text(bone));
+                    layer.machine.parameters = c.parameters;   // the controller's (SyncAnimatorLayerParameters)
+                    ReadMachine(l, layer.machine);
+                    c.layers.push_back(std::move(layer));
+                }
+            }
+            if (!ValidateAnimatorController(c, result.error)) return result;
+            result.controller = std::move(c); result.ok = true;
+        } catch (const std::exception& e) { result.error = e.what(); }
+        return result;
+    }
+
+    namespace {
+        // A state machine's entry state, states and transitions, from `object` (the file, or one of its layers).
+        // Its parameters must already be in `c`.
+        void ReadMachine(const Value& object, AnimatorController& c) {
+            c.entryState = UInt(Required(object, "entryState"));
+            for (const auto& s : Array(object, "states", 4096).GetArray()) {
                 AnimatorState state;
                 state.name = Text(Required(s, "name")); state.clip = UInt(Required(s, "clip"));
                 if (s.HasMember("clipName")) state.clipName = Text(s["clipName"]);
@@ -146,7 +176,7 @@ namespace Crucible {
                 }
                 c.states.push_back(std::move(state));
             }
-            for (const auto& t : Array(doc, "transitions", 16384).GetArray()) {
+            for (const auto& t : Array(object, "transitions", 16384).GetArray()) {
                 AnimatorTransition transition;
                 const auto& from = Required(t, "from");
                 if (from.IsString()) {
@@ -172,84 +202,104 @@ namespace Crucible {
                 }
                 c.transitions.push_back(std::move(transition));
             }
-            if (!ValidateAnimatorController(c, result.error)) return result;
-            result.controller = std::move(c); result.ok = true;
-        } catch (const std::exception& e) { result.error = e.what(); }
-        return result;
+        }
+
+        using Writer = rapidjson::PrettyWriter<rapidjson::StringBuffer>;
+        void WriteValue(Writer& w, const AnimatorValue& v, AnimatorParameterType type) {
+            switch (type) {
+            case AnimatorParameterType::Float: w.Double(v.number); break;
+            case AnimatorParameterType::Integer: w.Int(v.integer); break;
+            default: w.Bool(v.boolean); break;
+            }
+        }
+        // A state machine's "states" and "transitions" (the file's, or one of its layers').
+        void WriteMachine(Writer& w, const AnimatorController& c) {
+            w.Key("states"); w.StartArray();
+            for (const auto& s : c.states) {
+                w.StartObject(); w.Key("name"); w.String(s.name.c_str(), static_cast<rapidjson::SizeType>(s.name.size()));
+                w.Key("clip"); w.Uint(s.clip);
+                if (!s.clipName.empty()) { w.Key("clipName"); w.String(s.clipName.c_str(), static_cast<rapidjson::SizeType>(s.clipName.size())); }
+                w.Key("speed"); w.Double(s.speed); w.Key("loop"); w.Bool(s.loop);
+                if (s.IsBlendTree()) {   // written only when there is one, so other files stay byte-for-byte as before
+                    const auto& b = s.blend;
+                    const bool twoD = b.type == AnimatorBlendType::Freeform2D;
+                    w.Key("blend"); w.StartObject();
+                    w.Key("type"); w.String(blendTypes[static_cast<uint8_t>(b.type)]);
+                    w.Key("parameter"); w.Uint(b.parameterX);
+                    if (twoD) { w.Key("parameterY"); w.Uint(b.parameterY); }
+                    if (b.strideParameter != InvalidModelIndex) {
+                        w.Key("stride"); w.StartObject(); w.Key("parameter"); w.Uint(b.strideParameter);
+                        w.Key("cadence"); w.StartArray(); w.Double(b.cadenceMin); w.Double(b.cadenceMax); w.EndArray(); w.EndObject();
+                    }
+                    w.Key("motions"); w.StartArray();
+                    for (const auto& m : b.motions) {
+                        w.StartObject(); w.Key("clip"); w.Uint(m.clip);
+                        if (!m.clipName.empty()) { w.Key("clipName"); w.String(m.clipName.c_str(), static_cast<rapidjson::SizeType>(m.clipName.size())); }
+                        if (twoD) { w.Key("position"); w.StartArray(); w.Double(m.position.x); w.Double(m.position.y); w.EndArray(); }
+                        else { w.Key("threshold"); w.Double(m.threshold); }
+                        w.Key("speed"); w.Double(m.speed);
+                        if (m.groundSpeed != 0.0f) { w.Key("groundSpeed"); w.Double(m.groundSpeed); }
+                        w.EndObject();
+                    }
+                    w.EndArray(); w.EndObject();
+                }
+                w.EndObject();
+            }
+            w.EndArray(); w.Key("transitions"); w.StartArray();
+            for (const auto& t : c.transitions) {
+                w.StartObject(); w.Key("from"); if (t.from == InvalidModelIndex) w.String("Any"); else w.Uint(t.from);
+                w.Key("to"); w.Uint(t.to); w.Key("duration"); w.Double(t.duration); w.Key("offset"); w.Double(t.offset);
+                w.Key("hasExitTime"); w.Bool(t.hasExitTime); w.Key("exitTime"); w.Double(t.exitTime);
+                w.Key("canTransitionToSelf"); w.Bool(t.canTransitionToSelf);
+                if (t.interruptible) { w.Key("interruptible"); w.Bool(true); }
+                if (t.keepPhase) { w.Key("keepPhase"); w.Bool(true); }
+                w.Key("conditions"); w.StartArray();
+                for (const auto& condition : t.conditions) {
+                    w.StartObject(); w.Key("parameter"); w.Uint(condition.parameter); w.Key("mode"); w.String(modes[static_cast<uint8_t>(condition.mode)]);
+                    const auto type = c.parameters[condition.parameter].type;
+                    if (type == AnimatorParameterType::Float || type == AnimatorParameterType::Integer) {
+                        w.Key("value"); WriteValue(w, condition.threshold, type);
+                    }
+                    w.EndObject();
+                }
+                w.EndArray(); w.EndObject();
+            }
+            w.EndArray();
+        }
     }
 
     std::string EncodeAnimatorController(const AnimatorController& c) {
         std::string reason;
         if (!ValidateAnimatorController(c, reason)) throw std::runtime_error(reason);
         rapidjson::StringBuffer buffer;
-        rapidjson::PrettyWriter<rapidjson::StringBuffer> w(buffer);
-        const auto value = [&](const AnimatorValue& v, AnimatorParameterType type) {
-            switch (type) {
-            case AnimatorParameterType::Float: w.Double(v.number); break;
-            case AnimatorParameterType::Integer: w.Int(v.integer); break;
-            default: w.Bool(v.boolean); break;
-            }
-        };
+        Writer w(buffer);
         w.StartObject(); w.Key("version"); w.Uint(1); w.Key("entryState"); w.Uint(c.entryState);
         w.Key("parameters"); w.StartArray();
         for (const auto& p : c.parameters) {
             w.StartObject(); w.Key("name"); w.String(p.name.c_str(), static_cast<rapidjson::SizeType>(p.name.size()));
             w.Key("type"); w.String(types[static_cast<uint8_t>(p.type)]);
-            w.Key("default"); value(p.initial, p.type);
+            w.Key("default"); WriteValue(w, p.initial, p.type);
             if (p.resetOnStateChange && p.type == AnimatorParameterType::Trigger) { w.Key("resetOnStateChange"); w.Bool(true); }
             w.EndObject();
         }
-        w.EndArray(); w.Key("states"); w.StartArray();
-        for (const auto& s : c.states) {
-            w.StartObject(); w.Key("name"); w.String(s.name.c_str(), static_cast<rapidjson::SizeType>(s.name.size()));
-            w.Key("clip"); w.Uint(s.clip);
-            if (!s.clipName.empty()) { w.Key("clipName"); w.String(s.clipName.c_str(), static_cast<rapidjson::SizeType>(s.clipName.size())); }
-            w.Key("speed"); w.Double(s.speed); w.Key("loop"); w.Bool(s.loop);
-            if (s.IsBlendTree()) {   // written only when there is one, so other files stay byte-for-byte as before
-                const auto& b = s.blend;
-                const bool twoD = b.type == AnimatorBlendType::Freeform2D;
-                w.Key("blend"); w.StartObject();
-                w.Key("type"); w.String(blendTypes[static_cast<uint8_t>(b.type)]);
-                w.Key("parameter"); w.Uint(b.parameterX);
-                if (twoD) { w.Key("parameterY"); w.Uint(b.parameterY); }
-                if (b.strideParameter != InvalidModelIndex) {
-                    w.Key("stride"); w.StartObject(); w.Key("parameter"); w.Uint(b.strideParameter);
-                    w.Key("cadence"); w.StartArray(); w.Double(b.cadenceMin); w.Double(b.cadenceMax); w.EndArray(); w.EndObject();
-                }
-                w.Key("motions"); w.StartArray();
-                for (const auto& m : b.motions) {
-                    w.StartObject(); w.Key("clip"); w.Uint(m.clip);
-                    if (!m.clipName.empty()) { w.Key("clipName"); w.String(m.clipName.c_str(), static_cast<rapidjson::SizeType>(m.clipName.size())); }
-                    if (twoD) { w.Key("position"); w.StartArray(); w.Double(m.position.x); w.Double(m.position.y); w.EndArray(); }
-                    else { w.Key("threshold"); w.Double(m.threshold); }
-                    w.Key("speed"); w.Double(m.speed);
-                    if (m.groundSpeed != 0.0f) { w.Key("groundSpeed"); w.Double(m.groundSpeed); }
-                    w.EndObject();
-                }
-                w.EndArray(); w.EndObject();
-            }
-            w.EndObject();
-        }
-        w.EndArray(); w.Key("transitions"); w.StartArray();
-        for (const auto& t : c.transitions) {
-            w.StartObject(); w.Key("from"); if (t.from == InvalidModelIndex) w.String("Any"); else w.Uint(t.from);
-            w.Key("to"); w.Uint(t.to); w.Key("duration"); w.Double(t.duration); w.Key("offset"); w.Double(t.offset);
-            w.Key("hasExitTime"); w.Bool(t.hasExitTime); w.Key("exitTime"); w.Double(t.exitTime);
-            w.Key("canTransitionToSelf"); w.Bool(t.canTransitionToSelf);
-            if (t.interruptible) { w.Key("interruptible"); w.Bool(true); }
-            if (t.keepPhase) { w.Key("keepPhase"); w.Bool(true); }
-            w.Key("conditions"); w.StartArray();
-            for (const auto& condition : t.conditions) {
-                w.StartObject(); w.Key("parameter"); w.Uint(condition.parameter); w.Key("mode"); w.String(modes[static_cast<uint8_t>(condition.mode)]);
-                const auto type = c.parameters[condition.parameter].type;
-                if (type == AnimatorParameterType::Float || type == AnimatorParameterType::Integer) {
-                    w.Key("value"); value(condition.threshold, type);
-                }
+        w.EndArray();
+        WriteMachine(w, c);
+        if (!c.layers.empty()) {   // written only when there are some, so other files stay byte-for-byte as before
+            w.Key("layers"); w.StartArray();
+            for (const auto& l : c.layers) {
+                w.StartObject(); w.Key("name"); w.String(l.name.c_str(), static_cast<rapidjson::SizeType>(l.name.size()));
+                w.Key("blend"); w.String(layerBlends[static_cast<uint8_t>(l.blend)]);
+                w.Key("weight"); w.Double(l.weight);
+                w.Key("mask"); w.StartArray();
+                for (const auto& bone : l.mask) w.String(bone.c_str(), static_cast<rapidjson::SizeType>(bone.size()));
+                w.EndArray();
+                w.Key("entryState"); w.Uint(l.machine.entryState);
+                WriteMachine(w, l.machine);
                 w.EndObject();
             }
-            w.EndArray(); w.EndObject();
+            w.EndArray();
         }
-        w.EndArray(); w.EndObject();
+        w.EndObject();
         if (buffer.GetSize() > MaxAnimatorControllerBytes) throw std::runtime_error("Encoded controller exceeds 4 MiB");
         return {buffer.GetString(), buffer.GetSize()};
     }

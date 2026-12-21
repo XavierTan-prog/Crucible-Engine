@@ -5,6 +5,8 @@ This script holds every controller by clip NAME, reads the .glb files in Assets/
 and writes the .animcontroller files. Since animation plan step 1 (18 Dec 2026) it also writes each state's
 clip name ("clipName"), which the engine uses before the number, so a re-export no longer needs a run of this
 to keep the right clips; run it again anyway after a re-export, to keep the numbers current.
+Since animation plan step 6 (21 Dec 2026) a controller may also have layers (Controller.layer: states of their own,
+put on top of the base layer's pose on some bones); the torsos' shoulder recoil is one (shoulder_recoil).
 
     python make_controllers.py "<repo>/Project/Crucible Engine"             report only, changes nothing
     python make_controllers.py "<repo>/Project/Crucible Engine" --apply     write the controllers
@@ -44,17 +46,10 @@ AUTHORED_GROUND = {'LegsBiped_Run': 8.0 / 0.55, 'LegsBiped_LongRun': 16.0 / 0.55
                    'LegsBiped_StrafeLongRunBack_L': 16.0 / 0.55, 'LegsBiped_StrafeLongRunBack_R': 16.0 / 0.55}
 
 # ------------------------------------------------------------------------------------------------ builder
-class Controller:
-    def __init__(self, out, model, about):
-        self.out, self.model, self.about = out, model, about
-        self.params, self.states, self.trans, self.notes = [], [], [], []
-        self.feet = []        # [(upper, lower)]: measure the trees' ground speeds from these legs (step 7c)
-        self.ground = {}      # filled by main(): {clip: ground speed}
-
-    def param(self, name, kind, default=None, note=''):
-        if default is None:
-            default = {'Float': 0.0, 'Integer': 0, 'Bool': False, 'Trigger': False}[kind]
-        self.params.append({'name': name, 'type': kind, 'default': default}); self.notes.append(note)
+class Machine:
+    """States and transitions: a controller's own (its base layer), or one of its layers' (animation plan step 6)."""
+    def __init__(self):
+        self.states, self.trans, self.exits = [], [], []
 
     def state(self, name, clip, speed=1.0, loop=True):
         assert name not in [s['name'] for s in self.states], name
@@ -79,18 +74,18 @@ class Controller:
         keep: the destination starts at the source's place in its cycle ("Keep the cycle's place", 19 Dec)."""
         self.trans.append((src, dst, list(when), fade, exit, offset, again, cut, keep))
 
-    def encode(self, clips):
-        p_index = {p['name']: i for i, p in enumerate(self.params)}
+    def clip_names(self):
+        return {s['clip'] for s in self.states if s['clip'] is not None} | {m[0] for s in self.states if 'blend' in s for m in s['blend']['motions']}
+
+    def encode_machine(self, clips, params, ground):
+        """Its "states" and "transitions", as the engine reads them (AnimatorControllerIO.cpp)."""
+        p_index = {p['name']: i for i, p in enumerate(params)}
         s_index = {s['name']: i for i, s in enumerate(self.states)}
-        used = [s['clip'] for s in self.states] + [m[0] for s in self.states if 'blend' in s for m in s['blend']['motions']]
-        missing = sorted({c for c in used if c is not None and c not in clips})
-        if missing:
-            raise KeyError(f'{self.model}.glb has no clip named {missing}')
         def blend(b):   # as the engine writes it (AnimatorControllerIO.cpp); groundSpeed only when measured
             return {'type': '1D', 'parameter': p_index[b['parameter']],
                     **({'stride': {'parameter': p_index[b['stride'][0]], 'cadence': [b['stride'][1], b['stride'][2]]}} if 'stride' in b else {}),
                     'motions': [{'clip': clips.index(c), 'clipName': c, 'threshold': th, 'speed': sp,
-                                 **({'groundSpeed': self.ground[c]} if self.ground.get(c, 0) > 0 else {})} for c, th, sp in b['motions']]}
+                                 **({'groundSpeed': ground[c]} if ground.get(c, 0) > 0 else {})} for c, th, sp in b['motions']]}
         states = [{'name': s['name'], 'clip': NONE if s['clip'] is None else clips.index(s['clip']),
                    **({} if s['clip'] is None else {'clipName': s['clip']}),
                    **{k: v for k, v in s.items() if k not in ('name', 'clip', 'blend')},
@@ -100,7 +95,7 @@ class Controller:
         for src, dst, when, fade, exit_time, offset, again, cut, keep in self.trans:
             conds = []
             for w in when:
-                kind = self.params[p_index[w[0]]]['type']
+                kind = params[p_index[w[0]]]['type']
                 if len(w) == 1:   conds.append({'parameter': p_index[w[0]], 'mode': 'If'})
                 elif len(w) == 2: conds.append({'parameter': p_index[w[0]], 'mode': 'If' if w[1] else 'IfNot'})
                 else:             conds.append({'parameter': p_index[w[0]], 'mode': modes[w[1]],
@@ -110,7 +105,54 @@ class Controller:
                  'canTransitionToSelf': again, **({'interruptible': True} if cut else {}),
                  **({'keepPhase': True} if keep else {}), 'conditions': conds}
             out.append(t)
-        return json.dumps({'version': 1, 'entryState': 0, 'parameters': self.params, 'states': states, 'transitions': out}, indent=2)
+        return states, out
+
+class Layer(Machine):
+    """A layer above a controller's states (animation plan step 6): its own states and transitions on the same
+    parameters, put on top of the pose below it on the bones of its mask (every bone if none), by its weight.
+    'Additive': what its clips do since their first frame is added (a recoil on top of a swing); 'Override': its pose
+    replaces the one below. A state with no clip shows nothing: the pose below shows through."""
+    def __init__(self, name, blend, weight, mask):
+        super().__init__()
+        self.name, self.blend, self.weight, self.mask = name, blend, float(weight), list(mask)
+
+class Controller(Machine):
+    def __init__(self, out, model, about):
+        super().__init__()
+        self.out, self.model, self.about = out, model, about
+        self.params, self.notes = [], []
+        self.feet = []        # [(upper, lower)]: measure the trees' ground speeds from these legs (step 7c)
+        self.ground = {}      # filled by main(): {clip: ground speed}
+        self.layers = []      # step 6
+
+    def param(self, name, kind, default=None, note=''):
+        if default is None:
+            default = {'Float': 0.0, 'Integer': 0, 'Bool': False, 'Trigger': False}[kind]
+        self.params.append({'name': name, 'type': kind, 'default': default}); self.notes.append(note)
+
+    def layer(self, name, blend='Override', weight=1.0, mask=()):
+        assert name not in [l.name for l in self.layers] and name != 'Base Layer', name
+        assert blend in ('Override', 'Additive') and 0.0 <= weight <= 1.0, (blend, weight)
+        l = Layer(name, blend, weight, mask); self.layers.append(l); return l
+
+    def clip_names(self):
+        names = Machine.clip_names(self)
+        for l in self.layers: names |= l.clip_names()
+        return names
+
+    def encode(self, clips):
+        missing = sorted(c for c in self.clip_names() if c not in clips)
+        if missing:
+            raise KeyError(f'{self.model}.glb has no clip named {missing}')
+        states, out = self.encode_machine(clips, self.params, self.ground)
+        doc = {'version': 1, 'entryState': 0, 'parameters': self.params, 'states': states, 'transitions': out}
+        if self.layers:   # only with layers, so the other files stay as they were
+            doc['layers'] = []
+            for l in self.layers:
+                s, tr = l.encode_machine(clips, self.params, self.ground)
+                doc['layers'].append({'name': l.name, 'blend': l.blend, 'weight': l.weight, 'mask': l.mask,
+                                      'entryState': 0, 'states': s, 'transitions': tr})
+        return json.dumps(doc, indent=2)
 
 # ------------------------------------------------------------------------------------------------ shared pieces
 SIDES = (('L', 0), ('R', 1))
@@ -262,15 +304,27 @@ def torso_specialist(out):
     c.param('PowerUp', 'Trigger', note='play the power-up clip once')
     idle = c.state('Idle', P + 'Idle')
     specialist_melee(c, P, idle)
-    fire = [c.state(f'CannonFire_{side}', f'Torso_CannonFire_{side}', loop=False) for side, _ in SIDES]
-    for (side, v), s in zip(SIDES, fire):
-        for src in [idle] + fire:                                       # from idle or another recoil: never cuts a melee move short
-            c.go(src, s, [('ShoulderFire',), ('ShoulderSide', '==', v)], fade=0.03, again=True)
-        c.exits.append((s, idle, 0.15))
     s = c.state('PowerUp', P + 'PowerUp', loop=False)
     c.go(ANY, s, [('PowerUp',)], fade=0.1); c.exits.append((s, idle, 0.2))
     finish(c)
+    shoulder_recoil(c, [(f'CannonFire_{side}', f'Torso_CannonFire_{side}', [('ShoulderSide', '==', v)]) for side, v in SIDES],
+                    mask=('TorsoLower', 'TorsoUpper', 'Shoulder.L', 'Shoulder.R'))
     return c
+
+# The shoulder recoil (animation plan step 6, 21 Dec 2026): an Additive layer "Recoil" on the torso, so the kick goes on
+# top of whatever the body plays (a swing, the mace combo, walking) instead of waiting for it to end. The layer rests in
+# "Empty" (no clip: nothing shows) and plays a recoil on ShoulderFire, again if fired again (it starts over from what
+# showed); back to Empty at the clip's end. The recoil clips start and end at rest, so only their kick is added. The
+# mask: the torso and shoulders (the user's choice): the arms keep their swing and get the kick only as children.
+# MechAnimation.RecoilLayer names it for gameplay.
+def shoulder_recoil(c, recoils, mask):
+    r = c.layer('Recoil', 'Additive', mask=mask)
+    empty = r.state('Empty', None)
+    for name, clip, when in recoils:
+        s = r.state(name, clip, loop=False)
+        r.go(ANY, s, [('ShoulderFire',)] + when, fade=0.03, again=True, cut=True)
+        r.exits.append((s, empty, 0.15))
+    finish(r)
 
 def head_specialist(out):
     P = 'HeadSpecialist_'
@@ -314,15 +368,14 @@ def torso_spinner(out):
         strike(c, P, idle, 'Axe', None, 'AxeThrow', None, side, v)
         held_combo(c, idle, f'MaceSpin_Start_{side}', f'MaceSpin_Hit_{side}', f'MaceSpin_End_{side}',
                    [('Attack',), ('Weapon', '==', WEAPON['Mace']), ('Side', '==', v)], clip=lambda n: P + n)
-    s = c.state('ShoulderFire', P + 'ShoulderFire', loop=False)
-    c.go(idle, s, [('ShoulderFire',)], fade=0.03); c.go(s, s, [('ShoulderFire',)], fade=0.03, again=True)
-    c.exits.append((s, idle, 0.15))
     a = c.state('SpinStart', P + 'SpinStart', loop=False); l = c.state('SpinLoop', P + 'SpinLoop', speed=SPIN_LOOP_SPEED); e = c.state('SpinEnd', P + 'SpinEnd', loop=False)
     c.go(idle, a, [('Spin',)], fade=0.08)
     c.go(a, l, fade=0.0, exit=1.0)
     c.go(l, e, [('Spin', False)], fade=0.0, exit=0.999)
     c.exits.append((e, idle, 0.15))
     finish(c)
+    # The arms hang from the spinning disc on the lower torso, so they get only TorsoLower's part of the kick.
+    shoulder_recoil(c, [('ShoulderFire', P + 'ShoulderFire', [])], mask=('TorsoLower', 'TorsoUpper'))
     return c
 
 # ------------------------------------------------------------------------------------------------ weapons
@@ -625,8 +678,9 @@ def readme(done):
            '3. To chain, set the next `Combo` and fire `Attack` again. It cuts in at once, so wait for the clip\'s `cancel` marker '
            '(see `<MODEL>.clips.json`).',
            '4. Only fire `Attack` with a Weapon the part knows (1, 2, 3). A trigger nothing answers stays set and goes off later.',
-           '5. The same goes for `ShoulderFire`, a blaster\'s `Fire` and `Spin`: they only start from idle, so one fired mid-attack waits and '
-           'plays when the part is idle again. Call `ResetTrigger` if that is not wanted.', '',
+           '5. The same goes for a blaster\'s `Fire` and `Spin`: they only start from idle, so one fired mid-attack waits and '
+           'plays when the part is idle again. Call `ResetTrigger` if that is not wanted. `ShoulderFire` on the torsos plays at once, '
+           'on top of whatever the torso does: its recoil is on the torso\'s `Recoil` layer (animation plan step 6).', '',
            'Mace on the Specialist: Combo 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2 (so loop 2, 3, 2, 3...). '
            'Mace on the Spinner: fire `Attack` once and hold `AttackHeld` true; it hits once a second until `AttackHeld` goes false.', '']
     for c, path, clips in done:
@@ -634,6 +688,9 @@ def readme(done):
                 '| Parameter | Type | Default | What it does |', '|---|---|---|---|']
         out += [f'| `{p["name"]}` | {p["type"]} | {"" if p["type"] == "Trigger" else p["default"]} | {n} |' for p, n in zip(c.params, c.notes)]
         out += ['', 'States: ' + ', '.join(f'{s["name"]}' for s in c.states) + '.', '']
+        for l in c.layers:   # step 6
+            out += [f'Layer `{l.name}` ({l.blend}, weight {l.weight:g}, ' + (f'bones {", ".join(l.mask)}' if l.mask else 'every bone') +
+                    '): ' + ', '.join(f'{s["name"]}' for s in l.states) + '.', '']
     return '\n'.join(out) + '\n'
 
 def main():
@@ -646,7 +703,7 @@ def main():
     done, failed = [], 0
     for c in controllers():
         found = sorted(glob.glob(os.path.join(assets, 'Models', '**', c.model + '.glb'), recursive=True))
-        need = sorted({s['clip'] for s in c.states if s['clip'] is not None} | {m[0] for s in c.states if 'blend' in s for m in s['blend']['motions']})
+        need = sorted(c.clip_names())   # the layers' clips too (step 6)
         good, old = {}, []
         for p in found:                                   # a project can hold several copies of a model, some of them old
             clips = glb_clips(p)

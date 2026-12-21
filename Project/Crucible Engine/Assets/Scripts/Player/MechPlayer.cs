@@ -99,6 +99,10 @@
 *          Dome (Shield head), SpeedBoost (Big Ball legs); their cooldowns start
 *          when the effect ends. A menu torso slot can bring its own head and
 *          legs (TorsoSlot). The Spinner torso's own ability is a teammate's.
+*    v1.9  (21 Dec 2026, animation plan) the ranged weapons' barrels follow the
+*          crosshair (MechWeaponAim.cs). The point a shot goes to is worked out
+*          in FreeAimPoint, which ResolveHit and the barrels both use; shots are
+*          unchanged.
 *
 **************************************************************************/
 using System;
@@ -396,6 +400,7 @@ namespace Crucible.Scripts
 
             if (Health.IsDead)
             {
+                ReleaseWeaponAim();        // the barrels go back to their clips (MechWeaponAim.cs)
                 UpdateDeathRagdoll(now);   // MechDeathRagdoll.cs
                 CloseSwap();
                 EndAbilityEffects(now);   // running effects stop: the dome, the boost
@@ -463,6 +468,7 @@ namespace Crucible.Scripts
             UpdateWeaponIdle(deltaTime, now);
             PlaceCamera(deltaTime);
             UpdateFov(deltaTime);
+            UpdateWeaponAim(deltaTime);   // last: the barrels turn to this frame's crosshair (MechWeaponAim.cs)
         }
 
         // ---------------------------------------------------------------------------- //
@@ -1275,22 +1281,32 @@ namespace Crucible.Scripts
             return true;
         }
 
+        // Free aim (Unity's AimSolver): the point a weapon of this range aims at. The selected enemy's aim point
+        // (soft or hard lock) wins; else the point under the screen centre, or the screen-centre ray's end at the
+        // range (counted from the mech). aimed / hit: what that ray found within reach. False with no camera.
+        // The shot (ResolveHit) and the barrel that follows the crosshair (MechWeaponAim.cs) both aim here.
+        bool FreeAimPoint(float range, out Vector3 aimPoint, out bool aimed, out RaycastHit hit)
+        {
+            aimPoint = Vector3.Zero; aimed = false; hit = default(RaycastHit);
+            Ray ray;
+            if (gameplayCamera == null || !gameplayCamera.ViewportPointToRay(new Vector2(0.5f, 0.5f), out ray)) return false;
+            float cameraToMech = (Transform.WorldPosition - ray.Origin).Length;
+            float reach = range + cameraToMech;
+            aimed = Physics.Raycast(ray, out hit, reach, Entity);
+            aimPoint = aimed ? hit.Point : ray.Origin + ray.Direction.Normalized * reach;
+            if (Targeting != null && Targeting.CurrentTarget != null) aimPoint = Targeting.CurrentTarget.AimPosition;
+            return true;
+        }
+
         void ResolveHit(MechWeapon weapon, int shotCount)
         {
             Vector3 origin = Transform.WorldPosition;
             if (weapon.IsMelee) { QueueMelee(weapon); return; }   // lands on the clip's hit frame: MechBodyAnimation.cs
             if (BeginAxeThrow(weapon)) return;                    // the throwing axe flies out and back: MechAxeBoomerang.cs
 
-            // Free aim (Unity's AimSolver): the point under the screen centre, or the ray's end at range.
-            Ray ray;
-            if (gameplayCamera == null || !gameplayCamera.ViewportPointToRay(new Vector2(0.5f, 0.5f), out ray)) return;
-            float cameraToMech = (origin - ray.Origin).Length;
-            float reach = weapon.Def.Range + cameraToMech;
-            RaycastHit hit;
-            bool aimed = Physics.Raycast(ray, out hit, reach, Entity);
-            Vector3 aimPoint = aimed ? hit.Point : ray.Origin + ray.Direction.Normalized * reach;
-            // AimSolver: the selected enemy's aim point wins (soft or hard lock).
-            if (Targeting.CurrentTarget != null) aimPoint = Targeting.CurrentTarget.AimPosition;
+            // Free aim (Unity's AimSolver): the selected enemy, else the point under the screen centre, or the ray's end at range.
+            Vector3 aimPoint; bool aimed; RaycastHit hit;
+            if (!FreeAimPoint(weapon.Def.Range, out aimPoint, out aimed, out hit)) return;
 
             // RangedAttack.Fire: a straight projectile from the part's muzzle toward the aim point.
             MechPart part = mountedParts[(int)weapon.Socket];

@@ -41,6 +41,16 @@ namespace Crucible {
         void DrawCanvas(bool readOnly);
         void DrawDetails(bool readOnly);
         void DrawLive();
+        // ---- Layers (animation plan step 6) ----
+        // Above the graph: Base Layer and each layer as tabs (the graph shows the chosen one), "+ Layer", and a
+        // right-click menu to move or delete one.
+        void DrawLayers(bool readOnly);
+        // At the top of the properties when a layer is chosen: its name, blend, weight and mask.
+        void DrawLayerSettings(bool readOnly);
+        void SelectLayer(int layer);   // the graph shows that layer (again): the selection and the Timeline's event go
+        // The selected entity's running state machine for the layer the graph shows, if it runs this saved
+        // controller; otherwise null.
+        const AnimatorInstance* LiveMachine() const;
         void DrawDialogs(bool playing);
         // ---- The Timeline (animation plan step 4; ImGuiPanel_AnimatorTimeline.cpp) ----
         // Under the graph: the selected state's clip, its events as tracks, a playhead that also poses the
@@ -96,6 +106,8 @@ namespace Crucible {
         std::map<uint64_t, std::string> m_eventsDisk;   // each adopted model's events file as read ("" = none)
         std::map<uint64_t, std::string> m_eventsUnreadable;   // models whose file could not be read: why
         std::string m_usedByKey; std::vector<std::string> m_usedBy;   // other controllers playing the clip (cached)
+        // The mask editor without a model: one bone per line (step 6).
+        std::string m_maskText; int m_maskTextLayer = -2; bool m_maskTextActive = false;
         // Preview state (not saved). Made the first time it is shown; hidden every frame it is not drawn.
         std::unique_ptr<AnimatorPreview> m_preview;
         bool m_previewOpen = true, m_previewDrawn = false;

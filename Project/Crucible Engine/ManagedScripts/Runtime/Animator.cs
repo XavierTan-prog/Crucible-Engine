@@ -5,8 +5,8 @@
 * \author:       Hugo Low Ren Hao (v1.1: Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.5 (18 Dec 2026: Play, CrossFade, the questions; 19 Dec: bones turned by code;
-*                21 Dec: where a state's clip has its events; then where a foot is)
+* \version       1.6 (18 Dec 2026: Play, CrossFade, the questions; 19 Dec: bones turned by code;
+*                21 Dec: where a state's clip has its events; then where a foot is; layers)
 * \brief         C# access to an entity's Animator controller parameters,
 *                and its playback Speed. Part of Crucible.ScriptCore.dll.
 *
@@ -45,6 +45,14 @@
 *    planted or not. The labels are those of the clips' Footstep events:
 *    "L" / "R", or "FL" "FR" "BL" "BR" for more than two legs. Used by
 *    FootstepEffects (a sound and dust where the foot came down).
+*
+*    Layers (the Animator panel's layer bar): a controller may have layers
+*    above its base layer, each its own states on the same parameters, put
+*    on top of the pose below on the bones of its mask (a recoil added on
+*    whatever the body does). Numbered as Unity: 0 "Base Layer", 1 the
+*    first above it. GetLayerWeight / SetLayerWeight fade a layer in and
+*    out (0..1) from the next update on; a weight set here is local to this
+*    machine. OnAnimationEvent's e.Layer says which layer's clip it was.
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -202,6 +210,60 @@ namespace Crucible
                    FootWorldInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), foot, out position) != 0;
         }
 
+        // ---- Layers (animation plan step 6) ----
+        /// <summary>The controller's layers, the base layer included: 1 for a controller without layers. 0 without a controller.</summary>
+        public int LayerCount { get { return (int)LayerQuery(0, 0, null, 0f); } }
+        /// <summary>The number of the layer called `name`: 0 for "Base Layer", 1 for the first layer above it ...; -1 if there is none.</summary>
+        public int GetLayerIndex(string name)
+        {
+            return string.IsNullOrEmpty(name) ? -1 : (int)LayerQuery(1, 0, name, -1f);
+        }
+        /// <summary>A layer's name ("Base Layer" for 0); "" if there is no such layer.</summary>
+        public string GetLayerName(int layer)
+        {
+            return LayerNameInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), 0, layer) ?? "";
+        }
+        /// <summary>How much of a layer shows, 0..1 (the base layer: always 1). 0 if there is no such layer.</summary>
+        public float GetLayerWeight(int layer) { return LayerQuery(2, layer, null, 0f); }
+        /// <summary>How much of the layer called `name` shows, 0..1. 0 if there is no such layer.</summary>
+        public float GetLayerWeight(string layer) { int i = GetLayerIndex(layer); return i < 0 ? 0f : GetLayerWeight(i); }
+        /// <summary>
+        /// How much of a layer above the base shows, from the next update on: 0 none, 1 all of it (clamped to
+        /// 0..1). At 0 it still runs (its states change and its clock goes on) but shows nothing and sends no
+        /// events. Kept until the controller changes or play stops; local to this machine (not sent over the
+        /// network). False for the base layer (always 1), no such layer, or a weight that is not a number.
+        /// </summary>
+        public bool SetLayerWeight(int layer, float weight)
+        {
+            return SetLayerWeightInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), layer, ref weight) != 0;
+        }
+        /// <summary>SetLayerWeight by the layer's name.</summary>
+        public bool SetLayerWeight(string layer, float weight)
+        {
+            int i = GetLayerIndex(layer);
+            return i >= 1 && SetLayerWeight(i, weight);
+        }
+        /// <summary>The state playing in a layer ("" if none; layer 0 is StateName). While it fades, the state being left.</summary>
+        public string LayerStateName(int layer)
+        {
+            return LayerNameInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), 1, layer) ?? "";
+        }
+        /// <summary>The state a layer is fading to ("" when it is not fading).</summary>
+        public string LayerNextStateName(int layer)
+        {
+            return LayerNameInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), 2, layer) ?? "";
+        }
+        /// <summary>True if `state` is playing in the layer, or being faded to.</summary>
+        public bool IsInLayerState(int layer, string state)
+        {
+            return !string.IsNullOrEmpty(state) && (LayerStateName(layer) == state || LayerNextStateName(layer) == state);
+        }
+
+        private float LayerQuery(int what, int layer, string name, float otherwise)
+        {
+            float v;
+            return LayerInternal(unchecked((int)entity.Index), unchecked((int)entity.Generation), what, layer, name, out v) != 0 ? v : otherwise;
+        }
         private float EventQuery(string state, string name, int end)
         {
             if (string.IsNullOrEmpty(state) || string.IsNullOrEmpty(name)) return -1f;
@@ -252,5 +314,12 @@ namespace Crucible
         // Implemented in C++: ManagedAnimatorFootWorld, same file.
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int FootWorldInternal(int index, int generation, string foot, out Vector3 position);
+        // Implemented in C++: ManagedAnimatorLayer, ManagedAnimatorLayerName, ManagedAnimatorSetLayerWeight, same file.
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int LayerInternal(int index, int generation, int what, int layer, string name, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern string LayerNameInternal(int index, int generation, int which, int layer);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int SetLayerWeightInternal(int index, int generation, int layer, ref float weight);
     }
 }

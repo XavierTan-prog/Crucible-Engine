@@ -22,6 +22,10 @@
 *
 *    Delivered later in the same frame, so the entity may be gone by then:
 *    check World::IsAlive before touching it.
+*
+*    Step 6 (21 Dec 2026): `layer` says which of the controller's layers
+*    played the clip (0 the base layer). A layer's events fire while its
+*    weight is above 0; at weight 0 its open windows end.
 **************************************************************************/
 #pragma once
 #include "Animation/AnimationEvents.h"
@@ -41,5 +45,8 @@ namespace Crucible {
         float number = 0.0f;          // the event's own payload: a number, a text and an asset id
         std::string text;
         std::uint64_t asset = 0;
+        // Which of the controller's layers played the clip (animation plan step 6): 0 the base layer (and a
+        // clip played without a controller), 1 the first layer above it, and so on (as Animator.GetLayerIndex).
+        std::int32_t layer = 0;
     };
 }

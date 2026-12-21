@@ -1,7 +1,8 @@
 # AnimationTests (see main.cpp): tests for the animator - Engine/src/Animation/AnimatorController,
 # ModelPose and the clips' events, AnimationEvents - for the controller file,
-# Engine/src/Resources/AnimatorControllerIO, and for the Animator panel preview's sums,
-# Editor/src/Animation/AnimatorPreviewSetup.h (header only). A program
+# Engine/src/Resources/AnimatorControllerIO, for the Animator panel preview's sums,
+# Editor/src/Animation/AnimatorPreviewSetup.h (header only), and for the panel's document's layers,
+# Editor/src/Animation/AnimatorDocument (step 6). A program
 # of its own, like ShaderGraphTests: it builds those few sources itself, because they need neither
 # the engine nor a window - only glm and rapidjson. ENGINE_EXPORTS makes their ENGINE_API mean
 # "defined here" instead of "imported from Engine.dll".
@@ -21,6 +22,8 @@ add_executable(AnimationTests
     ../../Engine/src/Resources/AnimatorControllerIO.cpp
     ../../Engine/src/Resources/AnimatorControllerIO.h
     ../../Editor/src/Animation/AnimatorPreviewSetup.h
+    ../../Editor/src/Animation/AnimatorDocument.cpp
+    ../../Editor/src/Animation/AnimatorDocument.h
 )
 target_include_directories(AnimationTests PRIVATE ../../Engine/src ../../Editor/src)
 target_link_libraries(AnimationTests PRIVATE glm rapidjson)

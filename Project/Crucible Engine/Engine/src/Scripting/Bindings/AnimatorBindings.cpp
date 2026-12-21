@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (v1.1: Animator.Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.5
+* \version       1.6
 * \brief         Internal call behind the C# Animator class
 *                (ManagedScripts/Runtime/Animator.cs).
 *
@@ -40,6 +40,14 @@
 *    v1.5  FootPosition: where a foot is, by its label, from the legs the
 *          AnimatedModel's footLegs names (FootPlanter; animation plan step
 *          7e, 21 Dec 2026), for footstep sounds and dust.
+*    v1.6  Layers (animation plan step 6, 21 Dec 2026): LayerCount,
+*          GetLayerIndex, GetLayerName, GetLayerWeight, SetLayerWeight and
+*          LayerStateName. Layer 0 is the base layer ("Base Layer", as
+*          Unity), the controller's layers count from 1. SetLayerWeight
+*          writes AnimatedModel::layerWeights, which AnimatedModelSystem
+*          applies before every update; not through IScriptAnimatorBinding,
+*          whose parameter writes the network code also carries: a weight
+*          is local to this machine.
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -53,6 +61,7 @@
 #include "Scene/SceneManager.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <mono/metadata/appdomain.h>
 #include <mono/metadata/loader.h>
@@ -314,6 +323,162 @@ namespace Crucible::ScriptBindings
 			}
 		}
 
+		// ---- layers (step 6) ----------------------------------------------------------- //
+		// Script layer numbers: 0 the base layer, n the controller's layer n - 1 (AnimatorInstance::Layer).
+		constexpr int32_t MaxScriptLayer = 16;   // ValidateAnimatorController: at most 16 layers above the base
+
+		// The entity's controller: the running one's definition, or before the animator first runs, its asset's
+		// (`keep` holds that one). Null without an AnimatedModel or a controller.
+		const AnimatorController* LayeredController(int32_t index, int32_t generation, const AnimatedModel*& model,
+		                                            std::shared_ptr<const AnimatorController>& keep)
+		{
+			Entity entity;
+			model = EntityContext::ResolveEntity(index, generation, entity) ? EntityContext::GetWorld()->Read<AnimatedModel>(entity) : nullptr;
+			if (!model || !model->controllerAsset)
+				return nullptr;
+			if (model->controller.Initialized())
+				return model->controller.Definition();
+			SceneManager* scenes = EntityContext::GetScenes();
+			ResourceManager* resources = scenes ? scenes->Resources() : nullptr;
+			keep = resources ? resources->GetAnimatorController(model->controllerAsset) : nullptr;
+			return keep.get();
+		}
+
+		/*********************************************************************
+		 \brief  C# Animator.LayerCount (what 0: the base layer and those above
+		         it), GetLayerIndex(name) (what 1: -1 for none; "Base Layer" is
+		         0) and GetLayerWeight(layer) (what 2: the base layer's is 1; a
+		         weight a script asked for counts from when it asked). Before the
+		         animator first runs, from the controller asset.
+		 \return 1 with *out set, 0 if the entity has no controller or (what 2)
+		         no such layer.
+		 *********************************************************************/
+		int32_t ManagedAnimatorLayer(int32_t index, int32_t generation, int32_t what, int32_t layer, MonoString* name,
+		                             float* out) noexcept
+		{
+			try
+			{
+				if (!out || what < 0 || what > 2)
+					return 0;
+				const AnimatedModel* model = nullptr;
+				std::shared_ptr<const AnimatorController> keep;
+				const AnimatorController* definition = LayeredController(index, generation, model, keep);
+				if (!definition)
+					return 0;
+				if (what == 0) { *out = static_cast<float>(1 + definition->layers.size()); return 1; }
+				if (what == 2)
+				{
+					if (layer == 0) { *out = 1.0f; return 1; }
+					if (layer < 1 || static_cast<size_t>(layer - 1) >= definition->layers.size())
+						return 0;
+					const size_t above = static_cast<size_t>(layer - 1);
+					if (above < model->layerWeights.size() && !std::isnan(model->layerWeights[above]))
+						*out = model->layerWeights[above];
+					else if (model->controller.Initialized())
+						*out = model->controller.LayerWeight(above);
+					else
+						*out = definition->layers[above].weight;
+					return 1;
+				}
+				if (!name || mono_string_length(name) > 1024)
+					return 0;
+				GcRoot root(reinterpret_cast<MonoObject*>(name));
+				std::string text;
+				if (!FromManagedString(reinterpret_cast<MonoString*>(root.Get()), text))
+					return 0;
+				*out = -1.0f;
+				if (text == AnimatorBaseLayerName)
+					*out = 0.0f;
+				else
+					for (size_t l = 0; l < definition->layers.size(); ++l)
+						if (definition->layers[l].name == text) { *out = static_cast<float>(l + 1); break; }
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  C# Animator.GetLayerName(layer) (which 0), LayerStateName(layer)
+		         (which 1: the state playing in it) and LayerNextStateName(layer)
+		         (which 2: the state it is fading to; both once the animator runs).
+		 \return The name, or null for none (no such layer, not fading).
+		 *********************************************************************/
+		MonoString* ManagedAnimatorLayerName(int32_t index, int32_t generation, int32_t which, int32_t layer) noexcept
+		{
+			try
+			{
+				const AnimatedModel* model = nullptr;
+				std::shared_ptr<const AnimatorController> keep;
+				const AnimatorController* definition = LayeredController(index, generation, model, keep);
+				if (!definition || which < 0 || which > 2 || layer < 0 || static_cast<size_t>(layer) > definition->layers.size())
+					return nullptr;
+				std::string text;
+				if (which == 0)
+					text = layer == 0 ? std::string(AnimatorBaseLayerName) : definition->layers[static_cast<size_t>(layer - 1)].name;
+				else
+				{
+					if (!model->controller.Initialized())
+						return nullptr;
+					const AnimatorInstance* machine = layer == 0 ? &model->controller : model->controller.Layer(static_cast<size_t>(layer - 1));
+					if (!machine || !machine->Definition())
+						return nullptr;
+					const uint32_t state = which == 1 ? machine->CurrentState() : machine->NextState();
+					if (state >= machine->Definition()->states.size())
+						return nullptr;
+					text = machine->Definition()->states[state].name;
+				}
+				std::wstring wide;
+				if (!ToUtf16(text, wide))
+					return nullptr;
+				return mono_string_new_utf16(mono_domain_get(), reinterpret_cast<const mono_unichar2*>(wide.data()),
+				                             static_cast<int32_t>(wide.size()));
+			}
+			catch (...)
+			{
+				return nullptr;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  C# Animator.SetLayerWeight(layer, weight): how much of a layer
+		         above the base shows (0..1, clamped), from the next update on,
+		         until the controller changes or the play session ends. Local
+		         to this machine.
+		 \return 1 if kept; 0 for the base layer, a weight that is not a finite
+		         number, or a layer the controller does not have.
+		 *********************************************************************/
+		int32_t ManagedAnimatorSetLayerWeight(int32_t index, int32_t generation, int32_t layer, const float* weight) noexcept
+		{
+			try
+			{
+				if (!weight || !std::isfinite(*weight) || layer < 1 || layer > MaxScriptLayer)
+					return 0;
+				const AnimatedModel* model = nullptr;
+				std::shared_ptr<const AnimatorController> keep;
+				const AnimatorController* definition = LayeredController(index, generation, model, keep);
+				const size_t above = static_cast<size_t>(layer - 1);
+				if (!definition || above >= definition->layers.size())
+					return 0;
+				Entity entity;
+				if (!EntityContext::ResolveEntity(index, generation, entity))
+					return 0;
+				AnimatedModel* writable = EntityContext::GetWorld()->Write<AnimatedModel>(entity);
+				if (!writable)
+					return 0;
+				if (writable->layerWeights.size() <= above)
+					writable->layerWeights.resize(above + 1, std::numeric_limits<float>::quiet_NaN());
+				writable->layerWeights[above] = std::clamp(*weight, 0.0f, 1.0f);
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
 		// ---- the pose hook (step 7a) ---------------------------------------------------- //
 		// The entity's animated model, its renderer and its evaluated model, or false.
 		bool PosedModel(int32_t index, int32_t generation, Entity& entity, const AnimatedModel*& animation,
@@ -501,6 +666,12 @@ namespace Crucible::ScriptBindings
 		                       reinterpret_cast<const void*>(ManagedAnimatorSetBoneRotation));
 		mono_add_internal_call("Crucible.Animator::ClearBoneRotationInternal",
 		                       reinterpret_cast<const void*>(ManagedAnimatorClearBoneRotation));
+		mono_add_internal_call("Crucible.Animator::LayerInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorLayer));
+		mono_add_internal_call("Crucible.Animator::LayerNameInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorLayerName));
+		mono_add_internal_call("Crucible.Animator::SetLayerWeightInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimatorSetLayerWeight));
 	}
 }
 #endif

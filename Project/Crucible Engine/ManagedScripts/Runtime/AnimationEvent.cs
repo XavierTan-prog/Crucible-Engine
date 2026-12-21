@@ -3,7 +3,7 @@
 * \author:       Chewn Thing Kwan
 * \par:          Email: kwan.c@digipen.edu
 * \date          20 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         What EntityScript.OnAnimationEvent gets: an event on a clip
 *                that an animation has just passed (animation plan step 3).
 *                Part of Crucible.ScriptCore.dll.
@@ -24,6 +24,10 @@
 *    animation passed it, before OnUpdate; only while Playing.
 *
 *    From the engine's AnimationEventMessage (Animation/AnimationEventMessage.h).
+*
+*    v1.1  Layer: which of the controller's layers played the clip (0 the
+*          base layer; animation plan step 6, 21 Dec 2026). A layer's
+*          events fire while its weight is above 0.
 *
 **************************************************************************/
 namespace Crucible
@@ -62,6 +66,9 @@ namespace Crucible
         public string Text { get; private set; }
         /// <summary>The event's asset id (an effect prefab, a sound), 0 if none.</summary>
         public ulong Asset { get; private set; }
+        /// <summary>Which of the controller's layers played the clip: 0 the base layer, 1 the first layer above it ...
+        /// (as Animator.GetLayerIndex). 0 for a clip played without a controller.</summary>
+        public int Layer { get; private set; }
 
         /// <summary>True for a moment.</summary>
         public bool IsMoment { get { return Kind == AnimationEventKind.Moment; } }
@@ -77,7 +84,7 @@ namespace Crucible
         }
 
         internal AnimationEvent(AnimationEventKind kind, Entity source, string name, string clip, string state,
-                                float time, float duration, float number, string text, ulong asset) : this()
+                                float time, float duration, float number, string text, ulong asset, int layer = 0) : this()
         {
             Kind = kind;
             Source = source;
@@ -89,6 +96,7 @@ namespace Crucible
             Number = number;
             Text = text ?? string.Empty;
             Asset = asset;
+            Layer = layer;
         }
 
         public override string ToString()

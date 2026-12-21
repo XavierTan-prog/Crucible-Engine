@@ -474,14 +474,15 @@ namespace Crucible
 		         entity script's OnAnimationEvent: `kind` 0 a moment, 1 a
 		         window began, 2 it ended; `source` the entity whose animation
 		         it is; the event's name, clip, state, time and length in the
-		         clip, and its payload (number, text, asset). Same rules as
+		         clip, its payload (number, text, asset), and the controller
+		         layer that played it (0 the base layer; step 6). Same rules as
 		         DispatchUIEvent (skipped if not overridden / not running; a
 		         throwing callback faults the script and returns false).
 		 *********************************************************************/
 		bool DispatchAnimationEvent(ScriptInstanceHandle instance, int32_t kind, uint32_t sourceIndex,
 		                            uint32_t sourceGeneration, const std::string& name, const std::string& clip,
 		                            const std::string& state, float time, float duration, float number,
-		                            const std::string& text, uint64_t asset);
+		                            const std::string& text, uint64_t asset, int32_t layer = 0);
 
 		/*********************************************************************
 		 \brief  Hands one network event to an entity script. `kind` is

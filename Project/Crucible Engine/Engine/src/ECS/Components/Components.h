@@ -237,6 +237,13 @@ namespace Crucible
 		AnimationEventTracker eventTracker;      // the windows open on this entity's clips
 		ClipEventCursor eventCursor;             // the clip played without a controller
 		std::vector<FiredClipEvent> eventsFired; // scratch
+
+		// ---- Layers (animation plan step 6). Runtime only. ----
+		std::vector<AnimationEventTracker> layerEventTrackers;   // per controller layer above the base: its clips' open windows
+		// Weights scripts asked for (Animator.SetLayerWeight), per layer above the base, applied before every
+		// update; NaN = the controller's own. Kept while the controller asset stays; emptied when it changes
+		// and when the play session ends. Local to this machine (never sent over the network).
+		std::vector<float> layerWeights;
 	};
 
 	struct MeshRenderer

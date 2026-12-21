@@ -388,8 +388,9 @@ namespace Crucible.Scripts
             MechSocket socket = weapon.Socket;
             if (socket == MechSocket.ShoulderL || socket == MechSocket.ShoulderR)
             {
-                // Only from rest: the recoil would otherwise wait for the swing to end and play late.
-                if (torso == null || now < torsoBusyUntil || maceCombo.Running) return;
+                // A torso with the Recoil layer (animation plan step 6) adds the kick on top of a swing. One without plays it
+                // only from rest: it would otherwise wait for the swing to end and play late.
+                if (torso == null || (!MechAnimation.RecoilOnTop(torso) && (now < torsoBusyUntil || maceCombo.Running))) return;
                 MechAnimation.ShoulderRecoil(torso, socket == MechSocket.ShoulderR ? 1 : 0);
                 return;
             }
@@ -1044,7 +1045,8 @@ namespace Crucible.Scripts
         {
             base.OnAnimationEvent(e);
             Entity torso = TorsoVisual();
-            if (torso == null || e.Source != torso || Health.IsDead) return;
+            // The attacks are on the torso's base layer: its layers' clips (the recoil, step 6) time nothing here.
+            if (torso == null || e.Source != torso || e.Layer != 0 || Health.IsDead) return;
             string state = e.State;
             if (e.Is(MechAnimation.Events.Hit))
             {

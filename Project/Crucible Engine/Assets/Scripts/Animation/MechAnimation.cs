@@ -23,6 +23,7 @@
                 MechAnimation.WeaponFire(weaponModel);                    // any accepted attack: the weapon's own Fire clip
                 MechAnimation.WeaponIdle(weaponModel, playing);           // the weapon's idle
                 MechAnimation.AxeCatch(axeModel);                         // the throwing axe came back
+                MechAnimation.WeaponSwingsBarrel(weaponModel);            // is the weapon's own clip swinging its barrel? (code aiming it lets go)
 
             WeaponKind(part) is the controllers' Weapon number of a part (1 sword, 2 mace,
             3 throwing axe, 0 = it moves no body).
@@ -48,6 +49,16 @@
             and Spin's blade by them (MechBodyAnimation.cs). AttackState names the torso state a
             BodyAttack plays, so gameplay can ask the animator where its events are
             (Animator.EventTime) and tell its own events apart (AnimationEvent.State).
+
+            Layers (step 6, 21 Dec 2026): the Specialist's and the Spinner's torsos play the
+            shoulder recoil on an Additive layer, RecoilLayer, so it goes on top of a swing
+            instead of waiting for it. RecoilOnTop(torso) says whether a torso has it. Its
+            clips' events arrive with AnimationEvent.Layer 1 (the attacks' are on layer 0).
+
+            Aiming (21 Dec 2026): the ranged weapons' barrels follow the crosshair, turned by code
+            on their aim bones (WeaponAim.cs, MechWeaponAim.cs). WeaponSwingsBarrel(model) says
+            when the weapon's own clip swings the barrel instead (the blaster's Spin and its swing
+            for the Spinner's sword hit 3), so the code lets go of it.
 */
 /* End Header **************************************************************************/
 
@@ -188,7 +199,19 @@ namespace Crucible.Scripts
             body.SetTrigger("Attack");
         }
 
-        /// <summary>A shoulder weapon fired (0 left, 1 right): the torso's recoil.</summary>
+        /// <summary>The torsos' layer for the shoulder recoil (step 6), as Tools/make_controllers.py names it.</summary>
+        public const string RecoilLayer = "Recoil";
+
+        /// <summary>
+        /// True if the torso adds its shoulder recoil on top of whatever it plays (it has the Recoil layer: the Specialist's
+        /// and the Spinner's torsos). Without it the recoil is a state of its own, which waits for a swing to end.
+        /// </summary>
+        public static bool RecoilOnTop(Animator torso)
+        {
+            return torso != null && torso.GetLayerIndex(RecoilLayer) > 0;
+        }
+
+        /// <summary>A shoulder weapon fired (0 left, 1 right): the torso's recoil (on its Recoil layer, if it has one: at once, over anything).</summary>
         public static void ShoulderRecoil(Animator torso, int side)
         {
             if (torso == null) return;
@@ -291,6 +314,32 @@ namespace Crucible.Scripts
         public static void AxeCatch(Animator axe)
         {
             if (axe != null) axe.SetTrigger("Catch");
+        }
+
+        /// <summary>
+        /// True while the weapon model plays, or blends into, a move whose clip swings the barrel itself: the
+        /// blaster's Spin (SpinStart, SpinLoop, SpinEnd) and its outward swing for the Spinner's sword hit 3
+        /// (SwordSpin3_Attack, SwordSpin3_Recover) turn Blaster_AimPitch. Code that aims the barrel lets go of it
+        /// then (WeaponAim.cs). The state names are AC_ARM_Blaster's (Tools/make_controllers.py).
+        /// </summary>
+        public static bool WeaponSwingsBarrel(Animator model)
+        {
+            return model != null && (SwingsBarrel(model.StateName) || SwingsBarrel(model.NextStateName));
+        }
+
+        static bool SwingsBarrel(string state)
+        {
+            switch (state)
+            {
+                case "SpinStart":
+                case "SpinLoop":
+                case "SpinEnd":
+                case "SwordSpin3_Attack":
+                case "SwordSpin3_Recover":
+                    return true;
+                default:
+                    return false;
+            }
         }
     }
 }

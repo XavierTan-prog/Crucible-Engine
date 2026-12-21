@@ -806,3 +806,107 @@ feet walk), the spring (depth and time of the dip, two feet once, quick steps no
 swinging foot kept, none at depth 0, quarter-second frames calm), `Release`, and the stride
 easing. The tests of step 7d that moved the body over a still pose now move the clip's foot as a
 stance does.
+
+
+## Animation plan, step 6 (21 Dec 2026): layers, masks and additive animation
+
+**What a layer is.** A controller may have layers above its own states (the base layer). Each is
+a state machine of its own (its states, transitions, entry state and clock) on the controller's
+parameters. After the base layer's pose is made, each layer, bottom to top, goes on top of it on
+the bones of its mask, by its weight (0..1):
+
+- **Override**: the layer's pose replaces the pose below (mixed by the weight).
+- **Additive**: what the layer's clip does since its first frame is added to the pose below, in
+  each bone's own frame: rotation below x (first^-1 x now), position + (now - first), scale x
+  (now / first). A recoil made on the idle stance adds just its kick to a swing. A blend tree's
+  first frame is its motions' first frames at the weights now.
+- **Mask**: bone names, each by itself. A bone's children move only if they are named too; they
+  still follow it as children do. No names: every bone. A name the model lacks is said once in
+  the Console; the layer still plays. Nodes with authored matrices never move.
+- **A state with no clip shows nothing** on a layer: the pose below shows through. Layers rest in
+  such a state ("Empty") and fade into a clip and back. A fade shows as much of each side as it
+  has (from Empty: none of the one, then more and more of the other), and a fade interrupted is
+  frozen at what showed, by how much of it showed, so a refire mid-fade does not jump.
+- **Weight**: the file's (the layer's settings), changed while playing by
+  `Animator.SetLayerWeight` or the panel's live slider. At 0 a layer still runs (its states
+  change and its clock goes on) but shows nothing and sends no events.
+- **Parameters are shared**, bottom first: a layer sees what scripts set and what the layers below
+  left; a trigger it uses up is gone for the layers above. A trigger that "resets when the state
+  changes" is reset by the layers whose transitions test it, when their states change, and by the
+  base layer for all the others. So a controller without layers behaves exactly as before.
+- **Events**: each layer's clips send events while its weight is above 0, with
+  `AnimationEvent.Layer` (C#) / `AnimationEventMessage::layer` saying which layer (0 the base, 1 the
+  first above it ...). Each layer keeps its own windows; at weight 0 they end.
+- **Stride matching** in a layer's blend tree uses the same ground as the base layer.
+
+**The file.** An optional `"layers"` list after `"transitions"`, written only when there are
+layers (every other file stays byte for byte as it was):
+
+```json
+"layers": [{"name": "Recoil", "blend": "Additive", "weight": 1.0, "mask": ["TorsoLower", "TorsoUpper"],
+            "entryState": 0, "states": [...], "transitions": [...]}]
+```
+
+`blend` is `"Override"` (the default) or `"Additive"`; `weight` defaults to 1, `mask` to every
+bone. The states and transitions are as the base layer's, on the controller's parameters. At most
+16 layers; names unique, not empty, at most 256 characters and not `"Base Layer"`; a weight in
+0..1; at most 4096 bone names of at most 1024 characters; a layer's own mistakes are reported with
+its name; a layer has no layers of its own. In memory each layer keeps a copy of the
+controller's parameters (`SyncAnimatorLayerParameters` after changing them; validation says when
+one is out of step). An engine built before step 6 ignores the list and plays the base layer
+alone, and **an Editor built before step 6 drops the layers when it saves the controller**:
+rebuild before opening a layered controller in the Animator panel.
+
+**The Animator panel.**
+
+- *The layer bar* above the graph: `Base Layer`, then each layer (bottom to top, left to right),
+  `+ Layer` (Additive or Override), and a right-click menu on a layer to move it or delete it.
+  The graph, the state and transition details, the Timeline and the preview show the chosen
+  layer; the parameters are the controller's for every layer.
+- *Layer settings* at the top of the properties: its name, blend, weight and mask. The mask is the
+  clip source model's bones as a tree of tick boxes (right-click a bone to tick or untick it with
+  its children); names the model does not have are listed in red with an x; without a model, one
+  name per line.
+- *Live instance*: the chosen layer's state, fade and time on the selected entity, and a slider
+  for its weight there (that instance only, until it restarts).
+- The editor section of the file keeps each layer's graph layout (`"layers": [{"positions",
+  "anyState"}]`), also only when there are layers.
+- Fixed on the way: deleting a parameter now also renumbers stride matching's speed parameter in
+  a blend tree (it used to keep pointing at the next parameter).
+
+**C#** (`Animator`; layer 0 is the base layer, as in Unity): `LayerCount`, `GetLayerIndex(name)`,
+`GetLayerName(layer)`, `GetLayerWeight(layer or name)`, `SetLayerWeight(layer or name, weight)`,
+`LayerStateName(layer)`, `LayerNextStateName(layer)`, `IsInLayerState(layer, state)`. A weight set
+by a script is kept on the `AnimatedModel` (`layerWeights`) and applied before every update until
+the controller changes or play stops; it is local to this machine and is not synced (it is not a
+parameter). Before the animator's first update the questions answer from the controller asset.
+Through `ManagedAnimatorLayer`, `ManagedAnimatorLayerName` and `ManagedAnimatorSetLayerWeight` in
+`Scripting/Bindings/AnimatorBindings.cpp` (v1.6). `AnimationEvent.Layer` comes from
+`AnimationEventMessage::layer` through `ScriptRuntime::DispatchAnimationEvent` (one more argument).
+
+**The mech's recoil.** `AC_TORSO_Specialist` and `AC_TORSO_Spinner` play the shoulder recoil on an
+Additive layer, `Recoil` (`Tools/make_controllers.py`, `shoulder_recoil`), instead of as base
+states: `Empty`, then `CannonFire_L` / `_R` (the Specialist, by `ShoulderSide`) or `ShoulderFire`
+(the Spinner) on `ShoulderFire` from any state, again if fired again, back to `Empty` at the
+clip's end. The mask is the torso and shoulders (the user's choice): `TorsoLower`, `TorsoUpper`,
+and the Specialist's `Shoulder.L` / `Shoulder.R`. The arms keep their swing and get the kick as
+children (the Spinner's arms hang from its disc on `TorsoLower`, so they get only that part of
+it; add `ArmUpper.L` / `ArmUpper.R` to the mask for the clip's own 7 degrees). `MechBodyAnimation`
+now fires the recoil during a swing or the mace combo when the torso has the layer
+(`MechAnimation.RecoilOnTop`) and takes the attacks' events from the base layer only. The elite's
+recoil is as it was. On the real torsos (`rigcheck`, outside the repository): fired at rest,
+the kick is as before (`TorsoUpper` 7.5 degrees against 7.3, at the same moment; Spinner 3.9
+against 3.6); fired during a sword slash, it lands 0.13 s after the shot on top of the swing
+(before, it would have waited 2.1 s for the swing to end); the swinging arm's own turn does
+not change.
+
+**Tests.** `AnimationTests` checks the layers (validation, the file both ways, override and
+additive by weight and mask, exactly reproducing an additive clip on the pose it was made on,
+the bone's own frame, empty states, fades in and out, a refire frozen mid-fade by its share,
+triggers shared bottom first, which machine resets which trigger, a layer's events, copies, a
+blend tree on a layer) and the panel's document (layer edits on the chosen layer, parameters
+followed into every layer, undo, the order of layers and the chosen one, layouts saved and
+loaded), 542 checks; with `Assets`, every project controller. A planted fault in any of 40 places
+fails it. Outside the repository: 720,000 frames of 2,000 random controllers without layers give
+the same poses, states, clocks and events before and after this step, and every project
+controller is written back byte for byte the same by the engine and by the editor.

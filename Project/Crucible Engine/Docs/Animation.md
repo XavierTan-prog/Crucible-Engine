@@ -27,13 +27,14 @@ A new combat system makes these calls at the same moments. Nothing in the contro
 | the Spinner's mace, each attack of its combo | `MechAnimation.MaceSpinCombo(torso, maceModel, side, starting)` | |
 | ... no attack came in time | `MechAnimation.MaceSpinHeld(torso, false)`, `MaceSpinHeld(maceModel, false)` | |
 | the Spinner's sword hit 3 | `MechAnimation.SwordSpinOutward(otherArmModel)` | the blaster on the other arm |
-| a shoulder weapon fires (torso at rest) | `MechAnimation.ShoulderRecoil(torso, side)` | |
+| a shoulder weapon fires | `MechAnimation.ShoulderRecoil(torso, side)` | the Specialist's and the Spinner's torsos play it at once, over a swing, on their `Recoil` layer; a torso without one only from rest (`MechAnimation.RecoilOnTop(torso)` says which) |
 | Spin starts / ends | `MechAnimation.Spin(torso, armModels, on)` | |
 | Damage Amp (not mid-swing) | `MechAnimation.PowerUp(torso)`, `PowerUp(head)` | |
 | any accepted attack | `MechAnimation.WeaponFire(weaponModel)` | the part's "Model" child |
 | the weapon's idle | `MechAnimation.WeaponIdle(weaponModel, playing)` | |
 | the throwing axe is caught | `MechAnimation.AxeCatch(axeModel)` | |
 | every frame, after `Legs` | `legsBall.Update(legs, velocity, grounded, deltaTime)` | a `RollingBall` per mech: the ball legs' ball rolls with the ground |
+| every frame, last (after the camera is placed) | `part.UpdateAim(on, point, deltaTime)` on each mounted weapon part, with the point its shot would go to (`MechPlayer.FreeAimPoint`); `part.ReleaseAim()` when the mech dies | the ranged weapons' barrels follow the crosshair (`MechWeaponAim.cs`; below) |
 
 The timing that goes with a melee attack comes from the torso clips' events since animation
 plan step 5 (21 Dec 2026): a new combat system listens for the same ones (`OnAnimationEvent`,
@@ -77,8 +78,9 @@ public override void OnAnimationEvent(AnimationEvent e)
 `e.Name`, `e.Kind` (`Moment`, or a window's `Began` / `Ended`; `e.Is(name)` is true for a moment
 or a window beginning), `e.Source` (the part whose animation it is), `e.Clip`, `e.State`,
 `e.Time` and `e.Duration` (in the clip, seconds), and the event's own `e.Number`, `e.Text`,
-`e.Asset`. They arrive at the start of the frame after the animation passed them, before
-`OnUpdate`, only while Playing; `Speed` 0 (the hit stop) and Pause hold them with the pose.
+`e.Asset`; `e.Layer` (step 6) is the controller layer whose clip it was (0 the base layer). They
+arrive at the start of the frame after the animation passed them, before `OnUpdate`, only while
+Playing; `Speed` 0 (the hit stop) and Pause hold them with the pose.
 
 The names are in the doors: `MechAnimation.Events` (`Footstep`, `Fire`, `Cancel`, `ChargeStart`,
 `Release`, `Boost`, `Brake`, `TakeOff`, `Land`) and `GolemAnimation.Events` (`Footstep` with
@@ -149,8 +151,73 @@ planting on or off.
 `Animator.FindBone(name)`, `GetBone(bone, out position, out rotation)`, `SetBoneRotation(bone,
 worldRotation)`, `ClearBoneRotation(bone)` (-1 = all). A bone given a world rotation keeps it
 after the animation every frame until cleared (its children follow; sockets and drawing see it).
-`RollingBall` uses it for the ball legs; foot planting and aiming will too. Local to this
-machine.
+`RollingBall` uses it for the ball legs, `WeaponAim` for the ranged weapons' barrels (below).
+Local to this machine.
+
+## Weapons following the crosshair (21 Dec 2026)
+
+Every frame each mounted ranged weapon's barrel turns toward the point its shot would go to
+(`MechWeaponAim.cs`). The point is the shot's own (`MechPlayer.FreeAimPoint`, which `ResolveHit`
+fires at too): the locked-on enemy's aim point, else what is under the screen centre, else the
+end of the screen-centre ray at the weapon's range. Shots are unchanged: past its limit a barrel
+stops there, and the shot still goes to the crosshair, from the muzzle, which turns with the
+barrel.
+
+`WeaponAim.cs` (one per weapon part) turns the bones through the pose hook. It needs the art
+contract's bones on the weapon's model: `<Part>_AimYaw`, which turns about its own Y (sideways),
+with `<Part>_AimPitch` under it, which turns about its own X (up and down), and `Marker_Muzzle`
+on the barrel (its +Y is the way the shot goes). `<Part>` comes from the model's file name
+(`ARM_Blaster.glb`: `Blaster_AimYaw`); `MechPart.aimBones` names them for a model that differs.
+A model without them (the sword, the mace, the axe) is left alone.
+
+On each weapon part (`MechPart`, in the Inspector):
+
+| Field | Default | Means |
+|---|---|---|
+| `aimAtCrosshair` | ticked | the barrel follows the crosshair |
+| `aimYawLimit` | 35 | the most it turns to either side of where it rests (degrees) |
+| `aimUpLimit` / `aimDownLimit` | 35 / 35 | the same, up / down |
+| `aimCatchUpSeconds` | 0.1 | how long it takes to cover 90% of a change (0 = at once) |
+| `aimBones` | empty | `"YawBone,PitchBone"`, for a model whose bones are named otherwise |
+
+The barrel lets go (eases back to rest, then its clips have it): in about 0.04 s while the
+weapon's own clip swings it (`MechAnimation.WeaponSwingsBarrel`: the blaster's Spin and its swing
+for the Spinner's sword hit 3); every weapon during Spin; the arm weapons during the Spinner's
+mace combo (the disc they hang from spins); at once when the part comes off the mech or the mech
+dies. The Fire, charge and reload clips still play on top (they move the bones below the pitch
+bone), so a shot's recoil shows.
+
+On the real rigs (the Specialist's idle, the camera 9 m behind the mech), pointing at the
+crosshair 20 m or more from the camera (about 11 m in front of the mech) takes at most about 15
+degrees either way; nearer than that some barrels reach their limits.
+
+Local to this machine, like the pose hook: the network copy (`NetMechPlayer`) does not aim its
+weapons yet. Other players' weapons would need each player's aim passed on by the host (today
+the aim pitch only goes from each player to the host).
+
+## Layers (animation plan step 6, 21 Dec 2026)
+
+A controller can have layers above its own states (the Animator panel's layer bar): each runs
+its own states on the same parameters and goes on top of the pose below it, on the bones of its
+mask. An **Additive** layer adds what its clips do (a recoil, a flinch) to whatever plays below;
+an **Override** layer replaces the pose on its bones. The mech's torsos have one, `Recoil`
+(`MechAnimation.RecoilLayer`), so a shoulder shot kicks the torso and shoulders during a sword
+swing or the mace combo instead of waiting for it. Gameplay still only calls
+`ShoulderRecoil`; nothing else changes for it.
+
+From a script, layers are numbered as in Unity: 0 is `"Base Layer"`, 1 the first layer above it.
+
+```csharp
+int recoil = animator.GetLayerIndex("Recoil");     // -1 if the controller has none
+animator.SetLayerWeight(recoil, 0.5f);             // half as strong, from the next frame
+```
+
+`LayerCount`, `GetLayerName`, `GetLayerWeight`, `LayerStateName` / `LayerNextStateName` /
+`IsInLayerState` too. A weight set by a script is local to this machine (it is not a parameter,
+so it is not synced) and lasts until the controller changes or play stops; at 0 the layer still
+runs but shows nothing and sends no events. A layer's events arrive like the base layer's, with
+`e.Layer` set: the mech's attack timing (`MechBodyAnimation.cs`) only takes the base layer's.
+The rules and the file format: `Docs/AnimatorController.md`, step 6.
 
 ## Rules
 

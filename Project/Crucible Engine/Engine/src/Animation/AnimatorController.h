@@ -91,13 +91,39 @@ namespace Crucible {
         bool keepPhase = false;
         std::vector<AnimatorCondition> conditions; // AND; array order sets priority
     };
+    // ---- Layers (animation plan step 6, 21 Dec 2026) ----
+    // How a layer goes on top of the layers below it, on the bones of its mask.
+    enum class AnimatorLayerBlend : uint8_t {
+        Override,   // its pose replaces theirs, by its weight
+        Additive    // what its clip does since the clip's first frame (a recoil, a flinch) is added to theirs
+    };
+    struct AnimatorLayer;
     // Shared immutable definition, independent of ECS, renderer and editor.
     struct AnimatorController {
         uint32_t entryState = 0;
         std::vector<AnimatorParameter> parameters;
         std::vector<AnimatorState> states;
         std::vector<AnimatorTransition> transitions;
+        // Layers above these states (the base layer), bottom to top (step 6). Each runs its own states and
+        // clock on the same parameters. Empty for most controllers, which then behave exactly as before.
+        std::vector<AnimatorLayer> layers;
     };
+    struct AnimatorLayer {
+        std::string name;                 // unique; "Base Layer" is the base layer's
+        AnimatorLayerBlend blend = AnimatorLayerBlend::Override;
+        float weight = 1.0f;              // 0..1 (scripts may change it while playing: Animator.SetLayerWeight)
+        // The bones it moves, by name, each by itself (a bone's children move only if they are listed too;
+        // they still follow it as children do). Empty = every bone.
+        std::vector<std::string> mask;
+        // Its entry state, states and transitions, as the base layer's. A state with no clip (the rest pose
+        // on the base layer) shows nothing here: the layers below show through. Its `parameters` are the
+        // controller's own (SyncAnimatorLayerParameters copies them in) and it has no layers of its own.
+        AnimatorController machine;
+    };
+    inline constexpr std::string_view AnimatorBaseLayerName = "Base Layer";
+    // Copies the controller's parameters into every layer (after they change): each layer's machine keeps a
+    // copy so that it can run as a controller of its own.
+    ENGINE_API void SyncAnimatorLayerParameters(AnimatorController&);
     ENGINE_API bool ValidateAnimatorController(const AnimatorController&, std::string& error,
                                                const ModelResource* model = nullptr);
     // Which clip of `model` each state plays: by clipName where it names exactly one clip,
@@ -189,6 +215,18 @@ namespace Crucible {
         // tree's cycle. An event past its clip's end counts at the end (where it fires). -1 when the
         // clip has no such event, `table` is null, or the state does not exist or does not move.
         float EventTime(uint32_t state, const ClipEventTable* table, std::string_view name, bool end = false) const;
+        // ---- Layers (step 6) ----
+        // The controller's layers above the base, bottom to top (layer 0 is the first above the base).
+        size_t LayerCount() const { return m_layers.size(); }
+        // A layer's own state machine as it runs (CurrentState, NextState, Time, EventSpans ... of that layer), or null.
+        const AnimatorInstance* Layer(size_t layer) const { return layer < m_layers.size() ? &m_layers[layer] : nullptr; }
+        // The layer named `name` (not the base), or -1.
+        int FindLayer(std::string_view name) const;
+        // A layer's weight now (0..1): the controller's, until SetLayerWeight changes it. 0 for no such layer.
+        float LayerWeight(size_t layer) const { return layer < m_layerWeights.size() ? m_layerWeights[layer] : 0.0f; }
+        // Clamped to 0..1. False for no such layer or a weight that is not a number. A layer at 0 still runs (its
+        // clock and transitions go on) but shows nothing, and AnimatedModelSystem sends none of its events.
+        bool SetLayerWeight(size_t layer, float weight);
     private:
         struct Clock { float time = 0.0f; double progress = 0.0; };
         Clock EntryClock(uint32_t state, float offset, float speed) const;
@@ -209,6 +247,15 @@ namespace Crucible {
         bool ExitReady(const AnimatorTransition&, uint32_t state, const Clock&, double previous, bool firstUpdate) const;
         void Begin(const AnimatorTransition&, float speed);
         AnimatorValue* Find(std::string_view, AnimatorParameterType);
+        // The state machine's part of an update: clocks, transitions and the events' spans (advance comes back
+        // false if the time or speed is not usable).
+        void Step(double elapsed, float speed, bool& advance);
+        // Layers (step 6): runs each layer on the parameters and puts what it shows on `local`.
+        void ApplyLayers(double elapsed, float speed, bool advance, std::vector<ModelLocalTransform>& local);
+        // As a layer: its pose (an additive layer: what it does since its clips' first frames) and how much of it
+        // shows (0 = nothing: an empty state; between 0 and 1 while fading to or from one).
+        bool SampleLayer(std::vector<ModelLocalTransform>& out, float& amount);
+        bool SampleFor(uint32_t state, const Clock&, std::vector<ModelLocalTransform>& out);   // SampleState; a delta if additive
         const AnimatorController* m_definition = nullptr;
         const ModelResource* m_model = nullptr;
         std::vector<AnimatorValue> m_parameters;
@@ -226,6 +273,21 @@ namespace Crucible {
         // Events: one cursor per playing state (m_current's, m_next's), and the last update's spans.
         ClipEventCursor m_cursor, m_nextCursor;
         std::vector<ClipEventSpan> m_spans;
+        // Layers (step 6). Each layer is a whole state machine of its own, run here on a copy of the parameters.
+        std::vector<AnimatorInstance> m_layers;
+        std::vector<float> m_layerWeights;
+        std::vector<std::vector<uint8_t>> m_layerMasks;   // per layer, per node: 1 = it moves that node (empty: all)
+        std::vector<ModelLocalTransform> m_layerPose;      // scratch for ApplyLayers
+        // Per parameter: a "reset when the state changes" trigger this machine resets when it changes state.
+        // Empty = all of them (a controller without layers). With layers, a trigger only layers test belongs to
+        // them; the base layer has the rest.
+        std::vector<uint8_t> m_resetOwned;
+        // As a layer:
+        bool m_additive = false;
+        float m_lastAmount = 0.0f;                         // how much of m_lastLocal showed
+        float m_frozenAmount = 0.0f;                       // ... when a crossfade froze it as its source
+        std::vector<ModelLocalTransform> m_reference;      // scratch: a state's first frame
+        std::vector<std::vector<ModelLocalTransform>> m_references;   // an additive layer's clip states' first frames
     };
 #ifdef _MSC_VER
 #pragma warning(pop)

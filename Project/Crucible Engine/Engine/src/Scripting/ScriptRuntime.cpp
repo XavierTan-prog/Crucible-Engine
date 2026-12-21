@@ -3154,7 +3154,7 @@ namespace Crucible
 	bool ScriptRuntime::DispatchAnimationEvent(ScriptInstanceHandle instance, int32_t kind, uint32_t sourceIndex,
 	                                           uint32_t sourceGeneration, const std::string& name, const std::string& clip,
 	                                           const std::string& state, float time, float duration, float number,
-	                                           const std::string& text, uint64_t asset)
+	                                           const std::string& text, uint64_t asset, int32_t layer)
 	{
 		auto& data = *m_impl;
 		if (!data.Ready())
@@ -3170,7 +3170,7 @@ namespace Crucible
 			return true;
 
 		MonoMethod* const dispatch =
-		    FindListener(data.animationListeners, object->second.type, "DispatchAnimationEvent", 12, {{"OnAnimationEvent", 1}});
+		    FindListener(data.animationListeners, object->second.type, "DispatchAnimationEvent", 13, {{"OnAnimationEvent", 1}});
 		if (!dispatch)
 			return true; // nothing to call
 
@@ -3186,7 +3186,8 @@ namespace Crucible
 		                                         number,
 		                                         text,
 		                                         std::bit_cast<int32_t>(static_cast<uint32_t>(asset & 0xFFFFFFFFu)),
-		                                         std::bit_cast<int32_t>(static_cast<uint32_t>(asset >> 32))};
+		                                         std::bit_cast<int32_t>(static_cast<uint32_t>(asset >> 32)),
+		                                         layer};
 		std::string failure;
 		if (!data.Callback(*owned, dispatch, "animation callback", arguments, failure))
 		{
@@ -3213,6 +3214,7 @@ namespace Crucible
 		(void)number;
 		(void)text;
 		(void)asset;
+		(void)layer;
 		return false;
 #endif
 	}

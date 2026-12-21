@@ -10,7 +10,7 @@ Scripts only set parameters (`SetTrigger`, `SetBool`, `SetInteger`, `SetFloat`).
 2. The part plays the attack, then its recovery, then goes back to idle by itself.
 3. To chain, set the next `Combo` and fire `Attack` again. It cuts in at once, so wait for the clip's `cancel` marker (see `<MODEL>.clips.json`).
 4. Only fire `Attack` with a Weapon the part knows (1, 2, 3). A trigger nothing answers stays set and goes off later.
-5. The same goes for `ShoulderFire`, a blaster's `Fire` and `Spin`: they only start from idle, so one fired mid-attack waits and plays when the part is idle again. Call `ResetTrigger` if that is not wanted.
+5. The same goes for a blaster's `Fire` and `Spin`: they only start from idle, so one fired mid-attack waits and plays when the part is idle again. Call `ResetTrigger` if that is not wanted. `ShoulderFire` on the torsos plays at once, on top of whatever the torso does: its recoil is on the torso's `Recoil` layer (animation plan step 6).
 
 Mace on the Specialist: Combo 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2 (so loop 2, 3, 2, 3...). Mace on the Spinner: fire `Attack` once and hold `AttackHeld` true; it hits once a second until `AttackHeld` goes false.
 
@@ -64,7 +64,9 @@ Model: `TORSO_Specialist.glb`. Specialist torso.
 | `ShoulderSide` | Integer | 0 | which shoulder fired: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
 
-States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R, CannonFire_L, CannonFire_R, PowerUp.
+States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R, PowerUp.
+
+Layer `Recoil` (Additive, weight 1, bones TorsoLower, TorsoUpper, Shoulder.L, Shoulder.R): Empty, CannonFire_L, CannonFire_R.
 
 ## AC_HEAD_Specialist
 
@@ -94,7 +96,9 @@ Model: `TORSO_Spinner.glb`. Spinner torso.
 | `Spin` | Bool | False | special ability: true = spin up and keep spinning, false = wind down |
 | `ShoulderFire` | Trigger |  | recoil when the shoulder weapon fires |
 
-States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordSpin3_Attack_L, SwordSpin3_Recover_L, AxeThrow_L, MaceSpin_Start_L, MaceSpin_Hit_L, MaceSpin_End_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordSpin3_Attack_R, SwordSpin3_Recover_R, AxeThrow_R, MaceSpin_Start_R, MaceSpin_Hit_R, MaceSpin_End_R, ShoulderFire, SpinStart, SpinLoop, SpinEnd.
+States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordSpin3_Attack_L, SwordSpin3_Recover_L, AxeThrow_L, MaceSpin_Start_L, MaceSpin_Hit_L, MaceSpin_End_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordSpin3_Attack_R, SwordSpin3_Recover_R, AxeThrow_R, MaceSpin_Start_R, MaceSpin_Hit_R, MaceSpin_End_R, SpinStart, SpinLoop, SpinEnd.
+
+Layer `Recoil` (Additive, weight 1, bones TorsoLower, TorsoUpper): Empty, ShoulderFire.
 
 ## AC_ARM_CrystalSword
 

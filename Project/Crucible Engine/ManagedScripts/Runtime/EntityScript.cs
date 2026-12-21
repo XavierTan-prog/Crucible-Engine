@@ -325,13 +325,16 @@ namespace Crucible
         /// <summary>
         /// Called by the engine (ScriptRuntime::DispatchAnimationEvent) with plain values.
         /// kind: 0 moment, 1 window began, 2 window ended. The asset id comes as two halves.
+        /// layer: the controller layer that played the clip (0 the base layer).
         /// </summary>
         internal void DispatchAnimationEvent(int kind, int index, int generation, string name, string clip, string state,
-                                             float time, float duration, float number, string text, int assetLow, int assetHigh)
+                                             float time, float duration, float number, string text, int assetLow, int assetHigh,
+                                             int layer)
         {
             var source = new global::Crucible.Entity(unchecked((uint)index), unchecked((uint)generation));
             ulong asset = (ulong)unchecked((uint)assetLow) | ((ulong)unchecked((uint)assetHigh) << 32);
-            OnAnimationEvent(new AnimationEvent((AnimationEventKind)kind, source, name, clip, state, time, duration, number, text, asset));
+            OnAnimationEvent(new AnimationEvent((AnimationEventKind)kind, source, name, clip, state, time, duration, number, text, asset,
+                                                layer));
         }
 
         /// <summary>

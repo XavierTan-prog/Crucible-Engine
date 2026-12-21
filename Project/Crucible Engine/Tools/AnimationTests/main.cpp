@@ -1,5 +1,5 @@
 // AnimationTests: the animator (Engine/src/Animation/AnimatorController), the clips' events
-// (Engine/src/Animation/AnimationEvents, step 3) and the controller file
+// (Engine/src/Animation/AnimationEvents, step 3), its layers (step 6) and the controller file
 // (Engine/src/Resources/AnimatorControllerIO), run on small models made here, with no engine,
 // window or GPU. Animation plan, step 1 (18 Dec 2026).
 //
@@ -18,6 +18,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include "Resources/AnimatorControllerIO.h"
 #include "Animation/AnimatorPreviewSetup.h"   // Editor/src: the Animator panel preview's sums (step 4b)
+#include "Animation/AnimatorDocument.h"       // Editor/src: the Animator panel's document (step 6: layers)
 #include "Graphics/Camera.h"
 
 #include <algorithm>
@@ -28,6 +29,7 @@
 #include <functional>
 #include <sstream>
 #include <string>
+#include <set>
 #include <tuple>
 #include <vector>
 
@@ -1966,7 +1968,8 @@ static void TestProjectFiles(const std::string& assets)
         const auto count = [](const std::string& s, const std::string& key) {
             size_t n = 0; for (size_t at = s.find(key); at != std::string::npos; at = s.find(key, at + 1)) ++n; return n;
         };
-        for (const char* key : {"\"clipName\"", "\"interruptible\"", "\"resetOnStateChange\"", "\"keepPhase\"", "\"blend\"", "\"motions\"", "\"stride\"", "\"groundSpeed\""})
+        for (const char* key : {"\"clipName\"", "\"interruptible\"", "\"resetOnStateChange\"", "\"keepPhase\"", "\"blend\"", "\"motions\"", "\"stride\"", "\"groundSpeed\"",
+                                "\"layers\"", "\"mask\"", "\"weight\""})
             Check(count(written, key) == count(text, key), "project: " + name + " written back has as many " + key + " as the file");
     }
     std::printf("project: %d controller files read\n", files);
@@ -2160,6 +2163,671 @@ static void TestPreviewSetup()
     }
 }
 
+// ------------------------------------------------------------------------------------------ layers (step 6)
+// A small rig, Root > Spine > (Arm, Head), with clips keyed on its bones.
+struct Track { uint32_t node; AnimationTarget target; std::vector<float> times; std::vector<glm::vec4> values; };
+static glm::vec4 Q(float degrees, glm::vec3 axis)
+{
+    const glm::quat q = glm::angleAxis(glm::radians(degrees), glm::normalize(axis));
+    return {q.x, q.y, q.z, q.w};
+}
+static void AddClip(ModelResource& model, const std::string& name, float duration, const std::vector<Track>& tracks)
+{
+    ModelAnimationClip clip;
+    clip.name = name; clip.startTime = 0; clip.endTime = duration; clip.duration = duration;
+    for (const auto& t : tracks)
+    {
+        ModelAnimationSampler s; s.times = t.times; s.values = t.values; s.components = t.target == AnimationTarget::Rotation ? 4 : 3;
+        ModelAnimationChannel c; c.sampler = uint32_t(clip.samplers.size()); c.node = t.node; c.target = t.target;
+        clip.samplers.push_back(s); clip.channels.push_back(c);
+    }
+    model.animations.push_back(clip);
+}
+enum : uint32_t { RigRoot, RigSpine, RigArm, RigHead };
+static ModelResource MakeRig()
+{
+    ModelResource model;
+    const char* names[] = {"Root", "Spine", "Arm", "Head"};
+    const uint32_t parents[] = {InvalidModelIndex, 0, 1, 1};
+    for (int i = 0; i < 4; ++i) { ModelNode n; n.name = names[i]; n.parent = parents[i]; model.nodes.push_back(n); }
+    model.nodes[0].children = {1}; model.nodes[1].children = {2, 3};
+    model.nodes[1].local.translation = {0, 1, 0}; model.nodes[2].local.translation = {0.5f, 0, 0}; model.nodes[3].local.translation = {0, 0.5f, 0};
+    model.nodeOrder = {0, 1, 2, 3}; model.sceneRoots = {0};
+    const auto R = AnimationTarget::Rotation; const auto T = AnimationTarget::Translation;
+    // 0 Idle: a stance, the spine leaning 10 degrees forward, held.
+    AddClip(model, "Idle", 1.0f, {{RigSpine, R, {0, 1}, {Q(10, {1, 0, 0}), Q(10, {1, 0, 0})}}});
+    // 1 Swing: the arm swings 0 to 60 degrees about z over its second; the spine is twisted 25 degrees about y.
+    AddClip(model, "Swing", 1.0f, {{RigArm, R, {0, 1}, {Q(0, {0, 0, 1}), Q(60, {0, 0, 1})}},
+                                  {RigSpine, R, {0, 1}, {Q(25, {0, 1, 0}), Q(25, {0, 1, 0})}}});
+    // 2 Recoil (0.5 s), made on the stance: the spine kicks back 20 degrees and down 0.2, the arm turns 30 about y, and back.
+    AddClip(model, "Recoil", 0.5f, {{RigSpine, R, {0, 0.25f, 0.5f}, {Q(10, {1, 0, 0}), Q(-10, {1, 0, 0}), Q(10, {1, 0, 0})}},
+                                   {RigSpine, T, {0, 0.25f, 0.5f}, {glm::vec4(0, 1, 0, 0), glm::vec4(0, 0.8f, 0, 0), glm::vec4(0, 1, 0, 0)}},
+                                   {RigArm, R, {0, 0.25f, 0.5f}, {Q(0, {0, 1, 0}), Q(30, {0, 1, 0}), Q(0, {0, 1, 0})}}});
+    // 3 Raise: the arm held up, 90 degrees about x.
+    AddClip(model, "Raise", 1.0f, {{RigArm, R, {0, 1}, {Q(90, {1, 0, 0}), Q(90, {1, 0, 0})}}});
+    return model;
+}
+// Base layer: Idle, and Swing while the Bool "Swing" is on. One layer: Empty (no clip) and `clip`, entered on the
+// trigger "Fire" from any state (again too), back to Empty at the clip's end.
+static AnimatorController Layered(AnimatorLayerBlend blend, uint32_t clip = 2, const std::string& clipName = "Recoil",
+                                  std::vector<std::string> mask = {}, float weight = 1.0f, float fadeIn = 0.0f, float fadeOut = 0.0f)
+{
+    AnimatorController c;
+    c.parameters = {Param("Fire", AnimatorParameterType::Trigger), Param("Swing", AnimatorParameterType::Bool),
+                    Param("Swap", AnimatorParameterType::Trigger), Param("Speed", AnimatorParameterType::Float)};
+    c.states = {State("Idle", 0, "Idle"), State("Swing", 1, "Swing")};
+    AnimatorTransition on = Go(0, 1, InvalidModelIndex, 0.0f);
+    { AnimatorCondition b; b.parameter = 1; b.mode = AnimatorConditionMode::If; on.conditions = {b}; }
+    AnimatorTransition off = Go(1, 0, InvalidModelIndex, 0.0f);
+    { AnimatorCondition b; b.parameter = 1; b.mode = AnimatorConditionMode::IfNot; off.conditions = {b}; }
+    c.transitions = {on, off};
+    AnimatorLayer layer;
+    layer.name = "Recoil"; layer.blend = blend; layer.weight = weight; layer.mask = std::move(mask);
+    layer.machine.states = {State("Empty", InvalidModelIndex), State(clipName, clip, clipName, 1, false)};
+    AnimatorTransition fire = Go(InvalidModelIndex, 1, 0, fadeIn, true); fire.canTransitionToSelf = true;
+    AnimatorTransition done = Go(1, 0, InvalidModelIndex, fadeOut); done.hasExitTime = true; done.exitTime = 1.0f;
+    layer.machine.transitions = {fire, done};
+    c.layers.push_back(layer);
+    SyncAnimatorLayerParameters(c);
+    return c;
+}
+static ModelLocalTransform Sampled(const ModelResource& model, uint32_t clip, float time, uint32_t node)
+{
+    std::vector<ModelLocalTransform> local;
+    SampleModelLocalPose(model, clip, time, local);
+    return local[node];
+}
+static double AngleBetween(glm::quat a, glm::quat b)   // degrees, in doubles (acos is too coarse near 0)
+{
+    const glm::dquat r = glm::conjugate(glm::normalize(glm::dquat(a))) * glm::normalize(glm::dquat(b));
+    return glm::degrees(2.0 * std::atan2(glm::length(glm::dvec3(r.x, r.y, r.z)), std::abs(r.w)));
+}
+static bool SameNode(const ModelLocalTransform& a, const ModelLocalTransform& b, double tolerance = 1e-4)
+{
+    return glm::length(a.translation - b.translation) <= tolerance && glm::length(a.scale - b.scale) <= tolerance &&
+           AngleBetween(a.rotation, b.rotation) <= tolerance * 10.0;
+}
+static bool Identical(const ModelPose& a, const ModelPose& b)
+{
+    if (a.local.size() != b.local.size()) return false;
+    for (size_t i = 0; i < a.local.size(); ++i)
+        if (a.local[i].translation != b.local[i].translation || a.local[i].rotation != b.local[i].rotation || a.local[i].scale != b.local[i].scale)
+            return false;
+    return true;
+}
+
+static void TestLayerValidation()
+{
+    const auto rig = MakeRig();
+    std::string error; std::vector<std::string> warnings;
+    const auto good = Layered(AnimatorLayerBlend::Additive);
+    Check(ValidateAnimatorController(good, error, &rig), "layers: a controller with a layer validates (with its model): " + error);
+    auto bad = good; bad.layers[0].name = "Base Layer";
+    Check(!ValidateAnimatorController(bad, error) && error.find("Base Layer") != std::string::npos, "layers: 'Base Layer' is the base layer's name");
+    bad = good; bad.layers[0].name.clear(); Check(!ValidateAnimatorController(bad, error), "layers: a layer needs a name");
+    bad = good; bad.layers.push_back(bad.layers[0]); Check(!ValidateAnimatorController(bad, error), "layers: two layers cannot share a name");
+    bad = good; bad.layers[0].name = std::string(257, 'x'); Check(!ValidateAnimatorController(bad, error), "layers: a name over 256 characters is refused");
+    bad = good;
+    for (int i = 1; i < 17; ++i) { bad.layers.push_back(good.layers[0]); bad.layers.back().name = "L" + std::to_string(i); }
+    Check(bad.layers.size() == 17 && !ValidateAnimatorController(bad, error), "layers: at most 16");
+    bad.layers.pop_back(); Check(ValidateAnimatorController(bad, error), "layers: 16 are fine");
+    bad = good; bad.layers[0].weight = 1.5f; Check(!ValidateAnimatorController(bad, error), "layers: a weight over 1 is refused");
+    bad = good; bad.layers[0].weight = -0.1f; Check(!ValidateAnimatorController(bad, error), "layers: a weight under 0 is refused");
+    bad = good; bad.layers[0].weight = NAN; Check(!ValidateAnimatorController(bad, error), "layers: a NaN weight is refused");
+    bad = good; bad.layers[0].blend = static_cast<AnimatorLayerBlend>(7); Check(!ValidateAnimatorController(bad, error), "layers: an unknown blend mode is refused");
+    bad = good; bad.layers[0].mask = {"Spine", ""}; Check(!ValidateAnimatorController(bad, error), "layers: an empty bone name in the mask is refused");
+    bad = good; bad.layers[0].mask = {std::string(1025, 'b')}; Check(!ValidateAnimatorController(bad, error), "layers: an over-long bone name is refused");
+    bad = good; bad.layers[0].mask.assign(4097, "Spine"); Check(!ValidateAnimatorController(bad, error), "layers: a mask of more than 4096 bones is refused");
+    bad = good; bad.layers[0].machine.layers.push_back(good.layers[0]);
+    Check(!ValidateAnimatorController(bad, error) && error.find("cannot have layers") != std::string::npos, "layers: a layer has no layers of its own");
+    bad = good; bad.parameters.push_back(Param("New", AnimatorParameterType::Bool));
+    Check(!ValidateAnimatorController(bad, error) && error.find("SyncAnimatorLayerParameters") != std::string::npos,
+          "layers: a parameter added to the controller and not to its layers is caught");
+    SyncAnimatorLayerParameters(bad); Check(ValidateAnimatorController(bad, error), "layers: ... and SyncAnimatorLayerParameters mends it");
+    bad = good; bad.layers[0].machine.parameters[0].resetOnStateChange = true;
+    Check(!ValidateAnimatorController(bad, error), "layers: a layer's parameters must match the controller's settings too");
+    bad = good; bad.layers[0].machine.transitions[0].to = 9;
+    Check(!ValidateAnimatorController(bad, error) && error.find("Layer 'Recoil'") != std::string::npos,
+          "layers: a layer's own mistakes are reported with its name");
+    bad = good; bad.layers[0].machine.entryState = 5; Check(!ValidateAnimatorController(bad, error), "layers: a layer's entry state must exist");
+    bad = good; bad.layers[0].machine.states[1].clip = 40; bad.layers[0].machine.states[1].clipName = "Nope";
+    Check(!ValidateAnimatorController(bad, error, &rig), "layers: a layer's clip is checked against the model");
+
+    AnimatorInstance a;
+    Check(!a.Reset(bad, rig, &error) && error.find("Layer 'Recoil'") != std::string::npos && !a.Initialized(),
+          "layers: Reset refuses a layer whose clip the model lacks, naming the layer");
+    auto masked = Layered(AnimatorLayerBlend::Additive, 2, "Recoil", {"Spine", "Tail"});
+    Check(a.Reset(masked, rig, &error, 1.0f, &warnings) && a.LayerCount() == 1, "layers: a mask naming a bone the model lacks still plays");
+    Check(warnings.size() == 1 && warnings[0].find("Tail") != std::string::npos && warnings[0].find("Recoil") != std::string::npos,
+          "layers: ... with one note naming the layer and the bone");
+}
+
+static void TestLayerFile()
+{
+    auto c = Layered(AnimatorLayerBlend::Additive, 2, "Recoil", {"Spine", "Arm \"L\""}, 0.75f, 0.03f, 0.15f);
+    AnimatorLayer second;
+    second.name = "Arms"; second.blend = AnimatorLayerBlend::Override; second.weight = 0.5f;
+    second.machine.states = {State("Raise", 3, "Raise")};
+    c.layers.push_back(second);
+    SyncAnimatorLayerParameters(c);
+    const auto text = EncodeAnimatorController(c);
+    bool ok; std::string error;
+    auto back = FromText(text, ok, error);
+    Check(ok && SameAnimatorControllerDefinition(back, c), "layer file: layers survive a save and load: " + error);
+    Check(ok && back.layers.size() == 2 && back.layers[0].mask.size() == 2 && back.layers[0].mask[1] == "Arm \"L\"" &&
+          back.layers[1].blend == AnimatorLayerBlend::Override && back.layers[0].machine.parameters.size() == c.parameters.size(),
+          "layer file: names, masks, blend modes and the parameters' copies come back");
+    Check(text.find("\"layers\"") > text.find("\"transitions\"") && text.find("\"Additive\"") != std::string::npos,
+          "layer file: \"layers\" comes after the base layer's transitions");
+    auto plain = c; plain.layers.clear();
+    Check(EncodeAnimatorController(plain).find("layers") == std::string::npos, "layer file: a controller without layers writes none");
+
+    auto d = back;
+    d.layers[0].name = "Kick"; Check(!SameAnimatorControllerDefinition(d, back), "layer file: a layer's name counts as a change");
+    d = back; d.layers[0].blend = AnimatorLayerBlend::Override; Check(!SameAnimatorControllerDefinition(d, back), "layer file: its blend counts");
+    d = back; d.layers[0].weight = 0.5f; Check(!SameAnimatorControllerDefinition(d, back), "layer file: its weight counts");
+    d = back; if (!d.layers[0].mask.empty()) d.layers[0].mask.pop_back(); else d.layers[0].mask.push_back("x");
+    Check(!SameAnimatorControllerDefinition(d, back), "layer file: its mask counts");
+    d = back; d.layers[0].machine.transitions[1].duration = 0.5f; Check(!SameAnimatorControllerDefinition(d, back), "layer file: its transitions count");
+    d = back; d.layers[1].machine.states[0].speed = 2.0f; Check(!SameAnimatorControllerDefinition(d, back), "layer file: its states count");
+    d = back; std::swap(d.layers[0], d.layers[1]); Check(!SameAnimatorControllerDefinition(d, back), "layer file: their order counts");
+    d = back; d.layers.pop_back(); Check(!SameAnimatorControllerDefinition(d, back), "layer file: a removed layer counts");
+
+    const std::string head = R"({"version": 1, "entryState": 0, "parameters": [{"name": "Fire", "type": "Trigger", "default": false}],
+        "states": [{"name": "Idle", "clip": 0}], "transitions": [], "layers": [)";
+    const auto load = [&](const std::string& layers) { return FromText(head + layers + "]}", ok, error); };
+    auto plainLayer = load(R"({"name": "Top", "entryState": 0, "states": [{"name": "Empty", "clip": 4294967295}], "transitions": []})");
+    Check(ok && plainLayer.layers.size() == 1 && plainLayer.layers[0].blend == AnimatorLayerBlend::Override && plainLayer.layers[0].weight == 1.0f &&
+          plainLayer.layers[0].mask.empty() && plainLayer.layers[0].machine.parameters.size() == 1,
+          "layer file: a layer without blend, weight or mask: Override, 1, every bone: " + error);
+    load(R"({"name": "Top", "blend": "Multiply", "entryState": 0, "states": [{"name": "E", "clip": 0}], "transitions": []})");
+    Check(!ok, "layer file: an unknown blend mode is refused");
+    load(R"({"name": "Top", "mask": "Spine", "entryState": 0, "states": [{"name": "E", "clip": 0}], "transitions": []})");
+    Check(!ok, "layer file: a mask that is not a list is refused");
+    load(R"({"name": "Top", "mask": [3], "entryState": 0, "states": [{"name": "E", "clip": 0}], "transitions": []})");
+    Check(!ok, "layer file: a mask entry that is not text is refused");
+    load(R"({"name": "Top", "weight": 2, "entryState": 0, "states": [{"name": "E", "clip": 0}], "transitions": []})");
+    Check(!ok, "layer file: a weight over 1 is refused");
+    load(R"({"name": "Top", "entryState": 0, "states": [{"name": "E", "clip": 0}], "transitions": [{"from": "Any", "to": 0, "conditions": [{"parameter": 1, "mode": "If"}]}]})");
+    Check(!ok, "layer file: a layer's condition on a parameter the controller lacks is refused");
+    load(R"({"name": "Top", "states": [{"name": "E", "clip": 0}], "transitions": []})");
+    Check(!ok, "layer file: a layer needs its entry state");
+    std::string many;
+    for (int i = 0; i < 17; ++i) many += (i ? "," : "") + std::string(R"({"name": "L)") + std::to_string(i) + R"(", "entryState": 0, "states": [{"name": "E", "clip": 0}], "transitions": []})";
+    load(many); Check(!ok, "layer file: 17 layers are refused");
+    load(R"({"name": "Top", "entryState": 0, "states": [{"name": "E", "clip": 0}], "transitions": [], "layers": []})");
+    Check(ok, "layer file: a layer's own empty \"layers\" key is ignored (only the controller's is read)");
+
+    auto unsynced = c; unsynced.parameters.push_back(Param("Late", AnimatorParameterType::Bool));
+    bool threw = false;
+    try { EncodeAnimatorController(unsynced); } catch (const std::exception&) { threw = true; }
+    Check(threw, "layer file: saving layers whose parameters are out of step is refused (the editor syncs them first)");
+}
+
+static void TestLayerBlending()
+{
+    const auto rig = MakeRig();
+    const double step = 1.0 / 64.0;   // a float holds these times exactly
+    // ---- Additive: the recoil made on the Idle stance, played on that stance, is the recoil itself.
+    {
+        const auto c = Layered(AnimatorLayerBlend::Additive);
+        AnimatorInstance a; ModelPose pose;
+        Check(a.Reset(c, rig), "additive: Reset");
+        a.Update(0.0, 1, true, pose);
+        a.SetTrigger("Fire");
+        a.Update(step, 1, true, pose);
+        Check(a.Layer(0)->CurrentState() == 1 && !a.Parameter(0)->boolean, "additive: the layer takes the trigger (it uses it up)");
+        bool exact = true;
+        double t = 0.0;
+        for (int i = 0; i < 24; ++i)
+        {
+            a.Update(step, 1, true, pose); t += step;
+            for (uint32_t node : {RigRoot, RigSpine, RigArm, RigHead})
+                exact = exact && SameNode(pose.local[node], Sampled(rig, 2, float(t), node), 1e-5);
+        }
+        Check(exact, "additive: on the pose it was made on, an additive clip shows exactly as itself");
+    }
+    // ---- Additive on another pose: below x (first frame^-1 x now), positions by their difference.
+    {
+        auto c = Layered(AnimatorLayerBlend::Additive);
+        AnimatorInstance a; ModelPose pose;
+        a.Reset(c, rig);
+        a.SetBool("Swing", true);
+        a.Update(0.0, 1, true, pose);          // into Swing
+        a.Update(0.25, 1, true, pose);         // Swing at 0.25
+        a.SetTrigger("Fire");
+        a.Update(0.125, 1, true, pose);        // Swing 0.375, the recoil begins (at 0)
+        a.Update(0.125, 1, true, pose);        // Swing 0.5, the recoil at 0.125
+        const auto stance = Sampled(rig, 2, 0.0f, RigSpine), now = Sampled(rig, 2, 0.125f, RigSpine);
+        const auto swing = Sampled(rig, 1, 0.5f, RigSpine);
+        const glm::quat expected = swing.rotation * (glm::inverse(stance.rotation) * now.rotation);
+        Check(AngleBetween(pose.local[RigSpine].rotation, expected) < 1e-3, "additive: the spine is the swing's turned by what the recoil does");
+        Check(glm::length(pose.local[RigSpine].translation - (swing.translation + now.translation - stance.translation)) < 1e-5,
+              "additive: ... and moved by how far the recoil moves it");
+        const auto armNow = Sampled(rig, 2, 0.125f, RigArm), armSwing = Sampled(rig, 1, 0.5f, RigArm);
+        Check(AngleBetween(pose.local[RigArm].rotation, armSwing.rotation * armNow.rotation) < 1e-3, "additive: the arm swings and turns");
+        Check(AngleBetween(pose.local[RigArm].rotation, armSwing.rotation) > 10.0, "additive: (the recoil shows: over 10 degrees)");
+
+        // At weight one half: half of what the recoil does.
+        AnimatorInstance h; ModelPose half;
+        h.Reset(c, rig); h.SetLayerWeight(0, 0.5f);
+        h.SetBool("Swing", true);
+        h.Update(0.0, 1, true, half); h.Update(0.25, 1, true, half); h.SetTrigger("Fire"); h.Update(0.125, 1, true, half); h.Update(0.125, 1, true, half);
+        const glm::quat halfway = swing.rotation * glm::slerp(glm::quat(1, 0, 0, 0), glm::inverse(stance.rotation) * now.rotation, 0.5f);
+        Check(AngleBetween(half.local[RigSpine].rotation, halfway) < 1e-3 &&
+              glm::length(half.local[RigSpine].translation - (swing.translation + 0.5f * (now.translation - stance.translation))) < 1e-5,
+              "additive: at weight 0.5, half the turn and half the move");
+
+        // Masked to the spine: the arm swings alone.
+        auto m = Layered(AnimatorLayerBlend::Additive, 2, "Recoil", {"Spine"});
+        AnimatorInstance s; ModelPose spine;
+        s.Reset(m, rig);
+        s.SetBool("Swing", true);
+        s.Update(0.0, 1, true, spine); s.Update(0.25, 1, true, spine); s.SetTrigger("Fire"); s.Update(0.125, 1, true, spine); s.Update(0.125, 1, true, spine);
+        Check(AngleBetween(spine.local[RigSpine].rotation, expected) < 1e-3 && SameNode(spine.local[RigArm], armSwing, 1e-6),
+              "additive: masked to the spine, the spine kicks and the arm only swings (it still follows the spine as its child)");
+        Check(glm::length(glm::vec3(spine.global[RigArm][3]) - glm::vec3(pose.global[RigArm][3])) < 1e-5,
+              "additive: ... so the arm's place, carried by the spine, is the unmasked one's");
+    }
+    // ---- Override, masked to the arm: the arm is the layer's, the rest the base's; by its weight.
+    {
+        AnimatorController c = Layered(AnimatorLayerBlend::Override, 3, "Raise", {"Arm"});
+        c.layers[0].machine.entryState = 1;
+        AnimatorInstance a; ModelPose pose;
+        a.Reset(c, rig);
+        a.SetBool("Swing", true);
+        a.Update(0.0, 1, true, pose); a.Update(0.5, 1, true, pose);
+        Check(a.Layer(0)->CurrentState() == 1 && a.Layer(0)->StateClip(1) == 3, "override: the layer plays Raise from its entry");
+        Check(SameNode(pose.local[RigArm], Sampled(rig, 3, 0.5f, RigArm), 1e-6) && SameNode(pose.local[RigSpine], Sampled(rig, 1, 0.5f, RigSpine), 1e-6),
+              "override: masked to the arm, the arm is Raise's and the spine is Swing's");
+        a.SetLayerWeight(0, 0.25f);
+        a.Update(0.0, 1, true, pose);
+        const glm::quat quarter = glm::slerp(Sampled(rig, 1, 0.5f, RigArm).rotation, Sampled(rig, 3, 0.5f, RigArm).rotation, 0.25f);
+        Check(AngleBetween(pose.local[RigArm].rotation, quarter) < 1e-3, "override: at weight 0.25, a quarter of the way from the swing to the raise");
+        // Positions too: the recoil (which moves the spine) as an override on the spine, at weight 0.5.
+        auto moved = Layered(AnimatorLayerBlend::Override, 2, "Recoil", {"Spine"}, 0.5f);
+        moved.layers[0].machine.entryState = 1;
+        AnimatorInstance m; ModelPose half;
+        m.Reset(moved, rig); m.Update(0.0, 1, true, half); m.Update(0.125, 1, true, half);
+        Check(glm::length(half.local[RigSpine].translation - glm::mix(glm::vec3(0, 1, 0), Sampled(rig, 2, 0.125f, RigSpine).translation, 0.5f)) < 1e-5,
+              "override: at weight 0.5 a bone's position is half way to the layer's");
+        auto all = c; all.layers[0].mask.clear();
+        AnimatorInstance b; ModelPose whole;
+        b.Reset(all, rig); b.SetBool("Swing", true); b.Update(0.0, 1, true, whole); b.Update(0.5, 1, true, whole);
+        Check(SameNode(whole.local[RigSpine], Sampled(rig, 3, 0.5f, RigSpine), 1e-6) && SameNode(whole.local[RigArm], Sampled(rig, 3, 0.5f, RigArm), 1e-6),
+              "override: with no mask, every bone is the layer's (even those its clip does not key: their rest pose)");
+    }
+    // ---- The kick is taken in the bone's own frame: a clip that starts turned 30 degrees about y and then kicks 20 about
+    // its own x adds just the kick (20 about x) to whatever the bone does below, whichever way that turns it.
+    {
+        ModelResource one;
+        ModelNode n; n.name = "Root"; one.nodes = {n}; one.nodeOrder = {0}; one.sceneRoots = {0};
+        const glm::quat turned = glm::angleAxis(glm::radians(30.0f), glm::vec3(0, 1, 0));
+        const glm::quat kicked = turned * glm::angleAxis(glm::radians(20.0f), glm::vec3(1, 0, 0));
+        AddClip(one, "Still", 1.0f, {{0, AnimationTarget::Rotation, {0, 1}, {Q(-50, {0, 0, 1}), Q(-50, {0, 0, 1})}}});
+        AddClip(one, "Kick", 0.5f, {{0, AnimationTarget::Rotation, {0, 0.5f}, {glm::vec4(turned.x, turned.y, turned.z, turned.w), glm::vec4(kicked.x, kicked.y, kicked.z, kicked.w)}}});
+        AnimatorController k;
+        k.states = {State("Still", 0, "Still")};
+        AnimatorLayer layer; layer.name = "Kick"; layer.blend = AnimatorLayerBlend::Additive;
+        layer.machine.states = {State("Kick", 1, "Kick", 1, false)};
+        k.layers = {layer};
+        AnimatorInstance a; ModelPose pose;
+        std::string error;
+        Check(a.Reset(k, one, &error), "additive: a one-bone kick: " + error);
+        a.Update(0.0, 1, true, pose); a.Update(0.5, 1, true, pose);
+        const glm::quat expected = glm::angleAxis(glm::radians(-50.0f), glm::vec3(0, 0, 1)) * glm::angleAxis(glm::radians(20.0f), glm::vec3(1, 0, 0));
+        Check(AngleBetween(pose.local[0].rotation, expected) < 1e-3, "additive: what a clip does is taken in the bone's own frame from its first frame (first^-1 x now)");
+    }
+    // ---- An empty state shows nothing; weight 0 shows nothing but still runs.
+    {
+        const auto c = Layered(AnimatorLayerBlend::Override);
+        auto plain = c; plain.layers.clear();
+        AnimatorInstance a, b; ModelPose pa, pb;
+        a.Reset(c, rig); b.Reset(plain, rig);
+        bool same = true;
+        for (int i = 0; i < 40; ++i)
+        {
+            if (i == 10) { a.SetBool("Swing", true); b.SetBool("Swing", true); }
+            a.Update(0.03, 1, true, pa); b.Update(0.03, 1, true, pb);
+            same = same && Identical(pa, pb);
+        }
+        Check(same && a.Layer(0)->CurrentState() == 0, "layers: a layer in a state with no clip leaves the pose exactly as the base layer's");
+        a.SetLayerWeight(0, 0.0f); a.SetTrigger("Fire");
+        a.Update(0.03, 1, true, pa); b.Update(0.03, 1, true, pb);
+        Check(Identical(pa, pb) && a.Layer(0)->CurrentState() == 1, "layers: at weight 0 a layer still runs (it took Fire) but shows nothing");
+        a.SetLayerWeight(0, 1.0f);
+        a.Update(0.03, 1, true, pa); b.Update(0.03, 1, true, pb);
+        Check(!Identical(pa, pb), "layers: back at weight 1 it shows again");
+    }
+    // ---- Fading in from an empty state and out to one.
+    {
+        const auto c = Layered(AnimatorLayerBlend::Additive, 2, "Recoil", {}, 1.0f, 0.25f, 0.125f);
+        AnimatorInstance a; ModelPose pose;
+        a.Reset(c, rig);
+        a.Update(0.0, 1, true, pose);
+        a.SetTrigger("Fire");
+        a.Update(0.0625, 1, true, pose);   // the fade begins: 0
+        a.Update(0.125, 1, true, pose);    // half way (0.125 of 0.25 s); the recoil at 0.125
+        const auto stance = Sampled(rig, 2, 0.0f, RigSpine), now = Sampled(rig, 2, 0.125f, RigSpine);
+        const glm::quat half = stance.rotation * glm::slerp(glm::quat(1, 0, 0, 0), glm::inverse(stance.rotation) * now.rotation, 0.5f);
+        Check(a.Layer(0)->NextState() == 1 && Near(a.Layer(0)->TransitionWeight(), 0.5, 1e-6) && AngleBetween(pose.local[RigSpine].rotation, half) < 1e-3,
+              "fades: half way through fading in from an empty state, half of the recoil shows");
+        a.Update(0.25, 1, true, pose);     // the recoil at 0.375, the fade done
+        a.Update(0.125, 1, true, pose);    // at its end (0.5): the fade out begins
+        Check(a.Layer(0)->NextState() == 0, "fades: at its end the layer fades to its empty state");
+        a.Update(0.0625, 1, true, pose);   // half way out; the recoil holds its last frame (the stance)
+        Check(AngleBetween(pose.local[RigSpine].rotation, stance.rotation) < 1e-3, "fades: ... from its last frame (here the stance it started from)");
+        a.Update(0.0625, 1, true, pose);
+        Check(a.Layer(0)->CurrentState() == 0 && a.Layer(0)->NextState() == InvalidModelIndex && AngleBetween(pose.local[RigSpine].rotation, stance.rotation) < 1e-4,
+              "fades: and rests there, showing nothing");
+    }
+    // ---- Fired again: half way through fading in (what showed so far is frozen, by how much of it showed),
+    // and at the height of the kick: either way it starts over from what showed, without a jump.
+    {
+        const auto c = Layered(AnimatorLayerBlend::Additive, 2, "Recoil", {}, 1.0f, 0.25f, 0.2f);
+        AnimatorInstance a; ModelPose pose;
+        a.Reset(c, rig);
+        a.Update(0.0, 1, true, pose);
+        double worst = 0.0, atFrozen = -1.0, atPeak = -1.0, shown = 0.0;
+        glm::quat last = pose.local[RigSpine].rotation;
+        const glm::quat stance = Sampled(rig, 2, 0.0f, RigSpine).rotation;
+        bool fading = false, playing = false;
+        for (int i = 0; i < 240; ++i)
+        {
+            if (i == 0 || i == 30 || i == 100) a.SetTrigger("Fire");
+            if (i == 30) fading = a.Layer(0)->NextState() == 1 && a.Layer(0)->TransitionWeight() > 0.4f;
+            if (i == 100) playing = a.Layer(0)->NextState() == InvalidModelIndex && a.Layer(0)->CurrentState() == 1;
+            a.Update(1.0 / 240.0, 1, true, pose);
+            const double moved = AngleBetween(pose.local[RigSpine].rotation, last);
+            worst = std::max(worst, moved);
+            if (i == 30) atFrozen = moved;
+            if (i == 100) { atPeak = moved; shown = AngleBetween(pose.local[RigSpine].rotation, stance); }
+            last = pose.local[RigSpine].rotation;
+        }
+        Check(fading && atFrozen >= 0.0 && atFrozen < 0.05, "fades: fired again half way through fading in, the pose holds still that frame (" + std::to_string(atFrozen) + " degrees)");
+        // Each by its own share: what showed (29/60 of the kick at 29/240 s), frozen, fading out over the new fade,
+        // the new kick fading in: half way (frame 60), 29/60 x 1/2 of the first and 1/2 of the second (at 30/240 s).
+        {
+            AnimatorInstance b; ModelPose p;
+            b.Reset(c, rig); b.Update(0.0, 1, true, p);
+            for (int i = 0; i <= 60; ++i) { if (i == 0 || i == 30) b.SetTrigger("Fire"); b.Update(1.0 / 240.0, 1, true, p); }
+            const glm::vec3 rest(0, 1, 0);
+            const glm::vec3 first = Sampled(rig, 2, 29.0f / 240.0f, RigSpine).translation - rest, second = Sampled(rig, 2, 30.0f / 240.0f, RigSpine).translation - rest;
+            const glm::vec3 expected = rest + (29.0f / 60.0f) * 0.5f * first + 0.5f * second;
+            Check(glm::length(p.local[RigSpine].translation - expected) < 2e-5f, "fades: an interrupted fade mixes what showed and the new clip each by its own share (" +
+                  std::to_string(p.local[RigSpine].translation.y) + " for " + std::to_string(expected.y) + ")");
+        }
+        Check(playing && shown > 10.0 && atPeak < 0.5, "fades: fired again at the height of a kick (" + std::to_string(shown) + " degrees), no jump (" + std::to_string(atPeak) + ")");
+        Check(worst < 1.0, "fades: no frame turns the spine more than a degree (largest " + std::to_string(worst) + ")");
+    }
+}
+
+static void TestLayerParameters()
+{
+    const auto rig = MakeRig();
+    ModelPose pose;
+    // ---- One trigger, bottom first: the base layer takes it if one of its transitions can.
+    {
+        auto c = Layered(AnimatorLayerBlend::Additive);
+        AnimatorTransition both = Go(0, 1, 0, 0.0f);
+        c.transitions.push_back(both);
+        AnimatorInstance a; a.Reset(c, rig);
+        a.Update(0.0, 1, true, pose); a.SetTrigger("Fire"); a.Update(0.1, 1, true, pose);
+        Check(a.CurrentState() == 1 && a.Layer(0)->CurrentState() == 0, "triggers: a trigger both layers test goes to the base layer first (it used it up)");
+        a.SetTrigger("Fire"); a.Update(0.1, 1, true, pose);
+        Check(a.Layer(0)->CurrentState() == 1, "triggers: ... and to the layer when the base layer has no use for it");
+    }
+    // ---- Two layers on one trigger: the lower one takes it.
+    {
+        auto c = Layered(AnimatorLayerBlend::Additive);
+        c.layers.push_back(c.layers[0]); c.layers[1].name = "Top";
+        AnimatorInstance a; a.Reset(c, rig);
+        Check(a.LayerCount() == 2 && a.FindLayer("Top") == 1 && a.FindLayer("Recoil") == 0 && a.FindLayer("Base Layer") == -1 && a.FindLayer("x") == -1,
+              "layers: FindLayer");
+        a.Update(0.0, 1, true, pose); a.SetTrigger("Fire"); a.Update(0.1, 1, true, pose);
+        Check(a.Layer(0)->CurrentState() == 1 && a.Layer(1)->CurrentState() == 0, "triggers: of two layers on one trigger, the lower takes it");
+        Check(a.Layer(2) == nullptr, "layers: Layer(n) is null past the last");
+    }
+    // ---- The layers see the parameters as the scripts set them.
+    {
+        auto c = Layered(AnimatorLayerBlend::Override);
+        AnimatorCondition fast; fast.parameter = 3; fast.mode = AnimatorConditionMode::Greater; fast.threshold.number = 2.0f;
+        c.layers[0].machine.transitions[0].conditions = {fast};
+        AnimatorInstance a; a.Reset(c, rig);
+        a.Update(0.0, 1, true, pose); a.SetFloat("Speed", 3.0f); a.Update(0.1, 1, true, pose);
+        Check(a.Layer(0)->CurrentState() == 1 && a.Layer(0)->Parameter(3)->number == 3.0f, "parameters: a layer's conditions read the controller's parameters");
+    }
+    // ---- Reset on state change: a trigger only a layer tests is that layer's to reset.
+    {
+        auto c = Layered(AnimatorLayerBlend::Additive);
+        c.parameters[0].resetOnStateChange = true;   // Fire
+        c.parameters[2].resetOnStateChange = true;   // Swap: the base layer's (Swing -> Idle on it)
+        c.layers[0].machine.transitions[0].from = 0; // Fire only from Empty
+        AnimatorTransition swap = Go(1, 0, 2, 0.0f);
+        c.transitions.push_back(swap);
+        SyncAnimatorLayerParameters(c);
+        AnimatorInstance a; a.Reset(c, rig);
+        a.Update(0.0, 1, true, pose);
+        a.SetTrigger("Fire"); a.Update(0.1, 1, true, pose);                // the layer plays the recoil
+        a.SetTrigger("Fire");                                             // fired again: the layer has no transition for it now
+        a.SetBool("Swing", true); a.Update(0.1, 1, true, pose);           // the base layer changes state
+        Check(a.CurrentState() == 1 && a.Parameter(0)->boolean, "reset: the base layer changing state leaves a trigger only its layer tests");
+        a.SetTrigger("Swap");
+        a.Update(0.45, 1, true, pose);                                    // the base layer takes Swap; the recoil ends
+        Check(a.Layer(0)->CurrentState() == 0 && !a.Parameter(0)->boolean, "reset: the layer changing state resets its own trigger");
+        Check(a.CurrentState() == 0, "reset: (the base layer took Swap)");
+        a.SetBool("Swing", false); a.Update(0.0, 1, true, pose);          // both rest: Idle, Empty
+        a.SetTrigger("Swap");                                              // Idle has no use for Swap
+        a.SetTrigger("Fire"); a.Update(0.1, 1, true, pose);                // the layer changes state
+        Check(a.Layer(0)->CurrentState() == 1 && a.Parameter(2)->boolean, "reset: the layer changing state leaves the base layer's trigger");
+        a.Update(0.5, 1, true, pose);                                      // and again (the recoil ends)
+        Check(a.Layer(0)->CurrentState() == 0 && a.Parameter(2)->boolean && a.CurrentState() == 0, "reset: ... both ways");
+        a.SetBool("Swing", true); a.Update(0.1, 1, true, pose);            // the base layer changes state: Idle -> Swing
+        Check(a.CurrentState() == 1 && !a.Parameter(2)->boolean, "reset: which the base layer resets when it changes state, as without layers");
+    }
+    // ---- A trigger both test is the base layer's too: its state changes reset it, as they did before layers.
+    {
+        auto c = Layered(AnimatorLayerBlend::Additive);
+        c.parameters[0].resetOnStateChange = true;   // Fire
+        c.layers[0].machine.transitions[0].from = 0; // the layer takes Fire only from Empty
+        AnimatorTransition fireBase = Go(1, 1, 0, 0.0f); fireBase.canTransitionToSelf = true;   // the base takes it in Swing only
+        c.transitions.push_back(fireBase);
+        SyncAnimatorLayerParameters(c);
+        AnimatorInstance a; a.Reset(c, rig);
+        a.Update(0.0, 1, true, pose);
+        a.SetTrigger("Fire"); a.Update(0.1, 1, true, pose);                // the layer takes it: the recoil plays
+        a.SetTrigger("Fire");                                             // nobody can take it now: Idle has no use, the layer is busy
+        a.SetBool("Swing", true); a.Update(0.1, 1, true, pose);           // the base layer changes state
+        Check(a.CurrentState() == 1 && !a.Parameter(0)->boolean, "reset: a trigger both layers test is reset when the base layer changes state");
+    }
+}
+
+static void TestLayerEventsAndCopies()
+{
+    const auto rig = MakeRig();
+    ModelPose pose;
+    const auto c = Layered(AnimatorLayerBlend::Additive);
+    AnimatorInstance a; a.Reset(c, rig);
+    a.Update(0.0, 1, true, pose);
+    a.SetTrigger("Fire");
+    a.Update(0.1, 1, true, pose);
+    const auto& spans = a.Layer(0)->EventSpans();
+    Check(!spans.empty() && spans.back().clip == 2 && spans.back().stateName == "Recoil" && spans.back().fresh,
+          "layer events: a layer reports its own clip's spans (the recoil, from its start)");
+    bool baseHasRecoil = false;
+    for (const auto& s : a.EventSpans()) baseHasRecoil = baseHasRecoil || s.clip == 2;
+    Check(!baseHasRecoil && !a.EventSpans().empty() && a.EventSpans()[0].clip == 0, "layer events: the base layer's spans are its own (the idle)");
+    a.Update(0.1, 1, true, pose);
+    Check(a.Layer(0)->EventSpans().size() == 1 && Near(a.Layer(0)->EventSpans()[0].to, 0.2, 1e-6), "layer events: the recoil moves on (0.1 s: 0.2 of its 0.5 s)");
+    a.Update(0.1, 1, false, pose);
+    Check(a.Layer(0)->EventSpans().empty(), "layer events: a paused update moves no layer");
+
+    // Copies are separate animators (with their own layers).
+    AnimatorInstance b = a;
+    b.SetTrigger("Fire"); b.Update(0.05, 1, true, pose);
+    Check(Near(b.Layer(0)->Time(), 0.0, 1e-6) && Near(a.Layer(0)->Time(), 0.1, 1e-6), "layers: a copy's layers run apart from the original's");
+    b.SetLayerWeight(0, 0.3f);
+    Check(Near(a.LayerWeight(0), 1.0) && Near(b.LayerWeight(0), 0.3) && !b.SetLayerWeight(4, 0.5f) && !b.SetLayerWeight(0, NAN) && Near(b.LayerWeight(0), 0.3),
+          "layers: SetLayerWeight is per animator, refuses no such layer and NaN");
+    b.SetLayerWeight(0, 7.0f); Check(Near(b.LayerWeight(0), 1.0), "layers: weights over 1 are 1");
+    b.SetLayerWeight(0, -2.0f); Check(Near(b.LayerWeight(0), 0.0) && Near(b.LayerWeight(9), 0.0), "layers: under 0 are 0; no such layer reads 0");
+    // A layer may be a blend tree.
+    auto tree = Layered(AnimatorLayerBlend::Override, 3, "Raise");
+    auto& s = tree.layers[0].machine.states[1];
+    s.blend.type = AnimatorBlendType::Simple1D; s.blend.parameterX = 3;
+    s.blend.motions = {Motion(3, "Raise", 0.0f), Motion(1, "Swing", 1.0f)};
+    s.loop = true;
+    tree.layers[0].machine.entryState = 1;
+    std::string error;
+    AnimatorInstance t;
+    Check(t.Reset(tree, rig, &error), "layers: a layer's state may be a blend tree: " + error);
+    t.SetFloat("Speed", 0.5f); t.Update(0.1, 1, true, pose);
+    std::vector<float> weights;
+    Check(t.Layer(0)->MotionWeights(1, weights) && weights.size() == 2 && Near(weights[0], 0.5) && Near(weights[1], 0.5),
+          "layers: and mixes its motions by the controller's parameters");
+}
+
+// The Animator panel's document with layers (Editor/src/Animation/AnimatorDocument, step 6): the graph shows one
+// layer, whose states and transitions the graph's edits change; the parameters stay the controller's.
+static void TestLayerDocument()
+{
+    AnimatorDocument d;
+    d.BeginEdit();
+    auto& base = d.Data().controller;
+    base.parameters = {Param("Fire", AnimatorParameterType::Trigger), Param("Speed", AnimatorParameterType::Float)};
+    d.EndEdit();
+    Check(d.Layer() == -1 && &d.Machine() == &d.Data().controller && &d.Positions() == &d.Data().positions, "document: the base layer shows first");
+    const int added = d.AddLayer(AnimatorLayerBlend::Additive);
+    Check(added == 0 && d.Layer() == 0 && d.Machine().states.size() == 1 && d.Machine().states[0].clip == InvalidModelIndex &&
+          d.Machine().states[0].name == "Empty" && d.Positions().size() == 1 && d.Data().controller.layers[0].name == "Layer 1",
+          "document: AddLayer: 'Layer 1', one state with no clip, chosen");
+    Check(d.Machine().parameters.size() == 2 && d.Data().controller.layers[0].blend == AnimatorLayerBlend::Additive,
+          "document: a new layer has the controller's parameters, and the blend asked for");
+    const uint32_t state = d.AddState({300, 0});
+    const uint32_t transition = d.AddTransition(InvalidModelIndex, state);
+    Check(state == 1 && d.Machine().states.size() == 2 && d.Positions().size() == 2 && d.Data().controller.states.size() == 1 &&
+          d.Data().positions.size() == 1, "document: AddState goes to the chosen layer (and its layout)");
+    Check(transition == 0 && d.Machine().transitions.size() == 1 && d.Data().controller.transitions.empty(), "document: and AddTransition");
+    AnimatorCondition fire; fire.parameter = 0; fire.mode = AnimatorConditionMode::If;
+    d.Machine().transitions[0].conditions = {fire};
+    d.Machine().states[1].blend.type = AnimatorBlendType::Simple1D; d.Machine().states[1].blend.parameterX = 1;
+    d.Machine().states[1].blend.motions = {Motion(0, "Idle", 0.0f), Motion(1, "Swing", 1.0f)};
+    d.SelectLayer(-1);
+    auto& stride = d.Data().controller.states[0];
+    stride.blend.type = AnimatorBlendType::Simple1D; stride.blend.parameterX = 1; stride.blend.strideParameter = 1;
+    stride.blend.motions = {Motion(0, "Idle", 0.0f), Motion(1, "Swing", 1.0f)};
+    d.EndEdit();
+    std::string error;
+    Check(ValidateAnimatorController(d.Data().controller, error), "document: the draft is a valid controller: " + error);
+
+    // Parameters: every machine follows (on a copy: d stays as it is for saving below).
+    const AnimatorDocument kept = d;
+    d.SelectLayer(0);
+    d.RemoveParameter(0);   // Fire
+    Check(d.Machine().transitions[0].conditions.empty() && d.Machine().parameters.size() == 1 && d.Machine().parameters[0].name == "Speed",
+          "document: removing a parameter removes a layer's conditions on it, and from the layer's copy");
+    Check(d.Machine().states[1].blend.parameterX == 0 && d.Data().controller.states[0].blend.parameterX == 0 &&
+          d.Data().controller.states[0].blend.strideParameter == 0, "document: ... and renumbers every layer's blend axes and stride matching's speed");
+    d.Data().controller.parameters.push_back(Param("Kick", AnimatorParameterType::Trigger));
+    AnimatorCondition kick; kick.parameter = 1; kick.mode = AnimatorConditionMode::If;
+    d.Machine().transitions[0].conditions = {kick};
+    d.ChangeParameterType(1, AnimatorParameterType::Integer);
+    Check(d.Machine().transitions[0].conditions[0].mode == AnimatorConditionMode::Greater && d.Machine().parameters.size() == 2 &&
+          d.Machine().parameters[1].type == AnimatorParameterType::Integer, "document: changing a parameter's type changes the layers' conditions on it");
+    d.RemoveParameter(0);   // Speed: stride matching's speed
+    Check(d.Data().controller.states[0].blend.strideParameter == InvalidModelIndex, "document: removing stride matching's speed turns it off (it pointed at the next one)");
+    d.EndEdit();
+
+    // Undo, and what it does to the chosen layer (three steps: the parameters, the layer and its states, these edits).
+    d.Undo();
+    Check(d.Layer() == 0 && d.Data().controller.layers.size() == 1 && d.Data().controller.parameters.size() == 2 &&
+          d.Machine().transitions[0].conditions.size() == 1, "document: undoing the parameter edits keeps the chosen layer");
+    d.Undo();
+    Check(d.Layer() == -1 && d.Data().controller.layers.empty(), "document: undone back to before the layer: the base layer shows");
+    d.Redo();
+    Check(d.Data().controller.layers.size() == 1 && d.Layer() == -1, "document: redone: the layer is back (the base layer still shows)");
+    d = kept;
+
+    // Order: moving and removing keep the chosen one chosen.
+    AnimatorDocument o;
+    for (int i = 0; i < 3; ++i) o.AddLayer(AnimatorLayerBlend::Override);
+    const auto names = [&] { std::string s; for (const auto& l : o.Data().controller.layers) s += l.name.back(); return s; };
+    Check(names() == "123" && o.Layer() == 2, "document: three layers, the last chosen");
+    o.SelectLayer(1); o.MoveLayer(0, 2);
+    Check(names() == "231" && o.Layer() == 0 && o.Data().controller.layers[0].name == "Layer 2", "document: moving one from below the chosen to above it: the chosen moves down");
+    o.MoveLayer(0, 1);
+    Check(names() == "321" && o.Layer() == 1, "document: moving the chosen one: it stays chosen");
+    o.MoveLayer(2, 0);
+    Check(names() == "132" && o.Layer() == 2, "document: moving one from above the chosen to below it: the chosen moves up");
+    o.SelectLayer(1); o.MoveLayer(2, 1);
+    Check(names() == "123" && o.Layer() == 2, "document: moving one into the chosen one's place: the chosen moves up");
+    o.MoveLayer(2, 0); o.SelectLayer(1); o.MoveLayer(0, 1);
+    Check(names() == "132" && o.Layer() == 0 && o.Data().controller.layers[0].name == "Layer 1",
+          "document: ... and out of a place below it into the chosen one's place: down");
+    o.SelectLayer(1); o.RemoveLayer(0);
+    Check(names() == "32" && o.Layer() == 0, "document: removing one below the chosen");
+    o.RemoveLayer(0);
+    Check(names() == "2" && o.Layer() == -1, "document: removing the chosen one: the base layer shows");
+    o.SelectLayer(9); Check(o.Layer() == 0, "document: SelectLayer stays within the layers");
+    o.SelectLayer(-7); Check(o.Layer() == -1, "document: ... and -1 is the base layer");
+    for (int i = 0; i < 20; ++i) o.AddLayer(AnimatorLayerBlend::Override);
+    Check(o.Data().controller.layers.size() == 16 && o.AddLayer(AnimatorLayerBlend::Override) == -1, "document: at most 16 layers");
+    std::set<std::string> unique;
+    for (const auto& l : o.Data().controller.layers) unique.insert(l.name);
+    Check(unique.size() == 16, "document: new layers get names of their own");
+
+    // Saved and loaded: the layers' layouts too; a file without layers says nothing of them.
+    d.SelectLayer(0);
+    d.Positions()[1] = {420, 77}; d.AnyState() = {-50, -200};
+    d.EndEdit();
+    std::string json;
+    const bool serialized = d.Serialize(json, error);
+    Check(serialized, "document: a draft with a layer saves: " + error);
+    AnimatorDocument e;
+    const bool reloaded = e.Load(json, error);
+    Check(reloaded && e.Data().layers.size() == 1 && e.Data().layers[0].positions.size() == 2 &&
+          e.Data().layers[0].positions[1] == AnimatorGraphPoint{420, 77} && e.Data().layers[0].anyState == AnimatorGraphPoint{-50, -200},
+          "document: ... and loads with the layer's layout: " + error);
+    Check(SameAnimatorControllerDefinition(e.Data().controller, d.Data().controller) && !e.Dirty() && e.Layer() == -1, "document: the same controller, not unsaved, base layer shown");
+    e.SelectLayer(0); e.Positions()[0].x += 10;
+    Check(e.ControllerDirty(), "document: moving a layer's state is an unsaved change of the controller");
+    AnimatorDocument plain;
+    plain.Serialize(json, error);
+    Check(json.find("layers") == std::string::npos, "document: a controller without layers saves no layer layouts");
+    // A file with layers but no layouts (written by Tools/make_controllers.py): rows of three.
+    auto layered = Layered(AnimatorLayerBlend::Additive);
+    const auto bare = EncodeAnimatorController(layered);
+    AnimatorDocument f;
+    const bool bareLoaded = f.Load(bare, error);
+    Check(bareLoaded && f.Data().layers.size() == 1 && f.Data().layers[0].positions.size() == 2 &&
+          f.Data().layers[0].positions[1] == AnimatorGraphPoint{280, 0}, "document: layers without a layout get one: " + error);
+    std::string broken = bare;
+    broken.insert(broken.rfind('}'), R"(, "editor": {"version": 1, "layers": [{"positions": [[0, 0]]}]})");
+    const bool brokenLoaded = f.Load(broken, error);
+    Check(!brokenLoaded && error.find("position count") != std::string::npos, "document: a layer layout that does not match its states is refused (" + error + ")");
+    broken = bare;
+    broken.insert(broken.rfind('}'), R"(, "editor": {"version": 1, "layers": []})");
+    Check(!f.Load(broken, error), "document: as is a layout list that does not match the layers");
+
+    // Saving binds clip names in every layer; adding the missing clips looks at the chosen layer only.
+    const auto rig = MakeRig();
+    AnimatorDocument g;
+    g.Load(bare, error);
+    g.Data().controller.layers[0].machine.states[1].clipName.clear();
+    Check(g.BindClipNames(rig) >= 1 && g.Data().controller.layers[0].machine.states[1].clipName == "Recoil", "document: BindClipNames names a layer's clips too");
+    g.SelectLayer(0);
+    Check(g.AddMissingClips(rig, {0, 300}) == 3 && g.Machine().states.size() == 5 && g.Data().controller.states.size() == 2,
+          "document: AddMissingClips adds to the chosen layer what it lacks (all but Recoil)");
+    g.Data().controller.parameters.push_back(Param("Late", AnimatorParameterType::Bool));
+    Check(!ValidateAnimatorController(g.Data().controller, error), "document: (a parameter added and not synced is a mistake ...)");
+    g.SyncLayers();
+    const bool mended = ValidateAnimatorController(g.Data().controller, error);
+    Check(mended && g.Machine().parameters.size() == g.Data().controller.parameters.size(), "document: ... that SyncLayers mends: " + error);
+    g.Machine().states.push_back(State("Extra", 3, "Raise"));
+    g.SyncLayers();
+    Check(g.Positions().size() == g.Machine().states.size(), "document: SyncLayers gives a state added from outside a place in the graph");
+}
+
 int main(int argc, char** argv)
 {
     TestNames();
@@ -2184,6 +2852,12 @@ int main(int argc, char** argv)
     TestEventsRandom();
     TestEventTimes();
     TestPreviewSetup();
+    TestLayerValidation();
+    TestLayerFile();
+    TestLayerBlending();
+    TestLayerParameters();
+    TestLayerEventsAndCopies();
+    TestLayerDocument();
     if (argc > 1) TestProjectFiles(argv[1]);
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;

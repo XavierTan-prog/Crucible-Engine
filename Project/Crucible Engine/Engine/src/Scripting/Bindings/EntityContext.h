@@ -244,6 +244,7 @@ namespace Crucible
 			std::string name, clip, state, text;
 			float time = 0.0f, duration = 0.0f, number = 0.0f;
 			uint64_t asset = 0;
+			int32_t layer = 0; // the controller layer that played it: 0 the base layer (step 6)
 		};
 
 		/*********************************************************************

@@ -85,12 +85,13 @@ namespace Crucible {
     // state when the same state is still there: the Timeline keeps showing its clip, so an undone event
     // edit is seen undone.
     void AnimatorPanel::UndoRedo(bool redo) {
-        const auto& before = m_document.Data().controller.states;
-        const int state = m_state;
+        const auto& before = m_document.Machine().states;
+        const int state = m_state, layer = m_document.Layer();
         const std::string name = state >= 0 && state < static_cast<int>(before.size()) ? before[static_cast<size_t>(state)].name : std::string();
         if (redo) m_document.Redo(); else m_document.Undo();
         ResetSelection();
-        const auto& after = m_document.Data().controller.states;
+        if (m_document.Layer() != layer) return;   // that layer is gone (the base layer shows)
+        const auto& after = m_document.Machine().states;
         if (!name.empty() && state < static_cast<int>(after.size()) && after[static_cast<size_t>(state)].name == name) m_state = state;
     }
     void AnimatorPanel::RequestOpen(uint64_t asset) {
@@ -158,6 +159,7 @@ namespace Crucible {
     bool AnimatorPanel::ValidateForSave(std::string& text, uint64_t& sourceModel) {
         if (m_core.GetScenes().IsPlaySessionActive()) { m_error = "Stop Play Mode to save a controller"; return false; }
         m_document.EndEdit();
+        m_document.SyncLayers();   // every layer has the parameters (step 6)
         sourceModel = ClipSourceModel();
         const auto model = sourceModel ? m_core.GetResources().GetModel(sourceModel) : nullptr;
         if (sourceModel && !model) {
@@ -212,6 +214,7 @@ namespace Crucible {
         m_focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
         if (expanded) {
             m_document.BeginEdit();
+            m_document.SyncLayers();   // the layers' copies of the parameters (step 6)
             if (m_focused && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
                 if (!playing && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S)) Save();
                 if (!playing && !ImGui::GetIO().WantTextInput) {
@@ -333,7 +336,7 @@ namespace Crucible {
             else {
                 ImGui::TextDisabled("Trigger starts unset");
                 ImGui::Checkbox("Reset when the state changes", &p.resetOnStateChange);
-                ImGui::SetItemTooltip("Cleared when any state change starts, if no transition used it by then, so a trigger fired at the wrong moment does not go off later in another state.");
+                ImGui::SetItemTooltip("Cleared when any state change starts, if no transition used it by then, so a trigger fired at the wrong moment does not go off later in another state.\nWith layers: a trigger only layers test is cleared when their states change, not the base layer's.");
             }
             ImGui::TextDisabled("Authored default");
             ImGui::TextWrapped("Deleting a parameter also removes conditions that reference it. Undo restores both.");
@@ -341,14 +344,180 @@ namespace Crucible {
         }
         ImGui::EndDisabled();
     }
-    void AnimatorPanel::DeleteSelection() {
+    // ---- Layers (animation plan step 6) ----
+    void AnimatorPanel::SelectLayer(int layer) {
+        m_document.EndEdit();
+        m_document.SelectLayer(layer);
+        ResetSelection();
+        m_fitRequested = true;
+    }
+    void AnimatorPanel::DrawLayers(bool readOnly) {
         auto& c = m_document.Data().controller;
+        const int count = static_cast<int>(c.layers.size()), selected = m_document.Layer();
+        int moveFrom = -1, moveTo = -1, remove = -1;
+        // One tab per state machine, bottom first: Base Layer, then each layer in the order they go on.
+        for (int layer = -1; layer < count; ++layer) {
+            const char* name = layer < 0 ? "Base Layer" : c.layers[static_cast<size_t>(layer)].name.c_str();
+            if (layer >= 0) NextToolbarItem(name);
+            ImGui::PushID(layer + 1);
+            const bool chosen = layer == selected;
+            if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+            if (ImGui::Button(name) && !chosen) SelectLayer(layer);
+            if (chosen) ImGui::PopStyleColor();
+            if (layer < 0) ImGui::SetItemTooltip("The base layer: the whole body. Layers to its right go on top of it, in order.");
+            else {
+                const auto& l = c.layers[static_cast<size_t>(layer)];
+                ImGui::SetItemTooltip("%s layer, weight %.2f, %s. Right-click to move or delete it.",
+                                      l.blend == AnimatorLayerBlend::Additive ? "Additive" : "Override", l.weight,
+                                      l.mask.empty() ? "every bone" : (std::to_string(l.mask.size()) + " bones").c_str());
+                if (!readOnly && ImGui::BeginPopupContextItem("Layer actions")) {
+                    if (ImGui::MenuItem("Move left (goes on earlier)", nullptr, false, layer > 0)) { moveFrom = layer; moveTo = layer - 1; }
+                    if (ImGui::MenuItem("Move right (goes on later)", nullptr, false, layer + 1 < count)) { moveFrom = layer; moveTo = layer + 1; }
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Delete layer")) remove = layer;
+                    ImGui::EndPopup();
+                }
+            }
+            ImGui::PopID();
+        }
+        NextToolbarItem("+ Layer");
+        ImGui::BeginDisabled(readOnly || count >= 16);
+        if (ImGui::Button("+ Layer")) ImGui::OpenPopup("Add layer");
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("A layer runs its own states on the same parameters, on top of the layers below it.");
+        if (ImGui::BeginPopup("Add layer")) {
+            int added = -1;
+            if (ImGui::MenuItem("Additive layer")) added = m_document.AddLayer(AnimatorLayerBlend::Additive);
+            ImGui::SetItemTooltip("Adds what its clips do since their first frame to the pose below: a recoil, a flinch, breathing.");
+            if (ImGui::MenuItem("Override layer")) added = m_document.AddLayer(AnimatorLayerBlend::Override);
+            ImGui::SetItemTooltip("Its pose replaces the pose below on the bones of its mask: an aim, a weapon held a certain way.");
+            if (added >= 0) SelectLayer(added);
+            ImGui::EndPopup();
+        }
+        if (moveFrom >= 0) { m_document.MoveLayer(moveFrom, moveTo); SelectLayer(m_document.Layer()); }
+        if (remove >= 0) { m_document.RemoveLayer(remove); SelectLayer(m_document.Layer()); }
+    }
+    void AnimatorPanel::DrawLayerSettings(bool readOnly) {
+        auto& c = m_document.Data().controller;
+        const int index = m_document.Layer();
+        if (index < 0 || index >= static_cast<int>(c.layers.size())) return;
+        auto& layer = c.layers[static_cast<size_t>(index)];
+        ImGui::SeparatorText("Layer");
+        ImGui::BeginDisabled(readOnly);
+        EditText("Name##Layer", layer.name);
+        const char* blends[] = {"Override", "Additive"};
+        int blend = static_cast<int>(layer.blend);
+        if (ImGui::Combo("Blend##Layer", &blend, blends, 2)) layer.blend = static_cast<AnimatorLayerBlend>(blend);
+        ImGui::SetItemTooltip("Override: its pose replaces the pose below (by its weight).\nAdditive: what its clips do since their first frame is added to the pose below, so a recoil goes on top of a swing.");
+        ImGui::SliderFloat("Weight##Layer", &layer.weight, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("How much of it shows (0..1). Scripts can change it while playing: Animator.SetLayerWeight.");
+        // The mask: which bones it moves, each by itself (children still follow their parents).
+        auto& mask = layer.mask;
+        const auto has = [&](const std::string& bone) { return std::find(mask.begin(), mask.end(), bone) != mask.end(); };
+        const auto set = [&](const std::string& bone, bool on) {
+            if (bone.empty()) return;
+            const auto at = std::find(mask.begin(), mask.end(), bone);
+            if (on && at == mask.end() && mask.size() < 4096) mask.push_back(bone);
+            if (!on && at != mask.end()) mask.erase(at);
+        };
+        ImGui::Text("Mask: %s", mask.empty() ? "every bone" : (std::to_string(mask.size()) + (mask.size() == 1 ? " bone" : " bones")).c_str());
+        ImGui::SameLine();
+        ImGui::BeginDisabled(mask.empty());
+        if (ImGui::SmallButton("Every bone")) mask.clear();
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("An empty mask moves every bone.");
+        const auto source = ClipSourceModel();
+        const auto model = source ? m_core.GetResources().GetModel(source) : nullptr;
+        if (model && !model->nodes.empty()) {
+            ImGui::TextDisabled("Ticked bones move; right-click a bone for its children too.");
+            ImGui::BeginChild("Mask", {0, 190}, ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeY);
+            const auto subtree = [&](auto&& self, uint32_t node, bool on) -> void {
+                set(model->nodes[node].name, on);
+                for (uint32_t child : model->nodes[node].children) if (child < model->nodes.size()) self(self, child, on);
+            };
+            const auto row = [&](auto&& self, uint32_t node, int depth) -> void {
+                if (depth > 64) return;
+                const auto& n = model->nodes[node];
+                ImGui::PushID(static_cast<int>(node));
+                bool on = has(n.name);
+                ImGui::BeginDisabled(n.name.empty());
+                if (ImGui::Checkbox("##on", &on)) set(n.name, on);
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                const bool leaf = n.children.empty();
+                ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_OpenOnArrow;
+                if (leaf) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+                if (depth < 3) flags |= ImGuiTreeNodeFlags_DefaultOpen;
+                const bool open = ImGui::TreeNodeEx("##bone", flags, "%s", n.name.empty() ? "(unnamed)" : n.name.c_str());
+                if (ImGui::BeginPopupContextItem("Bone")) {
+                    if (ImGui::MenuItem("Tick it and its children")) subtree(subtree, node, true);
+                    if (ImGui::MenuItem("Untick it and its children")) subtree(subtree, node, false);
+                    ImGui::EndPopup();
+                }
+                if (open && !leaf) {
+                    for (uint32_t child : n.children) if (child < model->nodes.size()) self(self, child, depth + 1);
+                    ImGui::TreePop();
+                }
+                ImGui::PopID();
+            };
+            for (uint32_t node = 0; node < model->nodes.size(); ++node)
+                if (model->nodes[node].parent == InvalidModelIndex) row(row, node, 0);
+            ImGui::EndChild();
+            // Names the model does not have (another model's bones, or renamed ones): said, and removable.
+            int drop = -1;
+            for (int i = 0; i < static_cast<int>(mask.size()); ++i) {
+                const auto& bone = mask[static_cast<size_t>(i)];
+                if (std::any_of(model->nodes.begin(), model->nodes.end(), [&](const auto& n) { return n.name == bone; })) continue;
+                ImGui::PushID(i);
+                ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 140, 110, 255));
+                ImGui::TextWrapped("'%s' is not in this model", bone.c_str());
+                ImGui::PopStyleColor();
+                ImGui::SameLine(); if (ImGui::SmallButton("x")) drop = i;
+                ImGui::PopID();
+            }
+            if (drop >= 0) mask.erase(mask.begin() + drop);
+        } else {
+            // No model to show: one bone name per line (from the mask, but as typed while it is being typed in).
+            if (m_maskTextLayer != index || !m_maskTextActive) {
+                m_maskText.clear();
+                for (const auto& bone : mask) m_maskText += bone + "\n";
+            }
+            ImGui::TextDisabled("One bone name per line (choose a clip source model to tick them instead).");
+            std::vector<char> buffer(m_maskText.size() + 4096, 0);
+            std::copy(m_maskText.begin(), m_maskText.end(), buffer.begin());
+            if (ImGui::InputTextMultiline("##MaskText", buffer.data(), buffer.size(), {-1, 120})) {
+                m_maskText = buffer.data();
+                std::vector<std::string> bones;
+                size_t at = 0;
+                while (at <= m_maskText.size()) {
+                    size_t end = m_maskText.find('\n', at);
+                    if (end == std::string::npos) end = m_maskText.size();
+                    std::string bone = m_maskText.substr(at, end - at);
+                    while (!bone.empty() && (bone.back() == '\r' || bone.back() == ' ' || bone.back() == '\t')) bone.pop_back();
+                    while (!bone.empty() && (bone.front() == ' ' || bone.front() == '\t')) bone.erase(bone.begin());
+                    if (!bone.empty() && bone.size() <= 1024 && std::find(bones.begin(), bones.end(), bone) == bones.end() && bones.size() < 4096)
+                        bones.push_back(std::move(bone));
+                    at = end + 1;
+                }
+                mask = std::move(bones);
+            }
+            m_maskTextActive = ImGui::IsItemActive();
+            m_maskTextLayer = index;
+        }
+        ImGui::EndDisabled();
+    }
+    void AnimatorPanel::DeleteSelection() {
+        auto& c = m_document.Machine();
         if (m_transition >= 0 && m_transition < static_cast<int>(c.transitions.size())) c.transitions.erase(c.transitions.begin() + m_transition);
         else if (m_state >= 0) m_document.RemoveState(static_cast<uint32_t>(m_state));
         m_state = m_transition = -1; m_anySelected = m_connecting = false;
     }
     void AnimatorPanel::DrawCanvas(bool readOnly) {
-        auto& data = m_document.Data(); auto& c = data.controller;
+        DrawLayers(readOnly);   // step 6: which layer's graph this is
+        auto& c = m_document.Machine();
+        auto& positions = m_document.Positions();
+        auto& anyState = m_document.AnyState();
+        const bool onLayer = m_document.Layer() >= 0;
         ImGui::BeginDisabled(readOnly);
         if (ImGui::Button("+ State")) { m_state = static_cast<int>(m_document.AddState({-m_pan.x / m_zoom + 40, -m_pan.y / m_zoom + 50})); m_transition = -1; m_anySelected = false; }
         NextToolbarItem("Add Animation");
@@ -371,7 +540,7 @@ namespace Crucible {
         NextToolbarItem("Add Missing Clips");
         if (ImGui::Button("Add Missing Clips")) {
             float bottom = 0;
-            for (auto p : data.positions) bottom = std::max(bottom, p.y + 150);
+            for (auto p : positions) bottom = std::max(bottom, p.y + 150);
             if (m_document.AddMissingClips(*model, {0, bottom})) m_fitRequested = true;
         }
         ImGui::SetItemTooltip("Create a node for every clip not already used in this controller. One Undo restores the graph.");
@@ -381,11 +550,11 @@ namespace Crucible {
         if (m_fitRequested) {
             m_fitRequested = false; const auto space = ImGui::GetContentRegionAvail();
             const auto outside = [&](AnimatorGraphPoint p) { return m_pan.x + p.x * m_zoom < 0 || m_pan.y + p.y * m_zoom < 0 || m_pan.x + (p.x + 200) * m_zoom > space.x || m_pan.y + (p.y + 85) * m_zoom > space.y - 50; };
-            fit = fit || outside(data.anyState) || std::any_of(data.positions.begin(), data.positions.end(), outside);
+            fit = fit || outside(anyState) || std::any_of(positions.begin(), positions.end(), outside);
         }
         if (fit) {
-            float minX = data.anyState.x, minY = data.anyState.y, maxX = minX + 200, maxY = minY + 85;
-            for (auto p : data.positions) { minX = std::min(minX, p.x); minY = std::min(minY, p.y); maxX = std::max(maxX, p.x + 200); maxY = std::max(maxY, p.y + 85); }
+            float minX = anyState.x, minY = anyState.y, maxX = minX + 200, maxY = minY + 85;
+            for (auto p : positions) { minX = std::min(minX, p.x); minY = std::min(minY, p.y); maxX = std::max(maxX, p.x + 200); maxY = std::max(maxY, p.y + 85); }
             const auto size = ImGui::GetContentRegionAvail();
             m_zoom = std::clamp(std::min((size.x - 30) / (maxX - minX), (size.y - 50) / (maxY - minY)), .25f, 1.5f);
             m_pan = {15 - minX * m_zoom, 15 - minY * m_zoom};
@@ -402,10 +571,10 @@ namespace Crucible {
         }
         if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Middle)) m_pan = Add(m_pan, io.MouseDelta);
         const auto screen = [&](AnimatorGraphPoint p) { return Add(origin, Add(m_pan, {p.x * m_zoom, p.y * m_zoom})); };
-        const auto point = [&](int node) { return node < 0 ? data.anyState : data.positions[node]; };
+        const auto point = [&](int node) { return node < 0 ? anyState : positions[node]; };
         const ImVec2 nodeSize{200 * m_zoom, 85 * m_zoom};
         int hovered = -2; bool port = false;
-        for (int i = -1; i < static_cast<int>(data.positions.size()); ++i) {
+        for (int i = -1; i < static_cast<int>(positions.size()); ++i) {
             const auto p = screen(point(i));
             if (Inside(mouse, p, Add(p, nodeSize))) { hovered = i; port = false; }
             const auto dot = Add(p, {nodeSize.x, nodeSize.y * .5f});
@@ -424,8 +593,8 @@ namespace Crucible {
         for (const auto& t : c.transitions) ++edgeLanes[edgeKey(t)].first;
         int edgeHover = -1; float closest = 8.0f * 8;
         for (int i = 0; i < static_cast<int>(c.transitions.size()); ++i) {
-            const auto& t = c.transitions[i]; if (t.to >= data.positions.size() || (t.from != InvalidModelIndex && t.from >= data.positions.size())) continue;
-            const auto start = screen(t.from == InvalidModelIndex ? data.anyState : data.positions[t.from]); const auto finish = screen(data.positions[t.to]);
+            const auto& t = c.transitions[i]; if (t.to >= positions.size() || (t.from != InvalidModelIndex && t.from >= positions.size())) continue;
+            const auto start = screen(t.from == InvalidModelIndex ? anyState : positions[t.from]); const auto finish = screen(positions[t.to]);
             ImVec2 a = Add(start, {nodeSize.x, nodeSize.y * .5f}), b = Add(finish, {0, nodeSize.y * .5f});
             auto& lanes = edgeLanes[edgeKey(t)]; const int siblings = lanes.first, ordinal = lanes.second++;
             const float lane = (float(ordinal) - float(siblings - 1) * .5f) * 48 * m_zoom;
@@ -459,7 +628,7 @@ namespace Crucible {
             }
         }
         const uint32_t current = LiveCurrent(), next = LiveNext();
-        for (int i = -1; i < static_cast<int>(data.positions.size()); ++i) {
+        for (int i = -1; i < static_cast<int>(positions.size()); ++i) {
             const auto p = screen(point(i)); const auto bottom = Add(p, nodeSize);
             if (p.x > end.x || bottom.x < origin.x || p.y > end.y || bottom.y < origin.y) continue;
             const bool selected = i == -1 ? m_anySelected : m_state == i;
@@ -470,7 +639,7 @@ namespace Crucible {
             draw->PushClipRect(Add(p, {7, 3}), Sub(bottom, {6, 3}), true);
             const char* name = i < 0 ? "Any State" : c.states[i].name.c_str();
             draw->AddText(ImGui::GetFont(), ImGui::GetFontSize() * m_zoom, Add(p, {10 * m_zoom, 9 * m_zoom}), IM_COL32(245, 246, 249, 255), name);
-            std::string info = i < 0 ? "Source only" : c.states[i].clip == InvalidModelIndex && c.states[i].clipName.empty() ? "Rest pose" :
+            std::string info = i < 0 ? "Source only" : c.states[i].clip == InvalidModelIndex && c.states[i].clipName.empty() ? (onLayer ? "Empty: shows the pose below" : "Rest pose") :
                 !c.states[i].clipName.empty() ? c.states[i].clipName : "Clip " + std::to_string(c.states[i].clip);
             if (i >= 0 && c.states[i].IsBlendTree()) {   // a blend tree: its axes and how many motions
                 const auto& b = c.states[i].blend;
@@ -495,8 +664,8 @@ namespace Crucible {
             draw->AddText(p, label.colour, text.c_str());
             if (hover && hovered == -2 && Inside(mouse, Sub(p, {3, 3}), Add(Add(p, textSize), {3, 3}))) { edgeHover = label.index; closest = 0; }
         }
-        if (m_connecting && (m_connectFrom == InvalidModelIndex || m_connectFrom < data.positions.size())) {
-            auto start = Add(screen(m_connectFrom == InvalidModelIndex ? data.anyState : data.positions[m_connectFrom]), {nodeSize.x, nodeSize.y * .5f});
+        if (m_connecting && (m_connectFrom == InvalidModelIndex || m_connectFrom < positions.size())) {
+            auto start = Add(screen(m_connectFrom == InvalidModelIndex ? anyState : positions[m_connectFrom]), {nodeSize.x, nodeSize.y * .5f});
             draw->AddLine(start, mouse, IM_COL32(255, 215, 110, 255), 2);
         }
         draw->PopClipRect();
@@ -510,7 +679,7 @@ namespace Crucible {
         // Selecting a node must not author a new position because of click jitter.
         // Use the same drag threshold as the rest of ImGui before moving it.
         if (m_dragNode != -2 && ImGui::IsMouseDragging(ImGuiMouseButton_Left) && !readOnly) {
-            auto& p = m_dragNode < 0 ? data.anyState : data.positions[m_dragNode];
+            auto& p = m_dragNode < 0 ? anyState : positions[m_dragNode];
             p.x = std::clamp(p.x + io.MouseDelta.x / m_zoom, -1e6f, 1e6f); p.y = std::clamp(p.y + io.MouseDelta.y / m_zoom, -1e6f, 1e6f);
         }
         if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
@@ -542,7 +711,9 @@ namespace Crucible {
     }
     void AnimatorPanel::DrawDetails(bool readOnly) {
         DrawEventDetails(readOnly);   // the Timeline's selected event, if any (step 4)
-        auto& data = m_document.Data(); auto& c = data.controller;
+        DrawLayerSettings(readOnly);  // the layer the graph shows (step 6)
+        auto& data = m_document.Data(); auto& c = m_document.Machine();
+        const char* restPose = m_document.Layer() >= 0 ? "None (shows the pose below)" : "Rest pose";
         ImGui::BeginDisabled(readOnly);
         auto& resources = m_core.GetResources();
         const auto activeSource = ClipSourceModel();
@@ -563,12 +734,12 @@ namespace Crucible {
             EditText("Name", s.name);
             const auto source = ClipSourceModel();
             const auto model = source ? resources.GetModel(source) : nullptr;
-            const auto clipName = [&](uint32_t index) { return index == InvalidModelIndex ? std::string("Rest pose") : model && index < model->animations.size() ? std::to_string(index) + ": " + model->animations[index].name : model ? std::string("Invalid clip index") : "Clip " + std::to_string(index); };
+            const auto clipName = [&](uint32_t index) { return index == InvalidModelIndex ? std::string(restPose) : model && index < model->animations.size() ? std::to_string(index) + ": " + model->animations[index].name : model ? std::string("Invalid clip index") : "Clip " + std::to_string(index); };
             // A clip picker (or a number without a model) for the state's clip or a motion's.
             const auto clipField = [&](const char* label, uint32_t& clip, std::string& name) {
                 if (model) {
                     if (ImGui::BeginCombo(label, clipName(clip).c_str())) {
-                        if (ImGui::Selectable("Rest pose", clip == InvalidModelIndex)) { clip = InvalidModelIndex; name.clear(); }
+                        if (ImGui::Selectable(restPose, clip == InvalidModelIndex)) { clip = InvalidModelIndex; name.clear(); }
                         for (uint32_t i = 0; i < model->animations.size(); ++i) { ImGui::PushID(static_cast<int>(i)); if (ImGui::Selectable(clipName(i).c_str(), clip == i)) { clip = i; name = model->animations[i].name; } ImGui::PopID(); }
                         ImGui::EndCombo();
                     }
@@ -579,7 +750,7 @@ namespace Crucible {
                 ImGui::SetItemTooltip("The state's own clip is only what an Editor or game built before blend trees plays; Save sets it to the first motion's.");
             } else if (model) {
                 if (ImGui::BeginCombo("Clip", clipName(s.clip).c_str())) {
-                    if (ImGui::Selectable("Rest pose", s.clip == InvalidModelIndex)) { s.clip = InvalidModelIndex; s.clipName.clear(); }
+                    if (ImGui::Selectable(restPose, s.clip == InvalidModelIndex)) { s.clip = InvalidModelIndex; s.clipName.clear(); }
                     for (uint32_t i = 0; i < model->animations.size(); ++i) { ImGui::PushID(static_cast<int>(i)); if (ImGui::Selectable(clipName(i).c_str(), s.clip == i)) { s.clip = i; s.clipName = model->animations[i].name; } ImGui::PopID(); }
                     ImGui::EndCombo();
                 }
@@ -608,11 +779,7 @@ namespace Crucible {
                 if (twoD) NumericParameterCombo("Y parameter", b.parameterY, c);
                 // Live weights, when the selected entity runs this saved controller.
                 std::vector<float> live;
-                if (LiveCurrent() != InvalidModelIndex) {
-                    auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
-                    if (const auto* a = m_core.GetWorld().Read<AnimatedModel>(inspector->GetSelectedEntity()))
-                        a->controller.MotionWeights(static_cast<uint32_t>(m_state), live);
-                }
+                if (const auto* machine = LiveMachine()) machine->MotionWeights(static_cast<uint32_t>(m_state), live);
                 // Stride matching (step 7c): the cycle follows the real ground speed, within the cadence range.
                 {
                     const bool on = b.strideParameter != InvalidModelIndex;
@@ -633,12 +800,9 @@ namespace Crucible {
                         ImGui::DragFloatRange2("Cadence", &b.cadenceMin, &b.cadenceMax, 0.01f, 0.05f, 10.0f, "%.2f x", "%.2f x", ImGuiSliderFlags_AlwaysClamp);
                         ImGui::SetItemTooltip("How much slower and faster than its natural rate the cycle may play to match the ground speed (must include 1).");
                     }
-                    if (LiveCurrent() != InvalidModelIndex) {
-                        auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
-                        if (const auto* a = m_core.GetWorld().Read<AnimatedModel>(inspector->GetSelectedEntity()))
-                            ImGui::TextDisabled("Live: cadence %.2f x, feet %.2f units/s", a->controller.Cadence(static_cast<uint32_t>(m_state)),
-                                                a->controller.GroundSpeed());
-                    }
+                    if (const auto* machine = LiveMachine())
+                        ImGui::TextDisabled("Live: cadence %.2f x, feet %.2f units/s", machine->Cadence(static_cast<uint32_t>(m_state)),
+                                            machine->GroundSpeed());
                 }
                 int remove = -1, moveUp = -1;
                 const int columns = live.empty() ? 5 : 6;
@@ -740,22 +904,26 @@ namespace Crucible {
         else ImGui::TextWrapped("Select a state or arrow to edit its properties. Arrow numbers are transition priority.");
         ImGui::EndDisabled();
         std::string validation;
-        if (!ValidateAnimatorController(c, validation)) { ImGui::Separator(); ImGui::TextWrapped("Cannot save: %s", validation.c_str()); }
+        m_document.SyncLayers();   // a parameter edited this frame: the layers' copies too
+        if (!ValidateAnimatorController(data.controller, validation)) { ImGui::Separator(); ImGui::TextWrapped("Cannot save: %s", validation.c_str()); }
     }
-    uint32_t AnimatorPanel::LiveCurrent() const {
-        if (!m_asset || !m_document.RuntimeMatchesSaved()) return InvalidModelIndex;
+    const AnimatorInstance* AnimatorPanel::LiveMachine() const {
+        if (!m_asset || !m_document.RuntimeMatchesSaved()) return nullptr;
         auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
         const auto e = inspector ? inspector->GetSelectedEntity() : kNullEntity;
         const auto* a = m_core.GetWorld().IsAlive(e) ? m_core.GetWorld().Read<AnimatedModel>(e) : nullptr;
         if (!a || a->controllerAsset != m_asset || !a->controller.Initialized() || !a->controllerDefinition ||
-            !AnimatorDocument::SameRuntime(m_document.Data().controller, *a->controllerDefinition)) return InvalidModelIndex;
-        return a->controller.CurrentState();
+            !AnimatorDocument::SameRuntime(m_document.Data().controller, *a->controllerDefinition)) return nullptr;
+        const int layer = m_document.Layer();
+        return layer < 0 ? &a->controller : a->controller.Layer(static_cast<size_t>(layer));
+    }
+    uint32_t AnimatorPanel::LiveCurrent() const {
+        const auto* machine = LiveMachine();
+        return machine ? machine->CurrentState() : InvalidModelIndex;
     }
     uint32_t AnimatorPanel::LiveNext() const {
-        if (LiveCurrent() == InvalidModelIndex) return InvalidModelIndex;
-        auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
-        const auto* a = m_core.GetWorld().Read<AnimatedModel>(inspector->GetSelectedEntity());
-        return a ? a->controller.NextState() : InvalidModelIndex;
+        const auto* machine = LiveMachine();
+        return machine ? machine->NextState() : InvalidModelIndex;
     }
     void AnimatorPanel::DrawLive() {
         ImGui::SeparatorText("Live instance");
@@ -765,13 +933,27 @@ namespace Crucible {
         if (!a || a->controllerAsset != m_asset || !a->controller.Initialized() || !a->controllerDefinition) { ImGui::TextWrapped("Select an entity that uses this saved controller to inspect its live state."); return; }
         const auto& definition = *a->controllerDefinition;
         if (!m_document.RuntimeMatchesSaved()) ImGui::TextWrapped("Draft differs from runtime. Save in Edit Mode to apply it. Live values below use the saved definition.");
-        const auto current = a->controller.CurrentState(), next = a->controller.NextState();
-        const bool transitioning = next < definition.states.size();
-        ImGui::Text("Current: %s", current < definition.states.size() ? definition.states[current].name.c_str() : "-");
-        if (transitioning) ImGui::Text("Next: %s", definition.states[next].name.c_str());
-        else ImGui::TextDisabled("Next: -");
-        ImGui::ProgressBar(transitioning ? a->controller.TransitionWeight() : 0.0f, {-1, 0}, transitioning ? nullptr : "No transition");
-        ImGui::Text("Time %.3fs | progress %.3f", a->controller.Time(), a->controller.NormalizedProgress());
+        // The layer the graph shows (step 6): its own states, clock and weight; the parameters are shared.
+        const int layer = m_document.Layer();
+        const AnimatorInstance* machine = layer < 0 ? &a->controller : a->controller.Layer(static_cast<size_t>(layer));
+        if (!machine || !machine->Definition()) ImGui::TextWrapped("The saved controller does not have this layer. Save in Edit Mode to apply it.");
+        else {
+            const auto& states = machine->Definition()->states;
+            if (layer >= 0) ImGui::Text("Layer: %s", definition.layers[static_cast<size_t>(layer)].name.c_str());
+            const auto current = machine->CurrentState(), next = machine->NextState();
+            const bool transitioning = next < states.size();
+            ImGui::Text("Current: %s", current < states.size() ? states[current].name.c_str() : "-");
+            if (transitioning) ImGui::Text("Next: %s", states[next].name.c_str());
+            else ImGui::TextDisabled("Next: -");
+            ImGui::ProgressBar(transitioning ? machine->TransitionWeight() : 0.0f, {-1, 0}, transitioning ? nullptr : "No transition");
+            ImGui::Text("Time %.3fs | progress %.3f", machine->Time(), machine->NormalizedProgress());
+            if (layer >= 0) {
+                float weight = a->controller.LayerWeight(static_cast<size_t>(layer));
+                if (ImGui::SliderFloat("Layer weight", &weight, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
+                    a->controller.SetLayerWeight(static_cast<size_t>(layer), weight);
+                ImGui::SetItemTooltip("This instance only, until it restarts (a script's Animator.SetLayerWeight wins next frame).");
+            }
+        }
         if (ImGui::Button(a->playing ? "Pause instance" : "Play instance")) a->playing = !a->playing;
         const bool currentRevision = a->controllerDefinition == m_core.GetResources().GetAnimatorController(m_asset);
         ImGui::BeginDisabled(!currentRevision);

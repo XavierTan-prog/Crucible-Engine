@@ -377,7 +377,8 @@ namespace Crucible
 								continue;
 							if (!m_runtime.DispatchAnimationEvent(record.instance, event.kind, event.source.index,
 							                                      event.source.generation, event.name, event.clip, event.state,
-							                                      event.time, event.duration, event.number, event.text, event.asset))
+							                                      event.time, event.duration, event.number, event.text, event.asset,
+							                                      event.layer))
 							{
 								record.error = m_runtime.LastError();
 								CRU_USER_ERROR("Script {}.{} stopped in an animation callback: {}", record.definition.nameSpace,

@@ -73,7 +73,34 @@ namespace Crucible {
                     return fail("Trigger conditions support If only");
             }
         }
+        // Layers (step 6): each a state machine of its own on the controller's parameters.
+        if (c.layers.size() > 16) return fail("A controller has at most 16 layers");
+        names.clear();
+        for (const auto& layer : c.layers) {
+            const std::string who = "Layer '" + layer.name + "'";
+            if (layer.name.empty() || layer.name.size() > 256 || layer.name == AnimatorBaseLayerName || !names.insert(layer.name).second)
+                return fail("Layer names must be nonempty, unique, at most 256 characters and not '" + std::string(AnimatorBaseLayerName) + "'");
+            if (layer.blend > AnimatorLayerBlend::Additive) return fail(who + " has an unknown blend mode");
+            if (!std::isfinite(layer.weight) || layer.weight < 0 || layer.weight > 1) return fail(who + ": its weight must lie in 0..1");
+            if (layer.mask.size() > 4096) return fail(who + ": its mask names more than 4096 bones");
+            for (const auto& bone : layer.mask)
+                if (bone.empty() || bone.size() > 1024) return fail(who + ": its mask has an empty or over-long bone name");
+            if (!layer.machine.layers.empty()) return fail(who + " cannot have layers of its own");
+            const auto& p = layer.machine.parameters;
+            const bool sameParameters = p.size() == c.parameters.size() && std::equal(p.begin(), p.end(), c.parameters.begin(), [](const auto& x, const auto& y) {
+                return x.name == y.name && x.type == y.type && x.resetOnStateChange == y.resetOnStateChange &&
+                    (x.initial.number == y.initial.number || (std::isnan(x.initial.number) && std::isnan(y.initial.number))) &&
+                    x.initial.integer == y.initial.integer && x.initial.boolean == y.initial.boolean;
+            });
+            if (!sameParameters) return fail(who + " must have the controller's parameters (SyncAnimatorLayerParameters)");
+            std::string inner;
+            if (!ValidateAnimatorController(layer.machine, inner, model)) return fail(who + ": " + inner);
+        }
         return true;
+    }
+
+    void SyncAnimatorLayerParameters(AnimatorController& c) {
+        for (auto& layer : c.layers) layer.machine.parameters = c.parameters;
     }
 
     bool ResolveAnimatorClips(const AnimatorController& c, const ModelResource& model, std::vector<uint32_t>& clips,
@@ -200,6 +227,50 @@ namespace Crucible {
         m_current = definition.entryState;
         m_clock = EntryClock(m_current, 0.0f, speed);
         m_cursor.Start(0.0, Direction(m_current, speed));   // events: the entry state's first playing
+        if (definition.layers.empty()) return true;
+        // Layers (step 6): each runs as a state machine of its own on the controller's parameters.
+        for (const auto& layer : definition.layers) {
+            AnimatorInstance machine;
+            std::vector<std::string> notes;
+            if (!machine.Reset(layer.machine, model, &reason, speed, warnings ? &notes : nullptr)) {
+                *this = AnimatorInstance{};
+                if (error) *error = "Layer '" + layer.name + "': " + reason;
+                return false;
+            }
+            for (auto& note : notes) warnings->push_back("Layer '" + layer.name + "': " + note);
+            machine.m_additive = layer.blend == AnimatorLayerBlend::Additive;
+            if (machine.m_additive) machine.m_references.assign(layer.machine.states.size(), {});
+            std::vector<uint8_t> mask;
+            if (!layer.mask.empty()) {
+                mask.assign(model.nodes.size(), 0);
+                for (const auto& bone : layer.mask) {
+                    bool found = false;
+                    for (size_t node = 0; node < model.nodes.size(); ++node)
+                        if (model.nodes[node].name == bone) { mask[node] = 1; found = true; }
+                    if (!found && warnings) warnings->push_back("Layer '" + layer.name + "': its mask names bone '" + bone + "', which this model does not have");
+                }
+            }
+            m_layers.push_back(std::move(machine));
+            m_layerWeights.push_back(std::clamp(layer.weight, 0.0f, 1.0f));
+            m_layerMasks.push_back(std::move(mask));
+        }
+        // Which machine resets which "reset when the state changes" trigger: a trigger that only layers test
+        // belongs to them (each resets those its own transitions test); the base layer has all the rest.
+        const size_t count = definition.parameters.size();
+        const auto tested = [count](const AnimatorController& machine) {
+            std::vector<uint8_t> used(count, 0);
+            for (const auto& t : machine.transitions)
+                for (const auto& c : t.conditions) if (c.parameter < count) used[c.parameter] = 1;
+            return used;
+        };
+        const auto byBase = tested(definition);
+        std::vector<uint8_t> byLayers(count, 0);
+        for (size_t l = 0; l < m_layers.size(); ++l) {
+            m_layers[l].m_resetOwned = tested(definition.layers[l].machine);
+            for (size_t p = 0; p < count; ++p) byLayers[p] |= m_layers[l].m_resetOwned[p];
+        }
+        m_resetOwned.assign(count, 1);
+        for (size_t p = 0; p < count; ++p) if (byLayers[p] && !byBase[p]) m_resetOwned[p] = 0;
         return true;
     }
 
@@ -363,7 +434,8 @@ namespace Crucible {
         // Every state change starts here. Triggers marked to, that were set before it and not
         // used by it, are dropped, so they cannot go off later in a state they were not meant for.
         for (size_t i = 0; i < m_parameters.size(); ++i)
-            if (m_definition->parameters[i].resetOnStateChange && m_definition->parameters[i].type == AnimatorParameterType::Trigger)
+            if (m_definition->parameters[i].resetOnStateChange && m_definition->parameters[i].type == AnimatorParameterType::Trigger &&
+                (m_resetOwned.empty() || m_resetOwned[i]))
                 m_parameters[i].boolean = false;
         if (duration == 0) {
             m_current = state; m_clock = nextClock; m_next = InvalidModelIndex;
@@ -372,7 +444,7 @@ namespace Crucible {
         } else {
             // Explicit gameplay interruption begins from the last displayed
             // blended local pose. This prevents a jump back to a source clip.
-            if (m_next != InvalidModelIndex && !m_lastLocal.empty()) { m_source = m_lastLocal; m_frozen = true; }
+            if (m_next != InvalidModelIndex && !m_lastLocal.empty()) { m_source = m_lastLocal; m_frozen = true; m_frozenAmount = m_lastAmount; }
             else m_frozen = false;
             m_next = state; m_nextClock = nextClock; m_fadeDuration = duration; m_fadeTime = 0;
             m_nextCursor.Start(offset, Direction(state, speed));   // events: the newest playing from now
@@ -380,8 +452,7 @@ namespace Crucible {
         return true;
     }
 
-    bool AnimatorInstance::Update(double elapsed, float speed, bool advance, ModelPose& output) {
-        if (!m_definition) { output = {}; return false; }
+    void AnimatorInstance::Step(double elapsed, float speed, bool& advance) {
         m_spans.clear();
         if (std::isfinite(speed)) m_lastSpeed = speed;
         if (!std::isfinite(elapsed) || elapsed < 0 || !std::isfinite(speed) ||
@@ -428,6 +499,11 @@ namespace Crucible {
             if ((blending ? m_nextCursor : m_cursor).pending)
                 NoteSpan(blending ? m_next : m_current, blending ? m_nextCursor : m_cursor, 0.0, speed);
         }
+    }
+
+    bool AnimatorInstance::Update(double elapsed, float speed, bool advance, ModelPose& output) {
+        if (!m_definition) { output = {}; return false; }
+        Step(elapsed, speed, advance);
         const auto sample = [&](uint32_t state, const Clock& clock, auto& local) { return SampleState(state, clock, local); };
         if (m_next == InvalidModelIndex) {
             if (!sample(m_current, m_clock, output.local)) { output = {}; return false; }
@@ -448,7 +524,134 @@ namespace Crucible {
             }
         }
         m_lastLocal = output.local;
+        if (!m_layers.empty()) ApplyLayers(elapsed, speed, advance, output.local);   // step 6
         return BuildModelPose(*m_model, output);
+    }
+
+    // ---- Layers (animation plan step 6) ----
+    namespace {
+        // A pose as what it does since `reference`, node by node: an additive layer's. Rotations as reference^-1 x
+        // pose (so a layer puts it on top as below x delta, in the node's own frame), positions as the difference,
+        // scales as the ratio. Nodes with authored matrices never animate: marked to be left alone.
+        void ToDelta(std::vector<ModelLocalTransform>& pose, const std::vector<ModelLocalTransform>& reference) {
+            for (size_t i = 0; i < pose.size(); ++i) {
+                auto& node = pose[i];
+                if (node.hasMatrix || i >= reference.size() || reference[i].hasMatrix) { node.hasMatrix = true; continue; }
+                const auto& r = reference[i];
+                node.translation -= r.translation;
+                node.rotation = glm::normalize(glm::conjugate(glm::normalize(r.rotation)) * glm::normalize(node.rotation));
+                for (int k = 0; k < 3; ++k) node.scale[k] = std::abs(r.scale[k]) > 1e-6f ? node.scale[k] / r.scale[k] : 1.0f;
+            }
+        }
+        // Two poses (or two deltas) mixed, `alpha` of the way from a to b: as a crossfade mixes them.
+        void MixPoses(const std::vector<ModelLocalTransform>& a, const std::vector<ModelLocalTransform>& b, float alpha,
+                      std::vector<ModelLocalTransform>& out) {
+            out.resize(std::min(a.size(), b.size()));
+            for (size_t i = 0; i < out.size(); ++i) {
+                auto& local = out[i];
+                local = a[i];
+                if (local.hasMatrix || b[i].hasMatrix) continue;
+                local.translation = glm::mix(a[i].translation, b[i].translation, alpha);
+                local.scale = glm::mix(a[i].scale, b[i].scale, alpha);
+                local.rotation = glm::normalize(glm::slerp(glm::normalize(a[i].rotation), glm::normalize(b[i].rotation), alpha));
+            }
+        }
+    }
+
+    int AnimatorInstance::FindLayer(std::string_view name) const {
+        if (!m_definition) return -1;
+        for (size_t l = 0; l < m_definition->layers.size() && l < m_layers.size(); ++l)
+            if (m_definition->layers[l].name == name) return static_cast<int>(l);
+        return -1;
+    }
+
+    bool AnimatorInstance::SetLayerWeight(size_t layer, float weight) {
+        if (layer >= m_layerWeights.size() || std::isnan(weight)) return false;
+        m_layerWeights[layer] = std::clamp(weight, 0.0f, 1.0f);
+        return true;
+    }
+
+    void AnimatorInstance::ApplyLayers(double elapsed, float speed, bool advance, std::vector<ModelLocalTransform>& local) {
+        const auto& parameters = m_definition->parameters;
+        for (size_t l = 0; l < m_layers.size(); ++l) {
+            AnimatorInstance& layer = m_layers[l];
+            // The parameters are shared, bottom layer first: a layer sees what the scripts set and the layers below
+            // left, and a trigger it uses up (or resets as its state changes) is gone for the layers above too.
+            layer.m_parameters = m_parameters;
+            // Stride matching's setting-up is the base layer's (AnimatedModelSystem sets it there): a layer's blend
+            // trees match the same ground.
+            layer.m_groundScale = m_groundScale; layer.m_cadenceCap = m_cadenceCap; layer.m_strideAllowance = m_strideAllowance;
+            bool stepping = advance;
+            layer.Step(elapsed, speed, stepping);
+            for (size_t p = 0; p < m_parameters.size() && p < layer.m_parameters.size(); ++p)
+                if (parameters[p].type == AnimatorParameterType::Trigger) m_parameters[p].boolean = layer.m_parameters[p].boolean;
+            const float weight = m_layerWeights[l];
+            float amount = 0.0f;
+            if (!(weight > 0.0f) || !layer.SampleLayer(m_layerPose, amount) || !(amount > 0.0f)) continue;
+            const float a = std::clamp(weight * amount, 0.0f, 1.0f);
+            const auto& mask = m_layerMasks[l];
+            const bool additive = layer.m_additive;
+            for (size_t i = 0; i < local.size() && i < m_layerPose.size(); ++i) {
+                if (!mask.empty() && !mask[i]) continue;
+                auto& node = local[i];
+                const auto& top = m_layerPose[i];
+                if (node.hasMatrix || top.hasMatrix) continue;
+                if (additive) {
+                    node.translation += top.translation * a;
+                    node.scale *= glm::mix(glm::vec3(1.0f), top.scale, a);
+                    node.rotation = glm::normalize(glm::normalize(node.rotation) *
+                                                   glm::slerp(glm::quat(1.0f, 0.0f, 0.0f, 0.0f), glm::normalize(top.rotation), a));
+                } else {
+                    node.translation = glm::mix(node.translation, top.translation, a);
+                    node.scale = glm::mix(node.scale, top.scale, a);
+                    node.rotation = glm::normalize(glm::slerp(glm::normalize(node.rotation), glm::normalize(top.rotation), a));
+                }
+            }
+        }
+    }
+
+    bool AnimatorInstance::SampleFor(uint32_t state, const Clock& clock, std::vector<ModelLocalTransform>& out) {
+        if (!SampleState(state, clock, out)) return false;
+        if (!m_additive) return true;
+        // What the clip does since its first frame (a blend tree: its motions' first frames, at today's weights).
+        const bool tree = m_definition->states[state].IsBlendTree();
+        if (!tree && state < m_references.size()) {
+            auto& reference = m_references[state];
+            if (reference.empty() && !SampleState(state, Clock{}, reference)) return false;
+            ToDelta(out, reference);
+        } else {
+            if (!SampleState(state, Clock{}, m_reference)) return false;
+            ToDelta(out, m_reference);
+        }
+        return true;
+    }
+
+    bool AnimatorInstance::SampleLayer(std::vector<ModelLocalTransform>& out, float& amount) {
+        // On a layer, a state with no clip shows nothing: the layers below show through.
+        const auto shows = [&](uint32_t s) {
+            return s < m_definition->states.size() &&
+                (m_definition->states[s].IsBlendTree() || (s < m_clips.size() && m_clips[s] != InvalidModelIndex));
+        };
+        amount = 0.0f;
+        if (m_next == InvalidModelIndex) {
+            if (shows(m_current)) {
+                if (!SampleFor(m_current, m_clock, out)) return false;
+                amount = 1.0f;
+            }
+        } else {
+            const float alpha = TransitionWeight();
+            const float from = m_frozen ? m_frozenAmount : (shows(m_current) ? 1.0f : 0.0f);   // frozen: as much as showed then
+            const float to = shows(m_next) ? 1.0f : 0.0f;
+            if (!m_frozen && from > 0.0f && !SampleFor(m_current, m_clock, m_source)) return false;
+            if (to > 0.0f && !SampleFor(m_next, m_nextClock, m_target)) return false;
+            amount = from * (1.0f - alpha) + to * alpha;
+            if (from > 0.0f && to > 0.0f) MixPoses(m_source, m_target, amount > 0.0f ? to * alpha / amount : 0.0f, out);
+            else if (from > 0.0f) out = m_source;
+            else if (to > 0.0f) out = m_target;
+        }
+        if (amount > 0.0f) m_lastLocal = out;
+        m_lastAmount = amount;
+        return true;
     }
 
     // One state's local pose at its clock. A blend tree samples each motion that has weight at the

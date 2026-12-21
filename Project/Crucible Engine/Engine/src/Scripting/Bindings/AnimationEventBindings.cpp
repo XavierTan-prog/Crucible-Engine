@@ -64,6 +64,7 @@ namespace Crucible::ScriptBindings
 			    event.duration = e.duration;
 			    event.number = e.number;
 			    event.asset = e.asset;
+			    event.layer = e.layer;
 			    animationEvents.push_back(std::move(event));
 		    });
 	}
