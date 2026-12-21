@@ -3,7 +3,7 @@
 * \author:       Chewn Thing Kwan
 * \par:          Email: kwan.c@digipen.edu
 * \date          20 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         What EntityScript.OnAnimationEvent gets: an event on a clip
 *                that an animation has just passed (animation plan step 3).
 *                Part of Crucible.ScriptCore.dll.
@@ -28,8 +28,15 @@
 *    v1.1  Layer: which of the controller's layers played the clip (0 the
 *          base layer; animation plan step 6, 21 Dec 2026). A layer's
 *          events fire while its weight is above 0.
+*    v1.2  AssetPrefab / AssetSound: the event's asset (dropped on it in the
+*          Animator panel's Timeline) as an effect prefab or a sound, or null
+*          for anything else, so a script can play it (AnimationCues.cs plays
+*          them for the mech and the golems; animation plan step 8, 22 Dec
+*          2026). C++ side: AnimatorBindings.cpp (AssetKindInternal).
 *
 **************************************************************************/
+using System.Runtime.CompilerServices;
+
 namespace Crucible
 {
     /// <summary>What kind of animation event: a moment, or a window beginning or ending.</summary>
@@ -98,6 +105,27 @@ namespace Crucible
             Asset = asset;
             Layer = layer;
         }
+
+        /// <summary>The event's asset as a prefab (an effect to play), or null: no asset, or another kind of asset.</summary>
+        public Prefab AssetPrefab
+        {
+            get { return AssetKind == KindPrefab ? Prefab.FromId(AssetLow, AssetHigh) : null; }
+        }
+
+        /// <summary>The event's asset as a sound (an audio file), or null: no asset, or another kind of asset.</summary>
+        public AudioClip AssetSound
+        {
+            get { return AssetKind == KindSound ? AudioClip.FromId(AssetLow, AssetHigh) : null; }
+        }
+
+        // What AssetKindInternal answers.
+        const int KindPrefab = 1, KindSound = 2;
+        int AssetLow { get { return unchecked((int)(uint)Asset); } }
+        int AssetHigh { get { return unchecked((int)(uint)(Asset >> 32)); } }
+        int AssetKind { get { return Asset == 0 ? 0 : AssetKindInternal(AssetLow, AssetHigh); } }
+
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int AssetKindInternal(int low, int high);
 
         public override string ToString()
         {

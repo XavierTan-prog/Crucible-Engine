@@ -29,6 +29,8 @@ namespace Crucible.Scripts
     // The body, head and animated weapon each consume the parameters their controller defines.
     //   "None"    - nothing (the crossbow: there is no crossbow clip yet).
     //   A cancelled attack sends Cancel, so a charge doesn't hang in its loop.
+    // Every part's clip events also play their cues: a sound or an effect prefab dropped on an
+    // event in the Animator's Timeline (AnimationCues.cs, animation plan step 8).
     //
     // Not ported 1:1: Unity blended walk and strafe by angle in a blend tree, and sped the
     // clips up to match the golem's speed. Crucible's Animator has neither yet, so it switches
@@ -209,10 +211,12 @@ namespace Crucible.Scripts
             return cut > 0 && name.EndsWith(")", StringComparison.Ordinal) ? name.Substring(0, cut) : name;
         }
 
-        // The body's clips' events: the slash's Hit lands the damage (UpdateWeapon, this frame).
+        // The body's clips' events: the slash's Hit lands the damage (UpdateWeapon, this frame). Every part's
+        // events also play the cues dropped on them in the Animator's Timeline (AnimationCues.cs: a sound, an effect).
         public override void OnAnimationEvent(AnimationEvent e)
         {
             base.OnAnimationEvent(e);
+            AnimationCues.Play(e);
             if (hitOnEvent && !hitHeard && body != null && e.Source == body && e.Is(GolemAnimation.Events.Hit) && e.State == slashState)
                 hitHeard = true;
         }

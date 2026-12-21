@@ -36,6 +36,19 @@ A new combat system makes these calls at the same moments. Nothing in the contro
 | every frame, after `Legs` | `legsBall.Update(legs, velocity, grounded, deltaTime)` | a `RollingBall` per mech: the ball legs' ball rolls with the ground |
 | every frame, last (after the camera is placed) | `part.UpdateAim(on, point, deltaTime)` on each mounted weapon part, with the point its shot would go to (`MechPlayer.FreeAimPoint`); `part.ReleaseAim()` when the mech dies | the ranged weapons' barrels follow the crosshair (`MechWeaponAim.cs`; below) |
 
+**A mech that `MechPlayer` does not run** (the network copy, `NetMechPlayer`; 22 Dec 2026: ready
+for it, not yet in it, the hand-off "Network body moves") makes the same body calls through
+`MechBodyMoves` (`Assets/Scripts/Animation/MechBodyMoves.cs`):
+`MechBodyMoves.Combo.Next(kind, side, interval, now)` gives the hit of a combo by
+`MechBodyAnimation`'s rule (decided once, where the attacks are, and sent with the attack);
+`MechBodyMoves.Attack(torso, head, weaponModel, socket, kind, hit)` makes the calls of the rows
+above for a shoulder's recoil and an arm's sword, mace or axe (the weapon told its side only if
+its controller has `Side`, and `MaceSlam` only for a mace whose controller has `Combo`); and
+`MechBodyMoves.PowerUp(torso, head)` the Damage Amp row's. Not the Spinner's rows. On a network
+object the torso's parameters are the host's (NetAnimator), so the host's calls are what every
+torso plays; a part's model (the head, the weapons) is every machine's own, so every machine
+calls these for it, with the hit the host decided.
+
 The timing that goes with a melee attack comes from the torso clips' events since animation
 plan step 5 (21 Dec 2026): a new combat system listens for the same ones (`OnAnimationEvent`,
 from the torso, matched to the attack by `e.State`; `MechAnimation.AttackState` names the state
@@ -146,6 +159,52 @@ as last drawn (planting included). The labels: `L` / `R` (the model's +X is its 
 `Footstep` text. The legs are those the AnimatedModel's **Foot Legs** names, with foot
 planting on or off.
 
+## Cues on clips: a sound or an effect on an event (animation plan step 8, 22 Dec 2026)
+
+A sound or an effect prefab dropped on an event in the Animator panel's Timeline (the event's
+asset) plays by itself, in game, when the clip passes the event. Nothing to write: the mech
+(`MechPlayer`) and the golems (`Enemy`) hand every event their parts hear to
+`AnimationCues.Play` (`Assets/Scripts/Animation`). Any other animated actor (a prop, a door)
+needs an `AnimationCuePlayer` on its top entity; one on the mech or a golem as well is
+harmless.
+
+- **Asset:** a sound (an audio file: `.wav`, `.ogg` ...), or an effect prefab (`.cprefab`,
+  played with `Effect.Play`). The prefab needs an `EffectLife` on its top entity, as every
+  pooled effect does: it ends each copy and, with its **Play Particles** on (the default),
+  starts its particles. One without it is removed the frame after its first copy and is not
+  played again that Play session, and the Console says why. In `Prefabs/VFX` today
+  `GroundImpact_Burst` and `Explosion_VFX` have one (and `Prefabs/Shield Hit`); most others
+  have none (their own scripts start and remove them: the fire and ability effects,
+  `Footstep_Dust`), and the muzzle flashes have Play Particles off (the weapons start their
+  particles), so as cues they show only their meshes. Any other asset is left to the scripts
+  (`e.Asset`; `e.AssetPrefab` and `e.AssetSound` give it as a prefab or a sound, or null).
+- **Text:** where it plays. A bone (node) of the part's model by name (`Marker_Muzzle`,
+  `TorsoUpper` ...), else a foot by its label (`L`, `R`, `FL` ...: `Animator.FootPosition`),
+  else the part itself. An effect is turned as the bone is (a marker's +Y is the way a weapon
+  fires), or as the part is.
+- **Number:** the sound's volume (0 to 1) or the effect's size (`Effect.Play`'s: the copy's
+  scale, so particles start over a bigger area but are not bigger themselves); 0 is 1.
+- **When:** a moment when the clip passes it, a window when it begins (nothing at its end); only
+  in Play, as every event.
+
+Sounds play in 3D on the SFX bus, where the cue was (they do not follow the part): full volume
+within `AnimationCues.SoundMinDistance` (8 m) of the camera, quieter out to `SoundMaxDistance`
+(40 m), none from beyond `SoundWithin` (45 m). At most `AnimationCues.MostVoices` (8) cue sounds
+at once from every actor (apart from the footsteps' 8); when all are taken, the quietest makes
+way for a cue that will be heard louder, as the footsteps do. Effects: none beyond
+`EffectWithin` (80 m). The same asset from the same part within `SameCueSeconds` (0.05 s) plays
+once, so two listeners, or two events at the same moment, give one. `AnimationCues.Enabled =
+false` silences them all; `SoundsPlayed` and `EffectsPlayed` count them (QA).
+
+The Timeline says what an event's asset will do ("Plays this sound at the part", "... at the
+bone or foot in Text", "..., when the window begins"), or, in orange, that it is not a sound or
+a prefab and nothing plays it by itself.
+
+**Multiplayer.** Decoration, as the footsteps: every machine plays its own, from its own
+animators. Not for anything that takes part in the game (a shot, a pickup, an enemy): the
+script that owns the gameplay spawns those. The network copies (`NetMechPlayer`, `NetEnemyView`)
+play no cues yet (the hand-off for the networking owner says how).
+
 ## Bones turned by code (the pose hook, 19 Dec 2026)
 
 `Animator.FindBone(name)`, `GetBone(bone, out position, out rotation)`, `SetBoneRotation(bone,
@@ -191,9 +250,23 @@ On the real rigs (the Specialist's idle, the camera 9 m behind the mech), pointi
 crosshair 20 m or more from the camera (about 11 m in front of the mech) takes at most about 15
 degrees either way; nearer than that some barrels reach their limits.
 
-Local to this machine, like the pose hook: the network copy (`NetMechPlayer`) does not aim its
-weapons yet. Other players' weapons would need each player's aim passed on by the host (today
-the aim pitch only goes from each player to the host).
+Local to this machine, like the pose hook.
+
+**In multiplayer** (21 Dec 2026: ready for the network copy, not yet in it). `NetMechPlayer`'s
+weapons do not aim yet; their owner has the change (the hand-off "Multiplayer aim"). The pieces
+it needs are in `Assets/Scripts/Animation/WeaponAimRig.cs`, so `NetMechPart` and the engine need
+nothing:
+
+- `WeaponAimRig`: one per mech; every frame, on every machine that draws it,
+  `rig.Aim(part.Entity, on, point, deltaTime)` for each weapon part on it, then `rig.Sweep()`
+  (parts that left go back to their clips); `ReleaseAll()` when the mech dies. Its limits and
+  catch-up are `MechPart`'s defaults.
+- Where to point, the same on every machine: `WeaponAimRig.Look(yaw, pitch)` (a `NetInput`'s
+  angles as a direction, as the host's shot builds it) and `AimPoint(eye, look, reach, mech)`
+  (this machine's ray from the Camera Pivot: the hit, or the end at the range).
+- The look reaches the machines that are neither the player's nor the host through one network
+  variable: `PackAim(yaw, pitch)` / `UnpackAim` (16 + 15 bits, never 0 once written), resent by
+  the host when it has moved more than about half a degree (`LookAngle`).
 
 ## Layers (animation plan step 6, 21 Dec 2026)
 

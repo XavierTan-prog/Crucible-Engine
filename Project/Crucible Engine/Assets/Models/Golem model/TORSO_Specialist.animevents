@@ -138,15 +138,23 @@
     ],
     "TorsoSpecialist_SwordSlash1_Attack_L": [
       {
+        "name": "Event",
+        "time": 0.0
+      },
+      {
         "name": "Trail",
         "time": 0.5133333,
         "duration": 0.34,
         "auto": "timing"
       },
       {
+        "name": "Sound",
+        "time": 0.56666666,
+        "asset": 5643178477836156931
+      },
+      {
         "name": "Hit",
-        "time": 0.73333335,
-        "auto": "timing"
+        "time": 0.73333335
       },
       {
         "name": "Cancel",
@@ -180,6 +188,11 @@
         "auto": "timing"
       },
       {
+        "name": "Sound",
+        "time": 0.46666667,
+        "asset": 9101942991654371329
+      },
+      {
         "name": "Hit",
         "time": 0.6666667,
         "auto": "timing"
@@ -209,6 +222,11 @@
       }
     ],
     "TorsoSpecialist_SwordThrust3_Attack_L": [
+      {
+        "name": "Sound",
+        "time": 0.53333336,
+        "asset": 13137168257784971269
+      },
       {
         "name": "Trail",
         "time": 0.5466667,

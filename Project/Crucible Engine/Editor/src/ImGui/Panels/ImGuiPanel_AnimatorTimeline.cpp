@@ -27,6 +27,10 @@
 *    Outside Play the playhead poses the selected entity if it has the
 *    model (AnimatedModelSystem::PreviewClip): nothing in the scene changes,
 *    and its own animation carries on when the Timeline lets go.
+*
+*    An event's asset (step 8, 22 Dec 2026): a sound or an effect prefab
+*    dropped on it plays by itself in game, at the bone or foot its Text
+*    names (Assets/Scripts/Animation/AnimationCues.cs); the panel says which.
 **************************************************************************/
 #include "ImGui/Panels/ImGuiPanel_Animator.h"
 #include "ImGui/Panels/ImGuiPanel_Inspector.h"
@@ -42,7 +46,7 @@
 namespace Crucible {
     namespace {
         constexpr const char* commonNames[] = {"Footstep", "Hit", "Fire", "Cancel", "Active", "Trail", "Release",
-                                               "Land", "Impact", "ChargeStart", "Boost", "Brake", "TakeOff"};
+                                               "Land", "Impact", "ChargeStart", "Boost", "Brake", "TakeOff", "Cue"};
 
         // A state's or motion's clip in this model: by name if it names exactly one, else by number.
         uint32_t ResolveClip(const ModelResource& model, uint32_t clip, const std::string& name) {
@@ -530,8 +534,9 @@ namespace Crucible {
                 e.duration = std::clamp(frames / fps, 0.5f / fps, std::max(0.5f / fps, length - e.time));
         }
         ImGui::SetNextItemWidth(-90); ImGui::DragFloat("Number", &e.number, 0.01f);
+        ImGui::SetItemTooltip("A free number for whoever hears it. With a sound or an effect below: its volume (0..1) or size; 0 = 1.");
         ImGui::SetNextItemWidth(-90); EditText("Text", e.text, 256);
-        ImGui::SetItemTooltip("Free text for whoever hears it: a foot (L, R), a socket ...");
+        ImGui::SetItemTooltip("Free text for whoever hears it: a foot (L, R), a socket ... With a sound or an effect below: the bone (Marker_Muzzle) or foot it plays at; empty = the part itself.");
         const std::string assetName = e.asset ? m_core.GetResources().GetName(e.asset) : std::string("Asset: none (drop one here)");
         ImGui::Button(assetName.c_str(), {-1, 0});
         if (ImGui::BeginDragDropTarget()) {
@@ -541,8 +546,18 @@ namespace Crucible {
             }
             ImGui::EndDragDropTarget();
         }
-        ImGui::SetItemTooltip("An asset for whoever hears it (an effect prefab, a sound): drag one here from Assets.");
-        if (e.asset && ImGui::SmallButton("Clear asset")) e.asset = 0;
+        ImGui::SetItemTooltip("A sound or an effect prefab to play when the event comes (the mech's and the golems' parts play them; "
+                              "another actor needs an AnimationCuePlayer), or any asset for a script: drag one here from Assets.");
+        if (e.asset) {
+            // What the game does with it (AnimationCues.cs plays sounds and prefabs; anything else is for a script).
+            const AssetEntry* entry = m_core.GetAssets().FindByGuid(xresource::instance_guid{e.asset});
+            const AssetType type = entry ? entry->type : AssetType::Unknown;
+            const char* where = e.text.empty() ? "at the part" : "at the bone or foot in Text";
+            if (type == AssetType::Audio) ImGui::TextDisabled("Plays this sound %s%s.", where, e.IsWindow() ? ", when the window begins" : "");
+            else if (type == AssetType::Prefab) ImGui::TextDisabled("Plays this effect %s%s.", where, e.IsWindow() ? ", when the window begins" : "");
+            else ImGui::TextColored({1.0f, 0.55f, 0.43f, 1.0f}, "Not a sound or a prefab: nothing plays it by itself.");
+            if (ImGui::SmallButton("Clear asset")) e.asset = 0;
+        }
         if (!e.autoSource.empty())
             ImGui::TextWrapped("Made by Tools/animation_events.py (%s): running it again replaces it, unless it is changed here.", e.autoSource.c_str());
         if (!SameEvent(before, e)) e.autoSource.clear();   // changed by hand: it is yours now

@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (v1.1: Animator.Speed, for hit stop)
 * \par:          Email: low.h@digipen.edu
 * \date          30 October 2026
-* \version       1.6
+* \version       1.7
 * \brief         Internal call behind the C# Animator class
 *                (ManagedScripts/Runtime/Animator.cs).
 *
@@ -48,6 +48,10 @@
 *          applies before every update; not through IScriptAnimatorBinding,
 *          whose parameter writes the network code also carries: a weight
 *          is local to this machine.
+*    v1.7  AnimationEvent.AssetPrefab / AssetSound: what kind of asset an
+*          event's asset id is (AssetKindInternal: a prefab, a sound, or
+*          anything else), for the cues a clip's events play by themselves
+*          (AnimationCues.cs; animation plan step 8, 22 Dec 2026).
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -633,6 +637,30 @@ namespace Crucible::ScriptBindings
 				return 0;
 			}
 		}
+
+		// ---- an animation event's asset (step 8: cues) ----------------------------------------- //
+		/*********************************************************************
+		 \brief  C# AnimationEvent.AssetPrefab / AssetSound: what kind of asset
+		         an event's asset id names, so a script knows what to play.
+		         The same tests Prefab.Instantiate and Audio.PlayClipAtPoint make.
+		 \return 1 a prefab, 2 a sound (audio file), 0 anything else (no asset,
+		         an unknown id, another kind of asset).
+		 *********************************************************************/
+		int32_t ManagedAnimationEventAssetKind(int32_t low, int32_t high) noexcept
+		{
+			try
+			{
+				const std::uint64_t id = static_cast<std::uint64_t>(static_cast<std::uint32_t>(low)) |
+				                         (static_cast<std::uint64_t>(static_cast<std::uint32_t>(high)) << 32);
+				if (EntityContext::IsPrefabAsset(id)) return 1;
+				if (EntityContext::IsAudioAsset(id)) return 2;
+				return 0;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
 	}
 
 	void SetAnimator(IScriptAnimatorBinding* binding)
@@ -672,6 +700,8 @@ namespace Crucible::ScriptBindings
 		                       reinterpret_cast<const void*>(ManagedAnimatorLayerName));
 		mono_add_internal_call("Crucible.Animator::SetLayerWeightInternal",
 		                       reinterpret_cast<const void*>(ManagedAnimatorSetLayerWeight));
+		mono_add_internal_call("Crucible.AnimationEvent::AssetKindInternal",
+		                       reinterpret_cast<const void*>(ManagedAnimationEventAssetKind));
 	}
 }
 #endif

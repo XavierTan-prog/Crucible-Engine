@@ -577,6 +577,8 @@ diamond for a moment, a blue bar for a window. A blend tree shows one motion's c
   **Pose entity** shows the clip at the playhead on the selected entity, if it has the model
   (`AnimatedModelSystem::PreviewClip`, for that frame only: nothing in the scene changes, and
   the entity's own animation carries on when the Timeline lets go).
+- **Asset:** a sound or an effect prefab on an event plays by itself in game (step 8, below);
+  the properties say what it will do, or that nothing plays it.
 - **Save** (the panel's) writes each changed events file (`ResourceManager::SaveModelEvents`),
   in the engine's own layout, so the file stays as the tool wrote it apart from what was
   changed, and the controller only if it changed (when only events changed, its file is left
@@ -910,3 +912,30 @@ loaded), 542 checks; with `Assets`, every project controller. A planted fault in
 fails it. Outside the repository: 720,000 frames of 2,000 random controllers without layers give
 the same poses, states, clocks and events before and after this step, and every project
 controller is written back byte for byte the same by the engine and by the editor.
+
+## Animation plan, step 8 (22 Dec 2026): cues on clips
+
+An event's `asset` (step 3; dropped on it in the Timeline) is played by itself when it is a
+sound or an effect prefab: `AnimationCues.Play` (`Assets/Scripts/Animation/AnimationCues.cs`),
+called by `MechPlayer` and `Enemy` for every event their parts hear, or by an
+`AnimationCuePlayer` on any other actor. The rules (where, how loud, how many, the prefab's
+`EffectLife`) are in `Docs/Animation.md`, "Cues on clips". No events file changes: the asset was
+already in the format, and no file in the project has one yet, so nothing plays until one is
+dropped.
+
+**Engine.** `AnimationEvent.AssetPrefab` / `AssetSound` (C#; `ManagedScripts/Runtime/AnimationEvent.cs`
+v1.2) give the asset as a `Prefab` or an `AudioClip`, or null, by asking what it is
+(`AnimationEvent::AssetKindInternal`, `Scripting/Bindings/AnimatorBindings.cpp` v1.7: the same
+`EntityContext::IsPrefabAsset` and `IsAudioAsset` tests `Prefab.Instantiate` and
+`Audio.PlayClipAtPoint` make). `Prefab.FromId` (internal, v1.1) makes the `Prefab`. The
+Timeline (`ImGuiPanel_AnimatorTimeline.cpp`) shows under the asset what the game will do with
+it, and the list of usual names has `Cue` for an event that is only there to play one.
+
+**Tests** (outside the repository): `AnimationCues.cs`, `AnimationCuePlayer.cs` and the real
+`AnimationEvent.cs` against stand-ins for the engine, 103 checks: sounds and effects at the
+part, a bone, a foot; the volume and size from Number; moments, windows beginning and ending;
+the kinds asked once per asset; repeats; the voice limit and who makes way; the distances; a
+prefab without `EffectLife` removed the frame after, warned about once and refused, one with it
+looked at once; a new Play session starting afresh. A planted fault in any of 52 places fails
+them. The scripts build with and without System.Core; the two C++ files add no warnings
+(clang).

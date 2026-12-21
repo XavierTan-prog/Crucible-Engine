@@ -3,7 +3,7 @@
 * \author:       Tan Chun Kwang Xavier
 * \par:          Email: chunkwangxavier.tan@digipen.edu
 * \date          1 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         A .cprefab asset that scripts can spawn copies of.
 *                Part of Crucible.ScriptCore.dll.
 *
@@ -25,6 +25,9 @@
 *
 *    C++ side: Engine/src/Scripting/Bindings/PrefabBindings.cpp.
 *
+*    v1.1  (Chewn Thing Kwan, 22 Dec 2026) internal FromId, for an animation
+*          event's asset (AnimationEvent.AssetPrefab; animation plan step 8).
+*
 **************************************************************************/
 using System;
 using System.Runtime.CompilerServices;
@@ -42,6 +45,17 @@ namespace Crucible
 #pragma warning restore 0649
 
         private Prefab() {}
+
+        // A prefab by its asset id (AnimationEvent.AssetPrefab, which has checked that it is one); null for 0.
+        internal static Prefab FromId(int low, int high)
+        {
+            ulong id = ((ulong)(uint)high << 32) | (uint)low;
+            if (id == 0)
+                return null;
+            var prefab = new Prefab();
+            prefab.assetId = id;
+            return prefab;
+        }
 
         // The guid crosses to C++ as two ints (no `long` in internal calls).
         internal int IdLow { get { return unchecked((int)(uint)assetId); } }

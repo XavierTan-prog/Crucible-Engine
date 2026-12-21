@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechBodyAnimation.cs
 * \date          29 November 2026
-* \version       2.0 (21 Dec 2026: melee timing from the clips' events)
+* \version       2.1 (22 Dec 2026: the clips' cues, AnimationCues.cs)
 * \brief         MechPlayer's Set 1 body animation and the Spinner torso:
 *                the torso / head play the move that goes with each arm
 *                attack, the torso kicks when a shoulder weapon fires, a
@@ -1041,9 +1041,11 @@ namespace Crucible.Scripts
         // --- the torso's events (animation plan step 5) ------------------------------------- //
 
         // Every part below the mech sends its clips' events here (legs, arms, head); only the torso's time the attacks.
+        // Every part's events play the cues dropped on them in the Animator's Timeline (AnimationCues.cs: a sound, an effect).
         public override void OnAnimationEvent(AnimationEvent e)
         {
             base.OnAnimationEvent(e);
+            AnimationCues.Play(e);
             Entity torso = TorsoVisual();
             // The attacks are on the torso's base layer: its layers' clips (the recoil, step 6) time nothing here.
             if (torso == null || e.Source != torso || e.Layer != 0 || Health.IsDead) return;
