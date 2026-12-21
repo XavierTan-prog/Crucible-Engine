@@ -99,6 +99,11 @@
 *          Dome (Shield head), SpeedBoost (Big Ball legs); their cooldowns start
 *          when the effect ends. A menu torso slot can bring its own head and
 *          legs (TorsoSlot). The Spinner torso's own ability is a teammate's.
+*    v1.9  (Hugo) the mouse wheel cycles the nearby parts both ways (Player/
+*          CyclePart is now an Axis: wheel down or V = next, wheel up =
+*          previous), wrapping around at either end. The world card shows
+*          "< 1/3 >" by the part name and "[F] Swap   [Scroll] Cycle" while two or
+*          more parts are in reach (PartSwapWindow.ShowSelection).
 *
 **************************************************************************/
 using System;
@@ -293,6 +298,7 @@ namespace Crucible.Scripts
         float nextSwapBind;
         MechPart swapPart;        // the dropped part the open swap is for
         MechPart worldCardPart;   // the part the world card currently describes
+        PartData worldCardDef;    // and what that part was then: a swap changes a pickup's Def in place (BecomePart)
 
         Vector3 planarVelocity;
         Vector3 externalVelocity;
@@ -712,7 +718,14 @@ namespace Crucible.Scripts
                 return;
             }
 
-            if (gameplay && cyclePartAction.WasPressedThisFrame()) selectedPart = (selectedPart + 1) % nearbyParts.Count;
+            // CyclePart is an Axis: +1 = next (V, wheel down), -1 = previous (wheel up). Stepping
+            // by its sign and wrapping both ways: adding Count before the % keeps -1 from going
+            // negative (C#'s % keeps the sign, so -1 % 3 is -1, not 2).
+            if (gameplay && cyclePartAction.WasPressedThisFrame())
+            {
+                int step = cyclePartAction.ReadValue() < 0f ? -1 : 1;
+                selectedPart = (selectedPart + step + nearbyParts.Count) % nearbyParts.Count;
+            }
             MechPart selected = nearbyParts[selectedPart];
             UpdateWorldCard(selected);   // the highlighted part's card, over it (no WorldText prompt any more)
 
@@ -791,11 +804,18 @@ namespace Crucible.Scripts
             if (worldCard == null) return;
             if (worldCanvasEntity != null)
                 worldCanvasEntity.Transform.WorldPosition = part.Transform.WorldPosition + Vector3.Up * partSwapWorldLift;
-            if (worldCardPart != part)
+            // Redrawn for a new pickup, and for the same pickup holding a different part: after a
+            // swap the pickup at your feet IS the part you dropped (BecomePart), so comparing the
+            // pickup alone would keep the old stats until you walked away and back.
+            if (worldCardPart != part || worldCardDef != part.Def)
             {
                 worldCard.ShowPart(part.Def);
                 worldCardPart = part;
+                worldCardDef = part.Def;
             }
+            // "HAMMER  < 1/3 >" and "[F] Swap   [Scroll] Cycle" while the wheel has another part to
+            // go to; with one part in reach only "[F] Swap" (a scroll prompt would do nothing).
+            worldCard.ShowSelection(nearbyParts.IndexOf(part), nearbyParts.Count);
             if (!worldCardShown)
             {
                 worldCardShown = true;
@@ -809,6 +829,7 @@ namespace Crucible.Scripts
             if (!worldCardShown) return;
             worldCardShown = false;
             worldCardPart = null;
+            worldCardDef = null;
             if (worldCard != null) worldCard.SetActive(false);
             if (worldCardRect != null) worldCardRect.SetEnabled<UIRect>(false);
         }

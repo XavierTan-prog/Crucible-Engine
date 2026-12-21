@@ -7,6 +7,7 @@
 #include "Input/InputActionIO.h"         // kGameInputActionsPath
 #include "ECS/ECSAudioSystem.h"
 #include "ECS/ECSPhysicsSystem.h"
+#include "ECS/ECSPhysicsInterpolationSystem.h"
 #include "ECS/ECSPlayerControllerSystem.h"
 #include "ECS/ECSNavigationSystem.h"
 #include "ECS/ECSStateGraphSystem.h"
@@ -530,6 +531,7 @@ namespace Crucible {
             });
         m_systems.RegisterSystem<StressMoverSystem>();          // TEMPORARY, Update: walks StressMover entities in circles (load testing)
         m_systems.RegisterSystem<NetInterpolationSystem>(*m_network);   // PreRender, before the hierarchy, client only: proxies drawn 100 ms behind the host, between snapshots
+        m_systems.RegisterSystem<ECSPhysicsInterpolationSystem>(*m_systems.FindSystem<ECSPhysicsSystem>());   // PreRender, after NetInterpolation, before ragdoll and hierarchy: moving physics objects drawn between their last two steps
         m_systems.RegisterSystem<HierarchyTransformSystem>();   // after CPU poses/socket preparation: fills WorldTransform
         auto& animator = m_systems.RegisterSystem<AnimatedModelSystem>(*m_resources, *m_playMode, m_world.get());
         // PreRender, before the animation system: C# Animator calls go through its binding (the host's writes on a

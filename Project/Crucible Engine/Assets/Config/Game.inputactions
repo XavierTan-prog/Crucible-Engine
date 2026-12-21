@@ -200,12 +200,21 @@
         {
           "name": "CyclePart",
           "id": "9b74b2dd6d3fa77c",
-          "type": "Button",
+          "type": "Axis",
           "bindings": [
             {
               "id": "5ea6f60c8c4252cd",
               "scheme": "Keyboard&Mouse",
               "key": "V"
+            },
+            {
+              "id": "f8501346f0733926",
+              "scheme": "Keyboard&Mouse",
+              "composite": "Axis1D",
+              "parts": {
+                "Negative": "MouseScrollUp",
+                "Positive": "MouseScrollDown"
+              }
             }
           ]
         },

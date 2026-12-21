@@ -68,6 +68,10 @@
 *                its entity, stretched by the entity's world scale; no
 *                body until that Terrain has been built
 *    -v3.2       ...and its cave volume, if it has one
+*    -v3.3       interpolation (Hugo): records keep the pose before and
+*                after the last step; WriteRenderPoses draws the blend into
+*                the Transform, RestoreExactPoses puts the exact pose back
+*                first thing next Update; teleports snap, per channel
 *
 **************************************************************************/
 #include "ECSPhysicsSystem.h"
@@ -284,6 +288,20 @@ namespace {
 
         std::uint32_t movedFrames = 0;   // frames in a row a STATIC body was teleported (kWarnMovingStatic)
 
+        // Interpolation (dynamic bodies, roots only). The world pose before and after the
+        // last step that moved the body: the frame is drawn between the two. A teleport
+        // or a rebuild sets both to the new pose (a snap), so it jumps instead of sliding.
+        Math::vec3    previousPosition = Math::vec3(0.0f, 0.0f, 0.0f);
+        Math::quat    previousRotation = Math::quat(1.0f, 0.0f, 0.0f, 0.0f);
+        Math::vec3    currentPosition  = Math::vec3(0.0f, 0.0f, 0.0f);
+        Math::quat    currentRotation  = Math::quat(1.0f, 0.0f, 0.0f, 0.0f);
+
+        // What WriteRenderPoses last put in the Transform. Next Update, a Transform
+        // still holding it gets the exact pose back; anything else was gameplay.
+        Math::vec3    drawnPosition    = Math::vec3(0.0f, 0.0f, 0.0f);
+        Math::quat    drawnRotation    = Math::quat(1.0f, 0.0f, 0.0f, 0.0f);
+        bool          drawn            = false;   // the Transform holds the drawn pose, not the exact one
+
         std::uint64_t seenFrame  = 0;    // the last frame the query found this entity
         std::uint64_t pulledStep = 0;    // the last step this body turned up in the moved list
         std::uint32_t warned     = 0;    // WarnBit flags already logged for this entity
@@ -302,6 +320,14 @@ namespace {
 
         Math::vec3      position  = Math::vec3(0.0f, 0.0f, 0.0f);   // where physics last put it (in parentFrame)
         Math::mat4      parentFrame = Math::mat4(1.0f);              // identity for a root
+
+        // Interpolation, as on Record but position only: a character's facing is
+        // gameplay's (the player controller turns it every frame), not physics'.
+        Math::vec3      previousPosition = Math::vec3(0.0f, 0.0f, 0.0f);
+        Math::vec3      currentPosition  = Math::vec3(0.0f, 0.0f, 0.0f);
+        Math::vec3      drawnPosition    = Math::vec3(0.0f, 0.0f, 0.0f);
+        bool            drawn            = false;
+
         std::uint64_t   seenFrame = 0;
         std::uint32_t   warned    = 0;
 
@@ -394,9 +420,11 @@ namespace Crucible {
         struct PendingPush { Math::vec3 force{ 0.0f, 0.0f, 0.0f }; Math::vec3 torque{ 0.0f, 0.0f, 0.0f }; };
         std::unordered_map<std::uint64_t, PendingPush> explosionPushes;
         bool          inSession      = false;                   // between BeginSession and EndSession
+        bool          interpolate    = true;                    // WriteRenderPoses draws between steps (SetInterpolation)
 
         void BindWorld(World& ecs);
         void ResetClock();
+        void RestoreExactPoses(World& ecs);
         void Sync(World& ecs);
         void SyncBody(Record& record, const Transform& transform, const Math::mat4& parentFrame, const Collider& collider, const RigidBody* rigidbody,
                       const Terrain* terrain);
@@ -507,6 +535,19 @@ namespace Crucible {
     bool          ECSPhysicsSystem::IsInSession() const       { return m_state->inSession; }
     Physics&      ECSPhysicsSystem::GetPhysics()              { return m_state->physics; }
     std::uint32_t ECSPhysicsSystem::GetStepsLastFrame() const { return m_state->stepsLastFrame; }
+
+    // Off takes effect in two halves: WriteRenderPoses stops at once, and the next
+    // Update's RestoreExactPoses (which always runs) puts the exact poses back.
+    void ECSPhysicsSystem::SetInterpolation(bool enabled) { m_state->interpolate = enabled; }
+    bool ECSPhysicsSystem::IsInterpolating() const        { return m_state->interpolate; }
+
+    // What the accumulator still owes is how far the clock has got past the last
+    // step, in seconds: as a share of one step, that is the way from the pose
+    // before the last step (0) to the pose after it (1). Clamped because the
+    // accumulator is "under one step" only up to float rounding.
+    float ECSPhysicsSystem::GetInterpolationAlpha() const {
+        return std::clamp(m_state->accumulator / kFixedDeltaTime, 0.0f, 1.0f);
+    }
 
     // Only the pairs where the entity's own body is the sensor: a crate inside
     // a trigger is not "occupying" the crate.
@@ -787,6 +828,14 @@ namespace Crucible {
         s.triggerExits.clear();
         if (!s.physics.IsInitialised()) return;
 
+        // Before anything reads a Transform: last frame's interpolation pass left the
+        // DRAWN pose in it, and everything below (the sync's teleport check, the
+        // network send after physics) needs the exact one. Every frame, even one
+        // with no step, so the rule "exact from here to PreRender" always holds.
+        // Only for the World the records belong to: a new World is a new scene,
+        // and BindWorld below throws those records away anyway.
+        if (s.world == &world) s.RestoreExactPoses(world);
+
         s.BindWorld(world);
 
         // THE CLOCK ------------------------------------------------------------ //
@@ -856,6 +905,125 @@ namespace Crucible {
         stepsLastFrame = 0;
         staticBodyMade = false;
     }
+
+    // ------------------------------------------------------------------- //
+    // INTERPOLATION: DRAWN BETWEEN STEPS, EXACT FOR PHYSICS
+    // ------------------------------------------------------------------- //
+
+    /*!
+        \brief
+        Draws every moving dynamic body and character between its last two
+        steps: writes the blend into its Transform, for the renderer, the
+        camera (a child of the player) and everything else that reads poses
+        from PreRender on. ECSPhysicsInterpolationSystem calls it.
+        \details
+        alpha is how far the clock has got past the last step, so the object
+        is drawn where it was exactly one step ago, plus the time since. That
+        lag never changes, which is what makes the motion even: a frame that
+        ran no step still moves the drawn pose on by its own frame time.
+        Skipped:
+          - interpolation off, or no physics world (Edit, after Stop)
+          - kinematic and static bodies: their Transform is the input, and it
+            already moves at the frame rate
+          - a body the last step did not move (asleep, or still): its two
+            poses would be from before it stopped
+          - a child: its Transform is in its parent's frame (not needed yet)
+          - a Transform that no longer holds the pose physics left in it:
+            something wrote it after physics (a client's network smoothing, a
+            late system), and that write wins
+        The Transform is only written when the blend differs from what it holds,
+        so a resting crate is not stamped as changed every frame.
+    */
+    void ECSPhysicsSystem::WriteRenderPoses(World& world) {
+
+        State& s = *m_state;
+        if (!s.interpolate || !s.physics.IsInitialised() || s.world != &world) return;
+
+        const float      alpha = GetInterpolationAlpha();
+        const Math::mat4 root(1.0f);
+
+        for (auto& [key, record] : s.records) {
+
+            if (record.seenFrame != s.frame || !record.body.IsValid() || record.recipe.m_motion != BodyMotion::Dynamic) continue;
+            if (record.pulledStep != s.step || record.parentFrame != root) continue;
+
+            const Transform* transform = world.Read<Transform>(record.entity);
+            if (transform == nullptr || !Same(transform->positions, record.position) || !Same(transform->rotation, record.rotation)) continue;
+
+            const Math::vec3 position = glm::mix(record.previousPosition, record.currentPosition, alpha);
+            const Math::quat rotation = glm::slerp(record.previousRotation, record.currentRotation, alpha);
+            if (Same(position, transform->positions) && Same(rotation, transform->rotation)) continue;
+
+            Transform* writable  = world.GetComponent<Transform>(record.entity);
+            writable->positions  = position;
+            writable->rotation   = rotation;
+            record.drawnPosition = position;
+            record.drawnRotation = rotation;
+            record.drawn         = true;
+        }
+
+        // Characters move every step they are seen, so no "moved this step" check.
+        for (auto& [key, record] : s.characterRecords) {
+
+            if (record.seenFrame != s.frame || !record.character.IsValid() || record.parentFrame != root) continue;
+
+            const Transform* transform = world.Read<Transform>(record.entity);
+            if (transform == nullptr || !Same(transform->positions, record.position)) continue;
+
+            const Math::vec3 position = glm::mix(record.previousPosition, record.currentPosition, alpha);
+            if (Same(position, transform->positions)) continue;
+
+            world.GetComponent<Transform>(record.entity)->positions = position;
+            record.drawnPosition = position;
+            record.drawn         = true;
+        }
+
+    }   // ECSPhysicsSystem::WriteRenderPoses()
+
+    /*!
+        \brief
+        Puts the exact physics pose back into every Transform that last
+        frame's WriteRenderPoses drew between two steps. First thing in
+        Advance, before the sync reads a single Transform.
+        \details
+        Position and rotation are judged apart. A channel that still holds the
+        drawn value gets the exact one back. A channel holding anything else
+        was written by gameplay since: it is left alone, and the sync then
+        treats it as a teleport, as it always has. A golem's facing is the
+        everyday case - nav turns it every frame, so its rotation is gameplay's
+        while its position is still ours to put back.
+    */
+    void ECSPhysicsSystem::State::RestoreExactPoses(World& ecs) {
+
+        for (auto& [key, record] : records) {
+
+            if (!record.drawn) continue;
+            record.drawn = false;
+
+            const Transform* transform = ecs.Read<Transform>(record.entity);
+            if (transform == nullptr) continue;     // destroyed since: the sync removes its body
+
+            const bool restorePosition = Same(transform->positions, record.drawnPosition);
+            const bool restoreRotation = Same(transform->rotation,  record.drawnRotation);
+            if (!restorePosition && !restoreRotation) continue;
+
+            Transform* writable = ecs.GetComponent<Transform>(record.entity);
+            if (restorePosition) writable->positions = record.position;
+            if (restoreRotation) writable->rotation  = record.rotation;
+        }
+
+        for (auto& [key, record] : characterRecords) {
+
+            if (!record.drawn) continue;
+            record.drawn = false;
+
+            const Transform* transform = ecs.Read<Transform>(record.entity);
+            if (transform == nullptr || !Same(transform->positions, record.drawnPosition)) continue;
+
+            ecs.GetComponent<Transform>(record.entity)->positions = record.position;
+        }
+
+    }   // ECSPhysicsSystem::State::RestoreExactPoses()
 
     // ------------------------------------------------------------------- //
     // SYNC: COMPONENTS INTO THE PHYSICS WORLD
@@ -1216,6 +1384,10 @@ namespace Crucible {
             record.kinematicFrom    = record.kinematicTo    = position;
             record.kinematicFromRot = record.kinematicToRot = rotation;
             record.movedFrames = 0;
+            // Interpolation starts here: both poses the new one, so it is drawn
+            // where it was built, not sliding in from where the old body was.
+            record.previousPosition = record.currentPosition = position;
+            record.previousRotation = record.currentRotation = rotation;
 
             // Carry the velocity across, so a falling crate keeps falling when a
             // setting is edited mid-flight rather than stopping dead in the air.
@@ -1252,6 +1424,15 @@ namespace Crucible {
         // GAMEPLAY WROTE THE TRANSFORM, OR A PARENT MOVED: TELEPORT --------------- //
         if (moved) {
             physics.SetTransform(record.body, position, rotation);
+
+            // Interpolation snaps - but only the channel that was written, so the
+            // teleport is drawn as a jump, not a slide. Nav turns a golem's facing
+            // every frame; snapping its position too would mean golems are never
+            // smoothed. A new parent frame changes both.
+            const bool newFrame = parentFrame != record.parentFrame;
+            if (newFrame || !Same(transform.positions, record.position)) record.previousPosition = record.currentPosition = position;
+            if (newFrame || !Same(transform.rotation,  record.rotation))  record.previousRotation = record.currentRotation = rotation;
+
             record.position    = transform.positions;
             record.rotation    = transform.rotation;
             record.parentFrame = parentFrame;
@@ -1337,6 +1518,7 @@ namespace Crucible {
             record.failed    = !record.character.IsValid();
             record.position  = transform.positions;
             record.parentFrame = parentFrame;
+            record.previousPosition = record.currentPosition = position;   // interpolation starts here (a snap)
 
             // Answer "am I standing on something" correctly on the very first
             // frame, so a jump on frame one is not silently swallowed.
@@ -1350,6 +1532,7 @@ namespace Crucible {
             physics.SetCharacterPosition(record.character, position);
             record.position    = transform.positions;
             record.parentFrame = parentFrame;
+            record.previousPosition = record.currentPosition = position;   // drawn as a jump, not a slide
             if (respawned) controller.m_verticalSpeed = 0.0f;   // do not arrive carrying the last fall
         }
 
@@ -1643,6 +1826,8 @@ namespace Crucible {
         // otherwise mark itself changed every single step.
         // Jolt reports world space; the Transform is in the parent's frame.
         Math::vec3 position = physics.GetCharacterPosition(record.character);
+        record.previousPosition = record.currentPosition;    // interpolation, as in PullBodies (world space)
+        record.currentPosition  = position;
         Math::quat unusedRotation(1.0f, 0.0f, 0.0f, 0.0f);
         ToLocal(record.parentFrame, position, unusedRotation);
         if (!Same(position, record.position)) {
@@ -1673,6 +1858,14 @@ namespace Crucible {
             // written back: it is the source here, and Jolt's version of it (integrated
             // from a velocity) would slowly drift from what the script or animation set.
             if (record.recipe.m_motion != BodyMotion::Kinematic) {
+
+                // Interpolation: this step's pose becomes "current" and the one before
+                // it "previous" - the two WriteRenderPoses draws between. In world
+                // space, before ToLocal changes position and rotation.
+                record.previousPosition = record.currentPosition;
+                record.previousRotation = record.currentRotation;
+                record.currentPosition  = position;
+                record.currentRotation  = rotation;
 
                 // Jolt reports world space; the Transform is in the parent's frame.
                 ToLocal(record.parentFrame, position, rotation);

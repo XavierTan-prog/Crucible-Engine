@@ -690,6 +690,16 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.UIText::SetFontSizeInternal", &SetFloat<UIText, &UIText::fontSize, false>);
 		Add("Crucible.UIText::GetFontInternal", &GetAsset<UIText, &UIText::fontAsset>);
 		Add("Crucible.UIText::SetFontInternal", &SetAsset<UIText, &UIText::fontAsset, &EntityContext::IsFontAsset>);
+		// Wrap and best fit, as WorldText has them below: a script that writes text of any length
+		// (a part's name, a stat value) needs to say how it fits the rect.
+		Add("Crucible.UIText::GetWrapInternal", &GetFlag<UIText, &UIText::wrap>);
+		Add("Crucible.UIText::SetWrapInternal", &SetFlag<UIText, &UIText::wrap>);
+		Add("Crucible.UIText::GetBestFitInternal", &GetFlag<UIText, &UIText::bestFit>);
+		Add("Crucible.UIText::SetBestFitInternal", &SetFlag<UIText, &UIText::bestFit>);
+		Add("Crucible.UIText::GetMinFontSizeInternal", &GetFloat<UIText, &UIText::minFontSize>);
+		Add("Crucible.UIText::SetMinFontSizeInternal", &SetFloat<UIText, &UIText::minFontSize, false>);
+		Add("Crucible.UIText::GetMaxFontSizeInternal", &GetFloat<UIText, &UIText::maxFontSize>);
+		Add("Crucible.UIText::SetMaxFontSizeInternal", &SetFloat<UIText, &UIText::maxFontSize, false>);
 
 		// UIImage
 		Add("Crucible.UIImage::GetColorInternal", &GetColor<UIImage, &UIImage::colour>);

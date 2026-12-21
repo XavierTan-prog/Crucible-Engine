@@ -64,6 +64,9 @@ namespace Crucible
         MouseLeft, MouseRight, MouseMiddle,
         MouseButton4, MouseButton5, MouseButton6, MouseButton7, MouseButton8,
 
+        // The mouse wheel as buttons: down on a frame the wheel turned that way
+        MouseScrollUp, MouseScrollDown,
+
         // Gamepad buttons (Xbox names; PlayStation in brackets)
         GamepadA,           // bottom face button (Cross)
         GamepadB,           // right face button  (Circle)

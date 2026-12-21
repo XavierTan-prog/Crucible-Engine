@@ -40,7 +40,7 @@ namespace Crucible::ScriptBindings
 
 		// If this fires, a key was added to Input/KeyCode.h. Add it to
 		// ManagedScripts/Runtime/KeyCode.cs in the same place, then update this number.
-		static_assert(KEY_COUNT == 130, "KeyCode.h changed - update ManagedScripts/Runtime/KeyCode.cs to match");
+		static_assert(KEY_COUNT == 132, "KeyCode.h changed - update ManagedScripts/Runtime/KeyCode.cs to match");
 
 		/*********************************************************************
 		 \brief  Copies a glm vec2 into the C# Vector2 layout.
