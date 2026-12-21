@@ -51,6 +51,43 @@ namespace Crucible.AI
             return json.ToString();
         }
 
+        /// <summary>
+        /// The values a [Choices] string field offers, for the graph file with asset id
+        /// <paramref name="graphId"/> (decimal text; "0" = unsaved), one per line. "" if the type,
+        /// field or method is unknown, or the method threw (logged).
+        /// </summary>
+        public static string Choices(string typeId, string field, string graphId)
+        {
+            Type type;
+            if (typeId == null || (!Types().TryGetValue(typeId, out type) && !Rescan(typeId, out type))) return "";
+            FieldInfo info = null;
+            foreach (FieldInfo candidate in EditableFields(type))
+                if (string.Equals(candidate.Name, field, StringComparison.OrdinalIgnoreCase)) { info = candidate; break; }
+            var choices = info != null ? (ChoicesAttribute)Attribute.GetCustomAttribute(info, typeof(ChoicesAttribute)) : null;
+            if (choices == null) return "";
+            MethodInfo method = type.GetMethod(choices.Method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy,
+                                               null, new[] { typeof(ulong) }, null);
+            if (method == null || method.ReturnType != typeof(string[]))
+            {
+                Log.Warning("[AI] " + type.Name + "." + info.Name + ": [Choices(\"" + choices.Method + "\")] needs a static string[] " + choices.Method + "(ulong graphId) on " + type.Name);
+                return "";
+            }
+            ulong id;
+            ulong.TryParse(graphId ?? "", NumberStyles.Integer, CultureInfo.InvariantCulture, out id);
+            string[] values;
+            try { values = (string[])method.Invoke(null, new object[] { id }); }
+            catch (Exception e) { Log.Error("[AI] " + type.Name + "." + choices.Method + " threw: " + (e.InnerException ?? e)); return ""; }
+            if (values == null) return "";
+            var text = new StringBuilder();
+            foreach (string value in values)
+            {
+                if (string.IsNullOrEmpty(value)) continue;
+                if (text.Length > 0) text.Append('\n');
+                text.Append(value.Replace('\n', ' ').Replace('\r', ' '));
+            }
+            return text.ToString();
+        }
+
         // ================================================================== //
         // Building a tree
         // ================================================================== //
@@ -196,6 +233,30 @@ namespace Crucible.AI
                 Log.Error("[AI] Condition" + condition.GetType().Name + " on " + condition.Self + " threw, so it stays false until the next Play: " + e);
                 return 0;
             }
+        }
+
+        /// <summary>
+        /// For the editor's live view: one letter per id in <paramref name="ids"/> (comma-separated,
+        /// as C++ recorded the tree's nodes): R = running now, S / F = its last run succeeded / failed,
+        /// - = not run yet (or no such node). Only looks: nothing is ticked or changed.
+        /// </summary>
+        public static string Statuses(string ids)
+        {
+            var letters = new StringBuilder();
+            if (string.IsNullOrEmpty(ids)) return "";
+            foreach (string part in ids.Split(','))
+            {
+                int id;
+                object found;
+                var node = int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out id) && objects.TryGetValue(id, out found) ? found as Node : null;
+                // A node that never ran still has its starting CurrentStatus (Running) but isn't running.
+                if (node == null) letters.Append('-');
+                else if (node.IsRunning) letters.Append('R');
+                else if (node.CurrentStatus == Node.Status.Success) letters.Append('S');
+                else if (node.CurrentStatus == Node.Status.Failure) letters.Append('F');
+                else letters.Append('-');
+            }
+            return letters.ToString();
         }
 
         // ================================================================== //
@@ -414,6 +475,8 @@ namespace Crucible.AI
                     .Append(",\"linkable\":").Append(typeof(BlackboardVariable).IsAssignableFrom(field.FieldType) ? "true" : "false")
                     .Append(",\"value\":").Append(Quote(Format(value)))
                     .Append(",\"link\":").Append(Quote(variable != null && variable.IsLinked ? variable.LinkedVariable : ""));
+                if (field.FieldType == typeof(string) && Attribute.IsDefined(field, typeof(ChoicesAttribute)))
+                    json.Append(",\"choices\":true");   // the editor asks Choices() for the list
                 if (valueType.IsEnum)
                 {
                     json.Append(",\"options\":[");

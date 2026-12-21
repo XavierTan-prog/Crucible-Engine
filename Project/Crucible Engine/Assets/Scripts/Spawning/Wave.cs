@@ -13,11 +13,11 @@
 *    shares the same waves, as Unity's WaveData assets were shared; a
 *    scene can still override a value on its prefab instance.
 *    TEMPORARY LAYOUT: the Inspector has no list fields yet, so the enemy
-*    list is 8 fixed slots (enemyN + weightN; an empty slot is unused).
+*    list is 9 fixed slots (enemyN + weightN; an empty slot is unused).
 *    When lists arrive, only these fields and Settings() change: the
 *    director and the rules read the WaveSettings it returns.
 *      resourceTotal       resource at full; each enemy spends its cost
-*                          (EnemyTable, by prefab name)
+*                          (the enemy's EnemyData)
 *      spawnInterval       seconds between one spawn and the next
 *      timerReset          seconds to wait once the resource runs out
 *      clearedTimerReset   all of the wave's enemies gone during the wait:
@@ -63,6 +63,8 @@ namespace Crucible.@Scripts
         public float weight7 = 1f;
         public Prefab enemy8;
         public float weight8 = 1f;
+        public Prefab enemy9;
+        public float weight9 = 1f;
 
         private bool warned;
 
@@ -81,14 +83,14 @@ namespace Crucible.@Scripts
                 LeashDistance = leashDistance,
                 PausesRoaming = pausesRoaming,
             };
-            Prefab[] prefabs = { enemy1, enemy2, enemy3, enemy4, enemy5, enemy6, enemy7, enemy8 };
-            float[] weights = { weight1, weight2, weight3, weight4, weight5, weight6, weight7, weight8 };
+            Prefab[] prefabs = { enemy1, enemy2, enemy3, enemy4, enemy5, enemy6, enemy7, enemy8, enemy9 };
+            float[] weights = { weight1, weight2, weight3, weight4, weight5, weight6, weight7, weight8, weight9 };
             for (int i = 0; i < prefabs.Length; i++)
             {
                 if (prefabs[i] == null) continue;
                 WaveEnemy e = s.Add(prefabs[i], prefabs[i].Name, weights[i]);
                 if (e.Cost <= 0 && !warned)
-                    Log.Warning("Wave " + Entity.Name + ": " + e.Name + " is not in EnemyTable, so it never spawns (add its cost there)");
+                    Log.Warning("Wave " + Entity.Name + ": " + e.Name + " has no EnemyData with a spawn cost (Assets/Data/Enemies), so it never spawns");
             }
             if (s.Enemies.Count == 0 && !warned) Log.Warning("Wave " + Entity.Name + ": no enemies set, so nothing spawns");
             warned = true;

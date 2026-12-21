@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "domain": "surface",
+  "nextId": 7,
+  "parameters": [],
+  "nodes": [
+    { "id": 1, "type": "Output", "x": 395.28244, "y": 85.84729 },
+    { "id": 2, "type": "VertexColour", "x": -166.03966, "y": 93.77881 },
+    { "id": 3, "type": "EffectProgress", "x": -549.2524, "y": 243.17804 },
+    { "id": 4, "type": "Multiply", "x": -95.706566, "y": 222.54935, "inputs": { "b": -1.0 } },
+    { "id": 5, "type": "Multiply", "x": 147.85411, "y": 170.77934 },
+    { "id": 6, "type": "OneMinus", "x": -315.1697, "y": 243.341 }
+  ],
+  "links": [
+    { "from": [4, "out"], "to": [5, "b"] },
+    { "from": [2, "alpha"], "to": [5, "a"] },
+    { "from": [5, "out"], "to": [1, "emissive"] },
+    { "from": [3, "out"], "to": [6, "in"] },
+    { "from": [6, "out"], "to": [4, "b"] },
+    { "from": [5, "out"], "to": [1, "alpha"] }
+  ]
+}

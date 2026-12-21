@@ -30,10 +30,13 @@ namespace Crucible::ScriptBindings
 		RegisterParticleBindings();
 		RegisterUIBindings();
 		RegisterEnableBindings();
+		RegisterDataAssetBindings();
+		RegisterPreviewBindings();
 		RegisterColliderBindings();
 		RegisterMeshRendererBindings();
 		RegisterPlayerControllerBindings();
 		RegisterInputSettingsBindings();
+		RegisterInputActionBindings();
 		RegisterScreenBindings();
 		RegisterNavigationBindings();
 		RegisterStateGraphBindings();
@@ -44,6 +47,10 @@ namespace Crucible::ScriptBindings
 		RegisterRagdollBindings();
 		RegisterGraphicsBindings();
 		RegisterQualitySettingsBindings();
+		RegisterScreenEffectsBindings();
+		RegisterSceneLookBindings();
+		RegisterTrailBindings();
+		RegisterBeamBindings();
 	}
 
 	void ClearAll()

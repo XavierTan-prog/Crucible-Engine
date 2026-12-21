@@ -30,7 +30,7 @@
 *    swapped out it is unparented and lands at the mech's feet, keeping its
 *    ammo and cooldowns (Unity: Unequip -> SetParent(null) and it drops).
 *
-*    partId must be an id from MechPartCatalogue (MechLoadout.cs).
+*    partId must be the Id of a PartData asset (Assets/Data/Parts).
 *
 *    v1.1  Model children, upright on the ground, drop at the mech's feet;
 *          F no longer swaps (Unity: 1 / 2).
@@ -77,9 +77,14 @@ namespace Crucible.Scripts
         // A one-burst particle prefab (Assets/Prefabs/VFX/*_FireVFX) spawned at the Muzzle on every accepted attack.
         public Prefab fireVfx;
         public float fireVfxSeconds = 3f;   // removed after this long
+        // A melee weapon whose blow breaks the ground (the mace): the burst played where each blow
+        // lands and the mark left under it (GroundImpact, GroundMark). Empty = none.
+        public Prefab impactVfx;
+        public Prefab impactMark;
         // A melee weapon's swing trail (Assets/Prefabs/VFX/* Trail): particle emitters "Trail 1..3" placed
         // along the blade, spawned under this part at its first swing and switched on by MechPlayer
-        // for the fast part of each swing (MechBodyAnimation.cs).
+        // for the fast part of each swing (MechBodyAnimation.cs). A ribbon needs nothing here: put an
+        // entity with a Trail component under the part and it is switched the same way.
         public Prefab trailVfx;
         // Unity's Socket.weaponAttachments: a correction of this part's pose on particular sockets,
         // "Socket:px,py,pz,qx,qy,qz,qw;..." in the mount's frame (SceneGen converts Unity's values).
@@ -95,7 +100,7 @@ namespace Crucible.Scripts
         // stats, and a rolled part keeps its roll through every swap. Untick for exact balance.
         public bool rollLootStats = true;
 
-        public MechPartDef Def { get; private set; }
+        public PartData Def { get; private set; }
         public MechWeapon Weapon { get; private set; }     // weapons only
         public bool IsMounted { get; private set; }
 
@@ -105,7 +110,7 @@ namespace Crucible.Scripts
 
         public override void OnCreate()
         {
-            Def = MechPartCatalogue.Find(partId);
+            Def = PartData.Find(partId);
             Entity parent = Transform.Parent;
             bool startsMounted = parent != null && parent.Name.StartsWith("Mount ");
             if (rollLootStats && !startsMounted && Def != null) Def = MechPartStatRoll.Create(Def, MechPartStatRoll.NewSeed());
@@ -226,7 +231,7 @@ namespace Crucible.Scripts
         /// A swap without a mount entity (legs): this pickup takes the dropped part's identity
         /// (and its live weapon state, if any) while its model stays the same.
         /// </summary>
-        public void BecomePart(MechPartDef def, MechWeapon weapon)
+        public void BecomePart(PartData def, MechWeapon weapon)
         {
             if (def == null) return;
             Def = def;
@@ -335,6 +340,15 @@ namespace Crucible.Scripts
             IsMounted = mounted;
             if (HasComponent<Collider>()) Entity.SetEnabled<Collider>(!mounted);
             if (mounted) highlighted = false;
+            // A melee weapon's ribbons (Trail components under it) draw only during a swing: off here,
+            // whatever the prefab says, and MechPlayer switches them on for the fast part of each
+            // attack (MechBodyAnimation.cs, StartTrail). The prefab's own Emitting tick is what the
+            // Editor shows while the game is not running.
+            if (Weapon != null && Weapon.IsMelee)
+            {
+                Trail.SetEmittingAll(Entity, false);
+                Trail.ClearReachAll(Entity);
+            }
             RefreshLabel();
         }
 

@@ -25,7 +25,7 @@ struct VSInput {
     float3 inPosition;
     float3 inNormal;
     float2 inUV;
-    float3 inColor;
+    float4 inColor;     // rgb = vertex colour, a = vertex alpha (Vertex::color)
     float4 inTangent;   // xyz = tangent direction, w = bitangent handedness sign (+-1)
     uint4 inJoints;
     float4 inWeights;
@@ -46,11 +46,23 @@ static const uint kShadingToon      = 1;
 static const uint kShadingRealistic = 2;
 static const uint kFlagOwnEdge      = 4;
 static const uint kFlagOwnShade     = 8;
+static const uint kFlagUnlit        = 16;   // Crucible::kMaterialFlagUnlit: a transparent material that is not lit
+// (32 is kFlagProjected, in Surface.slang: a surface function reads that one.)
 
 // Cut-out pipelines (ScenePass's second set) are built with this on: pixels whose alpha is below
 // pc.alphaCutoff are discarded. Solid materials use pipelines with it off, where the discard is
 // compiled out entirely (a shader that can discard loses early depth testing).
 [[vk::constant_id(0)]] const bool kCutout = false;
+// Additive ("glow") pipelines (ScenePass's third) are built with this on: the surface is not lit,
+// its colour is ADDED to what is behind it (the pipeline blends ONE + ONE and writes no depth), and
+// it writes no line data. For effect meshes: a shield dome, a slash arc, a ring of light.
+[[vk::constant_id(1)]] const bool kAdditive = false;
+// Transparent pipelines (ScenePass's fourth) are built with this on: the surface is lit as usual
+// and laid over what is behind it by its alpha (the pipeline blends ONE + (1 - alpha) and writes no
+// depth). The object's glow multiplier (MaterialParams' emissiveScale) is its OPACITY here, and
+// does not scale the emissive. It writes no line data. With the material's Unlit flag
+// (kFlagUnlit) the surface is not lit: its albedo plus its emissive is the colour laid over.
+[[vk::constant_id(2)]] const bool kTransparent = false;
 
 // Every object drawn this frame, by every view and pass (Renderer::UploadInstances). A draw's
 // instances are contiguous; drawIndexed's firstInstance points at the first one, and
@@ -62,7 +74,7 @@ static const uint kFlagOwnShade     = 8;
 
 struct VSOutput {
     float4 pos : SV_Position;
-    float3 color;
+    float4 color;                            // the vertex colour and, in a, the vertex alpha
     float3 normalWS;
     float3 tangentWS;
     float  tangentSign;
@@ -70,7 +82,53 @@ struct VSOutput {
     float3 worldPos;
     nointerpolation float4 instanceParams;   // InstanceData::params, the same for the whole object
     float3 linePos;                          // where the outline breakup pattern is read (see vertMain)
+    nointerpolation float3 objectPos;        // SurfaceInput::objectPos and objectScale (ObjectPlacement),
+    nointerpolation float3 objectScale;      // the same for the whole object
+    nointerpolation float4 objectAxisX;      // SurfaceInput::objectAxisX and objectAxisY (ObjectAxes); x's w says
+    nointerpolation float3 objectAxisY;      // which way the third points: 1, or -1 for a mirrored object
+    nointerpolation float2 effect;           // SurfaceInput::effectAge (x) and effectSeed (y), the same for the whole object
 };
+
+// The object's own place and size, for SurfaceInput: where its origin is in the world and how long
+// its three axes are. Read from the object's own matrix, not a skinned vertex's, so every vertex
+// and pixel of the object is told the same. model[r][c]: column c is where the object's axis c
+// points, column 3 where its origin is.
+void ObjectPlacement(uint instanceID, out float3 position, out float3 scale) {
+    float4x4 model = instances[instanceID].model;
+    position = float3(model[0][3], model[1][3], model[2][3]);
+    scale    = float3(length(float3(model[0][0], model[1][0], model[2][0])),
+                      length(float3(model[0][1], model[1][1], model[2][1])),
+                      length(float3(model[0][2], model[1][2], model[2][2])));
+}
+
+// The way the object's own +X and +Y point in the world, each of length 1, for SurfaceInput: the
+// object's rotation without its scale, read from its own matrix as ObjectPlacement reads it. The
+// third is at right angles to both; `handed` is 1 where it is cross(x, y), and -1 for a mirrored
+// object (a negative scale), where it is the other way.
+void ObjectAxes(uint instanceID, out float3 x, out float3 y, out float handed) {
+    float4x4 model = instances[instanceID].model;
+    float3 ownX = float3(model[0][0], model[1][0], model[2][0]);
+    float3 ownY = float3(model[0][1], model[1][1], model[2][1]);
+    float3 ownZ = float3(model[0][2], model[1][2], model[2][2]);
+    x = ModelUnit(ownX, float3(1.0, 0.0, 0.0));
+    y = ModelUnit(ownY, float3(0.0, 1.0, 0.0));
+    handed = dot(cross(ownX, ownY), ownZ) < 0.0 ? -1.0 : 1.0;
+}
+
+// The way the camera of this view looks, in the world (SurfaceInput::cameraForward): the view
+// matrix's third row turned round, as a point's distance in front of the camera is minus its z.
+float3 CameraForward() {
+    return ModelUnit(-float3(frame.view[2][0], frame.view[2][1], frame.view[2][2]), float3(0.0, 0.0, -1.0));
+}
+
+// Where a point of the world is on this view's screen, as SurfaceInput::screenUV counts it: (0, 0)
+// top left, (1, 1) bottom right - what a pixel's own position divided by the picture's size gives
+// (the fog and the particles use the same pair). For a vertex, which has no pixel yet.
+float2 ScreenUVOfWorld(float3 worldPos) {
+    float4 clip = mul(frame.proj, mul(frame.view, float4(worldPos, 1.0)));
+    float2 ndc  = clip.xy / max(clip.w, 1e-4);
+    return float2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+}
 
 #ifdef SURFACE_MOVES_VERTICES
 // Where a vertex ends up in the world: where the mesh and its object put it (`worldPos`), plus
@@ -87,10 +145,24 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
     vertexIn.tangentWS    = ModelTangent(modelUpper, vertexIn.normalWS, input.inTangent.xyz);
     vertexIn.bitangentWS  = cross(vertexIn.normalWS, vertexIn.tangentWS)
                           * (input.inTangent.w * (determinant(ModelDirectionTransform(modelUpper)) < 0.0 ? -1.0 : 1.0));
-    vertexIn.vertexColour = input.inColor;
+    vertexIn.vertexColour = input.inColor.rgb;
+    vertexIn.vertexAlpha  = input.inColor.a;
     vertexIn.viewDir      = ModelUnit(toCamera, float3(0.0, 0.0, 1.0));
     vertexIn.time         = frame.time.x;
     vertexIn.custom       = instances[instanceID].params.yzw;
+    vertexIn.cameraPos    = frame.cameraPosWS.xyz;
+    vertexIn.cameraForward = CameraForward();
+    vertexIn.screenUV     = ScreenUVOfWorld(worldPos);
+    ObjectPlacement(instanceID, vertexIn.objectPos, vertexIn.objectScale);
+    float ownHanded;
+    ObjectAxes(instanceID, vertexIn.objectAxisX, vertexIn.objectAxisY, ownHanded);
+    vertexIn.objectAxisZ  = cross(vertexIn.objectAxisX, vertexIn.objectAxisY) * ownHanded;
+    vertexIn.effectAge    = instances[instanceID].effectAge;
+    vertexIn.effectSeed   = instances[instanceID].effectSeed;
+    vertexIn.particleLife     = frac(vertexIn.effectAge);   // a mesh is not a particle: see Surface.slang
+    vertexIn.particleVelocity = float3(0.0, 0.0, 0.0);
+    vertexIn.viewDepth    = -mul(frame.view, float4(worldPos, 1.0)).z;
+    vertexIn.depthParams  = float3(frame.proj[2][2], frame.proj[2][3], 2.0);   // a vertex: nothing behind to ask about
     return worldPos + EvaluateVertexOffset(vertexIn);
 }
 #endif
@@ -99,7 +171,7 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
 VSOutput vertMain(VSInput input, uint instanceID : SV_VulkanInstanceID) {
     VSOutput output;
 
-    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights);
+    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights, frame.cameraPosWS.xyz);
     float4 worldPos4 = mul(model, float4(input.inPosition, 1.0));
 #ifdef SURFACE_MOVES_VERTICES
     gMaterialParamOffset = pc.paramOffset;
@@ -110,6 +182,12 @@ VSOutput vertMain(VSInput input, uint instanceID : SV_VulkanInstanceID) {
     output.color = input.inColor;
     output.uv = input.inUV;
     output.instanceParams = instances[instanceID].params;
+    ObjectPlacement(instanceID, output.objectPos, output.objectScale);
+    float3 ownAxisX;
+    float  ownHanded;
+    ObjectAxes(instanceID, ownAxisX, output.objectAxisY, ownHanded);
+    output.objectAxisX = float4(ownAxisX, ownHanded);
+    output.effect = float2(instances[instanceID].effectAge, instances[instanceID].effectSeed);
 
     // Inverse-transpose normals and re-orthogonalized tangents support scaled animated nodes.
     float3x3 modelUpper = (float3x3)model;
@@ -389,13 +467,41 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     surfaceIn.normalWS     = N;
     surfaceIn.tangentWS    = T;
     surfaceIn.bitangentWS  = B;
-    surfaceIn.vertexColour = inVert.color;
+    surfaceIn.vertexColour = inVert.color.rgb;
+    surfaceIn.vertexAlpha  = inVert.color.a;
     surfaceIn.viewDir      = V;
     surfaceIn.time         = frame.time.x;
     surfaceIn.custom       = inVert.instanceParams.yzw;
+    surfaceIn.cameraPos    = frame.cameraPosWS.xyz;
+    surfaceIn.cameraForward = CameraForward();
+    surfaceIn.screenUV     = inVert.pos.xy / frame.clusterZ.zw;   // clusterZ.zw = the picture's width and height
+    surfaceIn.objectPos    = inVert.objectPos;
+    surfaceIn.objectScale  = inVert.objectScale;
+    surfaceIn.objectAxisX  = inVert.objectAxisX.xyz;
+    surfaceIn.objectAxisY  = inVert.objectAxisY;
+    surfaceIn.objectAxisZ  = cross(inVert.objectAxisX.xyz, inVert.objectAxisY) * inVert.objectAxisX.w;
+    surfaceIn.effectAge    = inVert.effect.x;
+    surfaceIn.effectSeed   = inVert.effect.y;
+    surfaceIn.particleLife     = frac(surfaceIn.effectAge);   // a mesh is not a particle: see Surface.slang
+    surfaceIn.particleVelocity = float3(0.0, 0.0, 0.0);
+    surfaceIn.viewDepth    = -mul(frame.view, float4(inVert.worldPos, 1.0)).z;
+    // Only a see-through material has a scene behind it to ask about (it is drawn after the depth
+    // was copied); a solid one is told there is nothing there.
+    surfaceIn.depthParams  = float3(frame.proj[2][2], frame.proj[2][3], (kAdditive || kTransparent) ? frame.proj[3][3] : 2.0);
     SurfaceData surface = EvaluateSurface(surfaceIn);
 
     if (kCutout && surface.alpha < pc.alphaCutoff) { discard; }
+    if (kAdditive) {
+        // Two parts. The PATTERN: albedo (texture x tint, and the object's own tint) times the alpha,
+        // so a texture's see-through parts add nothing. The GLOW: the emissive, over the whole surface,
+        // times the object's glow multiplier (a script fades it with MaterialParams.EmissiveScale).
+        // Black adds nothing. Fog only hides it. The line data's blend adds zero.
+        float4 mist = FogForPoint(inVert.worldPos, inVert.pos.xy / frame.clusterZ.zw);
+        SceneOutput glow;
+        glow.colour = float4((surface.albedo * saturate(surface.alpha) + surface.emissive * inVert.instanceParams.x) * mist.a, 0.0);
+        glow.lines  = float4(0.0, 0.0, 0.0, 0.0);
+        return glow;
+    }
 
     float3 albedo    = surface.albedo;
     float  metallic  = saturate(surface.metallic);
@@ -406,7 +512,7 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
 
     float  occlusion = surface.occlusion;
     // Per-object glow: MaterialParams' emissive multiplier (InstanceData::params.x, 1 by default).
-    float3 emissive  = surface.emissive * inVert.instanceParams.x;
+    float3 emissive  = surface.emissive * (kTransparent ? 1.0 : inVert.instanceParams.x);
 
     // The surface's normal, out of tangent space.
     float3 Nmapped = normalize(T * surface.normalTS.x + B * surface.normalTS.y + N * surface.normalTS.z);
@@ -420,7 +526,12 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
              && (shading == kShadingToon || (shading == kShadingScene && frame.toonParams.x > 0.5));
 
     float3 colour;
-    if (toon) {
+    if (kTransparent && (pc.flags & kFlagUnlit) != 0) {
+        // Unlit: the colour the surface gave is the colour drawn. No sun, no shade, no toon bands,
+        // no ambient light: the same in light and in shadow. The fog and the opacity below treat it
+        // like any other transparent surface.
+        colour = albedo + emissive;
+    } else if (toon) {
         ToonSurface s;
         s.diffuseAlbedo = albedo * lerp(1.0, 0.75, metallic);
         s.albedo        = albedo;
@@ -498,6 +609,14 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     if (frame.time.z > 0.5) { colour *= CascadeDebugTint(inVert.worldPos); }
 
     SceneOutput output;
+    if (kTransparent) {
+        // Premultiplied: colour x opacity, with the opacity. Zero line data with zero alpha leaves
+        // the toon lines behind it as they are.
+        float opacity = saturate(surface.alpha * inVert.instanceParams.x);
+        output.colour = float4(colour * opacity, opacity);
+        output.lines  = float4(0.0, 0.0, 0.0, 0.0);
+        return output;
+    }
     output.colour = float4(colour, 1.0);
     output.lines  = LineData(inVert, N, toon, fog.a);   // the geometric direction: normal maps add no lines
     return output;
@@ -549,7 +668,7 @@ bool SurfaceCutOut(float2 uv, float alphaTint, float alphaCutoff) {
 
 float4 MovedWorld(VSInput input, uint instanceID, uint paramOffset, out float3 normalWS) {
     gMaterialParamOffset = paramOffset;
-    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights);
+    float4x4 model = ModelVertexTransform(instanceID, input.inJoints, input.inWeights, frame.cameraPosWS.xyz);
     float3   world = mul(model, float4(input.inPosition, 1.0)).xyz;
     normalWS = ModelNormal((float3x3)model, input.inNormal);
     return float4(MovedWorldPosition(input, instanceID, model, world), 1.0);
@@ -622,3 +741,10 @@ float4 maskCutoutFrag(DepthVSOutput input) : SV_Target {
 }
 
 #endif // SURFACE_MOVES_VERTICES
+
+// ---- The same surface on a particle ---------------------------------------------------------------
+// Two more entry points, particleVert and particleFrag: a Particle Emitter that is given a Material
+// draws its particles with that material's surface instead of a texture. Only a shader compiled
+// with them has them (the Editor compiles every shader graph so); the engine sees them in the
+// compiled module (MaterialShaders) and builds one more pipeline, through ParticlePass.
+#include "ParticleStage.slang"

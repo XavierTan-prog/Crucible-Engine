@@ -122,6 +122,11 @@ namespace Crucible {
         Emit(p, 2, style);
     }
 
+    void DebugDraw::Lines(const std::vector<glm::vec3>& points, const DebugStyle& style) {
+        if (!Wanted(style) || points.size() < 2) { return; }
+        Emit(points.data(), points.size(), style);   // one lock for all of them
+    }
+
     void DebugDraw::Arrow(const glm::vec3& from, const glm::vec3& to, const DebugStyle& style, float headSize) {
 
         if (!Wanted(style)) { return; }

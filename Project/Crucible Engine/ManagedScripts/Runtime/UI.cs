@@ -84,8 +84,44 @@ namespace Crucible
             set { SetFontInternal(I, G, value != null ? value.IdLow : 0, value != null ? value.IdHigh : 0); }
         }
 
+        /// <summary>Break lines at spaces to stay inside the rect's width. Off: one line per "\n", drawn past the rect if long.</summary>
+        public bool Wrap
+        {
+            get { int v; return GetWrapInternal(I, G, out v) != 0 && v != 0; }
+            set { SetWrapInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>Size the text to fit the rect, between MinFontSize and MaxFontSize (FontSize is ignored). Unity's Best Fit.</summary>
+        public bool BestFit
+        {
+            get { int v; return GetBestFitInternal(I, G, out v) != 0 && v != 0; }
+            set { SetBestFitInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>Best fit's smallest size, in reference pixels.</summary>
+        public float MinFontSize
+        {
+            get { float v; return GetMinFontSizeInternal(I, G, out v) != 0 ? v : 0f; }
+            set { SetMinFontSizeInternal(I, G, ref value); }
+        }
+
+        /// <summary>Best fit's largest size, in reference pixels.</summary>
+        public float MaxFontSize
+        {
+            get { float v; return GetMaxFontSizeInternal(I, G, out v) != 0 ? v : 0f; }
+            set { SetMaxFontSizeInternal(I, G, ref value); }
+        }
+
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetFontInternal(int index, int generation, out int low, out int high);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetFontInternal(int index, int generation, int low, int high);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetWrapInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetWrapInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetBestFitInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetBestFitInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMinFontSizeInternal(int index, int generation, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetMinFontSizeInternal(int index, int generation, ref float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMaxFontSizeInternal(int index, int generation, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetMaxFontSizeInternal(int index, int generation, ref float value);
 
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern string GetTextInternal(int index, int generation);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetTextInternal(int index, int generation, string value);

@@ -1,0 +1,241 @@
+{
+ "namespace": "Crucible.Scripts",
+ "class": "ListProbeData",
+ "fields": [
+  {
+   "declaringType": "Crucible.Scripts.ListProbeData",
+   "name": "Numbers",
+   "type": "List",
+   "boolean": false,
+   "integer": 0,
+   "single": 0,
+   "real": 0,
+   "text": "",
+   "stringIsNull": false,
+   "entityId": 0,
+   "assetId": 0,
+   "componentType": "Float",
+   "elements": [
+    {
+     "declaringType": "",
+     "name": "",
+     "type": "Float",
+     "boolean": false,
+     "integer": 0,
+     "single": 10,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 0,
+     "componentType": ""
+    },
+    {
+     "declaringType": "",
+     "name": "",
+     "type": "Float",
+     "boolean": false,
+     "integer": 0,
+     "single": 20,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 0,
+     "componentType": ""
+    }
+   ]
+  },
+  {
+   "declaringType": "Crucible.Scripts.ListProbeData",
+   "name": "Steps",
+   "type": "List",
+   "boolean": false,
+   "integer": 0,
+   "single": 0,
+   "real": 0,
+   "text": "",
+   "stringIsNull": false,
+   "entityId": 0,
+   "assetId": 0,
+   "componentType": "Struct:Crucible.Scripts.ProbeStep",
+   "elements": [
+    {
+     "declaringType": "",
+     "name": "",
+     "type": "Struct",
+     "boolean": false,
+     "integer": 0,
+     "single": 0,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 0,
+     "componentType": "Crucible.Scripts.ProbeStep",
+     "elements": [
+      {
+       "declaringType": "Crucible.Scripts.ProbeStep",
+       "name": "Label",
+       "type": "String",
+       "boolean": false,
+       "integer": 0,
+       "single": 0,
+       "real": 0,
+       "text": "Turn",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": ""
+      },
+      {
+       "declaringType": "Crucible.Scripts.ProbeStep",
+       "name": "Kind",
+       "type": "Enum",
+       "boolean": false,
+       "integer": 2,
+       "single": 0,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": "Crucible.Scripts.ProbeKind"
+      },
+      {
+       "declaringType": "Crucible.Scripts.ProbeStep",
+       "name": "Value",
+       "type": "Float",
+       "boolean": false,
+       "integer": 0,
+       "single": 90,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": ""
+      },
+      {
+       "declaringType": "Crucible.Scripts.ProbeStep",
+       "name": "Counts",
+       "type": "List",
+       "boolean": false,
+       "integer": 0,
+       "single": 0,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": "Int",
+       "elements": []
+      },
+      {
+       "declaringType": "Crucible.Scripts.ProbeStep",
+       "name": "Offset",
+       "type": "Struct",
+       "boolean": false,
+       "integer": 0,
+       "single": 0,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": "Crucible.Vector3",
+       "elements": [
+        {
+         "declaringType": "Crucible.Vector3",
+         "name": "X",
+         "type": "Float",
+         "boolean": false,
+         "integer": 0,
+         "single": 0,
+         "real": 0,
+         "text": "",
+         "stringIsNull": false,
+         "entityId": 0,
+         "assetId": 0,
+         "componentType": ""
+        },
+        {
+         "declaringType": "Crucible.Vector3",
+         "name": "Y",
+         "type": "Float",
+         "boolean": false,
+         "integer": 0,
+         "single": 0,
+         "real": 0,
+         "text": "",
+         "stringIsNull": false,
+         "entityId": 0,
+         "assetId": 0,
+         "componentType": ""
+        },
+        {
+         "declaringType": "Crucible.Vector3",
+         "name": "Z",
+         "type": "Float",
+         "boolean": false,
+         "integer": 0,
+         "single": 0,
+         "real": 0,
+         "text": "",
+         "stringIsNull": false,
+         "entityId": 0,
+         "assetId": 0,
+         "componentType": ""
+        }
+       ]
+      },
+      {
+       "declaringType": "Crucible.Scripts.ProbeStep",
+       "name": "Part",
+       "type": "DataAsset",
+       "boolean": false,
+       "integer": 0,
+       "single": 0,
+       "real": 0,
+       "text": "",
+       "stringIsNull": false,
+       "entityId": 0,
+       "assetId": 0,
+       "componentType": "Crucible.Scripts.PartData"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "declaringType": "Crucible.Scripts.ListProbeData",
+   "name": "Parts",
+   "type": "List",
+   "boolean": false,
+   "integer": 0,
+   "single": 0,
+   "real": 0,
+   "text": "",
+   "stringIsNull": false,
+   "entityId": 0,
+   "assetId": 0,
+   "componentType": "DataAsset:Crucible.Scripts.PartData",
+   "elements": [
+    {
+     "declaringType": "",
+     "name": "",
+     "type": "DataAsset",
+     "boolean": false,
+     "integer": 0,
+     "single": 0,
+     "real": 0,
+     "text": "",
+     "stringIsNull": false,
+     "entityId": 0,
+     "assetId": 7036508318735458764,
+     "componentType": "Crucible.Scripts.PartData"
+    }
+   ]
+  }
+ ]
+}

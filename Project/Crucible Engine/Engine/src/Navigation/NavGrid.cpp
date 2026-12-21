@@ -5,7 +5,7 @@
 * \par:          Email: jeandavidvidal.c@digipen.edu,
 *                Email: low.h@digipen.edu
 * \date          31 October 2026
-* \version       1.9
+* \version       1.10
 * \brief
 *                NavGrid's bake and its cell maths.
 *
@@ -38,12 +38,15 @@
 *                nearest its height that a walkable slope reaches), so the
 *                climb and drop rules link cave floors to each other and to
 *                the ground outside the cave
+*    -v1.10      Revision(), bumped by Bake and by AddDynamic / RemoveDynamic
+*                when a node changes between open and blocked (Hugo)
 *
 **************************************************************************/
 #include "NavGrid.h"
 
 // STL
 #include <algorithm>    // std::clamp, std::max, std::min, std::sort
+#include <atomic>       // the revision counter
 #include <cmath>        // std::ceil, std::floor
 #include <limits>       // infinity: nothing above a layer
 #include <unordered_map> // BuildLinks: cave floors per point
@@ -61,6 +64,16 @@ namespace Crucible {
         // cells. This cap turns that into a clear error instead of a crash. 4
         // million is a 4 km map at 2 m cells - far beyond anything we plan.
         constexpr long long kMaxCells = 4'000'000;
+
+        // Hands out NavGrid::Revision() numbers. One counter for every grid,
+        // so a grid that is reset (NavGrid{}) and baked again never repeats a
+        // number the old grid had: the debug overlay would otherwise keep
+        // drawing the old grid's lines. Atomic only so it can't be a worry if
+        // a bake ever runs on another thread; today all of navigation is on
+        // the main thread.
+        std::atomic<std::uint64_t> s_nextRevision{ 1 };
+
+        std::uint64_t NewRevision() { return s_nextRevision.fetch_add(1); }
 
         // A float cell number to an int, clamped to [-1, limit] first. Casting a
         // float that doesn't fit in an int is undefined behaviour, and a far-off
@@ -129,7 +142,8 @@ namespace Crucible {
         // Every early return below leaves the grid unbaked, and an unbaked grid
         // reads as blocked everywhere - so a failed bake can't send enemies
         // through walls, it just stops the flow field from building.
-        m_baked = false;
+        m_baked    = false;
+        m_revision = NewRevision();   // whatever happens below, the old lines are out of date
 
         // Written as !(x > 0) rather than x <= 0 so a NaN fails too.
         if (!(settings.cellSize > 0.0f) || !(settings.width > 0.0f) || !(settings.depth > 0.0f)) {
@@ -769,24 +783,36 @@ namespace Crucible {
 
     void NavGrid::AddDynamic(const std::vector<int>& cells, std::vector<int>* changed) {
 
+        bool closedOne = false;
         for (const int cell : cells) {
             const std::size_t index = static_cast<std::size_t>(cell);
             if (index >= m_dynamic.size()) continue;        // a footprint from an older bake: ignore
             if (m_dynamic[index] == UINT16_MAX) continue;   // never wraps round to 0 (and open)
-            if (changed && !IsBlockedIndex(index)) changed->push_back(cell);
+            if (!IsBlockedIndex(index)) {                   // open -> blocked
+                closedOne = true;
+                if (changed) changed->push_back(cell);
+            }
             ++m_dynamic[index];
         }
+        // Only when a node really changed: an obstacle stacked on one that
+        // already blocks the node changes nothing the overlay shows.
+        if (closedOne) m_revision = NewRevision();
 
     }   // NavGrid::AddDynamic()
 
     void NavGrid::RemoveDynamic(const std::vector<int>& cells, std::vector<int>* changed) {
 
+        bool openedOne = false;
         for (const int cell : cells) {
             const std::size_t index = static_cast<std::size_t>(cell);
             if (index >= m_dynamic.size() || m_dynamic[index] == 0) continue;   // never below 0
             --m_dynamic[index];
-            if (changed && !IsBlockedIndex(index)) changed->push_back(cell);
+            if (!IsBlockedIndex(index)) {                   // blocked -> open
+                openedOne = true;
+                if (changed) changed->push_back(cell);
+            }
         }
+        if (openedOne) m_revision = NewRevision();
 
     }   // NavGrid::RemoveDynamic()
 

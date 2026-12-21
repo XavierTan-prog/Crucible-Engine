@@ -177,10 +177,13 @@ namespace Crucible
 		void RegisterParticleBindings();  // Bindings/ParticleBindings.cpp  (C# ParticleEmitter)
 		void RegisterUIBindings();        // Bindings/UIBindings.cpp        (C# UIText, UIImage, UISlider, UIButton, UIRect, UICanvas, UI)
 		void RegisterEnableBindings();    // Bindings/EnableBindings.cpp    (C# SetEnabled<T>, SetActive, EntityScript.Enabled)
+		void RegisterDataAssetBindings(); // end of ScriptRuntime.cpp       (C# ScriptableObject: data assets)
+		void RegisterPreviewBindings();   // Bindings/PreviewBindings.cpp   (C# Preview: Editor previews)
 		void RegisterColliderBindings();  // Bindings/ColliderBindings.cpp  (C# Collider)
 		void RegisterMeshRendererBindings(); // Bindings/MeshRendererBindings.cpp (C# MeshRenderer, MaterialParams, Material, Model)
 		void RegisterPlayerControllerBindings(); // Bindings/PlayerControllerBindings.cpp (C# PlayerController)
 		void RegisterInputSettingsBindings();  // Bindings/InputSettingsBindings.cpp (C# InputSettings: keybinds, look sensitivity)
+		void RegisterInputActionBindings();    // Bindings/InputActionBindings.cpp    (C# InputAction, InputActionMap, InputActions, InputBinding, InputRebind) - Hugo
 		void RegisterScreenBindings();         // Bindings/ScreenBindings.cpp         (C# Screen: window mode)
 		void RegisterNavigationBindings();     // Bindings/NavigationBindings.cpp     (C# FlowFieldAgent, FlowFieldSurface)
 		void RegisterStateGraphBindings();     // Bindings/StateGraphBindings.cpp     (C# StateGraphAgent: variables, current state)
@@ -191,5 +194,9 @@ namespace Crucible
 		void RegisterRagdollBindings();        // Bindings/RagdollBindings.cpp        (C# Ragdoll.Spawn) - Hugo
 		void RegisterGraphicsBindings();       // Bindings/GraphicsBindings.cpp       (C# Graphics: shader builds still running)
 		void RegisterQualitySettingsBindings(); // Bindings/QualitySettingsBindings.cpp (C# QualitySettings: preset, AA, shadows, AO, bloom, fog)
+		void RegisterScreenEffectsBindings();  // Bindings/ScreenEffectsBindings.cpp  (C# ScreenEffects: the player's own edge glow, wash, flashes)
+		void RegisterSceneLookBindings();      // Bindings/SceneLookBindings.cpp      (C# SceneLooks: the scene's fog, exposure, ambient and grading blended while playing)
+		void RegisterTrailBindings();          // Bindings/TrailBindings.cpp          (C# Trail: a weapon's slash line on and off, Clear)
+		void RegisterBeamBindings();           // Bindings/BeamBindings.cpp           (C# Beam: a laser or tether on and off, its far end)
 	}
 }

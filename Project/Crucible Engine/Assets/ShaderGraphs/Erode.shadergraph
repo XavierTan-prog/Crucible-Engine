@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "domain": "surface",
+  "nextId": 11,
+  "parameters": [],
+  "nodes": [
+    { "id": 1, "type": "Output", "x": 524.00006, "y": 115.99999 },
+    { "id": 3, "type": "EffectProgress", "x": -1.0580202, "y": 227.58803, "inputs": { "seconds": 5.0 } },
+    { "id": 4, "type": "Clouds", "x": -1.6000459, "y": 136.8 },
+    { "id": 5, "type": "Erode", "x": 263.45825, "y": 139.84607 },
+    { "id": 6, "type": "EffectSeed", "x": -701.18805, "y": 145.83415 },
+    { "id": 7, "type": "UV", "x": -500.21417, "y": 85.29804 },
+    { "id": 8, "type": "Multiply", "x": -483.14798, "y": 185.39401, "inputs": { "b": 20.0 } },
+    { "id": 9, "type": "Add", "x": -242.29204, "y": 136.22002 }
+  ],
+  "links": [
+    { "from": [4, "out"], "to": [5, "mask"] },
+    { "from": [3, "out"], "to": [5, "amount"] },
+    { "from": [5, "alpha"], "to": [1, "albedo"] },
+    { "from": [6, "out"], "to": [8, "a"] },
+    { "from": [8, "out"], "to": [9, "b"] },
+    { "from": [7, "out"], "to": [9, "a"] },
+    { "from": [9, "out"], "to": [4, "uv"] }
+  ]
+}

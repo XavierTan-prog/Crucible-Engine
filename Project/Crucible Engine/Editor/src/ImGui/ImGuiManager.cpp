@@ -23,6 +23,7 @@
 #include <Core.h>
 #include "ECS/ECSAudioSystem.h"
 #include "Input/InputSystem.h"   // the game's cursor lock, see the end of ImGuiManager::Update
+#include "Input/InputRebind.h"     // BeginFrame: a rebind listening owns the keyboard
 #include "UI/UISystem.h"         // UI::IsMenuOpen: the game's in-game menu owns the cursor while open
 #include "UI/UIEvents.h"         // QuitRequested / CustomAction from UI buttons
 
@@ -37,6 +38,7 @@
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"
 #include "ImGui/Panels/ImGuiPanel_Console.h"
 #include "ImGui/Panels/ImGuiPanel_FontImporter.h"
+#include "ImGui/Panels/ImGuiPanel_EffectPreview.h"
 #include "ImGui/Panels/ImGuiPanel_PackageGame.h"
 #include "ImGui/Panels/ImGuiPanel_TextureImporter.h"
 #include "ImGui/Panels/ImGuiPanel_Resources.h"
@@ -45,6 +47,9 @@
 #include "ImGui/Panels/ImGuiPanel_BehaviorGraph.h"
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"
 #include "ImGui/Panels/ImGuiPanel_ShaderGraph.h"
+#include "ImGui/Panels/ImGuiPanel_DataAsset.h"
+#include "ImGui/Panels/ImGuiPanel_Profiler.h"
+#include "ImGui/Panels/ImGuiPanel_InputActions.h"
 #include "ImGui/Panels/ImGuiPanel_AssetGenerator.h"
 #include "Graphics/DebugDrawSystem.h"   // the Scene view's selection outline
 #include "SceneVisibility.h"            // entities hidden in the Scene view, kept across Play / Stop
@@ -64,6 +69,33 @@ namespace {
 				<< err
 				<< std::endl;
 		}
+	}
+}
+
+// ---- maximise a docked panel (Unity: double-click a tab, or Shift+Space) ----
+namespace {
+	// The panel filling the editor's dock area ("" = none), where it was docked, and a panel
+	// waiting to go back to its dock spot next frame.
+	std::string g_maximized;
+	ImGuiID g_restoreDock = 0;
+	std::string g_restoring;
+	ImGuiID g_restoringDock = 0;
+	bool g_focusMaximized = false;
+	ImRect g_dockArea;        // the dock space's rectangle this frame
+	ImGuiID g_dockspaceId = 0;
+
+	// Maximise `name` (docked, currently in dock node `dock`), or restore it if it is the maximised one.
+	void ToggleMaximized(std::string const& name, ImGuiID dock) {
+		if (g_maximized == name) {
+			g_restoring = name;
+			g_restoringDock = g_restoreDock;
+			g_maximized.clear();
+			return;
+		}
+		if (!g_maximized.empty()) { g_restoring = g_maximized; g_restoringDock = g_restoreDock; }   // one at a time
+		g_maximized = name;
+		g_restoreDock = dock;
+		g_focusMaximized = true;
 	}
 }
 
@@ -282,8 +314,21 @@ void Crucible::ImGuiManager::Update(float dt) {
 	}
 
 	ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_PassthruCentralNode);
+	g_dockspaceId = dockspace_id;
+	g_dockArea = ImRect(ImGui::GetWindowPos(), ImVec2(ImGui::GetWindowPos().x + ImGui::GetWindowSize().x,
+	                                                  ImGui::GetWindowPos().y + ImGui::GetWindowSize().y));
 
 	ImGui::End();
+
+	// A maximised panel covers the dock area below the play toolbar (which stays usable).
+	ImRect maximizedArea = g_dockArea;
+	if (auto playPause = EditorManager::GetInstance().GetPanel<EditorPanel>(ImguiPanels::PLAYPAUSE)) {
+		ImGuiWindow* bar = ImGui::FindWindowByName(playPause->m_panelName.c_str());
+		if (bar && bar->WasActive && bar->Rect().Max.y < maximizedArea.GetCenter().y)
+			maximizedArea.Min.y = std::max(maximizedArea.Min.y, bar->Rect().Max.y);
+	}
+	std::string toggleName;   // a double-click this frame asked to maximise / restore this panel
+	ImGuiID toggleDock = 0;
 
 
 	for (auto& currentPanel : EditorManager::GetInstance().m_panels)
@@ -302,8 +347,65 @@ void Crucible::ImGuiManager::Update(float dt) {
 			currentPanel.second->m_rightClick = false;
 		}
 
+		// Maximised: a floating window over the dock area (taken out of its dock node; it goes back
+		// to the same node on restore). Restoring: docked again where it was.
+		std::string const& name = currentPanel.second->m_panelName;
+		bool const maximized = !g_maximized.empty() && name == g_maximized;
+		if (maximized) {
+			ImGui::SetNextWindowDockID(0, ImGuiCond_Always);
+			ImGui::SetNextWindowPos(maximizedArea.Min, ImGuiCond_Always);
+			ImGui::SetNextWindowSize(maximizedArea.GetSize(), ImGuiCond_Always);
+			ImGui::SetNextWindowCollapsed(false, ImGuiCond_Always);   // a title double-click restores, never collapses
+			if (g_focusMaximized) { ImGui::SetNextWindowFocus(); g_focusMaximized = false; }
+		}
+		else if (!g_restoring.empty() && name == g_restoring) {
+			ImGuiID dock = g_restoringDock;
+			if (!dock || !ImGui::DockBuilderGetNode(dock)) {   // its node went away when it left: the main area
+				ImGuiDockNode* central = ImGui::DockBuilderGetCentralNode(g_dockspaceId);
+				dock = central ? central->ID : g_dockspaceId;
+			}
+			ImGui::SetNextWindowDockID(dock, ImGuiCond_Always);
+			g_restoring.clear();
+		}
+
 		currentPanel.second->Update(dt);
+
+		// Double-click a docked panel's tab to maximise it, or the maximised panel's title to restore.
+		if (toggleName.empty() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+			ImGuiWindow* window = ImGui::FindWindowByName(name.c_str());
+			if (window && window->WasActive) {
+				ImVec2 const mouse = ImGui::GetIO().MousePos;
+				bool const onTab = window->DockIsActive && window->DC.DockTabItemRect.Contains(mouse);
+				bool const onTitle = maximized && !window->DockIsActive && window->TitleBarRect().Contains(mouse);
+				if ((onTab || onTitle) && currentPanel.first != ImguiPanels::MENU && currentPanel.first != ImguiPanels::PLAYPAUSE) {
+					toggleName = name;
+					toggleDock = window->DockId;
+				}
+			}
+		}
 	}
+
+	// Shift+Space: maximise / restore the panel that has focus (not in Play, not while typing).
+	if (toggleName.empty()) {
+		ImGuiIO const& io = ImGui::GetIO();
+		Core* core = EditorManager::GetInstance().GetCore();
+		bool const playing = core && core->GetPlayState() == PlayState::Playing;
+		if (!playing && !io.WantTextInput && io.KeyShift && !io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Space, false)) {
+			for (auto& panel : EditorManager::GetInstance().m_panels) {
+				if (panel.first == ImguiPanels::MENU || panel.first == ImguiPanels::PLAYPAUSE) continue;
+				ImGuiWindow* window = ImGui::FindWindowByName(panel.second->m_panelName.c_str());
+				if (!window || !window->WasActive || !GImGui->NavWindow) continue;
+				bool const isFocused = GImGui->NavWindow == window || GImGui->NavWindow->RootWindow == window;
+				if (!isFocused) continue;
+				if (window->DockIsActive || panel.second->m_panelName == g_maximized) {
+					toggleName = panel.second->m_panelName;
+					toggleDock = window->DockId;
+				}
+				break;
+			}
+		}
+	}
+	if (!toggleName.empty()) ToggleMaximized(toggleName, toggleDock);
 
 	// Whether the cursor was locked at the end of last frame's editor update, i.e. before this
 	// frame's systems ran (see the release-key rule below).
@@ -323,7 +425,9 @@ void Crucible::ImGuiManager::Update(float dt) {
 			// Only if the cursor was already locked before this frame's systems ran: should the key
 			// be set to one the game also answers (Escape for its menu), a press that re-locked the
 			// cursor this same frame is the game's - the editor must not undo it.
-			if (Input::IsMouseLocked() && s_cursorLockedLastFrame && IsChordPressed(EditorManager::GetInstance().GetReleaseCursorKey()))
+			// Not while a rebind takes keys (the options menu): the chord is being bound, not used.
+			if (Input::IsMouseLocked() && s_cursorLockedLastFrame && !InputRebind::IsCapturingKeys()
+			    && IsChordPressed(EditorManager::GetInstance().GetReleaseCursorKey()))
 				Input::SetMouseReleased(Input::MouseRelease::Editor, true);
 			// ...but not when the click is on the game's UI (that click is for a button), nor while the
 			// game wants a free cursor (its menu is open, or a title-screen canvas is shown).
@@ -354,6 +458,18 @@ void Crucible::ImGuiManager::BeginFrame() {
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
 	ImGui::NewFrame();
+
+	// A rebind is listening (Input Actions window, or the game's options menu during Play), or
+	// took its key this frame: that key is the new binding, not a command. Lock the keyboard
+	// and gamepad away from every panel for this frame, so binding Ctrl+S doesn't also save the
+	// scene and the Escape that cancels doesn't also close a popup. The mouse stays free, so
+	// Cancel can still be clicked. Here, after NewFrame and before any panel asks for a key.
+	if (InputRebind::IsCapturingKeys()) {
+		for (int key = ImGuiKey_Keyboard_BEGIN; key < ImGuiKey_Gamepad_END; ++key)
+			ImGui::SetKeyOwner(static_cast<ImGuiKey>(key), ImGuiKeyOwner_Any, ImGuiInputFlags_LockThisFrame);
+		for (ImGuiKey mod : { ImGuiMod_Ctrl, ImGuiMod_Shift, ImGuiMod_Alt, ImGuiMod_Super })
+			ImGui::SetKeyOwner(mod, ImGuiKeyOwner_Any, ImGuiInputFlags_LockThisFrame);
+	}
 
 	// Once per frame, after NewFrame and before any panel draws a gizmo (the Scene view).
 	ImGuizmo::BeginFrame();
@@ -423,12 +539,16 @@ void Crucible::EditorManager::Init(Core& core)
 	m_panels[ImguiPanels::FONTIMPORTER] = std::make_shared<FontImporter>(core.GetAssets(), core.GetRenderer(), core);   // .ttf -> .cfont (Editor/src/Fonts)
 	m_panels[ImguiPanels::TEXTUREIMPORTER] = std::make_shared<TextureImporter>(core.GetAssets(), core.GetRenderer(), core);   // image -> .bill / .sky (Tools/Common/TextureImport)
 	m_panels[ImguiPanels::ANIMATOR] = std::make_shared<AnimatorPanel>(core);
+	m_panels[ImguiPanels::EFFECTPREVIEW] = std::make_shared<EffectPreviewPanel>(core);   // plays the selected effect outside Play (Graphics/EffectPreview.h)
 	m_panels[ImguiPanels::NETWORK] = std::make_shared<NetworkPanel>(core);   // this instance's Offline/Host/Client settings, used at the next Play
 	m_panels[ImguiPanels::BEHAVIORGRAPH] = std::make_shared<BehaviorGraphPanel>(core);   // floating: edit .behaviorgraph files (AI)
 	m_panels[ImguiPanels::STATEGRAPH] = std::make_shared<StateGraphPanel>(core);         // floating: edit .stategraph files (AI)
 	m_panels[ImguiPanels::SHADERGRAPH] = std::make_shared<ShaderGraphPanel>(core);       // floating: edit .shadergraph files (mesh shaders made of nodes)
 	m_panels[ImguiPanels::ASSETGENERATOR] = std::make_shared<AssetGeneratorPanel>(core); // floating: preview tree recipes (Engine/src/ProcGen)
 	m_panels[ImguiPanels::PACKAGEGAME] = std::make_shared<PackageGamePanel>(core);       // floating: File > Package Game... (zip for players)
+	m_panels[ImguiPanels::DATAASSET] = std::make_shared<DataAssetPanel>(core);           // floating: edit .asset data assets (ScriptableObject)
+	m_panels[ImguiPanels::PROFILER] = std::make_shared<ProfilerPanel>();                  // floating: View > Profiler, live frame times (Diagnostics/Profiler.h)
+	m_panels[ImguiPanels::INPUTACTIONS] = std::make_shared<InputActionsPanel>(core);           // floating: Input > Input Actions Window, the game's controls (Input/InputActionTypes.h)
 
 	for (auto& panel : m_panels)
 		panel.second->Init();

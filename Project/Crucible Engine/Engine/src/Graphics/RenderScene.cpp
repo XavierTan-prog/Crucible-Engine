@@ -50,8 +50,9 @@ namespace Crucible {
         RefreshProxyBounds(handle.id);
     }
 
-    void RenderScene::BeginViews() {
+    void RenderScene::BeginViews(double effectNow) {
         m_instanceCount = 0;
+        m_effectNow = effectNow;
         for (uint32_t id : m_animatedProxies) {
             auto& proxy = m_proxies[id];
             if (!proxy.alive || !proxy.visible || proxy.palette.empty()) { proxy.skin = glm::uvec4(0u); continue; }
@@ -63,10 +64,13 @@ namespace Crucible {
         }
     }
 
-    void RenderScene::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden) {
+    void RenderScene::Submit(MeshHandle mesh, MaterialHandle material, const glm::mat4& model, const glm::vec4& params, bool sceneHidden, const glm::vec2& effect, bool facesCamera) {
 
         RenderItem item{ mesh, material, model, params };
         item.sceneHidden = sceneHidden;
+        item.effect = effect;
+        // Rigid (no joints), and marked for the vertex shaders to turn towards each view's camera.
+        if (facesCamera) { item.skin = glm::uvec4(kInstanceFacesCamera, 0u, 0u, 0u); }
         m_renderQueue.push_back(item);
 
     }   // RenderScene::Submit()
@@ -106,6 +110,15 @@ namespace Crucible {
         if (boundsChange) { RefreshProxyBounds(handle.id); }   // a material-only change never touches the index
 
     }   // RenderScene::SetProxy()
+
+    void RenderScene::SetProxyEffect(RenderProxyHandle handle, double start, float seed) {
+
+        if (!handle.IsValid() || handle.id >= m_proxies.size() || !m_proxies[handle.id].alive) { return; }
+        // Read straight from the proxy when a view's instances are copied; nothing else depends on it.
+        m_proxies[handle.id].effectStart = start;
+        m_proxies[handle.id].effectSeed  = seed;
+
+    }   // RenderScene::SetProxyEffect()
 
     void RenderScene::DestroyProxy(RenderProxyHandle handle) {
 
@@ -373,15 +386,48 @@ namespace Crucible {
             for (; index < end; ++index) {
                 while (pass + 1 < passes && index >= m_pass[pass + 1].firstInstance) { ++pass; }
                 const SortItem& item = m_pass[pass].grouped[index - m_pass[pass].firstInstance];
+                // The effect clock: an immediate item brings its own age; a proxy's is counted from
+                // the time it was given (SetProxyEffect) up to this frame's.
                 if (item.ref & kImmediateRef) {
                     const RenderItem& r = m_renderQueue[item.ref & ~kImmediateRef];
-                    m_instanceScratch[index] = InstanceData{ r.model, r.params, r.skin };
+                    m_instanceScratch[index] = InstanceData{ r.model, r.params, glm::uvec2(r.skin), r.effect.x, r.effect.y };
                 } else {
                     const RenderProxy& p = m_proxies[item.ref];
-                    m_instanceScratch[index] = InstanceData{ p.model, p.params, p.skin };
+                    m_instanceScratch[index] = InstanceData{ p.model, p.params, glm::uvec2(p.skin), static_cast<float>(std::max(m_effectNow - p.effectStart, 0.0)), p.effectSeed };
                 }
             }
         });
+
+        // Transparent (alpha-blended) materials blend over what is behind them, so they cannot be
+        // drawn in (shader, material, mesh) order like the rest: their batches are taken out, split
+        // into one draw per object, sorted from the farthest to the nearest by the object's origin,
+        // and put back at the end of the list (ScenePass draws them in that order, after the sky).
+        // Objects only: the faces of one object are not sorted among themselves.
+        {
+            const std::vector<GpuMaterial>& materials = m_resources.Materials();
+            const glm::mat4 view = camera.GetView();
+            std::vector<std::pair<float, DrawBatch>> blended;
+            size_t kept = 0;
+            for (size_t i = 0; i < mainOut.size(); ++i) {
+                const DrawBatch batch = mainOut[i];
+                const bool transparent = m_resources.IsMaterialUsable(batch.material)
+                                      && materials[batch.material.id].data.transparent && !materials[batch.material.id].data.additive;
+                if (!transparent) { mainOut[kept++] = batch; continue; }
+                for (uint32_t k = 0; k < batch.instanceCount; ++k) {
+                    DrawBatch one = batch;
+                    one.firstInstance = batch.firstInstance + k;
+                    one.instanceCount = 1;
+                    const float viewZ = (view * m_instanceScratch[one.firstInstance].model[3]).z;   // more negative = farther
+                    blended.emplace_back(viewZ, one);
+                }
+            }
+            if (!blended.empty()) {
+                mainOut.resize(kept);
+                std::stable_sort(blended.begin(), blended.end(),
+                                 [](const std::pair<float, DrawBatch>& a, const std::pair<float, DrawBatch>& b) { return a.first < b.first; });
+                for (const std::pair<float, DrawBatch>& entry : blended) { mainOut.push_back(entry.second); }
+            }
+        }
 
         stats = RenderCullStats{};
         stats.proxies          = m_spatial.GetCount();
@@ -506,6 +552,9 @@ namespace Crucible {
                 m_casterItems.push_back(RenderItem{ m_proxies[id].mesh,
                                                     m_resources.NeedsMaterialInDepthPasses(material) ? material : MaterialHandle{},
                                                     m_proxies[id].model, m_proxies[id].params, m_proxies[id].skin });
+                // The same effect age as in the scene, so a shader that moves vertices by it has
+                // its outline where the mesh is.
+                m_casterItems.back().effect = glm::vec2(static_cast<float>(std::max(m_effectNow - m_proxies[id].effectStart, 0.0)), m_proxies[id].effectSeed);
             }
         }
         if (!m_casterItems.empty()) {
@@ -531,7 +580,7 @@ namespace Crucible {
             const bool mirrored = IsMirroredTransform(item.model);
 
             const uint32_t index = AllocateInstances(1);
-            m_instanceScratch[index] = InstanceData{ item.model, item.params, item.skin };
+            m_instanceScratch[index] = InstanceData{ item.model, item.params, glm::uvec2(item.skin), item.effect.x, item.effect.y };
             ++added;
 
             if (!batches.empty()) {

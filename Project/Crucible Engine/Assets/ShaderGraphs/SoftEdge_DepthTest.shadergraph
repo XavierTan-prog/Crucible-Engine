@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "domain": "surface",
+  "nextId": 5,
+  "parameters": [
+    { "name": "colour", "type": "colour", "default": [0.41333336, 0.8983112, 1.0] }
+  ],
+  "nodes": [
+    { "id": 1, "type": "Output", "x": 400.0, "y": 100.0 },
+    { "id": 3, "type": "DepthFade", "x": -64.800026, "y": 216.80002 },
+    { "id": 4, "type": "Parameter", "x": -72.00002, "y": 80.0, "settings": { "parameter": "colour" } }
+  ],
+  "links": [
+    { "from": [3, "out"], "to": [1, "alpha"] },
+    { "from": [4, "out"], "to": [1, "albedo"] }
+  ]
+}

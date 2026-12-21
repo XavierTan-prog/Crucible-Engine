@@ -42,7 +42,7 @@
 *    -v1.11      NetChildEnabled (48): synced children's on/off states
 *
 *    -v1.12      NetData (49): a network object's replicated byte block - runtime only
-*    -v1.13      ProceduralModel (50): a generated tree from a recipe (Jean David)
+*    -v1.13      ProceduralModel (52, after Trail 50 and Beam 51): a generated tree from a recipe (Jean David)
 *
 **************************************************************************/
 #pragma once
@@ -124,9 +124,11 @@ namespace Crucible
 		NetRenderers = 47,       // Network: a network object's replicated MeshRenderer / MaterialParams values
 		NetChildEnabled = 48,    // Network: a network object's synced children's replicated on/off states
 		NetData = 49,            // Network: a network object's replicated byte block (Network/NetComponents.h)
-		ProceduralModel = 50,    // ProcGen: a generated environment asset (tree) from a recipe and seed (ProcGen/ProcGenComponents.h)
+		Trail = 50,              // Graphics: a ribbon left behind a moving entity - a slash line, a streak - Components.h
+		Beam = 51,               // Graphics: a strip of light between two points that faces the camera - a laser, a tether - Components.h
+		ProceduralModel = 52,    // ProcGen: a generated environment asset (tree) from a recipe and seed (ProcGen/ProcGenComponents.h)
 
-		MAXCOMPONENT = 51
+		MAXCOMPONENT = 53
 	};
 
 
@@ -330,6 +332,8 @@ namespace Crucible
  X(SocketAttachment)                                                           \
  X(ScriptComponent)                                                            \
  X(Vine)                                                                       \
+ X(Trail)                                                                      \
+ X(Beam)                                                                       \
  X(PrefabInstance)                                                             \
  X(ConstantForce)                                                              \
  X(PhysicsJoint)                                                               \

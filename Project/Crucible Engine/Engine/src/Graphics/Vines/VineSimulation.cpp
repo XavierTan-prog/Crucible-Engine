@@ -671,7 +671,7 @@ namespace Crucible {
                 const glm::vec3 normal  = c * ring.normal + s * ring.binormal;
                 const glm::vec3 tangent = -s * ring.normal + c * ring.binormal;   // around (+U)
                 stemVertices.push_back(Vertex{ ring.centre + normal * ring.radius, normal,
-                                               glm::vec2(static_cast<float>(a) / kSides, ring.s * vScale), colour,
+                                               glm::vec2(static_cast<float>(a) / kSides, ring.s * vScale), glm::vec4(colour, 1.0f),
                                                glm::vec4(tangent, TangentSign(normal, tangent, ring.tangent)) });
             }
         }
@@ -689,7 +689,7 @@ namespace Crucible {
             const Ring& ring = m_rings.front();
             const uint32_t centre = static_cast<uint32_t>(stemVertices.size());
             const glm::vec3 colour = glm::mix(rootC, deadC, dead);
-            stemVertices.push_back(Vertex{ ring.centre, -ring.tangent, glm::vec2(0.5f, 0.0f), colour, glm::vec4(ring.normal, 1.0f) });
+            stemVertices.push_back(Vertex{ ring.centre, -ring.tangent, glm::vec2(0.5f, 0.0f), glm::vec4(colour, 1.0f), glm::vec4(ring.normal, 1.0f) });
             for (uint32_t a = 0; a < kSides; ++a) {
                 const uint32_t capFirst = static_cast<uint32_t>(stemVertices.size());
                 for (uint32_t e = 0; e < 2; ++e) {
@@ -783,7 +783,7 @@ namespace Crucible {
                         const glm::vec3 tangent = SafeNormalize(dCol - normal * glm::dot(dCol, normal), side);
                         const glm::vec3 colour  = colourBase * (col == 1 ? 1.12f : 1.0f);
                         leafVertices.push_back(Vertex{ grid[row][col], normal,
-                                                       glm::vec2(0.5f * static_cast<float>(col), static_cast<float>(row) / kLeafRows), colour,
+                                                       glm::vec2(0.5f * static_cast<float>(col), static_cast<float>(row) / kLeafRows), glm::vec4(colour, 1.0f),
                                                        glm::vec4(tangent, TangentSign(normal, tangent, blade)) });
                     }
                 }

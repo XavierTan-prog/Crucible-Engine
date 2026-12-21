@@ -5,7 +5,7 @@
 * \par:          Email: a.patchamuthu@digipen.edu,
 *                Email: low.h@digipen.edu
 * \date          27 September 2026
-* \version       2.6
+* \version       2.7
 * \brief
 *                The ECS side of physics: keeps Crucible::Physics in step
 *                with the Transform, Collider, RigidBody, ConstantForce and
@@ -13,6 +13,8 @@
 *
 * \details
 *                Each Update():
+*                  0. puts back the exact pose of every Transform that last
+*                     frame's interpolation pass drew between two steps
 *                  1. works out how many fixed 1/60 s steps are due
 *                  2. syncs components into the physics world - creates,
 *                     rebuilds and removes bodies, then joints, and passes
@@ -41,6 +43,11 @@
 *    -v2.5       queries in entities: Raycast, RaycastAll, SphereCast,
 *                CapsuleCast, OverlapSphere, OverlapBox, OverlapCapsule
 *    -v2.6       AddExplosionForce (Unity's) and Explode
+*    -v2.7       interpolation: WriteRenderPoses draws dynamic bodies and
+*                characters between their last two steps (Unity's
+*                Rigidbody Interpolate), so motion is even at any frame
+*                rate; SetInterpolation, IsInterpolating,
+*                GetInterpolationAlpha
 *
 **************************************************************************/
 #pragma once
@@ -166,6 +173,36 @@ namespace Crucible {
         // with AddExplosionForce, and listed in `outHit` - characters and static
         // things too, so gameplay can damage everything the blast reached.
         ENGINE_API void Explode(const Explosion& explosion, std::vector<Entity>& outHit);
+
+        // --- interpolation: even motion at any frame rate (Unity's Interpolate) -- //
+        // Physics moves in 1/60 s steps, but at 144 fps most frames run no step at
+        // all, so a moving body would sit still for two frames and jump on the
+        // third. Instead each dynamic body and character keeps its pose before and
+        // after the last step that moved it, and WriteRenderPoses writes the blend
+        // of the two - as far along as the clock is into the next step - into its
+        // Transform. ECSPhysicsInterpolationSystem calls it first thing in
+        // PreRender. The next Update puts the exact pose back before physics reads
+        // anything, so:
+        //   - from this Update to PreRender, a Transform is the EXACT physics pose
+        //     (what the network send and lag compensation read, after physics)
+        //   - from PreRender to the next Update, it is the pose ON SCREEN (what the
+        //     renderer, the camera, children and next frame's gameplay see)
+        // A Transform that gameplay changes in between is a teleport, as before.
+        // The price: moving physics objects are drawn one step (16.7 ms) late.
+        // Kinematic and static bodies are left alone: they move with their
+        // Transform already. Entities with a parent are not smoothed (yet).
+
+        // The pass. Does nothing outside Play, or while interpolation is off.
+        ENGINE_API void  WriteRenderPoses(World& world);
+
+        // On by default. Off: nothing more is written, and the next Update puts
+        // every smoothed Transform back to its exact pose. For A/B tests.
+        ENGINE_API void  SetInterpolation(bool enabled);
+        ENGINE_API bool  IsInterpolating() const;
+
+        // 0..1: how far this frame has got from the last step towards the next.
+        // 0 draws the pose before the last step, 1 the pose after it.
+        ENGINE_API float GetInterpolationAlpha() const;
 
         // Update with a frame time you choose, instead of World::DeltaTime().
         // This is what a test harness drives, and how you simulate 30 or 144 fps.

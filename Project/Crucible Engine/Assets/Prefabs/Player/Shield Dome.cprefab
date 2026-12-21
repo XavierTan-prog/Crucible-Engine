@@ -8,20 +8,20 @@
             "components": {
                 "Transform": {
                     "positions": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
                     "rotation": {
-                        "x": 0,
-                        "y": 0,
-                        "z": 0,
-                        "w": 1
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
                     },
                     "scale": {
-                        "x": 24,
-                        "y": 24,
-                        "z": 24
+                        "x": 24.0,
+                        "y": 24.0,
+                        "z": 24.0
                     }
                 },
                 "MeshRenderer": {
@@ -36,7 +36,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 8362592118289502741,
-                    "materialAsset": 13746674325663896909
+                    "materialAsset": 10042430045120577537
                 },
                 "EntityName": {
                     "name": "Shield Dome"

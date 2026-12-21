@@ -1,0 +1,103 @@
+{
+    "version": 3,
+    "name": "ParticleGraph_Demo",
+    "entities": [
+        {
+            "id": "47BC3AD0E2A2ADE5",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": true,
+                    "loop": true,
+                    "duration": 1.0,
+                    "rate": 30.0,
+                    "burstCount": 0,
+                    "maxParticles": 200,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.15000000596046448,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 18.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.8999999761581421,
+                    "lifetimeMax": 1.5,
+                    "speedMin": 4.0,
+                    "speedMax": 7.0,
+                    "sizeMin": 0.3499999940395355,
+                    "sizeMax": 0.6000000238418579,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [],
+                    "gravityScale": 1.0,
+                    "drag": 0.4000000059604645,
+                    "spinDeg": 90.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.550000011920929,
+                        "z": 0.15000000596046448
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 0.11999999731779099,
+                        "z": 0.029999999329447746
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [],
+                    "brightness": 1.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "materialAsset": 15603444660145815449,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 9
+                },
+                "EntityName": {
+                    "name": "ParticleGraph_Demo"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

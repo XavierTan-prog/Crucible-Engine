@@ -1,20 +1,20 @@
 {
   "version": 1,
   "albedoTint": [
-    0.3,
-    0.8,
-    1,
-    1
+    0.0,
+    0.0,
+    0.0,
+    1.0
   ],
   "emissiveFactor": [
-    0.25,
-    0.75,
-    1
+    0.05,
+    0.16,
+    0.26
   ],
   "metallic": 0,
   "roughness": 0.6,
   "shading": "Scene",
-  "alphaCutoff": 0.2,
+  "alphaCutoff": 0.0,
   "doubleSided": true,
   "toon": {
     "ownEdge": false,
@@ -34,10 +34,11 @@
     "outline": 0
   },
   "textures": {
-    "albedo": "2C523459D4D3A601",
+    "albedo": "",
     "normal": "",
     "metallicRoughness": "",
     "emissive": "2C523459D4D3A601",
     "occlusion": ""
-  }
+  },
+  "additive": true
 }

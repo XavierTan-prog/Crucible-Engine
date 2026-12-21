@@ -75,34 +75,6 @@
                             "class": "Enemy",
                             "fields": [
                                 {
-                                    "declaringType": "Crucible.Scripts.CombatHealth",
-                                    "name": "maximumHealth",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 100.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "dropPrefab",
-                                    "type": "Prefab",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 9985606727360876943,
-                                    "componentType": ""
-                                },
-                                {
                                     "declaringType": "Crucible.Scripts.Enemy",
                                     "name": "dropSound",
                                     "type": "AudioClip",
@@ -137,118 +109,6 @@
                                     "boolean": false,
                                     "integer": 0,
                                     "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "spawnCost",
-                                    "type": "Int",
-                                    "boolean": false,
-                                    "integer": 1,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "equippedWeaponId",
-                                    "type": "String",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.0,
-                                    "real": 0.0,
-                                    "text": "sword",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "weaponDamageMultiplier",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.15000000596046448,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "dropChancePercent",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 5.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "attackRange",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 2.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "weaponReach",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 4.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "cooldown",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 1.0499999523162842,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "weaponContactSeconds",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.25,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -314,8 +174,8 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "rareDropPrefab",
-                                    "type": "Prefab",
+                                    "name": "data",
+                                    "type": "DataAsset",
                                     "boolean": false,
                                     "integer": 0,
                                     "single": 0.0,
@@ -323,22 +183,8 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 0,
-                                    "assetId": 10320159810256787052,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.Enemy",
-                                    "name": "rareDropChancePercent",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 4.0,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
+                                    "assetId": 7503202389281023776,
+                                    "componentType": "Crucible.Scripts.EnemyData"
                                 }
                             ]
                         }
@@ -625,13 +471,21 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 3910068380431113270
                 },
                 "EntityName": {
                     "name": "Telegraph"
                 },
                 "EntityTag": {
                     "tag": "Untagged"
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
                 }
             }
         },
@@ -713,7 +567,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 1"
@@ -757,7 +611,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 2"
@@ -801,7 +655,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 3"
@@ -845,7 +699,7 @@
                         "w": 0.5
                     },
                     "meshAsset": 3578055278504480029,
-                    "materialAsset": 14196428849969102855
+                    "materialAsset": 4396596060807954433
                 },
                 "EntityName": {
                     "name": "Telegraph Edge 4"

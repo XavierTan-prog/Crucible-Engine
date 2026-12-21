@@ -36,6 +36,7 @@
 #include "Scripting/ScriptTypes.h"
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Crucible
@@ -195,6 +196,20 @@ namespace Crucible
 		bool DestroyObject(ScriptObjectHandle& object);
 
 		/*********************************************************************
+		 \brief  Writes Inspector field values into an object from CreateObject
+		         (the same rules as a script's saved fields: lists, groups, data
+		         assets...). The Data Asset window gives its preview object the
+		         values being edited this way.
+		 *********************************************************************/
+		bool SetObjectFields(ScriptObjectHandle object, const std::vector<ScriptFieldValue>& fields);
+
+		/*********************************************************************
+		 \brief  true if the object's class (or a base class) has a method of
+		         that name taking parameterCount parameters.
+		 *********************************************************************/
+		bool HasMethod(ScriptObjectHandle object, const std::string& method, int parameterCount);
+
+		/*********************************************************************
 		 \brief  Calls a public instance method on an object.
 		 \param  arguments  Must match the C# parameter types exactly
 		                    (int32_t for int, float for float, ...).
@@ -310,6 +325,62 @@ namespace Crucible
 		bool GetEntityFieldDefaults(ScriptAssemblyHandle assembly, const std::string& nameSpace,
 		                            const std::string& name, std::vector<ScriptFieldValue>& fields);
 
+		// ==================================================================
+		// Data assets (.asset, Unity's ScriptableObject): a C# class deriving
+		// from Crucible.ScriptableObject plus saved values for its public
+		// fields (ScriptTypes.h DataAssetFile). A script field of such a class
+		// (public PartData weapon;) is saved as the file's guid and set to one
+		// object shared by everything that names the same file.
+		// ==================================================================
+
+		/*********************************************************************
+		 \brief  Lists the classes a data asset can be: concrete subclasses of
+		         Crucible.ScriptableObject with a public no-argument constructor.
+		         Used by Asset Browser > Create Data Asset.
+		 *********************************************************************/
+		bool DiscoverDataAssetClasses(ScriptAssemblyHandle assembly, std::vector<ScriptClassInfo>& classes);
+
+		/*********************************************************************
+		 \brief  GetEntityFieldDefaults for a data asset class: its public fields
+		         and their C# initializer values (the Data Asset window shows a
+		         saved value where the file has one, else this).
+		 *********************************************************************/
+		bool GetDataAssetFieldDefaults(ScriptAssemblyHandle assembly, const std::string& nameSpace,
+		                               const std::string& name, std::vector<ScriptFieldValue>& fields);
+
+		/*********************************************************************
+		 \brief  Forgets every loaded data asset, so the next use reads its file
+		         again. Core calls it when Play starts and stops: changes a
+		         script made to a shared data asset during Play never leak into
+		         the next session (or into the files).
+		 *********************************************************************/
+		void ClearDataAssets();
+
+		/*********************************************************************
+		 \brief  The names and numbers of an enum (`fullName` = "Namespace.Enum",
+		         ScriptFieldValue::componentType of an Enum field), in
+		         declaration order. Looked up in `assembly`, then in ScriptCore.
+		 *********************************************************************/
+		bool GetEnumValues(ScriptAssemblyHandle assembly, const std::string& fullName,
+		                   std::vector<std::pair<std::string, int32_t>>& values);
+
+		/*********************************************************************
+		 \brief  true if class `fullName` is `baseFullName` or derives from it
+		         (both "Namespace.Class", looked up in `assembly`, then in
+		         ScriptCore). The Inspector's data asset picker uses it: a field
+		         of a base class (public WeaponMechanic mechanic;) takes files of
+		         every class deriving from it.
+		 *********************************************************************/
+		bool IsSameOrSubclass(ScriptAssemblyHandle assembly, const std::string& fullName, const std::string& baseFullName);
+
+		/*********************************************************************
+		 \brief  A new value of a List's element type (`tag` = the List's
+		         componentType, see ScriptElementTag), for the Inspector's "+".
+		         A Struct gets its fields at their C# defaults (a new object of
+		         its class, read); any other type is empty / zero.
+		 *********************************************************************/
+		bool GetElementDefault(ScriptAssemblyHandle assembly, const std::string& tag, ScriptFieldValue& element);
+
 		/*********************************************************************
 		 \brief  Same as the overload above, but also writes the saved
 		         Inspector field values into the object before OnCreate().
@@ -348,6 +419,19 @@ namespace Crucible
 		 *********************************************************************/
 		bool GetEditorButtons(ScriptAssemblyHandle assembly, const std::string& nameSpace,
 		                      const std::string& name, std::vector<std::string>& methods);
+
+		/*********************************************************************
+		 \brief  The Inspector attributes of a class ("Namespace.Class", in
+		         `assembly` or ScriptCore) and of its fields, base classes'
+		         fields included: [Header], [Tooltip], [Section], [EndSection],
+		         [ShowIf], [HideIf], [Range], [Min], [Stepper], [Inline],
+		         [Flatten], [PickFrom] and [SectionTabs] (InspectorAttributes.cs).
+		         For an abstract [Serializable] class: isAbstract, and the
+		         [Serializable] subclasses a field of it can hold (in `assembly`
+		         and ScriptCore), by name.
+		 \return false if the class isn't found (`ui` is then empty).
+		 *********************************************************************/
+		bool GetClassUi(ScriptAssemblyHandle assembly, const std::string& fullName, ScriptClassUi& ui);
 
 		/*********************************************************************
 		 \brief  Unity's [ContextMenu]: runs one [EditorButton] method outside
@@ -436,6 +520,14 @@ namespace Crucible
 		         with a saved value to know when cached script data is stale.
 		 *********************************************************************/
 		uint64_t ReloadCount() const noexcept;
+
+	private:
+		// GetEntityFieldDefaults / GetDataAssetFieldDefaults: `baseClass` is the
+		// Crucible class (in ScriptCore) the class must derive from.
+		bool FieldDefaults(ScriptAssemblyHandle assembly, const std::string& nameSpace, const std::string& name,
+		                   const char* baseClass, std::vector<ScriptFieldValue>& fields);
+
+	public:
 
 		// ==================================================================
 		// 5. Bindings: engine features C# can call

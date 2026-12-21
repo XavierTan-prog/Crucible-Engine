@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          13 September 2026
-* \version       1.2
+* \version       1.3
 * \brief
 *                KeyCode: the engine's own ids for keys, mouse buttons and
 *                gamepad buttons, so nothing above the input layer depends
@@ -18,6 +18,8 @@
 *    -v1.0       keyboard keys
 *    -v1.1       mouse buttons
 *    -v1.2       gamepad buttons (Xbox names), triggers as buttons too
+*    -v1.3       17 December 2026: the mouse wheel as two buttons,
+*                MouseScrollUp and MouseScrollDown
 *
 **************************************************************************/
 #pragma once
@@ -82,6 +84,13 @@ namespace Crucible {
         // old KeyCode does the same thing with Mouse0..Mouse6.
         MouseLeft, MouseRight, MouseMiddle,
         MouseButton4, MouseButton5, MouseButton6, MouseButton7, MouseButton8,
+
+        // The wheel as two buttons (Unity's <Mouse>/scroll/up and /down): down only on a frame
+        // the wheel turned that way, so an action can bind it like any key (an Axis composite,
+        // a player's rebind). Input sets them from the scroll callback, the way it sets
+        // GamepadLT / RT from the triggers. Here, after the mouse buttons and before the
+        // gamepad, so DeviceOf (InputActionTypes.h) counts them as Mouse.
+        MouseScrollUp, MouseScrollDown,
 
         // Gamepad buttons, by their Xbox names (GLFW's own); PlayStation and Switch in
         // brackets. KeyCodes for the same reason the mouse buttons are: IsDown / IsPressed /

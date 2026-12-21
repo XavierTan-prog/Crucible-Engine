@@ -43,6 +43,7 @@
 #include "Scene/Prefab.h"
 #include "ECS/Components/Components.h"
 #include "Graphics/RenderSystem.h"
+#include "Graphics/SeeThroughOrder.h"   // a material's draw order: its limits
 #include "Diagnostics/Logger.h"
 
 namespace Crucible {
@@ -1712,7 +1713,7 @@ namespace Crucible {
                     geometry.indices = source.indices;
                     geometry.vertices.reserve(source.vertices.size());
                     for (const auto& vertex : source.vertices) {
-                        Vertex converted{vertex.position, vertex.normal, vertex.uv, glm::vec3(vertex.color), vertex.tangent};
+                        Vertex converted{vertex.position, vertex.normal, vertex.uv, vertex.color, vertex.tangent};   // color: rgb and the vertex alpha
                         converted.joints = vertex.joints; converted.weights = vertex.weights;
                         geometry.vertices.push_back(converted);
                     }
@@ -1827,6 +1828,14 @@ namespace Crucible {
             }
             ReadFloat(doc, "alphaCutoff", data.alphaCutoff);
             ReadBool(doc,  "doubleSided", data.doubleSided);
+            ReadBool(doc,  "additive", data.additive);
+            ReadBool(doc,  "transparent", data.transparent);
+            // Files from before these keys: lit, order 0 and not projected (drawn as they always were).
+            ReadBool(doc,  "unlit", data.unlit);
+            ReadBool(doc,  "projected", data.projected);
+            if (auto it = doc.FindMember("order"); it != doc.MemberEnd() && it->value.IsInt()) {
+                data.order = SeeThroughOrder::Clamp(it->value.GetInt());
+            }
             if (auto toon = doc.FindMember("toon"); toon != doc.MemberEnd() && toon->value.IsObject()) {
                 const rapidjson::Value& t = toon->value;
                 ReadBool(t,   "ownEdge",        data.toon.ownEdge);
@@ -1962,6 +1971,11 @@ namespace Crucible {
         writer.Key("shading");     writer.String(ShadingName(data.shading));
         writer.Key("alphaCutoff"); writer.Double(data.alphaCutoff);
         writer.Key("doubleSided"); writer.Bool(data.doubleSided);
+        writer.Key("additive"); writer.Bool(data.additive);
+        writer.Key("transparent"); writer.Bool(data.transparent);
+        writer.Key("unlit"); writer.Bool(data.unlit);
+        writer.Key("order"); writer.Int(SeeThroughOrder::Clamp(data.order));
+        writer.Key("projected"); writer.Bool(data.projected);
         writer.Key("toon");        // sRGB colours, as picked in the Inspector
         writer.StartObject();
         writer.Key("ownEdge");        writer.Bool(data.toon.ownEdge);

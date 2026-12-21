@@ -3,7 +3,7 @@
 * \author:       Abhishek Akilandeswari Patchamuthu
 * \par:          Email: a.patchamuthu@digipen.edu
 * \date          5 November 2026
-* \version       1.2
+* \version       1.3
 * \brief
 *                LocalPlayerInputSystem: this machine's input into its
 *                players' PlayerInput, plus the camera pivot. See the header for what happens each frame.
@@ -20,6 +20,10 @@
 *                controller is switched off (the host applies it)
 *    -v1.2       no cursor lock on Play start: scripts lock it with
 *                Input.SetMouseLocked
+*    -v1.3       Player/Move, Look, LookStick and Jump from InputActions
+*                replace the keybinds and the raw mouse and sticks, so the
+*                player's rebinds and a disabled Player map apply here
+*                (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #include "Network/Systems/LocalPlayerInputSystem.h"
@@ -99,12 +103,14 @@ namespace Crucible
 			// the view spinning as it travels there would be maddening.
 			// GetMouseDelta is a distance in pixels, so it is NOT multiplied by dt.
 			// Split: menu ownership blocks look input while keeping pivot compensation active.
-			Math::vec2 mouse = sampling && Input::IsMouseLocked() ? Input::GetMouseDelta() : Math::vec2(0.0f);
+			// Player/Look is the mouse movement, Player/LookStick the right stick: two actions,
+			// because pixels and a stick position are different units and must not be summed.
+			Math::vec2 mouse = sampling && Input::IsMouseLocked() ? InputActions::ReadVector2(m_look) : Math::vec2(0.0f);
 
 			// The right stick turns it too, and not only while the cursor is captured: a pad
 			// cannot wander off to the Inspector the way a free mouse does. A stick is a
 			// POSITION, not a distance, so unlike the mouse it is a speed - times dt.
-			Math::vec2  stick = sampling ? Input::GetGamepadRightStick() : Math::vec2(0.0f);
+			Math::vec2  stick = sampling ? InputActions::ReadVector2(m_lookStick) : Math::vec2(0.0f);
 			const float dt    = world.DeltaTime();
 
 			// The PLAYER's settings on top of the designer's feel (CameraOrbit's m_sensitivity
@@ -196,27 +202,19 @@ namespace Crucible
 				});
 
 			// THE KEYS ---------------------------------------------------------------- //
-			// The player's keybinds (UserSettings.json, "input/keys"; W A S D / Space by
-			// default - an options menu or a script can change them).
-			// Each axis is -1, 0 or +1. Holding both left and right cancels out to 0, which
-			// is what Unity's Input.GetAxisRaw("Horizontal") does too.
-			float right   = 0.0f;
-			float forward = 0.0f;
-			if (Input::IsDown(m_settings.rightKey))   right   += 1.0f;
-			if (Input::IsDown(m_settings.leftKey))    right   -= 1.0f;
-			if (Input::IsDown(m_settings.forwardKey)) forward += 1.0f;
-			if (Input::IsDown(m_settings.backKey))    forward -= 1.0f;
+			// Player/Move (Game.inputactions; W A S D and the left stick by default, with the
+			// player's rebinds already applied). x is right, y is forward. The keys give -1, 0
+			// or +1 per axis (left and right together cancel out, like Unity's GetAxisRaw), and
+			// the stick ADDS to them, so either works without being "switched to". The sum is
+			// only shortened when longer than 1, so half a stick still walks at half speed:
+			// the same rule this code applied itself before actions existed.
+			const Math::vec2 move    = InputActions::ReadVector2(m_move);
+			const float      right   = move.x;
+			const float      forward = move.y;
 
-			// The left stick adds to the keys rather than replacing them, so either works
-			// and neither has to be "switched to". It is analog: half tilt walks at half
-			// speed (the length clamp below only shrinks values OVER 1).
-			const Math::vec2 walkStick = Input::GetGamepadLeftStick();
-			right   += walkStick.x;
-			forward += walkStick.y;
-
-			// IsPressed, not IsDown: one jump per press. Holding Space would
+			// WasPressedThisFrame, not IsPressed: one jump per press. Holding Space would
 			// otherwise jump again the moment the mech lands - a pogo stick.
-			jump = Input::IsPressed(m_settings.jumpKey) || Input::IsPressed(m_settings.jumpButton);
+			jump = InputActions::WasPressedThisFrame(m_jump);
 
 			// THE CAMERA -------------------------------------------------------------- //
 			// Unity's Camera.main: the enabled camera with the highest priority, the

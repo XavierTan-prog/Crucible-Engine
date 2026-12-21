@@ -9,6 +9,7 @@
 struct FrameUniforms {
     float4x4 view;
     float4x4 proj;
+    float4   cameraPosWS;   // xyz: an instance that faces the camera is turned towards it (ModelVertex.slang)
 };
 
 #include "ModelVertex.slang"
@@ -27,7 +28,7 @@ struct CutoutPush {
 
 [shader("vertex")]
 float4 maskVert([[vk::location(0)]] float3 position : POSITION, [[vk::location(5)]] uint4 joints : BLENDINDICES, [[vk::location(6)]] float4 weights : BLENDWEIGHT, uint instanceID : SV_VulkanInstanceID) : SV_Position {
-    float4 world = mul(ModelVertexTransform(instanceID, joints, weights), float4(position, 1.0));
+    float4 world = mul(ModelVertexTransform(instanceID, joints, weights, frame.cameraPosWS.xyz), float4(position, 1.0));
     return mul(frame.proj, mul(frame.view, world));
 }
 
@@ -45,7 +46,7 @@ struct CutoutVSOutput {
 // uv is Vertex::uv, vertex input location 2 (OutlinePass binds locations 0 and 2 only).
 CutoutVSOutput maskCutoutVert([[vk::location(0)]] float3 position : POSITION, [[vk::location(2)]] float2 uv : TEXCOORD0, [[vk::location(5)]] uint4 joints : BLENDINDICES, [[vk::location(6)]] float4 weights : BLENDWEIGHT, uint instanceID : SV_VulkanInstanceID) {
     CutoutVSOutput output;
-    float4 world = mul(ModelVertexTransform(instanceID, joints, weights), float4(position, 1.0));
+    float4 world = mul(ModelVertexTransform(instanceID, joints, weights, frame.cameraPosWS.xyz), float4(position, 1.0));
     output.pos = mul(frame.proj, mul(frame.view, world));
     output.uv  = uv;
     return output;

@@ -13,9 +13,17 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 $sourcePath = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "$Probe.cs")).Path
 New-Item -ItemType Directory -Path $qa,$game,$assets -Force | Out-Null
 # Keep generated config, scene metadata, caches and the instrumented DLL in an isolated game.
+# /MIR: files removed or moved in the project are removed here too - a stale copy keeps its
+# old guid and can shadow the real file (the config and test scene are written below, after).
 foreach ($folder in @("Assets","Resources")) {
-    & robocopy (Join-Path $root $folder) (Join-Path $qa $folder) /E /XO /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    & robocopy (Join-Path $root $folder) (Join-Path $qa $folder) /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copy failed for $folder" }
+}
+# Optional test assets for this probe: Tools/EnemyAIQA/<Probe>.assets/* -> Assets/QA (the copy only).
+$probeAssets = Join-Path $PSScriptRoot "$Probe.assets"
+if (Test-Path -LiteralPath $probeAssets) {
+    & robocopy $probeAssets (Join-Path $qa "Assets/QA") /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Copy failed for $Probe.assets" }
 }
 & robocopy (Join-Path $root "Build/Game/Debug") $game /E /XO /XD Cache /XF *.pdb *.log *.txt /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copy failed for the Game runtime" }
@@ -30,7 +38,10 @@ $config.graphics.backgroundFPS = 60
 [IO.File]::WriteAllText($configFile, ($config | ConvertTo-Json -Depth 12), $utf8)
 $relative = "Scenes/$Scene.scene"
 $contents = [IO.File]::ReadAllText((Join-Path $root "Assets/$relative"))
-$fixture = '{"id":"AB3485F80CDEA109","components":{"EntityName":{"name":"Enemy QA"},"ScriptComponent":{"enabled":true,"assembly":"Managed/Crucible.Scripts.dll","namespace":"Crucible.Scripts","class":"' + $Probe + '","fields":[]}}}'
+# Optional saved values for the probe's own fields: Tools/EnemyAIQA/<Probe>.fields.json (a JSON array).
+$probeFields = Join-Path $PSScriptRoot "$Probe.fields.json"
+$fieldsJson = if (Test-Path -LiteralPath $probeFields) { [IO.File]::ReadAllText($probeFields).Trim() } else { '[]' }
+$fixture = '{"id":"AB3485F80CDEA109","components":{"EntityName":{"name":"Enemy QA"},"ScriptComponent":{"enabled":true,"assembly":"Managed/Crucible.Scripts.dll","namespace":"Crucible.Scripts","class":"' + $Probe + '","fields":' + $fieldsJson + '}}}'
 if ($Probe -eq "EnemyAIProbe") {
     $fixture += ',{"id":"AB3485F80CDEA110","components":{"EntityName":{"name":"QA obstruction"},"Transform":{"positions":{"x":-85,"y":2,"z":-85},"scale":{"x":1,"y":1,"z":1}},"Collider":{"type":"Box","size":{"x":3,"y":4,"z":0.7},"layer":"NonMoving","isTrigger":false}}}'
     $fixture += ',{"id":"AB3485F80CDEA111","components":{"EntityName":{"name":"QA second player"},"Transform":{"positions":{"x":85,"y":2,"z":-80},"scale":{"x":1,"y":1,"z":1}},"PlayerController":{},"CharacterController":{"radius":0.4,"height":1.8},"ScriptComponent":{"enabled":true,"assembly":"Managed/Crucible.Scripts.dll","namespace":"Crucible.Scripts","class":"CombatHealth","fields":[]}}}'
@@ -51,6 +62,21 @@ if ($Probe -eq "PlaytestFixesProbe") {
     }
     $fixture += ',{"id":"AB3485F80CDEA131","components":{"EntityName":{"name":"QA slope"},"Transform":{"positions":{"x":-85,"y":0.4,"z":-20},"rotation":{"x":0.130526,"y":0,"z":0,"w":0.991445},"scale":{"x":1,"y":1,"z":1}},"Collider":{"type":"Box","size":{"x":10,"y":2,"z":10},"layer":"NonMoving","isTrigger":false}}}'
     $fixture += ',{"id":"AB3485F80CDEA133","components":{"EntityName":{"name":"QA low wall"},"Transform":{"positions":{"x":-120,"y":-30,"z":-120},"scale":{"x":1,"y":1,"z":1}},"Collider":{"type":"Box","size":{"x":8,"y":1.4,"z":0.6},"layer":"NonMoving","isTrigger":false}}}'
+}
+if ($Probe -eq "ZooPatternWeaponsProbe" -or $Probe -eq "WeaponMigrationProbe") {
+    # Two targets, registered by the probe and placed in front of the player.
+    foreach ($letter in @('A','B')) {
+        $target = [ordered]@{
+            id = "AB3485F80CDEA14$letter"
+            components = @{
+                EntityName = @{name="QA target $letter"}
+                Transform = @{positions=@{x=-70;y=2;z=-70};scale=@{x=1;y=1;z=1}}
+                Collider = @{type="Box";size=@{x=1;y=1.6;z=1};center=@{x=0;y=.25;z=0};layer="Enemy"}
+                ScriptComponent = @{enabled=$true;assembly="Managed/Crucible.Scripts.dll";namespace="Crucible.Scripts";class="CombatHealth";fields=@()}
+            }
+        }
+        $fixture += ',' + ($target | ConvertTo-Json -Depth 8 -Compress)
+    }
 }
 if ($Probe -eq "WeaponPortSmoke") {
     $cannon = Get-Content -Raw -LiteralPath (Join-Path $root 'Assets/Prefabs/Golem Cannon.cprefab') | ConvertFrom-Json

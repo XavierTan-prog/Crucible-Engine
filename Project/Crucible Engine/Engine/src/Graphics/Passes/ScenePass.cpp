@@ -157,7 +157,8 @@ namespace Crucible {
     }   // ScenePass::Create()
 
     void ScenePass::BuildMeshPipelines(VulkanContext& context, vk::ShaderModule shader, uint32_t msaaIndex,
-                                       vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout) const {
+                                       vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout, vk::raii::Pipeline& additive,
+                                       vk::raii::Pipeline& transparent) const {
 
         // Programmable stages (Vertex and Fragment shaders) ----------------------------------- //
         vk::PipelineShaderStageCreateInfo vertShaderStageInfo{
@@ -264,6 +265,60 @@ namespace Crucible {
         shaderStages[1].pSpecializationInfo = &cutoutInfo;
         cutout = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
 
+        // The third: additive ("glow") materials. The shader's kAdditive constant on (constant 1:
+        // unlit colour out, zero line data), every output ADDED to what is there (the line data
+        // adds zero, so the toon lines behind stay as they are - both attachments must share one
+        // blend state, as for the particles), and the depth tested but not written, so glows do
+        // not hide each other or what is drawn after them. colorBlending and depthStencil are
+        // referenced by pointer above, as multisampling is.
+        const vk::Bool32               additiveOn = vk::True;
+        const vk::SpecializationMapEntry additiveEntry{ .constantID = 1, .offset = 0, .size = sizeof(vk::Bool32) };
+        const vk::SpecializationInfo   additiveInfo{ .mapEntryCount = 1, .pMapEntries = &additiveEntry, .dataSize = sizeof(vk::Bool32), .pData = &additiveOn };
+        const vk::PipelineColorBlendAttachmentState additiveAttachment{
+            .blendEnable = vk::True,
+            .srcColorBlendFactor = vk::BlendFactor::eOne,
+            .dstColorBlendFactor = vk::BlendFactor::eOne,
+            .colorBlendOp = vk::BlendOp::eAdd,
+            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+            .dstAlphaBlendFactor = vk::BlendFactor::eOne,
+            .alphaBlendOp = vk::BlendOp::eAdd,
+            .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA };
+        const vk::PipelineColorBlendAttachmentState additiveAttachments[2] = { additiveAttachment, additiveAttachment };
+        colorBlending.pAttachments = additiveAttachments;
+        depthStencil.depthWriteEnable = vk::False;
+        // For this pipeline and the next the depth COMPARISON is dynamic state too (core in Vulkan
+        // 1.3, as the cull mode is): a Projected material is drawn from its far faces where the scene
+        // is in front of them, every other see-through one where it is behind, and one more pipeline
+        // for every shader and MSAA level would be a lot to build for that. DrawQueue sets it.
+        dynamicStates.push_back(vk::DynamicState::eDepthCompareOp);
+        dynamicState.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
+        dynamicState.pDynamicStates    = dynamicStates.data();
+        shaderStages[1].pSpecializationInfo = &additiveInfo;
+        additive = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
+
+        // The fourth: transparent (alpha-blended) materials. The shader's kTransparent constant on
+        // (constant 2: the lit colour times its alpha out, with that alpha; zero line data with zero
+        // alpha), blended ONE + (1 - source alpha) - "premultiplied", the particles' blend - so the
+        // colour is laid over what is behind it and the line data, again, is left as it is. Depth
+        // tested, not written (still off from the additive pipeline above).
+        const vk::Bool32               transparentOn = vk::True;
+        const vk::SpecializationMapEntry transparentEntry{ .constantID = 2, .offset = 0, .size = sizeof(vk::Bool32) };
+        const vk::SpecializationInfo   transparentInfo{ .mapEntryCount = 1, .pMapEntries = &transparentEntry, .dataSize = sizeof(vk::Bool32), .pData = &transparentOn };
+        const vk::PipelineColorBlendAttachmentState transparentAttachment{
+            .blendEnable = vk::True,
+            .srcColorBlendFactor = vk::BlendFactor::eOne,
+            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .colorBlendOp = vk::BlendOp::eAdd,
+            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .alphaBlendOp = vk::BlendOp::eAdd,
+            .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA };
+        const vk::PipelineColorBlendAttachmentState transparentAttachments[2] = { transparentAttachment, transparentAttachment };
+        colorBlending.pAttachments = transparentAttachments;
+        depthStencil.depthWriteEnable = vk::False;
+        shaderStages[1].pSpecializationInfo = &transparentInfo;
+        transparent = vk::raii::Pipeline(context.GetDevice(), context.GetPipelineCache(), pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
+
     }   // ScenePass::BuildMeshPipelines()
 
     void ScenePass::Record(vk::CommandBuffer cmd, PostTargets& t, vk::Image depthImage, vk::ImageView depthView, vk::Extent2D extent,
@@ -290,6 +345,25 @@ namespace Crucible {
             {}, vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite,
             vk::PipelineStageFlagBits2::eFragmentShader | vk::PipelineStageFlagBits2::eColorAttachmentOutput,
             vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+
+        // The depth copy is read through set 0 by any material whose shader asks for the scene's
+        // depth, in whatever frame that is. It is put in the layout it is read in once, so that
+        // a read before the first copy (a solid material that asks) is of a valid image.
+        if (!t.depthCopyReady && *t.depthCopyView) {
+            TransitionImageLayout(cmd, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth,
+                vk::ImageLayout::eUndefined, vk::ImageLayout::eShaderReadOnlyOptimal,
+                {}, vk::AccessFlagBits2::eShaderSampledRead,
+                vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eFragmentShader);
+            t.depthCopyReady = true;
+        }
+        // The same for the colour copy (set 0's kSceneColourBinding).
+        if (!t.sceneCopyReady && *t.sceneCopyView) {
+            TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eUndefined, vk::ImageLayout::eShaderReadOnlyOptimal,
+                {}, vk::AccessFlagBits2::eShaderSampledRead,
+                vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eFragmentShader);
+            t.sceneCopyReady = true;
+        }
 
         vk::RenderingAttachmentInfo color{
             .imageView   = t.hdrView,
@@ -321,7 +395,40 @@ namespace Crucible {
         // Water in sight: two halves (see ScenePass.h). The first half then keeps what it drew
         // (the multisampled images too), so the second can carry on drawing into it.
         const bool withWater = !water.empty() && *t.waterSet && *t.sceneCopyView && *t.depthCopyView;
-        const vk::AttachmentStoreOp msaaStore = withWater ? vk::AttachmentStoreOp::eStore : vk::AttachmentStoreOp::eDontCare;
+        // A see-through material that reads the scene's depth needs the two halves too: it is
+        // drawn in the second, after the depth so far has been copied for it.
+        bool depthReaders = false;
+        if (*t.depthCopyView) {
+            for (const DrawBatch& batch : meshes) {
+                const GpuMaterial& mat = m_resources.Materials()[batch.material.id];
+                if ((mat.data.additive || mat.data.transparent) && m_shaders.ReadsSceneDepth(mat.data.shader)) { depthReaders = true; break; }
+            }
+        }
+        // So do particles with a soft distance (ParticlePush::soft): they are drawn in the second
+        // half anyway, and read the same copy.
+        bool softParticles = false;
+        if (*t.depthCopyView) {
+            for (const ParticleBatch& batch : particles) {
+                // (A batch drawn with a material's surface counts: its surface may ask about the depth.)
+                if (batch.push.soft.x > 0.0f || batch.material.IsValid()) { softParticles = true; break; }
+            }
+        }
+        // A see-through material (or a particle's material) that reads the scene's COLOUR, to bend
+        // what is behind it: the colour is copied with the depth. (ReadsSceneDepth is true for such
+        // a shader too, so depthReaders / softParticles above already count it.)
+        bool colourReaders = false;
+        if (*t.sceneCopyView && *t.depthCopyView) {
+            for (const DrawBatch& batch : meshes) {
+                const GpuMaterial& mat = m_resources.Materials()[batch.material.id];
+                if ((mat.data.additive || mat.data.transparent) && m_shaders.ReadsSceneColour(mat.data.shader)) { colourReaders = true; break; }
+            }
+            for (const ParticleBatch& batch : particles) {
+                if (colourReaders) { break; }
+                if (batch.material.IsValid() && m_shaders.ReadsSceneColour(m_resources.Materials()[batch.material.id].data.shader)) { colourReaders = true; }
+            }
+        }
+        const bool twoHalves = withWater || depthReaders || softParticles;
+        const vk::AttachmentStoreOp msaaStore = twoHalves ? vk::AttachmentStoreOp::eStore : vk::AttachmentStoreOp::eDontCare;
         if (msaa) {
             TransitionImageLayout(cmd, t.msaaColor.GetImage(), vk::ImageAspectFlagBits::eColor,
                 vk::ImageLayout::eUndefined, vk::ImageLayout::eColorAttachmentOptimal,
@@ -371,14 +478,16 @@ namespace Crucible {
             static const std::vector<ParticleBatch> kNoParticles;
             static const std::vector<WorldUIDraw> kNoWorldUI;
             cmd.beginRendering(renderingInfo);
-            DrawQueue(cmd, samples, extent, frameSet, meshes, skySet, withWater ? kNoParticles : particles, withWater ? kNoWorldUI : worldUI);
+            DrawQueue(cmd, samples, extent, frameSet, meshes, skySet, twoHalves ? kNoParticles : particles, twoHalves ? kNoWorldUI : worldUI,
+                      depthReaders ? DrawPart::BeforeCopy : DrawPart::All);
             cmd.endRendering();
         }
 
-        if (withWater) {
-            // Copies of the scene so far for the water to read, then the second half: the same
-            // attachments, loaded instead of cleared (and resolved again at its end).
-            CopyForWater(cmd, t, depthImage, extent, msaa);
+        if (twoHalves) {
+            // Copies of the scene so far (the depth; the colour too for the water to read), then the
+            // second half: the same attachments, loaded instead of cleared (and resolved again at its end).
+            // The depth copy is what the water, the depth-reading materials and the soft particles read.
+            CopyForWater(cmd, t, depthImage, extent, msaa, withWater || colourReaders);
             color.loadOp = vk::AttachmentLoadOp::eLoad;
             lines.loadOp = vk::AttachmentLoadOp::eLoad;
             depth.loadOp = vk::AttachmentLoadOp::eLoad;
@@ -398,7 +507,13 @@ namespace Crucible {
             cmd.beginRendering(renderingInfo);
             cmd.setViewport(0, vk::Viewport(0.0f, static_cast<float>(extent.height), static_cast<float>(extent.width), -static_cast<float>(extent.height), 0.0f, 1.0f));
             cmd.setScissor(0, vk::Rect2D(vk::Offset2D(0, 0), extent));
-            m_water.Record(cmd, samples, frameSet, *t.waterSet, water);
+            if (withWater) { m_water.Record(cmd, samples, frameSet, *t.waterSet, water); }
+            if (depthReaders) {
+                // The see-through materials that read the depth just copied: over the water, under the particles.
+                static const std::vector<ParticleBatch> kNoParticles;
+                static const std::vector<WorldUIDraw> kNoWorldUI;
+                DrawQueue(cmd, samples, extent, frameSet, meshes, vk::DescriptorSet{}, kNoParticles, kNoWorldUI, DrawPart::AfterCopy);
+            }
             m_particles.Record(cmd, samples, frameSet, particles);   // over the water: splashes, smoke
             m_worldUI.Record(cmd, samples, frameSet, worldUI);   // over both: signs above the water stay readable
             cmd.endRendering();
@@ -415,7 +530,7 @@ namespace Crucible {
 
     }   // ScenePass::Record()
 
-    void ScenePass::CopyForWater(vk::CommandBuffer cmd, PostTargets& t, vk::Image depthImage, vk::Extent2D extent, bool msaa) const {
+    void ScenePass::CopyForWater(vk::CommandBuffer cmd, PostTargets& t, vk::Image depthImage, vk::Extent2D extent, bool msaa, bool withColour) const {
 
         // What the first half wrote: colour (and, with MSAA, the resolves into the one-sample
         // images) at the colour-attachment stage; depth at the depth-test stages. Resolve writes
@@ -425,19 +540,24 @@ namespace Crucible {
         const vk::AccessFlags2        depthWrites = vk::AccessFlagBits2::eDepthStencilAttachmentWrite | vk::AccessFlagBits2::eColorAttachmentWrite;
 
         // Sources and destinations into copy layouts. The copies were last read by the previous
-        // frame's water (fragment shader); their old contents don't matter.
-        TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eTransferSrcOptimal,
-            vk::AccessFlagBits2::eColorAttachmentWrite, vk::AccessFlagBits2::eTransferRead,
-            vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eCopy);
+        // frame's fragment shaders (the water; materials that read the depth); their old contents
+        // don't matter. The colour is only copied for the water (withColour).
+        if (withColour) {
+            TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eColorAttachmentOptimal, vk::ImageLayout::eTransferSrcOptimal,
+                vk::AccessFlagBits2::eColorAttachmentWrite, vk::AccessFlagBits2::eTransferRead,
+                vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eCopy);
+        }
         TransitionImageLayout(cmd, depthImage, vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eDepthAttachmentOptimal, vk::ImageLayout::eTransferSrcOptimal,
             depthWrites, vk::AccessFlagBits2::eTransferRead,
             depthStages, vk::PipelineStageFlagBits2::eCopy);
-        TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal,
-            {}, vk::AccessFlagBits2::eTransferWrite,
-            vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eCopy);
+        if (withColour) {
+            TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal,
+                {}, vk::AccessFlagBits2::eTransferWrite,
+                vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eCopy);
+        }
         TransitionImageLayout(cmd, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal,
             {}, vk::AccessFlagBits2::eTransferWrite,
@@ -449,14 +569,16 @@ namespace Crucible {
                                         .extent = { extent.width, extent.height, 1 } };
             cmd.copyImage(from, vk::ImageLayout::eTransferSrcOptimal, to, vk::ImageLayout::eTransferDstOptimal, region);
         };
-        copy(t.hdrImage.GetImage(), t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor);
+        if (withColour) { copy(t.hdrImage.GetImage(), t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor); }
         copy(depthImage, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth);
 
-        // The copies, ready to be sampled by the water.
-        TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
-            vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderSampledRead,
-            vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eFragmentShader);
+        // The copies, ready to be sampled (by the water; by materials that read the depth).
+        if (withColour) {
+            TransitionImageLayout(cmd, t.sceneCopy.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
+                vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderSampledRead,
+                vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eFragmentShader);
+        }
         TransitionImageLayout(cmd, t.depthCopy.GetImage(), vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
             vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderSampledRead,
@@ -464,10 +586,12 @@ namespace Crucible {
 
         // The originals back to attachments for the second half (loaded, or with MSAA written
         // again by its resolve).
-        TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
-            vk::ImageLayout::eTransferSrcOptimal, vk::ImageLayout::eColorAttachmentOptimal,
-            {}, vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite,
-            vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+        if (withColour) {
+            TransitionImageLayout(cmd, t.hdrImage.GetImage(), vk::ImageAspectFlagBits::eColor,
+                vk::ImageLayout::eTransferSrcOptimal, vk::ImageLayout::eColorAttachmentOptimal,
+                {}, vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite,
+                vk::PipelineStageFlagBits2::eCopy, vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+        }
         TransitionImageLayout(cmd, depthImage, vk::ImageAspectFlagBits::eDepth,
             vk::ImageLayout::eTransferSrcOptimal, vk::ImageLayout::eDepthAttachmentOptimal,
             {}, vk::AccessFlagBits2::eDepthStencilAttachmentRead | vk::AccessFlagBits2::eDepthStencilAttachmentWrite | vk::AccessFlagBits2::eColorAttachmentWrite,
@@ -482,6 +606,7 @@ namespace Crucible {
                 vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eColorAttachmentOutput);
         };
         carryColour(t.lineData.GetImage());
+        if (!withColour) { carryColour(t.hdrImage.GetImage()); }   // not copied this time: carried over like the line data
         if (msaa) {
             carryColour(t.msaaColor.GetImage());
             carryColour(t.msaaLineData.GetImage());
@@ -497,7 +622,7 @@ namespace Crucible {
 
     void ScenePass::DrawQueue(vk::CommandBuffer cmd, uint32_t samples, vk::Extent2D extent, vk::DescriptorSet cameraSet,
                               const std::vector<DrawBatch>& meshes, vk::DescriptorSet skySet, const std::vector<ParticleBatch>& particles,
-                              const std::vector<WorldUIDraw>& worldUI) const {
+                              const std::vector<WorldUIDraw>& worldUI, DrawPart part) const {
 
         const std::vector<DrawBatch>& batches = meshes;
 
@@ -511,7 +636,11 @@ namespace Crucible {
         cmd.setCullMode(vk::CullModeFlagBits::eBack);
         cmd.setFrontFace(vk::FrontFace::eCounterClockwise);
         bool mirroredBound = false;
-        bool cullBack    = true;
+        // Which faces are drawn (the cull mode), and - for the see-through pipelines, which leave
+        // it to be set - whether the depth test keeps what is BEHIND the scene (a Projected
+        // material's far faces) instead of what is in front of it.
+        SeeThroughOrder::Faces facesBound  = SeeThroughOrder::Faces::Near;
+        bool                   behindBound = false;
 
         // Per-view data (camera, lights, instances, shadow map) is bound once for the whole pass.
         cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 0, cameraSet, nullptr);
@@ -522,6 +651,15 @@ namespace Crucible {
         MeshHandle     boundMesh;       // starts Invalid
         MaterialHandle boundMaterial;   // starts Invalid
         uint32_t       indexCount = 0;  // of boundMesh
+        // Rounds over the same batches: everything solid or cut-out now (round 0); after the sky
+        // (below), the see-through materials by their order (MaterialData::order), lowest first, and
+        // within one order the transparent ones (round 1: they come last in the list, one object per
+        // batch, farthest first - RenderScene::BuildViewBatches) and then the additive ("glow") ones
+        // (round 2). Neither writes depth, so the sky would otherwise be drawn over them. With every
+        // order 0 these are the three rounds there always were (SeeThroughOrder.h).
+        SeeThroughOrder::Seen seeThrough;   // which orders have something of each kind: found in round 0
+        const auto drawMeshes = [&](int round, int order) {
+        const bool additiveRound = round == SeeThroughOrder::kAdditiveRound;
         for (const DrawBatch& batch : batches) {
 
             if (batch.mirrored != mirroredBound) {
@@ -530,20 +668,44 @@ namespace Crucible {
             }
 
             const GpuMaterial& mat  = m_resources.Materials()[batch.material.id];   // default-substituted when batched
+            const int ownRound = SeeThroughOrder::RoundOf(mat.data.additive, mat.data.transparent);
+            const int ownOrder = SeeThroughOrder::OrderOf(ownRound, mat.data.order);
+            // A see-through material that reads the scene's depth waits for the copy, and so does one
+            // whose order is above 0 (to stay after those): they are the only things the AfterCopy
+            // part draws, and the only things the BeforeCopy part leaves out.
+            if (part != DrawPart::All) {
+                const bool late = SeeThroughOrder::Late(ownRound, ownRound != 0 && m_shaders.ReadsSceneDepth(mat.data.shader), ownOrder);
+                if (!SeeThroughOrder::InPart(part, late)) { continue; }
+            }
+            if (ownRound != round || ownOrder != order) {   // another round's, or another order's
+                if (round == SeeThroughOrder::kSolidRound) { seeThrough.Note(ownRound, ownOrder); }
+                continue;
+            }
 
             if (!(batch.material == boundMaterial)) {
                 // The pipeline is the material's shader's - the one that can discard, for a cut-out
                 // material. While a shader's pipelines are still being built, its materials get the
                 // built-in shader's (MaterialShaders::Pipeline). Double-sided materials draw
                 // without culling.
-                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f);
+                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f, additiveRound, round == SeeThroughOrder::kTransparentRound);
                 if (pipeline != boundPipeline) {
                     cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
                     boundPipeline = pipeline;
                 }
-                if (mat.data.doubleSided == cullBack) {
-                    cullBack = !mat.data.doubleSided;
-                    cmd.setCullMode(cullBack ? vk::CullModeFlagBits::eBack : vk::CullModeFlagBits::eNone);
+                // A Projected see-through material is a volume drawn from its far faces, where the
+                // scene is in front of them: its shader then draws the scene inside the volume, with
+                // the camera outside it or in it (SeeThroughOrder.h). Never a solid one: round 0's
+                // pipelines have the usual comparison built in.
+                const bool projects = SeeThroughOrder::Projects(mat.data.additive, mat.data.transparent, mat.data.projected);
+                const SeeThroughOrder::Faces faces = SeeThroughOrder::FacesOf(mat.data.doubleSided, projects);
+                if (faces != facesBound) {
+                    facesBound = faces;
+                    cmd.setCullMode(faces == SeeThroughOrder::Faces::Far  ? vk::CullModeFlagBits::eFront
+                                  : faces == SeeThroughOrder::Faces::Both ? vk::CullModeFlagBits::eNone : vk::CullModeFlagBits::eBack);
+                }
+                if (round != SeeThroughOrder::kSolidRound && projects != behindBound) {
+                    behindBound = projects;
+                    cmd.setDepthCompareOp(projects ? vk::CompareOp::eGreaterOrEqual : vk::CompareOp::eLess);
                 }
                 cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 1, *mat.descriptorSet, nullptr);
                 // The material's settings (MakeMaterialPush), recorded into the command buffer (so
@@ -561,6 +723,8 @@ namespace Crucible {
             // SV_VulkanInstanceID = firstInstance + i, which indexes the instance buffer directly.
             if (indexCount != 0) { cmd.drawIndexed(indexCount, batch.instanceCount, 0, 0, batch.firstInstance); }
         }
+        };   // drawMeshes
+        drawMeshes(SeeThroughOrder::kSolidRound, 0);
 
         // Sky last: it's depth-tested against everything drawn above, so only uncovered pixels
         // pay for it. Viewport/scissor are dynamic state and stay set across the pipeline switch.
@@ -572,6 +736,29 @@ namespace Crucible {
             const std::array<vk::DescriptorSet, 2> sets{ cameraSet, skySet };
             cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_skyLayout, 0, sets, nullptr);
             cmd.draw(36, 1, 0, 0);
+        }
+
+        // The see-through materials: over everything opaque and the sky, under the particles and
+        // the world-space UI. The sky's pipeline has another layout, so set 0 is bound again and
+        // nothing is assumed still bound.
+        if (seeThrough.Any()) {
+            const bool anyTransparent = seeThrough.transparent != 0;
+            boundPipeline = m_shaders.Pipeline(MaterialShaderHandle{}, msaa, false, !anyTransparent, anyTransparent);
+            cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, boundPipeline);
+            cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *m_meshLayout, 0, cameraSet, nullptr);
+            cmd.setCullMode(vk::CullModeFlagBits::eBack);
+            cmd.setFrontFace(vk::FrontFace::eCounterClockwise);
+            // The see-through pipelines' depth comparison is dynamic state, and binding a pipeline
+            // that has it built in (the solid ones, the sky's) leaves it unset: set here, after the
+            // last of those, and only see-through pipelines are bound from here to the particles.
+            cmd.setDepthCompareOp(vk::CompareOp::eLess);
+            mirroredBound = false;
+            facesBound    = SeeThroughOrder::Faces::Near;
+            behindBound   = false;
+            boundMesh     = MeshHandle{};
+            boundMaterial = MaterialHandle{};
+            indexCount    = 0;
+            SeeThroughOrder::ForEach(seeThrough, drawMeshes);
         }
 
         // Particles after everything opaque and the sky: they blend over what is behind them.

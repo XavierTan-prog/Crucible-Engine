@@ -132,6 +132,17 @@ namespace Crucible {
         static void Line(const glm::vec3& a, const glm::vec3& b, const DebugStyle& style = {});
 
         /*********************************************************************
+         \brief  Many separate segments in one call: points[0]-points[1],
+                 points[2]-points[3], ... (an odd last point is ignored).
+                 Same lines as calling Line() for each pair, but the lock is
+                 taken once - for overlays of thousands of lines (the nav
+                 grid), where a lock per line was most of the cost.
+         \param[in] points World-space end points, in pairs.
+         \param[in] style  Colour, duration, depth test, category.
+         *********************************************************************/
+        static void Lines(const std::vector<glm::vec3>& points, const DebugStyle& style = {});
+
+        /*********************************************************************
          \brief  A line from `from` to `to` with an arrowhead at `to`.
          \param[in] headSize Arrowhead length; <= 0 picks 20% of the arrow
                              (clamped to 0.05..0.5).

@@ -116,6 +116,7 @@ namespace Crucible {
         glm::vec4      params{ 1.0f, 0.0f, 0.0f, 0.0f };   // per-object material parameters, see InstanceData
         glm::uvec4     skin{0u}; // palette offset/count in this frame's instance buffer
         bool           sceneHidden = false;                // editor: left out of Scene-role views (Renderer::Submit)
+        glm::vec2      effect{ 0.0f, 0.0f };               // x = the object's age in seconds, y = its seed (0..1): InstanceData::effectAge / effectSeed
     };
 
     inline bool IsMirroredTransform(const glm::mat4& model) {
@@ -228,11 +229,43 @@ namespace Crucible {
         // material's emissive (glow), yzw = free for effects to come. Objects that share a
         // material can differ here and still be drawn in one instanced draw.
         glm::vec4 params{ 1.0f, 0.0f, 0.0f, 0.0f };
-        glm::uvec4 skin{0u}; // x = first palette entry, y = number of joints; zero = rigid
+        // x = first palette entry, y = number of joints; zero = rigid. (kInstanceFacesCamera, 0) =
+        // rigid, and turned about its own Z axis to face each view's camera (see below).
+        glm::uvec2 skin{ 0u };
+        // The object's own effect clock, for shader graphs (the Effect Age and Effect Seed nodes):
+        // how long the object has been there, in seconds of Playing time, and a number between 0
+        // and 1 drawn when it first appeared. RenderExtractSystem keeps both for every entity with
+        // a MeshRenderer, with no component or script; an immediate Submit() passes its own
+        // (RenderItem::effect). They take the two numbers `skin` used to leave unused.
+        float effectAge  = 0.0f;
+        float effectSeed = 0.0f;
     };
     static_assert(sizeof(InstanceData) == 96, "InstanceData must match the shaders' std430 stride.");
-    static_assert(offsetof(InstanceData, params) == 64 && offsetof(InstanceData, skin) == 80,
+    static_assert(offsetof(InstanceData, params) == 64 && offsetof(InstanceData, skin) == 80 &&
+                  offsetof(InstanceData, effectAge) == 88 && offsetof(InstanceData, effectSeed) == 92,
                   "InstanceData offsets must match ModelVertex.slang.");
+
+    // InstanceData::skin.x (with skin.y = 0, so nothing reads it as a palette) of an instance that
+    // the vertex shaders turn about its own Z axis until its Y points at the camera, in every view
+    // and every pass alike: a beam, whose strip then always shows its full width
+    // (Renderer::SubmitFacingCamera; ModelFacingCamera in ModelVertex.slang, which must match).
+    inline constexpr std::uint32_t kInstanceFacesCamera = 0xFFFFFFFFu;
+
+    // Set 0's binding for the view's scene depth copy (PostTargets::depthCopy): the solid scene's
+    // depth, for see-through materials that ask how far behind them the scene is (Sampler2D
+    // sceneDepthCopy and SceneViewDepth in Surface.slang, which must match). A shader has it in its
+    // code only if it reads it, which is how MaterialShaders::ReadsSceneDepth knows. Particle.slang
+    // declares it too, for particles with a soft distance (ParticlePush::soft).
+    inline constexpr std::uint32_t kSceneDepthBinding = 12;
+    // Set 0's copy of the solid scene's COLOUR (PostTargets::sceneCopy, the image the water reads),
+    // for see-through materials that bend or tint what is behind them (Surface.slang:
+    // SceneColourAt; the Scene Colour graph node). In a shader's code only if it reads it:
+    // MaterialShaders::ReadsSceneColour. Filled in the middle of the scene pass, like the depth.
+    inline constexpr std::uint32_t kSceneColourBinding = 13;
+
+    // Set 0's binding for this frame's particles (StructuredBuffer<GpuParticle> particles in
+    // ParticleQuad.slang, which must match).
+    inline constexpr std::uint32_t kParticleBufferBinding = 5;
 
     /*************************************************************************
      \brief  Push constant of the selection outline's composite pass
@@ -278,8 +311,8 @@ namespace Crucible {
 
     /*************************************************************************
      \brief
-        One particle as the particle shader reads it (set 0, binding 5:
-        StructuredBuffer<GpuParticle> in Particle.slang). 64 bytes.
+        One particle as the particle shaders read it (set 0, binding 5:
+        StructuredBuffer<GpuParticle> in ParticleQuad.slang). 96 bytes.
      \details
           - posSize: xyz = world position, w = width in metres
           - color:   rgb = LINEAR colour, may exceed 1 (glows through
@@ -287,15 +320,30 @@ namespace Crucible {
           - axisRot: xyz = stretch vector (zero = camera-facing square;
                      otherwise the quad is stretched along it - sparks),
                      w = rotation in radians (billboards only)
-          - misc:    x = flipbook frame index
+          - misc:    x = flipbook frame index; yzw = the way the particle is
+                     travelling, in the world, length 1: the shader turns
+                     a camera-facing square so that the top of its texture
+                     leads that way (the emitter's alignToVelocity). Zero
+                     = not turned
+          - velocity: xyz = the particle's velocity in the world, metres a
+                     second; w = its speed
+          - life:    x = how far it is through its life (0 just born .. 1
+                     about to die), y = its age in seconds, z = a random
+                     number of its own (0..1, the same for its whole
+                     life), w = its whole life in seconds
+        The last two are for a particle drawn by a material's surface
+        (ParticleStage.slang); the built-in particle does not read them.
      *************************************************************************/
     struct GpuParticle {
         glm::vec4 posSize{ 0.0f, 0.0f, 0.0f, 0.1f };
         glm::vec4 color{ 1.0f };
         glm::vec4 axisRot{ 0.0f };
         glm::vec4 misc{ 0.0f };
+        glm::vec4 velocity{ 0.0f };
+        glm::vec4 life{ 0.0f, 0.0f, 0.0f, 1.0f };
     };
-    static_assert(sizeof(GpuParticle) == 64, "GpuParticle must match Particle.slang's 64-byte std430 GpuParticle.");
+    static_assert(sizeof(GpuParticle) == 96 && offsetof(GpuParticle, velocity) == 64 && offsetof(GpuParticle, life) == 80,
+        "GpuParticle must match ParticleQuad.slang's 96-byte std430 GpuParticle.");
 
     /*************************************************************************
      \brief
@@ -311,6 +359,19 @@ namespace Crucible {
                       and for ordering batches by distance.
           - sceneHidden: editor scene visibility (the SceneHidden tag on the
                       emitter): left out of Scene-role views only.
+          - softDistance: metres over which a particle fades out as it
+                      nears the solid scene behind it (soft particles);
+                      0 = off, a hard edge where it cuts into the scene.
+                      A view with such a batch in it copies its depth in
+                      the middle of the scene pass (ScenePass).
+          - material: Invalid = drawn with its texture (or the soft dot).
+                      A material whose shader has the particle entry
+                      points (every shader graph's has) draws each
+                      particle with that material's SURFACE instead of
+                      a texture (ParticleStage.slang): texture and
+                      flipbook are then not used. Any other material is
+                      ignored. Such a batch counts as one with a soft
+                      distance: its surface may ask about the depth.
      *************************************************************************/
     struct ParticleDrawDesc {
         TextureHandle texture{};
@@ -320,12 +381,21 @@ namespace Crucible {
         glm::vec3     boundsMin{ 0.0f };
         glm::vec3     boundsMax{ 0.0f };
         bool          sceneHidden = false;
+        float         softDistance = 0.0f;
+        MaterialHandle material{};
+        // Valid: a mesh emitter. The particle pass draws this mesh once for each particle (instanced)
+        // instead of a square; each GpuParticle then carries its turn in axisRot (a quaternion,
+        // x y z w) and the mesh's own scale in misc.yzw. The texture, flipbook, material and soft
+        // distance are not used. Blend Alpha (additive false): the pieces write depth.
+        MeshHandle    mesh{};
     };
 
     /// Push constant of the particle pipeline (Particle.slang's ParticlePush).
     struct ParticlePush {
         glm::vec4 params{ 1.0f, 1.0f, 1.0f, 0.0f };   // x = cols, y = rows, z = additive, w = textured
+        glm::vec4 soft{ 0.0f };                        // x = soft distance in metres (0 = off); yzw unused
     };
+    static_assert(sizeof(ParticlePush) == 32, "ParticlePush must match Particle.slang's ParticlePush.");
 
     // ------------------------------------------------------------------------------------------ //
     //  Water (WaterPass, Water.slang)
@@ -458,15 +528,18 @@ namespace Crucible {
         bool  chromaticAberration = true;
     };
 
-    /// Push constant shared by every post pass (Post.slang's PostPush). c and d are read only by
-    /// the tonemap pass (the scene's look: contrast, saturation, grain, white balance, fringing).
+    /// Push constant shared by every post pass (Post.slang's PostPush). c to f are read only by
+    /// the tonemap pass: c and d are the scene's look (contrast, saturation, grain, white balance,
+    /// fringing); c.w, e and f are the player's own screen effects (ScreenEffects.h; zero = none).
     struct PostPush {
         glm::vec4 a{ 0.0f };
         glm::vec4 b{ 0.0f };
         glm::vec4 c{ 1.0f, 1.0f, 0.0f, 0.0f };
         glm::vec4 d{ 1.0f, 1.0f, 1.0f, 0.0f };
+        glm::vec4 e{ 0.0f };
+        glm::vec4 f{ 0.0f };
     };
-    static_assert(sizeof(PostPush) == 64, "PostPush must match Post.slang.");
+    static_assert(sizeof(PostPush) == 96, "PostPush must match Post.slang.");
 
     // ------------------------------------------------------------------------------------------ //
     //  Render proxies, culling, picking
@@ -875,6 +948,40 @@ namespace Crucible {
         float            alphaCutoff = 0.0f;
         // Both sides drawn (leaf cards, thin sheets); the back side is lit as its own front.
         bool             doubleSided = false;
+        // Additive ("glow") blending, for effect meshes - a shield dome, a slash arc, a ring of light.
+        // The surface is not lit: its colour (albedo + emissive, times its alpha) is ADDED to what is
+        // behind it, so black adds nothing and overlaps get brighter. Drawn after everything solid and
+        // the sky, tested against the depth but not written to it; it casts no shadow, takes no part
+        // in ambient occlusion and has no toon outline. The alpha cutoff is ignored.
+        bool             additive = false;
+        // Transparent (alpha-blended): the surface is lit as usual and then laid OVER what is behind
+        // it by its alpha - albedo texture alpha x albedoTint alpha x the object's MaterialParams
+        // emissiveScale, which for these materials is the object's OPACITY (0 = gone, 1 = as the
+        // material says) and no longer scales the emissive. Drawn after everything solid and the
+        // sky, one object at a time from the farthest to the nearest (RenderScene sorts them), tested
+        // against the depth but not written to it; no shadow, no ambient occlusion, no toon outline.
+        // The alpha cutoff is ignored. additive wins when both are set.
+        bool             transparent = false;
+        // Unlit (transparent materials only): the colour the surface gives - its albedo plus its
+        // emissive - is the colour drawn. No sun, no shade, no toon bands: the same in light and in
+        // shadow; fog still covers it. For effects whose colours are chosen, dark ones included (an
+        // additive material can only add light). Ignored by every other kind of material.
+        bool             unlit = false;
+        // Where a see-through (additive or transparent) material comes among the see-through
+        // meshes: the lowest order is drawn first, and within one order the transparent materials
+        // (farthest object first), then the additive ones. -SeeThroughOrder::kLimit to kLimit
+        // (SeeThroughOrder.h, which has the whole rule). 0 everywhere is how they were always
+        // drawn; a piece that must lie over another piece of its own effect (a dark core over its
+        // glow) is given a higher order. Ignored by solid and cut-out materials.
+        int              order = 0;
+        // Projected (see-through materials only): the mesh is a VOLUME - a cube - and what is drawn
+        // is the solid scene inside it, wherever that is: a warning that lies on uneven ground, a
+        // mark on whatever is there. The mesh's far faces are drawn, where the scene is in front of
+        // them; the material's shader reads where the scene is (the Projection graph node, which
+        // gives the mesh's own UV instead on a material without this) and gives the colour. A
+        // Transparent one is not lit, as with Unlit: there is no surface of its own to light.
+        // Ignored by solid and cut-out materials. (SeeThroughOrder.h, Projects and FacesOf.)
+        bool             projected = false;
         MaterialToon     toon{};
         // The mesh shader that draws it (Renderer::LoadMaterialShader). Invalid, the default, is
         // the built-in shader (DefaultShader.slang). Many materials share one shader.
@@ -911,7 +1018,7 @@ namespace Crucible {
     struct PushConstants {
         MaterialFactors  factors{};
         float            alphaCutoff = 0.0f;   // 0 = solid
-        uint32_t         flags = 0;            // bits 0-1: MaterialShading, bit 2: toonEdge applies, bit 3: toonShade applies
+        uint32_t         flags = 0;            // bits 0-1: MaterialShading, bit 2: toonEdge applies, bit 3: toonShade applies, bit 4: unlit (transparent materials), bit 5: projected (see-through materials)
         float            outline = 1.0f;       // strength of toon outlines on this material (0..1), MaterialToon::outline
         glm::vec4        toonEdge{ 0.1f, 0.03f, 0.0f, 0.0f };   // x = edge position, y = softness (flag bit 2)
         glm::vec4        toonShade{ 1.0f };                     // rgb = shade tint, linear (flag bit 3)
@@ -920,6 +1027,13 @@ namespace Crucible {
     };
     inline constexpr uint32_t kMaterialFlagOwnEdge  = 1u << 2;
     inline constexpr uint32_t kMaterialFlagOwnShade = 1u << 3;
+    inline constexpr uint32_t kMaterialFlagUnlit    = 1u << 4;   // MaterialData::unlit (SurfaceTemplate.slang's kFlagUnlit)
+    inline constexpr uint32_t kMaterialFlagProjected = 1u << 5;  // a projected see-through material (Surface.slang's kFlagProjected)
+    // A batch of particles drawn by a material's surface (ParticlePass, ParticleStage.slang) is pushed
+    // the same block, filled for a particle: the material's factors and paramOffset as they are,
+    // alphaCutoff = the emitter's soft distance in metres (0 = off), and flags = this or 0 - none of
+    // a mesh's bits.
+    inline constexpr uint32_t kParticleFlagAdditive  = 1u << 0;  // the emitter's blend is Additive (ParticleStage.slang's kParticleFlagAdditive)
     static_assert(sizeof(MaterialFactors) == 36 && offsetof(PushConstants, alphaCutoff) == 36 && offsetof(PushConstants, flags) == 40
                   && offsetof(PushConstants, outline) == 44 && offsetof(PushConstants, toonEdge) == 48 && offsetof(PushConstants, toonShade) == 64 && offsetof(PushConstants, toonLit) == 80
                   && offsetof(PushConstants, paramOffset) == 96 && sizeof(PushConstants) == 100,

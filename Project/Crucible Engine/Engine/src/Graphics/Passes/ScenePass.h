@@ -17,12 +17,37 @@
     then copies of the colour and depth so far (PostTargets::sceneCopy,
     depthCopy), which the water reads to show the bottom through itself;
     then the water and the particles, on top of what the first half left.
+
+    A see-through material whose shader reads the scene's depth
+    (MaterialShaders::ReadsSceneDepth: the Scene Depth and Depth Fade graph
+    nodes) needs the two halves as well: it is left out of the first, the
+    depth is copied (the colour too only if there is water), and it is
+    drawn in the second, after the water and before the particles, reading
+    the copy through set 0. Every other mesh is drawn where it always was.
+
+    Particles with a soft distance (ParticlePush::soft) read the same depth
+    copy, so a view with such a batch in it is drawn in two halves too;
+    the particles themselves are drawn where they always were, last but
+    for the world-space UI.
+
+    The see-through meshes (additive and transparent materials) are drawn
+    after everything solid and the sky, in the order of their materials'
+    MaterialData::order, lowest first; within one order the transparent
+    ones, then the additive ones (SeeThroughOrder.h has the whole rule,
+    and which half each belongs to when there are two).
+
+    A see-through material ticked Projected (MaterialData::projected) is
+    drawn among them from its mesh's far faces, kept where the scene is in
+    FRONT of them instead of behind: the two see-through pipelines leave
+    the depth comparison to be set per draw for this, as all four do the
+    faces to cull (SeeThroughOrder::FacesOf).
 *************************************************************************/
 #pragma once
 
 #include "Graphics/ViewTargets.h"
 #include "Graphics/RenderTypes.h"
 #include "Graphics/DrawList.h"
+#include "Graphics/SeeThroughOrder.h"
 
 #include <array>
 #include <span>
@@ -74,8 +99,13 @@ namespace Crucible {
          \note  Safe to call from another thread once Create() has returned:
                 it only reads the layout and the formats Create() was given.
          *********************************************************************/
+        // additive: the pipeline for MaterialData::additive materials - the shader's kAdditive
+        // constant on, blending ONE + ONE on both outputs, depth tested but not written.
         void BuildMeshPipelines(VulkanContext& context, vk::ShaderModule shader, uint32_t msaaIndex,
-                                vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout) const;
+                                vk::raii::Pipeline& solid, vk::raii::Pipeline& cutout, vk::raii::Pipeline& additive,
+                                vk::raii::Pipeline& transparent) const;   // transparent: kTransparent on, premultiplied alpha blending, no depth write
+        // The additive and the transparent pipeline have the depth comparison as dynamic state
+        // (cmd.setDepthCompareOp): whoever draws with them sets it first - DrawQueue does.
 
         /*********************************************************************
          \brief  Records the whole scene pass for one view, barriers included.
@@ -102,14 +132,19 @@ namespace Crucible {
                     const std::vector<WorldUIDraw>& worldUI) const;
 
     private:
+        // Which of the meshes a DrawQueue call draws. All: every one. BeforeCopy: all but the
+        // see-through materials that belong to the second half (SeeThroughOrder::Late: those that
+        // read the scene's depth, and those with an order above 0). AfterCopy: only those.
+        using DrawPart = SeeThroughOrder::Part;
         // Meshes, then the sky, then particles, then world-space UI, into the rendering pass Record() has open.
         void DrawQueue(vk::CommandBuffer cmd, uint32_t samples, vk::Extent2D extent, vk::DescriptorSet cameraSet,
                        const std::vector<DrawBatch>& meshes, vk::DescriptorSet skySet, const std::vector<ParticleBatch>& particles,
-                       const std::vector<WorldUIDraw>& worldUI) const;
-        // Between the two halves (water in sight): copies the HDR image and depth as the first
-        // half left them into targets.sceneCopy / depthCopy, and readies every attachment for the
-        // second half to carry on drawing into.
-        void CopyForWater(vk::CommandBuffer cmd, PostTargets& targets, vk::Image depthImage, vk::Extent2D extent, bool msaa) const;
+                       const std::vector<WorldUIDraw>& worldUI, DrawPart part = DrawPart::All) const;
+        // Between the two halves: copies the depth as the first half left it into
+        // targets.depthCopy, and with withColour (water in sight) the HDR image into
+        // targets.sceneCopy, and readies every attachment for the second half to carry on
+        // drawing into.
+        void CopyForWater(vk::CommandBuffer cmd, PostTargets& targets, vk::Image depthImage, vk::Extent2D extent, bool msaa, bool withColour) const;
 
         const RenderResources& m_resources;   // the meshes and materials it draws
         const ParticlePass&    m_particles;   // drawn last, inside this pass

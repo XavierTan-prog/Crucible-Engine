@@ -116,6 +116,18 @@ namespace Crucible
                                      parent != null ? (int)parent.Generation : 0, worldPositionStays ? 1 : 0) != 0;
         }
 
+        /// <summary>
+        /// Takes this entity off the model socket it is mounted on (its SocketAttachment is
+        /// removed) and makes it a root; give it its new parent with SetParent afterwards.
+        /// worldPositionStays true keeps it where it is in the world; false keeps its local
+        /// values. False if it was not mounted on a socket. An entity that IS mounted cannot be
+        /// re-parented any other way.
+        /// </summary>
+        public bool DetachSocket(bool worldPositionStays = true)
+        {
+            return DetachSocketInternal(I, G, worldPositionStays ? 1 : 0) != 0;
+        }
+
         /// <summary>How many direct children it has.</summary>
         public int ChildCount
         {
@@ -162,6 +174,8 @@ namespace Crucible
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int SetParentInternal(int index, int generation, int parentIndex, int parentGeneration,
                                                     int worldPositionStays);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int DetachSocketInternal(int index, int generation, int worldPositionStays);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int GetChildCountInternal(int index, int generation, out int value);
         [MethodImpl(MethodImplOptions.InternalCall)]

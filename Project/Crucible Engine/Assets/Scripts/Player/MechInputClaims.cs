@@ -14,6 +14,11 @@
 *        MechInputClaims.Claim(this, KeyCode.F);     // player stepped on
 *        MechInputClaims.Release(this, KeyCode.F);   // player stepped off
 *        if (!MechInputClaims.IsClaimed(KeyCode.F)) ...
+*        if (!MechInputClaims.IsClaimed(cycleAimModeAction)) ...   // any of an Input Action's keys
+*
+*    Pads still claim a raw key (G): the pad's key is not an Input Action.
+*    Gameplay asks with its action, so the check follows the player's
+*    rebinds (Hugo Low Ren Hao, 9 December 2026).
 *
 **************************************************************************/
 using System.Collections.Generic;
@@ -46,6 +51,23 @@ namespace Crucible.Scripts
                 Entity entity = claim.Owner != null ? claim.Owner.Entity : null;
                 if (entity == null || !entity.IsAlive || !entity.IsActive) { claims.RemoveAt(i); continue; }
                 if (claim.Key == key) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// One of the action's keys is claimed: its keys as they are now, so a pad still wins after
+        /// the player rebinds the action onto the pad's key. Only asked when the action was
+        /// pressed, so reading its bindings costs nothing the rest of the time.
+        /// </summary>
+        public static bool IsClaimed(InputAction action)
+        {
+            if (action == null || claims.Count == 0) return false;
+            foreach (InputBinding binding in action.Bindings)
+            {
+                if (binding.IsAnalog) continue;
+                if (!binding.IsComposite) { if (IsClaimed(binding.GetKey())) return true; continue; }
+                foreach (string part in binding.Parts) if (IsClaimed(binding.GetKey(part))) return true;
             }
             return false;
         }

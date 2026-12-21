@@ -146,6 +146,14 @@ namespace Crucible::ScriptBindings
 			return entry && entry->type == AssetType::Material;
 		}
 
+		bool IsStateGraphAsset(uint64_t assetId)
+		{
+			if (!assets || assetId == 0)
+				return false;
+			const AssetEntry* entry = assets->FindByGuid(xresource::instance_guid{assetId});
+			return entry && entry->type == AssetType::StateGraph;
+		}
+
 		bool IsModelAsset(uint64_t assetId)
 		{
 			if (!assets || assetId == 0)

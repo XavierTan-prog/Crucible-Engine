@@ -64,7 +64,7 @@ namespace Crucible::Primitives {
         // below reads as a flat list of vertex data instead of repeating aggregate-init braces.
         inline Vertex MakeVertex(glm::vec3 pos, glm::vec3 normal, glm::vec2 uv, glm::vec3 color,
             glm::vec4 tangent) {
-            return Vertex{ pos, normal, uv, color, tangent };
+            return Vertex{ pos, normal, uv, glm::vec4(color, 1.0f), tangent };   // vertex alpha 1
         }
 
         // Flat-cap convention (see file header): a fixed orthonormal tangent, independent of the

@@ -67,6 +67,8 @@ namespace Crucible.Scripts
             EndBuffGlow();
             foreach (TrailRun run in trailRuns) if (run.Part.Entity.IsAlive) SetTrail(run.Part, false);
             trailRuns.Clear();
+            EndSpinTrails();          // died in the middle of a Spin
+            allRoundWeapon = null;    // or of a sword hit 3
             if (corpseKit == null) return;
 
             Entity legs = legsEntity != null ? legsEntity
@@ -77,7 +79,7 @@ namespace Crucible.Scripts
             if (kit == null) { Log.Warning("MechPlayer: the corpse kit could not be spawned."); return; }
 
             var used = new List<Entity>();
-            PlaceCorpsePiece(kit, legsRig != null ? "Legs Ball" : "Legs", legs, used);
+            PlaceCorpsePiece(kit, legs != null && legs.Name == "Legs Ball" ? "Legs Ball" : "Legs", legs, used);
             PlaceCorpsePiece(kit, torsoRig != null ? "Torso Spinner" : "Torso", TorsoVisual(), used);
             for (int s = 0; s < SocketCount; s++)
             {

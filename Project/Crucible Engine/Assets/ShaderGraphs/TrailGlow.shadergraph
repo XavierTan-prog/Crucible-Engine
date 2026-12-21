@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "domain": "surface",
+  "nextId": 19,
+  "parameters": [
+    { "name": "colour", "type": "colour", "default": [0.6, 0.85, 1.0] },
+    { "name": "falloff", "type": "float", "default": 1.5, "min": 0.25, "max": 4.0 },
+    { "name": "streaks", "type": "float", "default": 0.5, "min": 0.0, "max": 1.0 },
+    { "name": "glow", "type": "float", "default": 3.0, "min": 0.0, "max": 16.0 }
+  ],
+  "nodes": [
+    { "id": 1, "type": "Output", "x": 1560.0, "y": 60.0 },
+    { "id": 2, "type": "VertexColour", "x": 0.0, "y": 0.0 },
+    { "id": 3, "type": "Parameter", "x": 0.0, "y": 140.0, "settings": { "parameter": "falloff" } },
+    { "id": 4, "type": "Power", "x": 260.0, "y": 100.0 },
+    { "id": 5, "type": "TilingOffset", "x": 0.0, "y": 300.0, "inputs": { "tiling": [1.5, 1.2] } },
+    { "id": 6, "type": "Noise", "x": 260.0, "y": 300.0, "inputs": { "scale": 8.0 } },
+    { "id": 7, "type": "Parameter", "x": 260.0, "y": 440.0, "settings": { "parameter": "streaks" } },
+    { "id": 8, "type": "Lerp", "x": 520.0, "y": 300.0, "inputs": { "a": 1.0 } },
+    { "id": 9, "type": "Multiply", "x": 780.0, "y": 180.0 },
+    { "id": 10, "type": "UV", "x": 260.0, "y": 580.0 },
+    { "id": 11, "type": "Split", "x": 520.0, "y": 580.0 },
+    { "id": 12, "type": "Power", "x": 780.0, "y": 580.0, "inputs": { "exponent": 3.0 } },
+    { "id": 13, "type": "Parameter", "x": 1040.0, "y": 580.0, "settings": { "parameter": "glow" } },
+    { "id": 14, "type": "Multiply", "x": 1040.0, "y": 400.0 },
+    { "id": 15, "type": "Multiply", "x": 1300.0, "y": 460.0 },
+    { "id": 16, "type": "Parameter", "x": 780.0, "y": -120.0, "settings": { "parameter": "colour" } },
+    { "id": 17, "type": "Multiply", "x": 1040.0, "y": -60.0 },
+    { "id": 18, "type": "Multiply", "x": 1300.0, "y": 240.0 }
+  ],
+  "links": [
+    { "from": [2, "alpha"], "to": [4, "base"] },
+    { "from": [3, "out"], "to": [4, "exponent"] },
+    { "from": [5, "out"], "to": [6, "uv"] },
+    { "from": [6, "out"], "to": [8, "b"] },
+    { "from": [7, "out"], "to": [8, "t"] },
+    { "from": [4, "out"], "to": [9, "a"] },
+    { "from": [8, "out"], "to": [9, "b"] },
+    { "from": [10, "out"], "to": [11, "in"] },
+    { "from": [11, "y"], "to": [12, "base"] },
+    { "from": [9, "out"], "to": [14, "a"] },
+    { "from": [12, "out"], "to": [14, "b"] },
+    { "from": [14, "out"], "to": [15, "a"] },
+    { "from": [13, "out"], "to": [15, "b"] },
+    { "from": [16, "out"], "to": [17, "a"] },
+    { "from": [2, "out"], "to": [17, "b"] },
+    { "from": [17, "out"], "to": [18, "a"] },
+    { "from": [15, "out"], "to": [18, "b"] },
+    { "from": [17, "out"], "to": [1, "albedo"] },
+    { "from": [9, "out"], "to": [1, "alpha"] },
+    { "from": [18, "out"], "to": [1, "emissive"] }
+  ]
+}

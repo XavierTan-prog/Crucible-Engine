@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          27 October 2026
-* \version       1.1
+* \version       1.5
 * \brief
 *                Reads and writes the player's settings in
 *                UserSettings.json (see UserSettings.h).
@@ -25,6 +25,10 @@
 *                (Tan Chun Kwang Xavier)
 *    -v1.4       brightness, fovOffset, vignette, filmGrain,
 *                chromaticAberration (Tan Chun Kwang Xavier)
+*    -v1.5       "input/bindings" (the player's binding overrides) replaces
+*                "input/keys"; an old file's changed keys are moved over once
+*    -v1.6       the move from "input/keys" removed; Save still drops the
+*                old key (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #include "UserSettings.h"
@@ -40,7 +44,6 @@
 #include "AssetPipe/AssetPaths.h"
 #include "Configuration/EngineConfigLoader.h"
 #include "Diagnostics/Logger.h"
-#include "Input/KeyChord.h"     // KeyCodeFromString
 #include "Json/JsonWrapper.h"
 
 namespace Crucible {
@@ -60,17 +63,38 @@ namespace Crucible {
             return std::stod(std::format("{}", value));
         }
 
-        // A keybind saved by name ("W", "Space", "Unknown" = unbound). A missing key
-        // or a name that is no key (a typo in a hand-edited file) keeps the default.
-        KeyCode ReadKey(const JsonWrapper& doc, const std::string& path, KeyCode fallback) {
-            const std::string name = doc.Get<std::string>(path, std::string{});
-            if (name.empty()) return fallback;
-            const KeyCode key = KeyCodeFromString(name);
-            if (key == KeyCode::Unknown && name != KeyCodeToString(KeyCode::Unknown)) {
-                CRU_WARN("[UserSettings] '{}' is '{}', which is not a key - keeping {}", path, name, KeyCodeToString(fallback));
-                return fallback;
+        // The player's binding overrides, "input/bindings". Read through rapidjson itself:
+        // the keys hold a '/' ("c12890fdf5314a0b/Up"), which JsonWrapper would take for a
+        // path. Whether each key and chord fits the asset is checked by InputActions::Init,
+        // which has the asset; here only a value that is not text is skipped.
+        void ReadBindingOverrides(const JsonWrapper& doc, std::map<std::string, std::string>& out) {
+            const rapidjson::Value& bindings = doc.GetDocument()["input"]["bindings"];   // the caller checked Has
+            if (!bindings.IsObject()) {
+                CRU_WARN("[UserSettings] 'input/bindings' is not an object - no rebinds loaded");
+                return;
             }
-            return key;
+            for (const auto& entry : bindings.GetObject()) {
+                if (!entry.value.IsString()) {
+                    CRU_WARN("[UserSettings] rebind '{}' is not text - skipped", entry.name.GetString());
+                    continue;
+                }
+                out[entry.name.GetString()] = entry.value.GetString();
+            }
+        }
+
+        // Writes the overrides as "input/bindings", replacing what was there (written even when
+        // empty, so a file always shows where rebinds go).
+        void WriteBindingOverrides(JsonWrapper& doc, const std::map<std::string, std::string>& overrides) {
+            doc.EnsureObject("input/bindings");
+            rapidjson::Document& root = doc.GetDocument();
+            auto& allocator = root.GetAllocator();
+            rapidjson::Value& bindings = root["input"]["bindings"];
+            bindings.RemoveAllMembers();
+            for (const auto& [key, text] : overrides) {
+                bindings.AddMember(rapidjson::Value(key.c_str(), static_cast<rapidjson::SizeType>(key.size()), allocator),
+                                   rapidjson::Value(text.c_str(), static_cast<rapidjson::SizeType>(text.size()), allocator),
+                                   allocator);
+            }
         }
 
         // Saved names of the graphics enums, in enum order (UserSettings.h).
@@ -189,12 +213,9 @@ namespace Crucible {
         input.mouseSensitivity = std::clamp(doc.Get("input/mouseSensitivity", input.mouseSensitivity), kMinSensitivity, kMaxSensitivity);
         input.stickSensitivity = std::clamp(doc.Get("input/stickSensitivity", input.stickSensitivity), kMinSensitivity, kMaxSensitivity);
         input.invertY          = doc.Get("input/invertY", input.invertY);
-        input.forwardKey       = ReadKey(doc, "input/keys/forward",    input.forwardKey);
-        input.backKey          = ReadKey(doc, "input/keys/back",       input.backKey);
-        input.leftKey          = ReadKey(doc, "input/keys/left",       input.leftKey);
-        input.rightKey         = ReadKey(doc, "input/keys/right",      input.rightKey);
-        input.jumpKey          = ReadKey(doc, "input/keys/jump",       input.jumpKey);
-        input.jumpButton       = ReadKey(doc, "input/keys/jumpButton", input.jumpButton);
+        // "input/keys", the six keybinds of a file from before Input Actions (v1.1 - v1.4), is not
+        // read any more: a player who changed one gets the team's key back. Save drops it.
+        if (doc.Has("input/bindings")) ReadBindingOverrides(doc, input.bindingOverrides);
 
         GraphicsSettings& graphics = settings.graphics;
         graphics.antiAliasing     = ReadEnum(doc, "quality/antiAliasing",  kAntiAliasNames, graphics.antiAliasing);
@@ -243,12 +264,8 @@ namespace Crucible {
         doc.Set("input/mouseSensitivity", Tidy(settings.input.mouseSensitivity));
         doc.Set("input/stickSensitivity", Tidy(settings.input.stickSensitivity));
         doc.Set("input/invertY",          settings.input.invertY);
-        doc.Set("input/keys/forward",    std::string(KeyCodeToString(settings.input.forwardKey)));
-        doc.Set("input/keys/back",       std::string(KeyCodeToString(settings.input.backKey)));
-        doc.Set("input/keys/left",       std::string(KeyCodeToString(settings.input.leftKey)));
-        doc.Set("input/keys/right",      std::string(KeyCodeToString(settings.input.rightKey)));
-        doc.Set("input/keys/jump",       std::string(KeyCodeToString(settings.input.jumpKey)));
-        doc.Set("input/keys/jumpButton", std::string(KeyCodeToString(settings.input.jumpButton)));
+        WriteBindingOverrides(doc, settings.input.bindingOverrides);
+        doc.Remove("input/keys");   // the old format (before Input Actions), no longer read
 
         doc.Set("quality/level",            EnumName(kQualityNames,   settings.graphics.quality));
         doc.Set("quality/antiAliasing",     EnumName(kAntiAliasNames, settings.graphics.antiAliasing));

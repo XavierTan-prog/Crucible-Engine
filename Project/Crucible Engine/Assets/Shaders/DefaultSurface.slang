@@ -26,7 +26,10 @@ SurfaceData EvaluateSurface(SurfaceInput s) {
     // Per-object colour tint: MaterialParams::custom (InstanceData::params.yzw). All zero (the
     // default, and objects without MaterialParams) = no tint, so existing objects are unchanged.
     if (any(s.custom != float3(0.0, 0.0, 0.0))) { o.albedo *= s.custom; }
-    o.alpha = albedoSample.a * pc.albedoTint.a;
+    // The alpha painted on the mesh's vertices counts too (1 on a mesh that has none, so nothing
+    // changes for those): a Trail's ribbon and a slash arc fade by it with no shader graph. Only
+    // an Additive or Transparent material shows it; the depth-only passes' cut-out does not use it.
+    o.alpha = albedoSample.a * pc.albedoTint.a * s.vertexAlpha;
 
     float3 mrSample = metallicRoughnessTex.Sample(s.uv).rgb;
     o.roughness = mrSample.g * pc.roughnessFactor;

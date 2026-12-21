@@ -3,8 +3,11 @@
 #include "AssetPipe/Assetmanager.h"
 #include "Configuration/EngineConfigLoader.h"
 #include "Diagnostics/Logger.h"
+#include "Diagnostics/Profiler.h"
+#include "Input/InputActionIO.h"         // kGameInputActionsPath
 #include "ECS/ECSAudioSystem.h"
 #include "ECS/ECSPhysicsSystem.h"
+#include "ECS/ECSPhysicsInterpolationSystem.h"
 #include "ECS/ECSPlayerControllerSystem.h"
 #include "ECS/ECSNavigationSystem.h"
 #include "ECS/ECSStateGraphSystem.h"
@@ -27,6 +30,8 @@
 #include "Text/WorldTextSystem.h"
 #include "Graphics/StressMoverSystem.h"   // TEMPORARY: load testing
 #include "Graphics/VineSystem.h"
+#include "Graphics/TrailSystem.h"
+#include "Graphics/BeamSystem.h"
 #include "Resources/ResourceManager.h"
 #include "UI/UISystem.h"
 #include "Scripting/ScriptRuntime.h"
@@ -117,6 +122,12 @@ namespace Crucible {
         // View panel owns the renderer's settings, and a script's changes are undone at Stop.
         if (m_config.app == AppKind::Game) { ApplyGraphicsSettings(); }
         m_playMode->OnBeforeStop([this] { RestoreEditorRenderSettings(); });
+        // The player's own screen effects (Renderer::GetScreenEffects) belong to the play session:
+        // an edge glow a script left on must not stay over the editor's Game view after Stop.
+        m_playMode->OnBeforeStop([this] { m_renderer->GetScreenEffects().ClearAll(); });
+        // The same for a look gameplay blended the scene to (Renderer::GetSceneLook): the editor
+        // shows the scene as its Skybox says again.
+        m_playMode->OnBeforeStop([this] { m_renderer->GetSceneLook().Clear(); });
 
         // Layers draw inside the renderer's open render pass via OnRender().
         m_renderer->SetOverlayCallback([this] {
@@ -239,6 +250,15 @@ namespace Crucible {
         // Without an asset index nothing resolves (scenes, meshes, materials): stop rather than run
         // a half-working engine. The mains' RequireAssetRoot() check normally catches this first.
         if (!m_assets->Init()) { CRU_ERROR("[Core] AssetManager found no asset root - cannot start"); return false; }
+        // Named input actions (Input/InputActionSystem.h), from the one project-wide asset. Needs
+        // the asset root to find it; editor-only maps (the Debug keys) only switch on in the editor.
+        // The player's rebinds come from m_userSettings, loaded in the constructor. Init drops the
+        // ones that fit no binding; saving then cleans them out of the file, so the warning
+        // shows once instead of every launch.
+        const std::size_t rebinds = m_userSettings.input.bindingOverrides.size();
+        m_inputActions.Init(m_assets->Resolve(kGameInputActionsPath), m_config.app == AppKind::Editor, &m_userSettings.input);
+        if (m_userSettings.input.bindingOverrides.size() != rebinds) SaveUserSettings();
+
         m_resources = std::make_unique<ResourceManager>(*m_assets, *m_renderer);
         m_resources->Init();
         m_scenes->SetResources(m_resources.get());   // scenes by GUID load through the ResourceManager
@@ -248,6 +268,12 @@ namespace Crucible {
             SceneManager::Snapshot snapshot;
             if (m_scenes->CaptureSnapshot(snapshot)) { m_resources->UnloadUnused(snapshot.scene.document); }
         });
+        // A new scene starts with a clean picture: screen effects set by the old scene's scripts
+        // (and never cleared) do not carry over. A fade that should span a load sets its layer
+        // again in the new scene.
+        m_scenes->OnSceneChanged([this] { m_renderer->GetScreenEffects().ClearAll(); });
+        // And with its own look: a blend the old scene's scripts started does not carry over.
+        m_scenes->OnSceneChanged([this] { m_renderer->GetSceneLook().Clear(); });
 
         // Startup scene, from EngineConfig.json ("project": { "startupScene" }) so the Editor
         // and the Game open the same one. Empty = start with no scene.
@@ -317,6 +343,10 @@ namespace Crucible {
             }
         });
         m_playMode->OnBeforeStop([this] { m_network->Stop("Play stopped"); });
+        m_dataAssetPlayState = m_events.engine.Subscribe<EngineEvents::PlayStateChanged>([this](const EngineEvents::PlayStateChanged& e) {
+            if ((e.from == PlayState::Edit && e.to == PlayState::Playing) || e.to == PlayState::Edit)
+                m_scriptRuntime->ClearDataAssets();
+        });
 
         // A scene change during a session ends it - unless the session made it itself (the host's
         // Network.LoadScene, and the client following it): then it carries on in the new scene.
@@ -372,6 +402,10 @@ namespace Crucible {
 
         while (!m_window->ShouldClose()) {
 
+            // The profiler's phases (Diagnostics/Profiler.h): each CRU_PROFILE_LAP below gives
+            // the time since the previous one to that phase, and EndFrame closes the frame.
+            Debug::ProfileLaps laps;
+
             double const now = glfwGetTime();
             float dt = static_cast<float>(now - lastTime);
             lastTime = now;
@@ -386,6 +420,10 @@ namespace Crucible {
             m_input.BeginFrame();
             m_window->PollEvents();
             m_events.engine.DeliverPending();   // window/input events queued by callbacks
+            // Actions from this frame's snapshot, before any system or script runs, so all of
+            // them see the same "Player/Jump" this frame.
+            m_inputActions.Update(dt);
+            CRU_PROFILE_LAP(laps, "Input + window events");
 
             // The safe point: nothing is iterating the world yet this frame. Scene swaps
             // destroy every entity, and play-mode transitions snapshot, restore and start or
@@ -405,24 +443,29 @@ namespace Crucible {
             m_scenes->ApplyPending();
             m_network->CheckSceneLoad();   // a load the session issued that did not happen ends it
             m_playMode->ApplyRequests();
+            CRU_PROFILE_LAP(laps, "Scene loads + play mode");
 
             // S3 instances follow Core lifetime. This tick excludes entity-owned
             // instances, which EntityScriptSystem schedules through PlayMode.
             if (m_scriptRuntime->IsRunning()) m_scriptRuntime->UpdateInstances(dt);
+            CRU_PROFILE_LAP(laps, "C# standalone scripts");
 
             m_world->SetDeltaTime(dt);
             m_world->AdvanceTick();
             m_playMode->UpdateSystems();        // every system (SimulationOnly ones only while Playing); each stage delivers its own events
+            CRU_PROFILE_LAP(laps, "Systems");
 
             m_playMode->TickEvents(dt);         // delayed events whose time has come get queued (gameplay time only while Playing)
 
             for (auto& layer : m_layers) layer->OnUpdate(dt);
+            CRU_PROFILE_LAP(laps, "Timed events + layers");
 
             // Minimized: nothing can be seen, so nothing is drawn. Everything else above still
             // runs, so a network session or a script keeps ticking.
             const bool minimized = m_window->IsMinimized();
             m_renderer->SetDrawSuspended(minimized);
             m_renderer->Update(dt);
+            CRU_PROFILE_LAP(laps, "Render");
 
             // Wait out the rest of this frame. The schedule advances by whole periods so the
             // average rate is exact; if the loop has fallen more than a frame behind (a slow
@@ -437,6 +480,8 @@ namespace Crucible {
             } else {
                 nextFrame = glfwGetTime();
             }
+            CRU_PROFILE_LAP(laps, Debug::kFrameCapPhase);
+            Debug::Profiler::EndFrame();
         }
         // Entity teardown precedes GPU shutdown as well as world destruction.
         if (auto* scripts = m_systems.FindSystem<EntityScriptSystem>()) scripts->StopAll();
@@ -487,6 +532,7 @@ namespace Crucible {
             });
         m_systems.RegisterSystem<StressMoverSystem>();          // TEMPORARY, Update: walks StressMover entities in circles (load testing)
         m_systems.RegisterSystem<NetInterpolationSystem>(*m_network);   // PreRender, before the hierarchy, client only: proxies drawn 100 ms behind the host, between snapshots
+        m_systems.RegisterSystem<ECSPhysicsInterpolationSystem>(*m_systems.FindSystem<ECSPhysicsSystem>());   // PreRender, after NetInterpolation, before ragdoll and hierarchy: moving physics objects drawn between their last two steps
         m_systems.RegisterSystem<HierarchyTransformSystem>();   // after CPU poses/socket preparation: fills WorldTransform
         auto& animator = m_systems.RegisterSystem<AnimatedModelSystem>(*m_resources, *m_playMode, m_world.get());
         // PreRender, before the animation system: C# Animator calls go through its binding (the host's writes on a
@@ -497,9 +543,11 @@ namespace Crucible {
         m_systems.RegisterSystem<ECSRagdollSystem>(*m_resources, *m_playMode);   // PreRender, after the animation's pose, before sockets read it: ragdolls (Hugo)
         m_systems.RegisterSystem<ECSProceduralAssetSystem>(*m_renderer, *m_resources);   // PreRender, Edit too, before RenderExtract: each ProceduralModel's tree onto its MeshRenderer (meshes shared per recipe + seed)
         m_systems.RegisterSystem<ECSTerrainSystem>(*m_renderer);                          // PreRender, Edit too, before RenderExtract: each Terrain's mesh onto its MeshRenderer (rebuilt only when its grid changes)
-        m_systems.RegisterSystem<RenderExtractSystem>(*m_renderer, m_resources.get());   // second in PreRender: Submit()s meshes
+        m_systems.RegisterSystem<RenderExtractSystem>(*m_renderer, m_resources.get(), &m_systems);   // second in PreRender: Submit()s meshes; m_systems: the effect clock counts Playing time only
         m_systems.RegisterSystem<ParticleSystem>(*m_renderer, m_resources.get(), &m_systems);   // PreRender: simulates ParticleEmitters, submits their particles and lights; m_systems: Play vs Edit
         m_systems.RegisterSystem<VineSystem>(*m_renderer, m_resources.get());            // PreRender: grows/simulates Vines (proof of concept), submits their meshes
+        m_systems.RegisterSystem<TrailSystem>(*m_renderer, m_resources.get(), m_playMode.get());   // PreRender, Edit mode too: lays and fades Trails' ribbons, submits their meshes; m_playMode: held in Pause
+        m_systems.RegisterSystem<BeamSystem>(*m_renderer, m_resources.get(), m_playMode.get());    // PreRender, Edit mode too: places Beams' strips and submits them to face each camera; m_playMode: Effect Age held in Pause
         m_systems.RegisterSystem<WorldTextSystem>(*m_renderer, m_resources.get());       // PreRender, Edit mode too: lays out WorldText components and submits their glyphs
         m_systems.RegisterSystem<DebugDrawSystem>(*m_renderer, m_resources.get());       // PreRender: colliders, velocities, light gizmos, grid, selection
         m_systems.RegisterSystem<UIRenderSystem>(*m_renderer, m_resources.get());        // PreRender, Edit mode too: lays out screen-space UICanvases against the game screen and SubmitUI()s them
@@ -555,6 +603,7 @@ namespace Crucible {
         // Remember how the window was left (fullscreen / maximized) for the next launch.
         SaveWindowState();
 
+        m_inputActions.Shutdown();   // reads Input, so it goes first
         m_input.Shutdown();
         m_window->ShutDown();
     }

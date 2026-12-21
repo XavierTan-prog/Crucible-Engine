@@ -29,6 +29,7 @@
 #include "Diagnostics/Logger.h"
 #include "ECS/World.h"
 #include "ECS/Components/Components.h"
+#include "Animation/ModelSockets.h"
 #if CRUCIBLE_WITH_MONO
 #include <cmath>
 #include <glm/gtc/quaternion.hpp>
@@ -223,6 +224,27 @@ namespace Crucible::ScriptBindings
 		}
 
 		/*********************************************************************
+		 \brief  C# Transform.DetachSocket(worldPositionStays): takes the entity
+		         off the model socket it is mounted on (DetachModelSocket). It
+		         becomes a root; the script then gives it its new parent. 0 if
+		         it is not mounted on a socket.
+		 *********************************************************************/
+		int32_t ManagedTransformDetachSocket(int32_t index, int32_t generation, int32_t worldPositionStays) noexcept
+		{
+			try
+			{
+				Entity entity;
+				if (!EntityContext::ResolveEntity(index, generation, entity))
+					return 0;
+				return DetachModelSocket(TheWorld(), entity, worldPositionStays != 0) ? 1 : 0;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		/*********************************************************************
 		 \brief  C# Transform.ChildCount.
 		 *********************************************************************/
 		int32_t ManagedTransformGetChildCount(int32_t index, int32_t generation, int32_t* out) noexcept
@@ -282,6 +304,7 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.Transform::SetWorldRotation", &ManagedTransformSetWorldRotation);
 		Add("Crucible.Transform::GetParentInternal", &ManagedTransformGetParent);
 		Add("Crucible.Transform::SetParentInternal", &ManagedTransformSetParent);
+		Add("Crucible.Transform::DetachSocketInternal", &ManagedTransformDetachSocket);
 		Add("Crucible.Transform::GetChildCountInternal", &ManagedTransformGetChildCount);
 		Add("Crucible.Transform::GetChildInternal", &ManagedTransformGetChild);
 	}

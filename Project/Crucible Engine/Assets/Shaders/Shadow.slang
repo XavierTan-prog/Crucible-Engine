@@ -33,7 +33,7 @@ struct ShadowPush {
 
 [shader("vertex")]
 float4 shadowVert([[vk::location(0)]] float3 position : POSITION, [[vk::location(5)]] uint4 joints : BLENDINDICES, [[vk::location(6)]] float4 weights : BLENDWEIGHT, uint instanceID : SV_VulkanInstanceID) : SV_Position {
-    float4 world = mul(ModelVertexTransform(instanceID, joints, weights), float4(position, 1.0));
+    float4 world = mul(ModelVertexTransform(instanceID, joints, weights, frame.cameraPosWS.xyz), float4(position, 1.0));
     return mul(frame.shadowViewProj[pc.cascade], world);
 }
 
@@ -46,7 +46,7 @@ struct CutoutVSOutput {
 // uv is Vertex::uv, vertex input location 2 (ShadowPass binds locations 0 and 2 only).
 CutoutVSOutput shadowCutoutVert([[vk::location(0)]] float3 position : POSITION, [[vk::location(2)]] float2 uv : TEXCOORD0, [[vk::location(5)]] uint4 joints : BLENDINDICES, [[vk::location(6)]] float4 weights : BLENDWEIGHT, uint instanceID : SV_VulkanInstanceID) {
     CutoutVSOutput output;
-    float4 world = mul(ModelVertexTransform(instanceID, joints, weights), float4(position, 1.0));
+    float4 world = mul(ModelVertexTransform(instanceID, joints, weights, frame.cameraPosWS.xyz), float4(position, 1.0));
     output.pos = mul(frame.shadowViewProj[pc.cascade], world);
     output.uv  = uv;
     return output;

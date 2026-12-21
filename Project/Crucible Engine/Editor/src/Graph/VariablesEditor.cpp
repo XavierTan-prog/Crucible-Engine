@@ -85,7 +85,13 @@ namespace Crucible {
             else if (bool* b = std::get_if<bool>(&variable.value))             changed |= ImGui::Checkbox("Default", b);
             else ImGui::TextDisabled("set per enemy");
 
-            if (variable.name == "Self") ImGui::TextColored({ 1.0f, 0.75f, 0.4f, 1.0f }, "\"Self\" is set to the enemy at Play.");
+            // Yellow and wrapped: TextColored never wraps, so in the narrow
+            // Variables column the note ran off the edge and got cut.
+            if (variable.name == "Self") {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.4f, 1.0f));
+                ImGui::TextWrapped("\"Self\" is set to the enemy at Play.");
+                ImGui::PopStyleColor();
+            }
 
             ImGui::Separator();
             ImGui::PopID();

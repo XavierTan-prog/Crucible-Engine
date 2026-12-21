@@ -159,7 +159,7 @@ namespace Crucible.Scripts.NetGameplay
         public float rotationSharpness = 12f;
         public bool faceCameraDirection = true; // moving: face the camera's way (strafe), else face the move
         public bool applyPartSpeedModifiers = true;
-        // No jumpHeight: jumping is the Fast Legs ability now (MechPartDef.AbilityPower golem lengths).
+        // No jumpHeight: jumping is the Fast Legs ability now (PartData.AbilityPower golem lengths).
 
         // --- Quick Boost (dodge) --------------------------------------------------- //
         public float quickBoostPeakSpeed = 50f;
@@ -175,7 +175,7 @@ namespace Crucible.Scripts.NetGameplay
 
         // --- Starting loadout (Unity: EquipManager.startingLoadout) ------------------ //
         // Used for a socket with no mount entity, or a mount with no NetMechPart under it. Part ids
-        // from MechPartCatalogue; empty = the socket starts empty. Defaults = Unity's
+        // PartData Ids (Assets/Data/Parts); empty = the socket starts empty. Defaults = Unity's
         // FullPlayer_mech_specialist: Golem Torso, Golem Head, Fast Legs, Sword in the left arm.
         public string startShoulderL = "";
         public string startShoulderR = "";
@@ -292,7 +292,7 @@ namespace Crucible.Scripts.NetGameplay
         /// <summary>One weapon as the HUD sees it, on any machine.</summary>
         public sealed class HudWeapon
         {
-            public MechPartDef Def;
+            public PartData Def;
             public MechSocket Socket;
             public string Name { get { return Def.Name; } }
             public bool IsCoolingDown, IsReloading, IsEmpty;
@@ -303,7 +303,7 @@ namespace Crucible.Scripts.NetGameplay
         /// <summary>One ability as the HUD sees it, on any machine.</summary>
         public sealed class HudAbility
         {
-            public MechPartDef Def;
+            public PartData Def;
             public MechSocket Socket;
             public string Name { get { return Def.Name; } }
             public float Remaining, Progress;
@@ -329,7 +329,7 @@ namespace Crucible.Scripts.NetGameplay
 
         // Equipment, indexed by (int)MechSocket.
         const int SocketCount = 7;
-        readonly MechPartDef[] equipped = new MechPartDef[SocketCount];
+        readonly PartData[] equipped = new PartData[SocketCount];
         readonly NetMechPart[] mountedParts = new NetMechPart[SocketCount];
         readonly MechWeapon[] socketWeapons = new MechWeapon[SocketCount];
         readonly Entity[] mounts = new Entity[SocketCount];
@@ -362,7 +362,7 @@ namespace Crucible.Scripts.NetGameplay
             body = CharacterController;
             actionMap = new ActionMap()
                 .Bind(NetActions.Dash, KeyCode.LeftShift).Bind(NetActions.Dash, KeyCode.GamepadB)
-                .Bind(NetActions.LegsAbility, InputSettings.JumpKey).Bind(NetActions.LegsAbility, InputSettings.JumpButton)
+                .Bind(NetActions.LegsAbility, JumpKey("Keyboard&Mouse")).Bind(NetActions.LegsAbility, JumpKey("Gamepad"))
                 .Bind(NetActions.Reload, KeyCode.R)
                 .Bind(NetActions.HeadAbility, KeyCode.Tab).Bind(NetActions.TorsoAbility, KeyCode.LeftControl)
                 .Bind(NetActions.AttackLeft, KeyCode.MouseLeft).Bind(NetActions.AttackRight, KeyCode.MouseRight)
@@ -549,7 +549,7 @@ namespace Crucible.Scripts.NetGameplay
             var text = new System.Text.StringBuilder("LOADOUT   [L] close\n");
             for (int i = 0; i < DropOrder.Length; i++)
             {
-                MechPartDef def = equipped[(int)DropOrder[i]];
+                PartData def = equipped[(int)DropOrder[i]];
                 text.Append("[" + (i + 1) + "] " + SocketLabel(DropOrder[i]) + ":  ")
                     .Append(def != null ? def.Name + "   (drop)" : "empty").Append("\n");
             }
@@ -559,7 +559,7 @@ namespace Crucible.Scripts.NetGameplay
             return text.ToString();
         }
 
-        string PartName(MechSocket socket) { MechPartDef def = equipped[(int)socket]; return def != null ? def.Name : "none"; }
+        string PartName(MechSocket socket) { PartData def = equipped[(int)socket]; return def != null ? def.Name : "none"; }
 
         static string SocketLabel(MechSocket socket)
         {
@@ -694,7 +694,7 @@ namespace Crucible.Scripts.NetGameplay
             {
                 string id = reader.ReadString();
                 if (!reader.Ok) return;
-                MechPartDef def = string.IsNullOrEmpty(id) ? null : MechPartCatalogue.Find(id);
+                PartData def = string.IsNullOrEmpty(id) ? null : PartData.Find(id);
                 equipped[s] = def;
                 socketWeapons[s] = def != null && def.IsWeapon ? new MechWeapon(def) : null;   // for names only
             }
@@ -803,7 +803,7 @@ namespace Crucible.Scripts.NetGameplay
                 var socket = (MechSocket)s;
                 mounts[s] = Entity.FindChild(MountName(socket));
                 NetMechPart part = mounts[s] != null && Network.IsAuthority ? FirstPartUnder(mounts[s]) : null;
-                if (part != null && part.Def != null && MechPartDef.Fits(part.Def.Kind, socket))
+                if (part != null && part.Def != null && PartData.Fits(part.Def.Kind, socket))
                 {
                     // Unity: a part placed under a socket starts in that socket.
                     mountedParts[s] = part;
@@ -813,8 +813,8 @@ namespace Crucible.Scripts.NetGameplay
                     continue;
                 }
                 string id = StartingPart(socket);
-                MechPartDef def = string.IsNullOrEmpty(id) ? null : MechPartCatalogue.Find(id);
-                if (def != null && !MechPartDef.Fits(def.Kind, socket))
+                PartData def = string.IsNullOrEmpty(id) ? null : PartData.Find(id);
+                if (def != null && !PartData.Fits(def.Kind, socket))
                 {
                     Log.Warning("MechPlayer: starting part " + def.Name + " cannot start in " + socket + ".");
                     def = null;
@@ -863,7 +863,7 @@ namespace Crucible.Scripts.NetGameplay
             for (int i = 0; i < MechLoadout.AbilitySockets.Length; i++)
             {
                 MechSocket socket = MechLoadout.AbilitySockets[i];
-                MechPartDef def = equipped[(int)socket];
+                PartData def = equipped[(int)socket];
                 // A part with no ability gets no MechAbility, so the HUD hides its pod. A new part type
                 // gets a fresh one, which also ends the old part's running effect (Unity: the effect
                 // ends when its part is taken off).
@@ -876,19 +876,19 @@ namespace Crucible.Scripts.NetGameplay
             float health = 0f, multiplier = 1f;
             for (int s = 0; s < SocketCount; s++)
             {
-                MechPartDef def = equipped[s];
+                PartData def = equipped[s];
                 if (def == null) continue;
                 health += Math.Max(0f, def.Health);
                 if ((MechSocket)s != MechSocket.Legs) multiplier *= Math.Max(0f, 1f + def.Speed / 100f);
             }
-            MechPartDef legs = equipped[(int)MechSocket.Legs];
+            PartData legs = equipped[(int)MechSocket.Legs];
             baseSpeed = legs != null && legs.Speed > 0f ? legs.Speed : moveSpeed;
             speedMultiplier = applyPartSpeedModifiers ? multiplier : 1f;
             Health.SetMaximum(health, refill);
             LoadoutVersion++;
         }
 
-        public MechPartDef EquippedPart(MechSocket socket) { return equipped[(int)socket]; }
+        public PartData EquippedPart(MechSocket socket) { return equipped[(int)socket]; }
 
         /// <summary>
         /// Puts a part lying in the world into a socket (Unity: EquipManager.TryEquip). With a
@@ -898,9 +898,9 @@ namespace Crucible.Scripts.NetGameplay
         /// </summary>
         public bool Equip(NetMechPart part, MechSocket socket)
         {
-            if (part == null || part.Def == null || part.IsMounted || !MechPartDef.Fits(part.Def.Kind, socket)) return false;
+            if (part == null || part.Def == null || part.IsMounted || !PartData.Fits(part.Def.Kind, socket)) return false;
             int s = (int)socket;
-            MechPartDef oldDef = equipped[s];
+            PartData oldDef = equipped[s];
             NetMechPart old = mountedParts[s];
             Entity mount = mounts[s];
             RemoveNearbyPart(part);
@@ -920,7 +920,7 @@ namespace Crucible.Scripts.NetGameplay
             else
             {
                 MechWeapon pickedWeapon = part.Weapon;
-                MechPartDef pickedDef = part.Def;
+                PartData pickedDef = part.Def;
                 part.BecomePart(oldDef, socketWeapons[s]);
                 equipped[s] = pickedDef;
                 socketWeapons[s] = pickedWeapon;
@@ -1009,7 +1009,7 @@ namespace Crucible.Scripts.NetGameplay
         }
 
         /// <summary>The swap prompt for a selected part (any machine).</summary>
-        public string SwapPrompt(MechPartDef def)
+        public string SwapPrompt(PartData def)
         {
             if (def == null) return string.Empty;
             MechSocket first, second;
@@ -1311,15 +1311,31 @@ namespace Crucible.Scripts.NetGameplay
             if (!legsAudio.IsPlaying) legsAudio.Play();
         }
 
+        // Player/Move and Player/Jump of Game.inputactions, found by id rather than by name so a
+        // rename in the Input Actions window keeps them (the ids are in that window). The player's
+        // rebinds from the options menu apply too. (Hugo Low Ren Hao, 13 December 2026: these
+        // replace the old InputSettings.ForwardKey .. JumpButton, which are gone.)
+        const ulong kMoveActionId = 0x901ced9da446afedUL;   // Player/Move
+        const ulong kJumpActionId = 0x2872ef31b2029acbUL;   // Player/Jump
+        static InputAction moveAction;
+
+        // Walk input: keys and left stick together, as Player/Move binds them (W/A/S/D and the
+        // stick). The stick is not added again here, or it would count twice.
         static Vector2 ReadMove()
         {
-            float x = 0f, y = 0f;
-            if (Input.IsDown(InputSettings.RightKey)) x += 1f;
-            if (Input.IsDown(InputSettings.LeftKey)) x -= 1f;
-            if (Input.IsDown(InputSettings.ForwardKey)) y += 1f;
-            if (Input.IsDown(InputSettings.BackKey)) y -= 1f;
-            Vector2 stick = Input.GamepadLeftStick;
-            return MechMath.ClampLength(new Vector2(x + stick.X, y + stick.Y), 1f);
+            if (moveAction == null) moveAction = InputActions.FindActionById(kMoveActionId);
+            return MechMath.ClampLength(moveAction.ReadVector2(), 1f);
+        }
+
+        // Player/Jump's key in one control scheme ("Keyboard&Mouse": Space, "Gamepad": A), with
+        // the player's rebind. The network ActionMap binds raw keys, so it takes the key itself;
+        // a rebind made after this player spawned applies from the next spawn. Unknown if none.
+        static KeyCode JumpKey(string scheme)
+        {
+            foreach (InputBinding binding in InputActions.FindActionById(kJumpActionId).Bindings)
+                if (binding.ControlScheme == scheme && !binding.IsComposite && !binding.IsAnalog)
+                    return binding.GetKey();
+            return KeyCode.Unknown;
         }
 
         // ---------------------------------------------------------------------------- //
@@ -1770,7 +1786,7 @@ namespace Crucible.Scripts.NetGameplay
                 // Jump is instant: the engine's own jump, Power golem lengths high. Heal and Damage
                 // Amp just run for their duration (UpdateAbilities, DamageMultiplier).
                 if (ability.Kind == MechAbilityKind.Jump)
-                    body.Jump(ability.Power * MechPartDef.MetresPerGolem);
+                    body.Jump(ability.Power * PartData.MetresPerGolem);
                 if (AbilityActivated != null) AbilityActivated(ability);
                 return;
             }
