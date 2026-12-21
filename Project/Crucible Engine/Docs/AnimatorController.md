@@ -939,3 +939,121 @@ prefab without `EffectLife` removed the frame after, warned about once and refus
 looked at once; a new Play session starting afresh. A planted fault in any of 52 places fails
 them. The scripts build with and without System.Core; the two C++ files add no warnings
 (clang).
+
+## After the review (22 Dec 2026, after the review): whose a controller is, the golems' Cancel, the Timeline
+
+A review of the plan as built (`claude/review-animator-plan.md` in the project's notes) found two faults in the golems'
+controllers and several things that made the tools awkward. This section is what changed. No engine (runtime) file
+changed: the Editor's Animator panel, `Tools/make_controllers.py`, the Set 1 controllers and one new script.
+
+### Whose a controller is
+- `Tools/make_controllers.py` marks every file it writes: `"generatedBy": "Tools/make_controllers.py"` (the engine's
+  reader ignores keys it does not know; older Editors too).
+- The Animator panel shows a notice under the controller's name when the open file has the mark and no layout of the
+  panel's own (`AnimatorDocument::GeneratedBy`).
+- A Save in the panel writes the panel's layout (`"editor"`) and never the mark: the controller is then the user's.
+  Saving only events (the Timeline) does not write the controller's file, so it stays the script's.
+- The script leaves a controller that has an `"editor"` section alone and prints `KEPT`; `--force` writes over it.
+- So a controller is changed in the script OR in the panel, not both. `Set1/README.md` still lists what the script
+  would write; for a kept controller the file itself is what counts.
+
+### The golems' Cancel, and their hit reactions
+- `Cancel` (golems, and the shoulder weapons' charge) is now "Reset when the state changes". `EnemyWeapon.CancelAttack`
+  sends it whenever an attack is called off, also before the slash has started (since step 5 a slash can start later
+  than its attack) or when a hit reaction has the body. Nothing used it there, it stayed set, and it cut the next slash
+  0.08 s in, while the damage still landed at the move's time: a hit with no swing.
+- `AC_ENEMY_Fodder`: the hit reactions now come before the cancels in the list and may interrupt a blend. A golem hit in
+  mid-slash gets `Hit` and `Cancel` in one frame; with the cancels first it faded to Idle for 0.25 s and the reaction
+  began 0.28 s late.
+- Checked on the real controllers with the engine's animator: a stale Cancel no longer cuts the next slash (fodder and
+  elite); Hit + Cancel mid-slash starts the reaction on that frame; a Cancel mid-slash, and one sent during the 0.05 s
+  fade into the slash, still cancel it; a hit during the Idle -> Move fade reacts at once.
+
+### The Timeline
+- **Zoom:** the wheel zooms the bar about the mouse (up to 64 x); Shift + wheel or a middle drag moves it; `Fit` shows
+  the whole clip; while playing zoomed in, the bar follows the playhead. A new clip starts at the whole clip.
+- **The state's speed:** when the state (or the tree's motion) does not play the clip at 1 x, the header says so and
+  how long the clip lasts in game.
+- **The state's blends on the bar:** orange under the frame numbers, with a line down the tracks: where a transition
+  with an exit time starts to blend out, for the fade's length; green: how long the state blends in. In the clip's own
+  seconds (a fade of d seconds covers d x the state's speed). Hover for the words. Not for a blend tree.
+- **A clip's events as a whole** (right-click an empty track): `Copy this clip's events`, `Paste ... (in place of this
+  clip's)`, and `Copy these events to <mirror>` when the model has the mirrored clip (`_L` / `_R`, `.L` / `.R`,
+  `Left` / `Right`). A side in an event's Text is swapped for the mirror (L / R, FL / FR, BL / BR, a bone's `.L` / `_L`
+  ending). A copy that equals a tool's event already there stays the tool's; the others are the user's. Undo covers it.
+- **Events still called "Event"** (the name a double-click gives) are drawn with an orange outline and row name, and a
+  line above the tracks counts them, here and on the model's other clips.
+- **Sounds:** with `Sound` on, a sound dropped on an event is heard as the playhead passes it while the Timeline plays,
+  outside Play: through the Asset Browser's clip preview (`ECSAudioSystem::LoadPreview`), so one sound at a time, at
+  full volume, not placed in the world. Effects are not shown.
+
+### One step after a Blender export
+`Tools/refresh_animation.py` (or `Tools/refresh_animation.bat`, by double-click) runs `make_controllers.py --apply` and
+`animation_events.py --apply` and says whether anything was skipped. `--check` only reports.
+
+### Tests
+`AnimationTests`: 557 checks of its own (15 new, for the mark). The Timeline's new helpers (the mirrored clip's name,
+the swapped side, putting events on a clip) were run on their own: 23 checks. Not seen on screen by Claude.
+
+### A state's speed parameter ("Speed x", 22 Dec 2026)
+- A state may name a Float parameter that multiplies its Speed while it plays (`AnimatorState::speedParameter`; "Speed x"
+  under the state's Speed in the Animator panel; `"speedParameter"` in the file, written only when set, so other files
+  stay as they were and an engine built before this plays the state at its own Speed).
+- Read every update, so it may change while the state plays. 0 holds the state, a negative value plays it backwards; a
+  product too big to hold counts as x 1. `AnimatorInstance::StateSpeed(state)` is the state's speed now; `StateLength`,
+  `EventTime` (the scripts' `Animator.StateLength` / `EventTime`), the events' direction and stride matching use it.
+- Without one, a state's speed is exactly its `speed` as before.
+- Removing the parameter in the panel unsets it; so does changing it to another type. Validation: a Float parameter.
+- **Set 1:** `Tools/make_controllers.py` (`state(..., speed_by=)`, `attack_speed`) gives every melee state (the swings,
+  their recovers, the Spinner's mace combo, the mace's own slams) the Float `AttackSpeed`, 1 by default: nothing plays
+  differently until a script sets it. `AC_LEGS_Biped`, `AC_LEGS_Ball`, `AC_TORSO_Specialist`, `AC_HEAD_Specialist`,
+  `AC_TORSO_Spinner`, `AC_ARM_CrystalMace`: the parameter added last (no other parameter's number moved) and
+  `speedParameter` on those states; nothing else changed (compared as data). The mace chain's 1.2 x stays the states'
+  own Speed (`MACE_CHAIN_SPEED`), so the two multiply.
+- **The door:** `MechAnimation.AttackSpeed(part, rate)` (0.1 .. 4). Give every part the same value. Nothing calls it yet.
+- **In multiplayer** the parameter takes one more of a network object's 64 synced slots per controller that has it.
+- **Tests:** `AnimationTests` 584 checks of its own (27 new); 6 of 6 deliberate errors caught. On the real
+  `AC_TORSO_Specialist`: at AttackSpeed 1.5 a mace slam and its recover each take 2/3 of their time.
+
+### The old frame table is gone from the scripts (22 Dec 2026)
+- `MechBodyAnimation.MoveTiming` (the Set 1 swings' hit and cancel frames, typed in before the clips had events) and
+  `MechMaceCombo.ChainSpeed` (a copy of the controllers' 1.2) are removed. The clips' `Hit` and `Cancel` are the only
+  place those times are kept; the mace chain's speed is typed once for the game, in `Tools/make_controllers.py`.
+- A swing whose clip has no `Hit` or `Cancel` still lands and still frees the next attack: at 70% and 90% of its state's
+  length (`MissingHitShare`, `MissingCancelShare`), the same for every move, and the Console says once, as an **error**
+  (it was a warning), which clip needs its event. With every event in place nothing plays differently.
+- Left as they were: the Inspector numbers that stand in for other events (`swordSpinHitSeconds`, the trail lead and
+  tail, `axeReleaseSeconds`, `SpinContactDelay`), the mace combo's shares of a turn, and the golems' Release At (a
+  designer's number, not a copy of a clip).
+- `Tools/refresh_animation.py` now ends with a check that every melee state's clip has the events gameplay waits for,
+  in every copy of the model's events file (`MISSING` lines if not).
+- **Events in the same frame: looked at and not done.** Scripts run before the animation each frame, and every engine
+  event (physics, UI, network, animation) is handed to them at the start of their next update. Handing animation events
+  over in the same frame would mean running scripts a second time, after the animation and just before drawing: a new
+  path for damage, spawning and destroying, for one frame (17 ms at 60 fps) of difference. Of the "1 to 2 frames later
+  than the old timers", the other frame is a state starting at the end of the update its trigger arrives in, which
+  every controller relies on.
+
+### A state's time parameter ("Time from", 22 Dec 2026), and the run's arm swing
+- A state may name a Float parameter that GIVES its place in its cycle instead of the clock (`AnimatorState::
+  timeParameter`, Unity's "Motion Time"; "Time from" under a state's Speed in the Animator panel; `"timeParameter"` in the
+  file, only when set). 0 = the clip's start, 0.5 = half way; a looping state takes the fraction, one that does not is
+  held to 0..1. The state's speed and the playback speed do not move it, but a playback speed of 0 (a hit stop) holds it.
+  It is entered where the parameter says. Its exit clock only grows (by how far the place moved forward, the short way
+  round), so its events fire as the place passes them and none fires going back. Works on a layer's state.
+- **The run's arm swing.** `AC_TORSO_Specialist` and `AC_TORSO_Spinner` have an Override layer `RunSwing` under `Recoil`,
+  weight 0 in the file, masked to the arms' bones (the Specialist: `TorsoUpper`, `Shoulder.L/R`, `ArmUpper.L/R`; the
+  Spinner: `Disc_Spin`, `ArmUpper.L/R`). Four states, `Forward` / `Back` / `Left` / `Right`, each one clip
+  (`<Torso>_RunSwing_...`, 22 frames, left foot down on frame 0) with "Time from" = `RunPhase`; `Strafe` and `Forward`
+  choose the state (0.15 s fades). New parameters, added last: `RunPhase`, `Strafe`, `Forward`.
+- `Assets/Scripts/Animation/RunSwing.cs` (one per mech, called from `MechPlayer.UpdateLegsAnimation`) gives `RunPhase`
+  the legs' place in their cycle every frame (one frame ahead, as the torso shows it an update later), and fades the
+  layer in over 0.25 s while the mech auto-runs on the ground on legs that step, with the torso free (no swing, mace
+  combo, Spin or power-up); out otherwise. Not on the ball legs (`RollingBall.Steps`): a ball has no stride.
+- The clips: `Lithomachia/Engine_Import/build_run_swing.py`. The torsos' `.glb` in `Models/Golem model` have 4 more
+  clips each (the exporter orders clips by name, so the numbers moved; the controllers bind by name).
+- **Tests:** `AnimationTests` 613 checks of its own (29 new); 6 of 6 deliberate errors caught. The real torso
+  controllers through the engine's animator: the layer's clip sits at the given phase every frame and changes state with
+  Strafe / Forward.
+- Not synced: the layer's weight is local, so another player's mech does not swing its arms (the network copy does not
+  run `RunSwing`).

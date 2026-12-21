@@ -211,6 +211,30 @@ namespace Crucible.Scripts
             return torso != null && torso.GetLayerIndex(RecoilLayer) > 0;
         }
 
+        /// <summary>
+        /// The torsos' layer for the arm swing of the out-of-combat run (22 Dec 2026), as Tools/make_controllers.py
+        /// names it: the arms' bones only, its clips played where RunPhase says (RunSwing.cs drives it).
+        /// </summary>
+        public const string RunSwingLayer = "RunSwing";
+
+        /// <summary>How much of the torso's run swing shows (0..1): its layer's weight. `layer` from GetLayerIndex(RunSwingLayer).</summary>
+        public static void RunSwingWeight(Animator torso, int layer, float weight)
+        {
+            if (torso != null && layer >= 1) torso.SetLayerWeight(layer, weight);
+        }
+
+        /// <summary>
+        /// Where the torso's run swing is and which way it goes: `phase` = the legs' place in their run cycle (0..1,
+        /// 0 = the left foot lands), `strafe` and `ahead` as the legs get them (Strafe, Ahead).
+        /// </summary>
+        public static void RunSwingPlace(Animator torso, float phase, float strafe, float ahead)
+        {
+            if (torso == null) return;
+            torso.SetFloat("RunPhase", phase);
+            torso.SetFloat("Strafe", strafe);
+            torso.SetFloat("Forward", ahead);
+        }
+
         /// <summary>A shoulder weapon fired (0 left, 1 right): the torso's recoil (on its Recoil layer, if it has one: at once, over anything).</summary>
         public static void ShoulderRecoil(Animator torso, int side)
         {
@@ -302,6 +326,19 @@ namespace Crucible.Scripts
             mace.SetInteger("Style", 0);
             mace.SetInteger("Combo", combo);
             mace.SetTrigger("Attack");
+        }
+
+        /// <summary>
+        /// How fast a part's melee states play: x their own speed (1 = as authored). The Set 1 controllers'
+        /// AttackSpeed parameter (22 Dec 2026), for an attack-speed buff: give every part of the mech the same
+        /// value (legs, torso, head and the arm weapons' models), or they fall out of step. The clips' Hit and
+        /// Cancel come that much sooner by themselves (the scripts ask the animator when). Held to 0.1 .. 4.
+        /// A part without the parameter is left alone. Returns whether it took it.
+        /// </summary>
+        public static bool AttackSpeed(Animator part, float rate)
+        {
+            if (part == null || !part.HasParameter("AttackSpeed")) return false;
+            return part.SetFloat("AttackSpeed", rate < 0.1f ? 0.1f : rate > 4f ? 4f : rate);
         }
 
         /// <summary>The Spinner's sword hit 3 is the triple spin: a blaster on the OTHER arm points outward for it.</summary>

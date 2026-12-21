@@ -21,6 +21,12 @@ namespace Crucible {
         for (const auto& s : c.states) {
             if (s.name.empty() || !names.insert(s.name).second) return fail("State names must be nonempty and unique");
             if (!std::isfinite(s.speed)) return fail("State speed must be finite");
+            if (s.speedParameter != InvalidModelIndex && (s.speedParameter >= c.parameters.size() ||
+                                                          c.parameters[s.speedParameter].type != AnimatorParameterType::Float))
+                return fail("State '" + s.name + "': its speed parameter must be a Float parameter");
+            if (s.timeParameter != InvalidModelIndex && (s.timeParameter >= c.parameters.size() ||
+                                                         c.parameters[s.timeParameter].type != AnimatorParameterType::Float))
+                return fail("State '" + s.name + "': its time parameter must be a Float parameter");
             if (s.clipName.size() > 1024) return fail("State '" + s.name + "' has a clip name over 1024 characters");
             if (s.blend.type > AnimatorBlendType::Freeform2D) return fail("State '" + s.name + "' has an unknown blend type");
             if (!s.IsBlendTree()) continue;
@@ -310,10 +316,31 @@ namespace Crucible {
         return sum > 0 ? static_cast<float>(length / sum) : 0.0f;
     }
 
+    // A state's own speed now. Without a speed parameter it is exactly the state's `speed` (so nothing changes for
+    // controllers without one); with one, that times the parameter's value (not a number, or too big to hold: as 1).
+    float AnimatorInstance::StateSpeed(uint32_t index) const {
+        if (!m_definition || index >= m_definition->states.size()) return 0.0f;
+        const auto& state = m_definition->states[index];
+        if (state.speedParameter >= m_parameters.size()) return state.speed;
+        const float scaled = state.speed * m_parameters[state.speedParameter].number;
+        return std::isfinite(scaled) ? scaled : state.speed;
+    }
+
+    // A state with a time parameter is where the parameter says: its fraction for a looping state, held to 0..1
+    // for one that is not (not a number: the start).
+    double AnimatorInstance::DrivenPlace(uint32_t index) const {
+        const auto& state = m_definition->states[index];
+        if (state.timeParameter >= m_parameters.size()) return -1.0;
+        const double value = m_parameters[state.timeParameter].number;
+        if (!std::isfinite(value)) return 0.0;
+        return state.loop ? value - std::floor(value) : std::clamp(value, 0.0, 1.0);
+    }
+
     AnimatorInstance::Clock AnimatorInstance::EntryClock(uint32_t index, float offset, float speed) const {
         const auto& state = m_definition->states[index];
         const float duration = state.IsBlendTree() ? 1.0f : ClipDuration(index);   // a tree's clock is a fraction of its cycle
-        return {duration * (double(state.speed) * speed < 0 ? 1.0f - offset : offset), double(offset)};
+        if (const double place = DrivenPlace(index); place >= 0.0) return {static_cast<float>(duration * place), place};   // entered where the parameter says
+        return {duration * (double(StateSpeed(index)) * speed < 0 ? 1.0f - offset : offset), double(offset)};
     }
 
     void AnimatorInstance::StepClock(uint32_t index, Clock& clock, double elapsed, float speed) const {
@@ -324,8 +351,21 @@ namespace Crucible {
         const float duration = tree ? (length > 0 ? 1.0f : 0.0f) : ClipDuration(index);
         // Stride matching: a tree's cycle runs at its cadence (1 when it does not match strides).
         const double scale = tree && length > 0 ? double(Cadence(index)) / double(length) : 1.0;
-        const double rate = double(state.speed) * speed;
+        const float own = StateSpeed(index);   // the state's speed, times its speed parameter if it has one
+        const double rate = double(own) * speed;
         if (duration <= 0) { clock.time = 0; clock.progress = 1.0; return; }
+        if (const double place = DrivenPlace(index); place >= 0.0) {
+            // The parameter gives the place (timeParameter). A playback speed of 0 (a hit stop) still holds it.
+            // The exit clock only ever grows, as for any state: by how far the place moved forward (a looping
+            // state: the short way round), so its events fire as it passes them and none fires going back.
+            if (speed == 0.0f) return;
+            double moved = place - double(clock.time) / double(duration);
+            if (state.loop) moved -= std::ceil(moved - 0.5);   // within half a cycle either way; exactly half counts as forward
+            clock.time = static_cast<float>(place * double(duration));
+            clock.progress += std::max(moved, 0.0);
+            if (!state.loop && place >= 1.0) clock.progress = std::max(clock.progress, 1.0);
+            return;
+        }
         const double travel = elapsed * std::abs(rate) * scale;
         if (!std::isfinite(travel)) return;
         double distance = travel;
@@ -333,7 +373,7 @@ namespace Crucible {
         // Separate the unwrapped exit clock from the wrapped sample clock.
         // Avoid narrowing a finite combined rate that exceeds float range.
         clock.time = StepModelPlayback(clock.time, elapsed * std::abs(double(speed)) * scale,
-                                       speed < 0 ? -state.speed : state.speed, duration, state.loop).time;
+                                       speed < 0 ? -own : own, duration, state.loop).time;
         const double progress = clock.progress + distance / duration;
         clock.progress = std::isfinite(progress) ? progress : std::numeric_limits<double>::max();
         // The sample clock clamps in float precision; accumulated double progress
@@ -392,7 +432,7 @@ namespace Crucible {
     }
 
     int AnimatorInstance::Direction(uint32_t index, float speed) const {
-        const double rate = double(m_definition->states[index].speed) * double(speed);
+        const double rate = double(StateSpeed(index)) * double(speed);
         return rate > 0 ? 1 : rate < 0 ? -1 : 0;
     }
 
@@ -726,7 +766,7 @@ namespace Crucible {
         const auto& state = m_definition->states[index];
         const auto& b = state.blend;
         if (!state.IsBlendTree() || b.strideParameter == InvalidModelIndex || !(m_groundScale > 0)) return 1.0f;
-        const double natural = double(NaturalGroundSpeed(index)) * std::abs(double(state.speed)) * m_groundScale;   // m/s at cadence 1
+        const double natural = double(NaturalGroundSpeed(index)) * std::abs(double(StateSpeed(index))) * m_groundScale;   // m/s at cadence 1
         if (!(natural > 0) || !std::isfinite(natural)) return 1.0f;
         const double wanted = std::abs(double(ParameterNumber(b.strideParameter))) / (natural * double(m_strideAllowance));
         const double most = m_cadenceCap > 0 ? std::min(double(b.cadenceMax), double(m_cadenceCap)) : double(b.cadenceMax);
@@ -734,7 +774,7 @@ namespace Crucible {
     }
 
     float AnimatorInstance::StateGroundSpeed(uint32_t index) const {
-        return NaturalGroundSpeed(index) * std::abs(m_definition->states[index].speed) * Cadence(index);
+        return NaturalGroundSpeed(index) * std::abs(StateSpeed(index)) * Cadence(index);
     }
 
     float AnimatorInstance::GroundSpeed() const {
@@ -776,14 +816,14 @@ namespace Crucible {
     }
     float AnimatorInstance::StateLength(uint32_t state) const {
         if (!m_definition || state >= m_definition->states.size()) return -1.0f;
-        const float speed = std::abs(m_definition->states[state].speed);
+        const float speed = std::abs(StateSpeed(state));
         const float duration = m_definition->states[state].IsBlendTree() ? TreeLength(state) : ClipDuration(state);
         return speed > 0 && duration > 0 ? duration / speed : 0.0f;
     }
     float AnimatorInstance::EventTime(uint32_t state, const ClipEventTable* table, std::string_view name, bool end) const {
         if (!m_definition || !m_model || !table || state >= m_definition->states.size()) return -1.0f;
         const auto& s = m_definition->states[state];
-        bool reverse = s.speed < 0;
+        bool reverse = StateSpeed(state) < 0;
         uint32_t clip = InvalidModelIndex;
         if (s.IsBlendTree()) {
             // The clip whose events the tree fires (NoteSpan): its heaviest motion's, turned round with it.

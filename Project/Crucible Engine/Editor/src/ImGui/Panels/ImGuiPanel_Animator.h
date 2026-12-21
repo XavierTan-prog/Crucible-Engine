@@ -103,6 +103,12 @@ namespace Crucible {
         int m_timelineMotion = 0, m_event = -1;
         TimelineDrag m_timelineDrag = TimelineDrag::None;
         std::string m_timelineClipName;           // the clip shown last frame (a new one resets the playhead)
+        // 22 Dec 2026: the bar can be zoomed (the wheel) and moved (Shift + wheel, middle drag); sounds dropped on
+        // events are heard while the Timeline plays; a clip's events can be copied to another clip or to its mirror.
+        float m_timelineZoom = 1.0f, m_timelineScroll = 0.0f;   // x the whole clip; seconds at the bar's left edge
+        bool m_timelineSound = true;
+        std::vector<AnimationClipEvent> m_eventClipboard;        // "Copy this clip's events"
+        std::string m_timelineNote; double m_timelineNoteUntil = 0.0;   // "Copied 4 events to ...", shown for a while
         std::map<uint64_t, std::string> m_eventsDisk;   // each adopted model's events file as read ("" = none)
         std::map<uint64_t, std::string> m_eventsUnreadable;   // models whose file could not be read: why
         std::string m_usedByKey; std::vector<std::string> m_usedBy;   // other controllers playing the clip (cached)

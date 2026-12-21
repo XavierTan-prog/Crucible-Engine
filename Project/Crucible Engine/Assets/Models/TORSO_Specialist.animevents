@@ -139,8 +139,8 @@
     "TorsoSpecialist_SwordSlash1_Attack_L": [
       {
         "name": "Trail",
-        "time": 0.5133333,
-        "duration": 0.34,
+        "time": 0.46933332,
+        "duration": 0.408,
         "auto": "timing"
       },
       {
@@ -157,8 +157,8 @@
     "TorsoSpecialist_SwordSlash1_Attack_R": [
       {
         "name": "Trail",
-        "time": 0.5133333,
-        "duration": 0.34,
+        "time": 0.46933332,
+        "duration": 0.408,
         "auto": "timing"
       },
       {
@@ -175,8 +175,8 @@
     "TorsoSpecialist_SwordSlash2_Attack_L": [
       {
         "name": "Trail",
-        "time": 0.44666666,
-        "duration": 0.34,
+        "time": 0.40266666,
+        "duration": 0.408,
         "auto": "timing"
       },
       {
@@ -193,8 +193,8 @@
     "TorsoSpecialist_SwordSlash2_Attack_R": [
       {
         "name": "Trail",
-        "time": 0.44666666,
-        "duration": 0.34,
+        "time": 0.40266666,
+        "duration": 0.408,
         "auto": "timing"
       },
       {
@@ -211,8 +211,8 @@
     "TorsoSpecialist_SwordThrust3_Attack_L": [
       {
         "name": "Trail",
-        "time": 0.5466667,
-        "duration": 0.34,
+        "time": 0.50266665,
+        "duration": 0.408,
         "auto": "timing"
       },
       {
@@ -229,8 +229,8 @@
     "TorsoSpecialist_SwordThrust3_Attack_R": [
       {
         "name": "Trail",
-        "time": 0.5466667,
-        "duration": 0.34,
+        "time": 0.50266665,
+        "duration": 0.408,
         "auto": "timing"
       },
       {

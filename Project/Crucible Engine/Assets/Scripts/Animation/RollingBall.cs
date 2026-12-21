@@ -39,6 +39,9 @@ namespace Crucible.Scripts
         bool started;
         Quaternion rotation;    // the ball's world rotation, kept from frame to frame
 
+        /// <summary>True once these legs are known to have no ball: legs that step (the biped). False for the ball legs, and until the model has been looked at.</summary>
+        public bool Steps { get { return noBall; } }
+
         /// <summary>Every frame: rolls the ball by how far the legs moved over the ground.</summary>
         public void Update(Animator legs, Vector3 velocity, bool grounded, float deltaTime)
         {

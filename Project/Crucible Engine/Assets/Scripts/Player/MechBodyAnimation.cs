@@ -62,8 +62,8 @@
 *    (TORSO_Specialist / TORSO_Spinner.animevents, moved in the Animator
 *    panel's Timeline with no change here); MechAnimation.AttackState names
 *    the state each attack plays, and an event goes to the attack whose
-*    state sent it. A clip without the event keeps the old typed-in time
-*    (MoveTiming, swordSpinHitSeconds, trailLead / TailSeconds,
+*    state sent it. A clip without the event gets a stand-in time
+*    (a share of its state, swordSpinHitSeconds, trailLead / TailSeconds,
 *    axeReleaseSeconds, SpinContactDelay) and the Console says so once; one
 *    that has not come EventSlack after its time (its state was cut short)
 *    happens then. What is timed this way runs on the body's own clock,
@@ -216,6 +216,13 @@ namespace Crucible.Scripts
         static Animator AnimatorOf(Entity entity)
         {
             return entity != null && entity.IsAlive && entity.HasComponent<Animator>() ? entity.Animator : null;
+        }
+
+        // MechPlayer.UpdateLegsAnimation: the torso plays nothing of its own (no swing, mace combo, Spin or power-up,
+        // and none just ended), so its arms may swing with the run (RunSwing.cs).
+        bool TorsoFreeForRunSwing()
+        {
+            return !spinning && !maceCombo.Running && Time.ElapsedTime >= torsoBusyUntil && bodyClock >= bodyMoveFreeAt;
         }
 
         Entity TorsoVisual()
@@ -443,13 +450,12 @@ namespace Crucible.Scripts
             lastBodySide = side; lastBodyKind = kind; lastBodyCombo = combo; lastBodyAttackAt = now;
             lastBodyInterval = weapon.ShotInterval;
             torsoBusyUntil = now + 1f;
-            float hitAfter, freeAfter;
-            if (meleeFollowsAnimation && MoveTiming(torsoRig != null, kind, combo, out hitAfter, out freeAfter))
+            if (meleeFollowsAnimation && ClipTimed(kind))
             {
                 // The damage lands on the clip's Hit, from where the mech is then. The Spinner's sword hit 3 is a
                 // full turn, so it hits all round instead of in front, for as long as its Active window lasts.
                 bool allRound = torsoRig != null && kind == 1 && combo == 3;
-                MoveClip clip = ReadMoveClip(torso, MechAnimation.AttackState(torso, kind, side, combo), hitAfter, freeAfter, allRound);
+                MoveClip clip = ReadMoveClip(torso, MechAnimation.AttackState(torso, kind, side, combo), allRound);
                 WaitForHit(weapon, clip.HitState, null, clip.Hit, false, allRound, clip.ActiveFor, clip.ActiveState);
                 weapon.SetReadyIn(now, clip.Cancel);     // and the next attack is free at its Cancel (the HUD counts down to it)
                 bodyMoveWeapon = weapon;                 // for either arm (BodyMoveBlocks): the Cancel event frees it, or this
@@ -473,22 +479,16 @@ namespace Crucible.Scripts
             }
         }
 
-        // Which attacks are timed by their clip (true), and the old hit and cancel frames (30 fps) of the Set 1
-        // melee clips, typed in before the clips had events. Since step 5 the times come from the clip's Hit
-        // and Cancel (ReadMoveClip); these are only used for a clip that lacks one (Decision 19), and they are
-        // where Tools/animation_events.py put the events (its TIMINGS), so both agree until a clip is retimed.
-        static bool MoveTiming(bool spinner, int kind, int combo, out float hit, out float free)
-        {
-            int h = 0, c = 0;
-            if (kind == 1 && spinner)  { h = combo == 1 ? 21 : combo == 2 ? 17 : 12; c = combo == 1 ? 28 : combo == 2 ? 26 : 40; }
-            else if (kind == 1)        { h = combo == 1 ? 22 : combo == 2 ? 20 : 23; c = combo == 1 ? 27 : combo == 2 ? 25 : 28; }
-            else if (kind == 2)        { h = 25; c = 31; }     // all three slams
-            hit = h / 30f; free = c / 30f;
-            // The Specialist's mace: slam 2 and the chained slam 1 play faster than the first (their states' speed in
-            // the controllers, Tools/make_controllers.py MACE_CHAIN_SPEED), so their frames come sooner.
-            if (kind == 2 && combo >= 2) { hit /= MechMaceCombo.ChainSpeed; free /= MechMaceCombo.ChainSpeed; }
-            return c > 0;
-        }
+        // Which attacks are timed by their clip: the sword's and the mace's swings (the axe's throw has its Release).
+        static bool ClipTimed(int kind) { return kind == MechAnimation.Sword || kind == MechAnimation.Mace; }
+
+        // A clip without its Hit or Cancel (22 Dec 2026). The Set 1 clips' old frames used to be typed in here
+        // (MoveTiming: a second copy of what the clips' events say, to be kept in step by hand); they are gone.
+        // So that a swing still lands and the next attack still comes, a missing Hit counts as this share of the
+        // state's length and a missing Cancel as that one, the same for every move, and the Console says once, as
+        // an error, which clip needs its event. Not timing to keep.
+        const float MissingHitShare = 0.7f, MissingCancelShare = 0.9f;
+        const float MissingStateSeconds = 0.8f;   // a state the torso does not have at all: as if it lasted this long
 
         // A sword, mace or axe on an arm: an attack that moves the whole body (AnimateBodyAttack).
         bool IsBodyMoveWeapon(MechWeapon weapon)
@@ -519,17 +519,20 @@ namespace Crucible.Scripts
             public string HitState, CancelState, TrailState, ActiveState;
         }
 
-        MoveClip ReadMoveClip(Animator torso, string state, float oldHit, float oldCancel, bool allRound)
+        MoveClip ReadMoveClip(Animator torso, string state, bool allRound)
         {
             var clip = new MoveClip();
+            // One pass of the state at its speed now (its attack speed included), for an event the clip lacks.
+            float pass = torso != null && !string.IsNullOrEmpty(state) ? torso.StateLength(state) : -1f;
+            if (!(pass > 0f)) pass = MissingStateSeconds;
             float hit = EventIn(torso, state, MechAnimation.Events.Hit, false);
             clip.HitState = hit >= 0f ? state : null;
-            clip.Hit = hit >= 0f ? hit : oldHit;
-            if (hit < 0f) WarnMissing(torso, state, MechAnimation.Events.Hit, "its hit lands on the old frame (MoveTiming)");
+            clip.Hit = hit >= 0f ? hit : MissingHitShare * pass;
+            if (hit < 0f) WarnMissing(torso, state, MechAnimation.Events.Hit, "its hit lands 70% of the way through the state");
             float cancel = EventIn(torso, state, MechAnimation.Events.Cancel, false);
             clip.CancelState = cancel >= 0f ? state : null;
-            clip.Cancel = cancel >= 0f ? cancel : oldCancel;
-            if (cancel < 0f) WarnMissing(torso, state, MechAnimation.Events.Cancel, "the next attack is free on the old frame (MoveTiming)");
+            clip.Cancel = cancel >= 0f ? cancel : Math.Max(clip.Hit, MissingCancelShare * pass);
+            if (cancel < 0f) WarnMissing(torso, state, MechAnimation.Events.Cancel, "the next attack is free 90% of the way through the state");
             if (allRound)
             {
                 float until = EventIn(torso, state, MechAnimation.Events.Active, true);
@@ -572,15 +575,16 @@ namespace Crucible.Scripts
         {
             float hit = EventIn(torso, state, MechAnimation.Events.Hit, false);
             onEvent = hit >= 0f;
-            if (!onEvent) WarnMissing(torso, state, MechAnimation.Events.Hit, "the combo hits where the old timeline did (MechMaceCombo)");
+            if (!onEvent) WarnMissing(torso, state, MechAnimation.Events.Hit, "the combo hits at a fixed share of each turn (MechMaceCombo)");
             return onEvent ? hit : fallback;
         }
 
-        // Decision 19: a clip without the event keeps the old timing, and the Console says so once.
+        // A clip without an event gameplay waits for: something stands in for it (so the game goes on) and the
+        // Console says so once, as an error: the clip needs the event (Decision 19, made an error on 22 Dec 2026).
         void WarnMissing(Animator torso, string state, string eventName, string instead)
         {
             if (torso == null || string.IsNullOrEmpty(state) || !FirstTime("missing " + state + " " + eventName)) return;
-            Log.Warning("MechPlayer: " + (torso.HasState(state) ? "the torso's " + state + " has no " + eventName + " event on its clip"
+            Log.Error("MechPlayer: " + (torso.HasState(state) ? "the torso's " + state + " has no " + eventName + " event on its clip"
                                                                  : "the torso has no state " + state)
                         + ": " + instead + ". Put one on it in the Animator panel's Timeline (or run Tools/animation_events.py).");
         }

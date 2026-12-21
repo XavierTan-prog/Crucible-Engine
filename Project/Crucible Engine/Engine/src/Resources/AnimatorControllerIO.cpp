@@ -71,6 +71,7 @@ namespace Crucible {
             SameArray(a.parameters, b.parameters, [](const auto& x, const auto& y) { return x.name == y.name && x.type == y.type && SameValue(x.initial, y.initial) && x.resetOnStateChange == y.resetOnStateChange; }) &&
             SameArray(a.states, b.states, [](const auto& x, const auto& y) {
                 return x.name == y.name && x.clip == y.clip && x.clipName == y.clipName && SameNumber(x.speed, y.speed) && x.loop == y.loop &&
+                    x.speedParameter == y.speedParameter && x.timeParameter == y.timeParameter &&
                     x.blend.type == y.blend.type && (x.blend.type == AnimatorBlendType::None || (x.blend.parameterX == y.blend.parameterX &&
                     (x.blend.type != AnimatorBlendType::Freeform2D || x.blend.parameterY == y.blend.parameterY) &&
                     x.blend.strideParameter == y.blend.strideParameter &&
@@ -142,6 +143,8 @@ namespace Crucible {
                 state.name = Text(Required(s, "name")); state.clip = UInt(Required(s, "clip"));
                 if (s.HasMember("clipName")) state.clipName = Text(s["clipName"]);
                 if (s.HasMember("speed")) state.speed = Number(s["speed"]);
+                if (s.HasMember("speedParameter")) state.speedParameter = UInt(s["speedParameter"]);   // 22 Dec 2026; an older reader plays at `speed`
+                if (s.HasMember("timeParameter")) state.timeParameter = UInt(s["timeParameter"]);   // 22 Dec 2026; an older reader plays the state by its clock
                 if (s.HasMember("loop")) state.loop = Boolean(s["loop"]);
                 if (s.HasMember("blend")) {   // a blend tree (step 7b); an older reader ignores it and plays "clip"
                     const auto& b = s["blend"];
@@ -219,7 +222,10 @@ namespace Crucible {
                 w.StartObject(); w.Key("name"); w.String(s.name.c_str(), static_cast<rapidjson::SizeType>(s.name.size()));
                 w.Key("clip"); w.Uint(s.clip);
                 if (!s.clipName.empty()) { w.Key("clipName"); w.String(s.clipName.c_str(), static_cast<rapidjson::SizeType>(s.clipName.size())); }
-                w.Key("speed"); w.Double(s.speed); w.Key("loop"); w.Bool(s.loop);
+                w.Key("speed"); w.Double(s.speed);
+                if (s.speedParameter != InvalidModelIndex) { w.Key("speedParameter"); w.Uint(s.speedParameter); }   // only when set: other files stay as before
+                if (s.timeParameter != InvalidModelIndex) { w.Key("timeParameter"); w.Uint(s.timeParameter); }   // only when set
+                w.Key("loop"); w.Bool(s.loop);
                 if (s.IsBlendTree()) {   // written only when there is one, so other files stay byte-for-byte as before
                     const auto& b = s.blend;
                     const bool twoD = b.type == AnimatorBlendType::Freeform2D;

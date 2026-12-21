@@ -93,11 +93,17 @@ namespace Crucible {
         // After MarkSaved, for a model whose events could not be written: they stay unsaved.
         void KeepEventsUnsaved(uint64_t model, const AnimationEventLibrary& saved);
         static bool SameRuntime(const AnimatorController&, const AnimatorController&);
+        // The tool that wrote the file this document was loaded from ("Tools/make_controllers.py": the file's
+        // "generatedBy"), or empty: made or already saved in the panel. Serialize never writes it, so once the
+        // controller is saved here it is the user's, and the tool leaves a file with the panel's layout alone
+        // (22 Dec 2026). Not part of the document: no undo step, not unsaved.
+        const std::string& GeneratedBy() const { return m_generatedBy; }
     private:
         static bool Same(const Snapshot&, const Snapshot&);
         Snapshot m_data, m_saved;
         std::optional<Snapshot> m_before;
         std::vector<Snapshot> m_undo, m_redo;
         int m_layer = -1;   // the selected layer (not part of the document: Undo keeps it, within range)
+        std::string m_generatedBy;   // see GeneratedBy
     };
 }

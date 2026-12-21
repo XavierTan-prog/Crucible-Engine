@@ -1,6 +1,6 @@
 # Set 1 animation controllers
 
-Written by `Tools/make_controllers.py`. Naming: `AC_` + the model's file name, so `AC_LEGS_Biped` drives `LEGS_Biped.glb`. Do not edit these in the Animator window: the next run overwrites them. Change the script instead, and run it again after every model re-export (controllers store clip numbers, and the numbers move when a model gains a clip; each state also names its clip, which the engine uses first).
+Written by `Tools/make_controllers.py`. Naming: `AC_` + the model's file name, so `AC_LEGS_Biped` drives `LEGS_Biped.glb`. Change a controller in the script OR in the Animator panel, not both: the panel shows a notice on a file the script wrote, a Save there makes it yours, and the script then leaves it alone (`--force` writes over it). Run the script again after every model re-export (controllers store clip numbers, and the numbers move when a model gains a clip; each state also names its clip, which the engine uses first).
 
 Scripts only set parameters (`SetTrigger`, `SetBool`, `SetInteger`, `SetFloat`). A part that does not have a parameter returns false and ignores it, so the same calls can be sent to legs, torso, head and weapon alike.
 
@@ -29,6 +29,7 @@ Model: `LEGS_Biped.glb`. Legs. Pose and Speed are what MechPlayer sends, as with
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
 | `Forward` | Float | 1.0 | +1 moving straight ahead, -1 straight back, 0 sideways (MechAnimation.Ahead); 1 when standing |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
 
 States: Neutral, Locomotion, Strafe Left, Strafe Right, Backward, Back Left, Back Right, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
 
@@ -47,6 +48,7 @@ Model: `LEGS_Ball.glb`. Legs (ball). As AC_LEGS_Biped, but the lean goes by Forw
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
 | `Forward` | Float | 1.0 | +1 moving straight ahead, -1 straight back, 0 sideways (MechAnimation.Ahead); 1 when standing |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
 
 States: Neutral, Locomotion, Strafe Left, Strafe Right, Backward, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
 
@@ -63,8 +65,14 @@ Model: `TORSO_Specialist.glb`. Specialist torso.
 | `ShoulderFire` | Trigger |  | recoil when the shoulder weapon fires |
 | `ShoulderSide` | Integer | 0 | which shoulder fired: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
+| `RunPhase` | Float | 0.0 | run swing: the legs' place in their run cycle, 0..1 (0 = the left foot lands); RunSwing.cs sets it every frame |
+| `Strafe` | Float | 0.0 | run swing: +1 = moving to the left, -1 = to the right (as the legs get it) |
+| `Forward` | Float | 1.0 | run swing: +1 = moving ahead, -1 = backwards (as the legs get it) |
 
 States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R, PowerUp.
+
+Layer `RunSwing` (Override, weight 0, bones TorsoUpper, Shoulder.L, Shoulder.R, ArmUpper.L, ArmUpper.R): Forward, Back, Left, Right.
 
 Layer `Recoil` (Additive, weight 1, bones TorsoLower, TorsoUpper, Shoulder.L, Shoulder.R): Empty, CannonFire_L, CannonFire_R.
 
@@ -79,6 +87,7 @@ Model: `HEAD_Specialist.glb`. Specialist head: follows the torso through every m
 | `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3 |
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
 
 States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R, PowerUp.
 
@@ -95,8 +104,14 @@ Model: `TORSO_Spinner.glb`. Spinner torso.
 | `AttackHeld` | Bool | False | mace only: keep true while the attack button is held; the hits repeat until it goes false |
 | `Spin` | Bool | False | special ability: true = spin up and keep spinning, false = wind down |
 | `ShoulderFire` | Trigger |  | recoil when the shoulder weapon fires |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
+| `RunPhase` | Float | 0.0 | run swing: the legs' place in their run cycle, 0..1 (0 = the left foot lands); RunSwing.cs sets it every frame |
+| `Strafe` | Float | 0.0 | run swing: +1 = moving to the left, -1 = to the right (as the legs get it) |
+| `Forward` | Float | 1.0 | run swing: +1 = moving ahead, -1 = backwards (as the legs get it) |
 
 States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordSpin3_Attack_L, SwordSpin3_Recover_L, AxeThrow_L, MaceSpin_Start_L, MaceSpin_Hit_L, MaceSpin_End_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordSpin3_Attack_R, SwordSpin3_Recover_R, AxeThrow_R, MaceSpin_Start_R, MaceSpin_Hit_R, MaceSpin_End_R, SpinStart, SpinLoop, SpinEnd.
+
+Layer `RunSwing` (Override, weight 0, bones Disc_Spin, ArmUpper.L, ArmUpper.R): Forward, Back, Left, Right.
 
 Layer `Recoil` (Additive, weight 1, bones TorsoLower, TorsoUpper): Empty, ShoulderFire.
 
@@ -136,6 +151,7 @@ Model: `ARM_CrystalMace.glb`. Crystal mace. Fire alone plays slam 1, so it works
 | `Combo` | Integer | 1 | Style 0 only: 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2 |
 | `Style` | Integer | 0 | 0 = Specialist slams, 1 = Spinner spin combo |
 | `AttackHeld` | Bool | False | Style 1: keep true while the button is held |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
 
 States: Hold, Slam1_Attack, Slam1_Recover, Slam2_Attack, Slam2_Recover, Slam1_AttackChain, Spin_Start, Spin_Hit, Spin_End.
 

@@ -8,7 +8,7 @@
 * \details
 *    The combo is one Start clip and then a Hit clip that loops for as long
 *    as attacks keep coming, with one hit in each (AC_TORSO_Spinner and
-*    AC_ARM_CrystalMace: MaceSpin_Start, MaceSpin_Hit at ChainSpeed, then
+*    AC_ARM_CrystalMace: MaceSpin_Start, MaceSpin_Hit at 1.2 x, then
 *    MaceSpin_End). Every attack accepted while it runs is owed one hit,
 *    and that hit lands on the next Hit the torso's clips send
 *    (TORSO_Spinner.animevents). The next attack can be asked for from just
@@ -38,10 +38,10 @@ namespace Crucible.Scripts
 {
     public sealed class MechMaceCombo
     {
-        // Every mace attack after the first of a chain plays this much faster (20 Dec 2026): the looping
-        // MaceSpin_Hit, and the Specialist's slam 2 and chained slam 1. The controllers hold it as those states'
-        // speed (Tools/make_controllers.py MACE_CHAIN_SPEED); only MechBodyAnimation.MoveTiming's old numbers use it here.
-        public const float ChainSpeed = 1.2f;
+        // (Every mace attack after the first of a chain plays 1.2 x as fast: the looping MaceSpin_Hit, and the
+        // Specialist's slam 2 and chained slam 1. That is those states' speed in the controllers, Tools/
+        // make_controllers.py MACE_CHAIN_SPEED, and nothing here needs the number: the combo reads the animator.
+        // The copy that was kept here, ChainSpeed, went on 22 Dec 2026 with MechBodyAnimation's old frame table.)
         // The next attack may be asked for from one frame after a hit lands...
         public const float AcceptAfterHit = 1f / 30f;
         // ...and must have come this long before the clip in play ends: the animator decides at the clip's end

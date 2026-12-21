@@ -79,6 +79,7 @@ namespace Crucible {
         m_data.controller.states.push_back({"State 1"});
         m_data.positions.push_back({0, 0});
         m_saved = m_data; m_undo.clear(); m_redo.clear(); m_before.reset(); m_layer = -1;
+        m_generatedBy.clear();
     }
     bool AnimatorDocument::Load(const std::string& json, std::string& error) {
         auto decoded = DecodeAnimatorController({reinterpret_cast<const unsigned char*>(json.data()), json.size()});
@@ -133,6 +134,11 @@ namespace Crucible {
             }
         } catch (const std::exception& e) { error = e.what(); return false; }
         m_data = std::move(data); MarkSaved(); m_undo.clear(); m_redo.clear(); m_before.reset(); error.clear(); m_layer = -1;
+        // A file a tool wrote says so (Tools/make_controllers.py: "generatedBy"); one the panel has saved has its
+        // layout ("editor") and is the user's, whatever else it says.
+        m_generatedBy.clear();
+        if (doc.IsObject() && !doc.HasMember("editor") && doc.HasMember("generatedBy") && doc["generatedBy"].IsString())
+            m_generatedBy.assign(doc["generatedBy"].GetString(), doc["generatedBy"].GetStringLength());
         return true;
     }
     bool AnimatorDocument::Serialize(std::string& json, std::string& error, std::optional<uint64_t> sourceModel) const {
@@ -183,6 +189,7 @@ namespace Crucible {
         // Remember automatically inferred context only after a successful write,
         // without adding a separate undo step or dirtying the draft on selection.
         if (sourceModel) {
+            m_generatedBy.clear();   // the controller's file was written by the panel: no longer the tool's
             m_data.previewModel = *sourceModel;
             if (m_before) m_before->previewModel = *sourceModel;
         }
@@ -316,8 +323,9 @@ namespace Crucible {
             }
             // Blend tree axes: the removed one is unset (Save then asks for another), later ones move down.
             // Stride matching's speed too: the removed one turns it off.
+            // A state's speed parameter likewise (22 Dec 2026): the removed one is unset.
             for (auto& s : c.states)
-                for (uint32_t* axis : {&s.blend.parameterX, &s.blend.parameterY, &s.blend.strideParameter}) {
+                for (uint32_t* axis : {&s.blend.parameterX, &s.blend.parameterY, &s.blend.strideParameter, &s.speedParameter, &s.timeParameter}) {
                     if (*axis == parameter) *axis = InvalidModelIndex;
                     else if (*axis != InvalidModelIndex && *axis > parameter) --*axis;
                 }
@@ -333,6 +341,11 @@ namespace Crucible {
             for (auto& t : c.transitions) for (auto& condition : t.conditions) if (condition.parameter == parameter) {
                 condition.mode = type == AnimatorParameterType::Bool || type == AnimatorParameterType::Trigger ? AnimatorConditionMode::If : AnimatorConditionMode::Greater;
                 condition.threshold = {};
+            }
+            // A state's speed parameter must be a Float: one that no longer is, is unset.
+            if (type != AnimatorParameterType::Float) for (auto& s : c.states) {
+                if (s.speedParameter == parameter) s.speedParameter = InvalidModelIndex;
+                if (s.timeParameter == parameter) s.timeParameter = InvalidModelIndex;   // likewise a time parameter
             }
         });
         SyncLayers();

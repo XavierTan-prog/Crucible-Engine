@@ -26,6 +26,11 @@
       "name": "PowerUp",
       "type": "Trigger",
       "default": false
+    },
+    {
+      "name": "AttackSpeed",
+      "type": "Float",
+      "default": 1.0
     }
   ],
   "states": [
@@ -40,169 +45,193 @@
       "name": "SwordSlash1_Attack_L",
       "clip": 14,
       "clipName": "HeadSpecialist_SwordSlash1_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordSlash1_Recover_L",
       "clip": 16,
       "clipName": "HeadSpecialist_SwordSlash1_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordSlash2_Attack_L",
       "clip": 18,
       "clipName": "HeadSpecialist_SwordSlash2_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordSlash2_Recover_L",
       "clip": 20,
       "clipName": "HeadSpecialist_SwordSlash2_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordThrust3_Attack_L",
       "clip": 22,
       "clipName": "HeadSpecialist_SwordThrust3_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordThrust3_Recover_L",
       "clip": 24,
       "clipName": "HeadSpecialist_SwordThrust3_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam1_Attack_L",
       "clip": 3,
       "clipName": "HeadSpecialist_MaceSlam1_Attack_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam1_Recover_L",
       "clip": 7,
       "clipName": "HeadSpecialist_MaceSlam1_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam2_Attack_L",
       "clip": 9,
       "clipName": "HeadSpecialist_MaceSlam2_Attack_L",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam2_Recover_L",
       "clip": 11,
       "clipName": "HeadSpecialist_MaceSlam2_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam1_AttackChain_L",
       "clip": 5,
       "clipName": "HeadSpecialist_MaceSlam1_AttackChain_L",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "AxeThrow_L",
       "clip": 0,
       "clipName": "HeadSpecialist_AxeThrow_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordSlash1_Attack_R",
       "clip": 15,
       "clipName": "HeadSpecialist_SwordSlash1_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordSlash1_Recover_R",
       "clip": 17,
       "clipName": "HeadSpecialist_SwordSlash1_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordSlash2_Attack_R",
       "clip": 19,
       "clipName": "HeadSpecialist_SwordSlash2_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordSlash2_Recover_R",
       "clip": 21,
       "clipName": "HeadSpecialist_SwordSlash2_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordThrust3_Attack_R",
       "clip": 23,
       "clipName": "HeadSpecialist_SwordThrust3_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "SwordThrust3_Recover_R",
       "clip": 25,
       "clipName": "HeadSpecialist_SwordThrust3_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam1_Attack_R",
       "clip": 4,
       "clipName": "HeadSpecialist_MaceSlam1_Attack_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam1_Recover_R",
       "clip": 8,
       "clipName": "HeadSpecialist_MaceSlam1_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam2_Attack_R",
       "clip": 10,
       "clipName": "HeadSpecialist_MaceSlam2_Attack_R",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam2_Recover_R",
       "clip": 12,
       "clipName": "HeadSpecialist_MaceSlam2_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "MaceSlam1_AttackChain_R",
       "clip": 6,
       "clipName": "HeadSpecialist_MaceSlam1_AttackChain_R",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "AxeThrow_R",
       "clip": 1,
       "clipName": "HeadSpecialist_AxeThrow_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 5
     },
     {
       "name": "PowerUp",
@@ -902,5 +931,6 @@
       "canTransitionToSelf": false,
       "conditions": []
     }
-  ]
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

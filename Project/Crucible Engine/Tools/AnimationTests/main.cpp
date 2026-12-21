@@ -1968,7 +1968,7 @@ static void TestProjectFiles(const std::string& assets)
         const auto count = [](const std::string& s, const std::string& key) {
             size_t n = 0; for (size_t at = s.find(key); at != std::string::npos; at = s.find(key, at + 1)) ++n; return n;
         };
-        for (const char* key : {"\"clipName\"", "\"interruptible\"", "\"resetOnStateChange\"", "\"keepPhase\"", "\"blend\"", "\"motions\"", "\"stride\"", "\"groundSpeed\"",
+        for (const char* key : {"\"clipName\"", "\"interruptible\"", "\"resetOnStateChange\"", "\"keepPhase\"", "\"speedParameter\"", "\"timeParameter\"", "\"blend\"", "\"motions\"", "\"stride\"", "\"groundSpeed\"",
                                 "\"layers\"", "\"mask\"", "\"weight\""})
             Check(count(written, key) == count(text, key), "project: " + name + " written back has as many " + key + " as the file");
     }
@@ -2828,6 +2828,261 @@ static void TestLayerDocument()
     Check(g.Positions().size() == g.Machine().states.size(), "document: SyncLayers gives a state added from outside a place in the graph");
 }
 
+// ------------------------------------------------------------------------------ whose a controller is
+// 22 Dec 2026: Tools/make_controllers.py marks the files it writes ("generatedBy"). The engine ignores the mark; the
+// Animator panel's document remembers it so the panel can say the file is a tool's, forgets it once the panel has
+// written the controller, and never writes it, so a saved file is the user's (the tool then leaves it alone).
+static void TestGeneratedBy()
+{
+    AnimatorDocument plain; std::string json, error;
+    Check(plain.GeneratedBy().empty(), "generated: a new document is nobody's");
+    Check(plain.Serialize(json, error), "generated: a new document serializes: " + error);
+    Check(json.find("generatedBy") == std::string::npos, "generated: the panel never writes the mark");
+    Check(json.find("\"editor\"") != std::string::npos, "generated: the panel writes its layout");
+    const std::string runtime = EncodeAnimatorController(plain.Data().controller);
+    const std::string marked = runtime.substr(0, runtime.rfind('}')) + ",\"generatedBy\":\"Tools/make_controllers.py\"}";
+    bool ok; auto c = FromText(marked, ok, error);
+    Check(ok && SameAnimatorControllerDefinition(c, plain.Data().controller), "generated: the engine reads a marked file as the same controller: " + error);
+    AnimatorDocument d;
+    Check(d.Load(marked, error) && d.GeneratedBy() == "Tools/make_controllers.py", "generated: the document remembers the tool: " + error);
+    Check(!d.Dirty(), "generated: remembering it is no edit");
+    d.MarkSaved();                                     // only the clips' events were saved: the controller's file is as it was
+    Check(d.GeneratedBy() == "Tools/make_controllers.py", "generated: saving events alone leaves the controller the tool's");
+    Check(d.Serialize(json, error) && json.find("generatedBy") == std::string::npos, "generated: a save drops the mark");
+    d.MarkSaved(std::optional<uint64_t>(0));          // the controller was written by the panel
+    Check(d.GeneratedBy().empty(), "generated: once saved in the panel it is the user's");
+    AnimatorDocument again;
+    Check(again.Load(json, error) && again.GeneratedBy().empty(), "generated: a file the panel saved is the user's: " + error);
+    // A file with both (the mark put back by hand): the panel's layout wins.
+    const std::string both = json.substr(0, json.rfind('}')) + ",\"generatedBy\":\"Tools/make_controllers.py\"}";
+    AnimatorDocument mixed;
+    Check(mixed.Load(both, error) && mixed.GeneratedBy().empty(), "generated: a file with the panel's layout is the user's whatever it says: " + error);
+    Check(d.Load(marked, error) && !d.GeneratedBy().empty(), "generated: loading a tool's file again remembers it again");
+    d.New();
+    Check(d.GeneratedBy().empty(), "generated: New forgets it");
+    AnimatorDocument wrong;
+    const std::string number = runtime.substr(0, runtime.rfind('}')) + ",\"generatedBy\":5}";
+    Check(wrong.Load(number, error) && wrong.GeneratedBy().empty(), "generated: a mark that is not text is ignored: " + error);
+}
+
+// ------------------------------------------------------------------------------ a state's speed parameter
+// 22 Dec 2026: a state may name a Float parameter that multiplies its speed while it plays (AnimatorState::
+// speedParameter): an attack-speed buff, a chain whose later hits play faster.
+static void TestSpeedParameter()
+{
+    const auto model = MakeModel({"Idle", "Swing"}, 2.0f);
+    AnimatorController c;
+    AnimatorParameter rate = Param("Rate", AnimatorParameterType::Float); rate.initial.number = 2.0f;
+    c.parameters = {rate, Param("Go", AnimatorParameterType::Trigger), Param("Count", AnimatorParameterType::Integer)};
+    c.states = {State("Idle", 0), State("Swing", 1, "", 1, false), State("Plain", 1, "", 1.5f, false), State("Half", 1, "", 0.5f, false)};
+    c.states[1].speedParameter = 0; c.states[3].speedParameter = 0;
+    std::string error;
+    Check(ValidateAnimatorController(c, error, &model), "speed parameter: a Float parameter is accepted: " + error);
+    {
+        auto bad = c; bad.states[1].speedParameter = 2;
+        Check(!ValidateAnimatorController(bad, error) && error.find("Swing") != std::string::npos, "speed parameter: an Integer parameter is refused, naming the state");
+        bad.states[1].speedParameter = 1;
+        Check(!ValidateAnimatorController(bad, error), "speed parameter: a Trigger is refused");
+        bad.states[1].speedParameter = 9;
+        Check(!ValidateAnimatorController(bad, error), "speed parameter: a parameter that is not there is refused");
+    }
+    AnimatorInstance a; ModelPose pose;
+    Check(a.StateSpeed(1) == 0.0f, "speed parameter: before Reset a state has no speed");
+    a.Reset(c, model);
+    Check(a.StateSpeed(0) == 1.0f && a.StateSpeed(2) == 1.5f && a.StateSpeed(9) == 0.0f, "speed parameter: a state without one has its own speed, exactly");
+    Check(Near(a.StateSpeed(1), 2) && Near(a.StateSpeed(3), 1), "speed parameter: speed x the parameter's default");
+    Check(Near(a.StateLength(1), 1) && Near(a.StateLength(2), 2.0 / 1.5) && Near(a.StateLength(3), 2), "speed parameter: StateLength is the pass at the parameter's value now");
+    // Played: the 2 s clip at 2 x is over in 1 s.
+    a.CrossFade(1, 0);
+    a.Update(0.25, 1, true, pose);
+    Check(Near(a.Time(), 0.5) && Near(a.NormalizedProgress(), 0.25), "speed parameter: the clip moves 2 x as fast");
+    // Changed while it plays: from here on at the new rate.
+    Check(a.SetFloat("Rate", 0.5f), "speed parameter: set by name");
+    a.Update(1.0, 1, true, pose);
+    Check(Near(a.Time(), 1.0) && Near(a.NormalizedProgress(), 0.5) && Near(a.StateLength(1), 4), "speed parameter: a change takes hold in mid-state");
+    a.SetFloat("Rate", 4.0f);
+    a.Update(1.0, 1, true, pose);
+    Check(Near(a.Time(), 2.0) && a.NormalizedProgress() >= 1.0, "speed parameter: a clip that is not looped stops at its end");
+    // A value that is not a number is not taken (SetFloat refuses it); a product too big to hold counts as x 1.
+    Check(!a.SetFloat("Rate", std::numeric_limits<float>::quiet_NaN()) && Near(a.StateSpeed(1), 4), "speed parameter: not a number is refused, the rate stays");
+    {
+        auto big = c; big.states[2].speed = 1e30f; big.states[2].speedParameter = 0;
+        AnimatorInstance b; b.Reset(big, model);
+        Check(b.SetFloat("Rate", 1e30f) && b.StateSpeed(2) == 1e30f && Near(b.StateSpeed(1), 1e30, 1e24), "speed parameter: a product too big to hold counts as x 1");
+    }
+    // 0 holds the state; a negative value plays it backwards.
+    a.SetFloat("Rate", 0.0f); a.CrossFade(1, 0, 0.5f);
+    a.Update(1.0, 1, true, pose);
+    Check(Near(a.Time(), 1.0) && a.StateLength(1) == 0.0f, "speed parameter: 0 holds the state where it is");
+    a.SetFloat("Rate", -1.0f);
+    a.Update(0.5, 1, true, pose);
+    Check(Near(a.Time(), 0.5), "speed parameter: a negative value plays it backwards");
+    // The events' times follow it (the scripts' Animator.EventTime).
+    {
+        AnimationClipEvent hit; hit.name = "Hit"; hit.time = 1.0f;
+        const auto table = Table({{}, {hit}});
+        a.SetFloat("Rate", 2.0f);
+        Check(Near(a.EventTime(1, table.get(), "Hit"), 0.5) && Near(a.EventTime(3, table.get(), "Hit"), 1.0) && Near(a.EventTime(2, table.get(), "Hit"), 1.0 / 1.5),
+              "speed parameter: EventTime is where the event comes at the parameter's value now");
+        a.SetFloat("Rate", 1.25f);
+        Check(Near(a.EventTime(1, table.get(), "Hit"), 0.8), "speed parameter: ... and moves with it");
+        // and the event fires in the update EventTime says
+        AnimatorInstance b; b.Reset(c, model); b.SetFloat("Rate", 1.25f); b.CrossFade(1, 0);
+        int fired = -1;
+        for (int frame = 0; frame < 120 && fired < 0; ++frame) {
+            b.Update(1.0 / 60.0, 1, true, pose);
+            for (const auto& span : b.EventSpans()) {
+                if (span.clip == 1 && span.from < 0.5 && span.to >= 0.5) fired = frame;   // in cycles: 1 s into the 2 s clip
+            }
+        }
+        Check(fired >= 0 && std::abs((fired + 1) / 60.0 - 0.8) <= 1.0 / 60.0 + 1e-6, "speed parameter: the event passes in the update EventTime names (frame " + std::to_string(fired) + ")");
+    }
+    // The file: written only when set, and read back.
+    const std::string text = EncodeAnimatorController(c);
+    bool ok; auto back = FromText(text, ok, error);
+    Check(ok && back.states[1].speedParameter == 0 && back.states[0].speedParameter == InvalidModelIndex && back.states[3].speedParameter == 0 &&
+          SameAnimatorControllerDefinition(back, c), "speed parameter: saved and loaded: " + error);
+    const auto count = [](const std::string& s, const std::string& key) {
+        size_t n = 0; for (size_t at = s.find(key); at != std::string::npos; at = s.find(key, at + 1)) ++n; return n;
+    };
+    Check(count(text, "\"speedParameter\"") == 2, "speed parameter: in the file only for the states that have one");
+    auto other = c; other.states[1].speedParameter = InvalidModelIndex;
+    Check(!SameAnimatorControllerDefinition(other, c), "speed parameter: part of what makes two controllers the same");
+    // The panel's document: removing the parameter unsets it and moves later ones down; a type change unsets it.
+    AnimatorDocument d;
+    d.Data().controller = c; d.Data().positions.assign(c.states.size(), AnimatorGraphPoint{}); d.EndEdit();
+    d.Data().controller.states[2].speedParameter = 0;
+    d.Data().controller.parameters.insert(d.Data().controller.parameters.begin(), Param("First", AnimatorParameterType::Float));
+    for (auto& s : d.Data().controller.states) if (s.speedParameter != InvalidModelIndex) ++s.speedParameter;   // Rate is parameter 1 now
+    d.EndEdit();
+    d.RemoveParameter(0); d.EndEdit();
+    Check(d.Data().controller.states[1].speedParameter == 0 && d.Data().controller.states[0].speedParameter == InvalidModelIndex,
+          "speed parameter: removing an earlier parameter moves it down");
+    d.ChangeParameterType(0, AnimatorParameterType::Bool); d.EndEdit();
+    Check(d.Data().controller.states[1].speedParameter == InvalidModelIndex && d.Data().controller.states[3].speedParameter == InvalidModelIndex,
+          "speed parameter: a parameter that is no longer a Float is unset");
+    d.Undo();
+    Check(d.Data().controller.states[1].speedParameter == 0, "speed parameter: ... and Undo brings it back");
+    d.RemoveParameter(0); d.EndEdit();
+    Check(d.Data().controller.states[1].speedParameter == InvalidModelIndex && d.Data().controller.states[2].speedParameter == InvalidModelIndex,
+          "speed parameter: removing the parameter unsets it");
+    Check(d.ControllerDirty(), "speed parameter: a change of it is an unsaved change");
+}
+
+// ------------------------------------------------------------------------------ a state's time parameter
+// 22 Dec 2026: a state may name a Float parameter that GIVES its place in its cycle (AnimatorState::timeParameter,
+// Unity's "Motion Time"): for a clip that must stay in step with something else (the torso's arm swing with the legs).
+static void TestTimeParameter()
+{
+    const auto model = MakeModel({"Idle", "Swing"}, 2.0f);
+    AnimatorController c;
+    c.parameters = {Param("Place", AnimatorParameterType::Float), Param("Go", AnimatorParameterType::Trigger), Param("Count", AnimatorParameterType::Integer)};
+    c.states = {State("Idle", 0), State("Swing", 1), State("Once", 1, "", 1, false), State("Fast", 1, "", 3)};
+    c.states[1].timeParameter = 0; c.states[2].timeParameter = 0; c.states[3].timeParameter = 0;
+    std::string error;
+    Check(ValidateAnimatorController(c, error, &model), "time parameter: a Float parameter is accepted: " + error);
+    {
+        auto bad = c; bad.states[1].timeParameter = 2;
+        Check(!ValidateAnimatorController(bad, error) && error.find("Swing") != std::string::npos, "time parameter: an Integer parameter is refused, naming the state");
+        bad.states[1].timeParameter = 1;
+        Check(!ValidateAnimatorController(bad, error), "time parameter: a Trigger is refused");
+        bad.states[1].timeParameter = 7;
+        Check(!ValidateAnimatorController(bad, error), "time parameter: a parameter that is not there is refused");
+    }
+    AnimatorInstance a; ModelPose pose;
+    a.Reset(c, model);
+    // Entered where the parameter says, and it stays there however long the update.
+    a.SetFloat("Place", 0.25f); a.CrossFade(1, 0);
+    a.Update(0.0, 1, true, pose);
+    Check(Near(a.Time(), 0.5), "time parameter: entered where the parameter says");
+    a.Update(5.0, 1, true, pose);
+    Check(Near(a.Time(), 0.5), "time parameter: the clock does not move it");
+    const double start = a.NormalizedProgress();
+    a.SetFloat("Place", 0.75f); a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 1.5) && Near(a.NormalizedProgress() - start, 0.5), "time parameter: it goes where the parameter goes, and the exit clock with it");
+    // Past the end of a looping state: the fraction; the exit clock goes on (the short way round).
+    a.SetFloat("Place", 1.1f); a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 0.2, 1e-3) && Near(a.NormalizedProgress() - start, 0.85, 1e-3), "time parameter: a looping state takes the fraction");
+    a.SetFloat("Place", 7.35f); a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 0.7, 1e-3) && Near(a.NormalizedProgress() - start, 1.1, 1e-3), "time parameter: whole cycles in the parameter do not count");
+    // Backwards: the pose follows, the exit clock (and so the events) does not go back.
+    const double held = a.NormalizedProgress();
+    a.SetFloat("Place", 7.25f); a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 0.5, 1e-3) && Near(a.NormalizedProgress(), held), "time parameter: going back moves the pose, not the exit clock");
+    Check(a.EventSpans().empty() || Near(a.EventSpans().back().to - a.EventSpans().back().from, 0.0), "time parameter: going back passes no event");
+    // A playback speed of 0 (a hit stop) holds it; the state's own speed does nothing.
+    a.SetFloat("Place", 7.9f); a.Update(0.016, 0, true, pose);
+    Check(Near(a.Time(), 0.5, 1e-3), "time parameter: a playback speed of 0 holds it");
+    a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 1.8, 1e-3), "time parameter: ... and it catches up after");
+    a.CrossFade(3, 0); a.SetFloat("Place", 0.5f); a.Update(1.0, 1, true, pose);
+    Check(Near(a.Time(), 1.0), "time parameter: the state's speed does nothing");
+    // A state that does not loop: held to its clip; at 1 it has reached its end.
+    a.SetFloat("Place", 0.4f); a.CrossFade(2, 0); a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 0.8) && a.NormalizedProgress() < 1.0, "time parameter: a state that does not loop, part way");
+    a.SetFloat("Place", 3.0f); a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 2.0) && a.NormalizedProgress() >= 1.0, "time parameter: ... is held at its end past 1");
+    a.SetFloat("Place", -2.0f); a.Update(0.016, 1, true, pose);
+    Check(Near(a.Time(), 0.0), "time parameter: ... and at its start below 0");
+    // Its events fire as the place passes them: the Hit at 1 s of the 2 s clip, once, going forward.
+    {
+        AnimatorInstance b; b.Reset(c, model); b.SetFloat("Place", 0.0f); b.CrossFade(1, 0);
+        int passes = 0;
+        for (int frame = 0; frame <= 100; ++frame) {
+            b.SetFloat("Place", float(frame) / 100.0f);
+            b.Update(0.01, 1, true, pose);
+            for (const auto& span : b.EventSpans()) if (span.clip == 1 && span.from < 0.5 && span.to >= 0.5) ++passes;
+        }
+        Check(passes == 1, "time parameter: the place passes the clip's half once on the way up (" + std::to_string(passes) + ")");
+    }
+    // A crossfade into it blends toward where the parameter says.
+    {
+        AnimatorInstance b; b.Reset(c, model); b.SetFloat("Place", 0.5f); b.Update(0.1, 1, true, pose);
+        b.CrossFade(1, 1.0f); b.Update(0.5, 1, true, pose);
+        Check(b.NextState() == 1 && Near(X(pose), (Marker(0) + Marker(1)) * 0.5), "time parameter: blended to like any state");
+    }
+    // Entered by a transition: already at the parameter's place in the update that enters it (not at the transition's offset).
+    {
+        auto t = c; t.transitions = {Go(0, 1, 1, 0.0f)};
+        AnimatorInstance b; b.Reset(t, model); b.SetFloat("Place", 0.25f); b.Update(0.1, 1, true, pose);
+        b.SetTrigger("Go"); b.Update(0.016, 1, true, pose);
+        Check(b.CurrentState() == 1 && Near(b.Time(), 0.5), "time parameter: a transition enters it at the parameter's place");
+    }
+    // On a layer: the layer's state follows the controller's parameter.
+    {
+        auto layered = c; layered.states = {State("Idle", 0)};
+        AnimatorLayer layer; layer.name = "Arms"; layer.machine.states = {State("Swing", 1)}; layer.machine.states[0].timeParameter = 0;
+        layered.layers.push_back(layer); SyncAnimatorLayerParameters(layered);
+        Check(ValidateAnimatorController(layered, error, &model), "time parameter: valid on a layer's state: " + error);
+        AnimatorInstance b; b.Reset(layered, model); b.SetFloat("Place", 0.3f);
+        b.Update(1.0, 1, true, pose);
+        Check(b.Layer(0) && Near(b.Layer(0)->Time(), 0.6), "time parameter: a layer's state is where the parameter says");
+        b.SetFloat("Place", 0.8f); b.Update(1.0, 1, true, pose);
+        Check(Near(b.Layer(0)->Time(), 1.6), "time parameter: ... and follows it");
+    }
+    // The file: written only when set, and read back.
+    const std::string text = EncodeAnimatorController(c);
+    bool ok; auto back = FromText(text, ok, error);
+    Check(ok && back.states[1].timeParameter == 0 && back.states[0].timeParameter == InvalidModelIndex && SameAnimatorControllerDefinition(back, c),
+          "time parameter: saved and loaded: " + error);
+    const auto count = [](const std::string& t, const std::string& key) {
+        size_t n = 0; for (size_t at = t.find(key); at != std::string::npos; at = t.find(key, at + 1)) ++n; return n;
+    };
+    Check(count(text, "\"timeParameter\"") == 3, "time parameter: in the file only for the states that have one");
+    auto other = c; other.states[1].timeParameter = InvalidModelIndex;
+    Check(!SameAnimatorControllerDefinition(other, c), "time parameter: part of what makes two controllers the same");
+    // The panel's document: a type change unsets it; removing the parameter unsets it.
+    AnimatorDocument d;
+    d.Data().controller = c; d.Data().positions.assign(c.states.size(), AnimatorGraphPoint{}); d.EndEdit();
+    d.ChangeParameterType(0, AnimatorParameterType::Bool); d.EndEdit();
+    Check(d.Data().controller.states[1].timeParameter == InvalidModelIndex, "time parameter: a parameter that is no longer a Float is unset");
+    d.Undo();
+    Check(d.Data().controller.states[1].timeParameter == 0, "time parameter: ... and Undo brings it back");
+    d.RemoveParameter(0); d.EndEdit();
+    Check(d.Data().controller.states[1].timeParameter == InvalidModelIndex && d.Data().controller.states[3].timeParameter == InvalidModelIndex,
+          "time parameter: removing the parameter unsets it");
+}
+
 int main(int argc, char** argv)
 {
     TestNames();
@@ -2858,6 +3113,9 @@ int main(int argc, char** argv)
     TestLayerParameters();
     TestLayerEventsAndCopies();
     TestLayerDocument();
+    TestGeneratedBy();
+    TestSpeedParameter();
+    TestTimeParameter();
     if (argc > 1) TestProjectFiles(argv[1]);
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;

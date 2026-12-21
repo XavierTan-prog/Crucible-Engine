@@ -20,7 +20,8 @@
     {
       "name": "Cancel",
       "type": "Trigger",
-      "default": false
+      "default": false,
+      "resetOnStateChange": true
     },
     {
       "name": "Reload",
@@ -185,5 +186,6 @@
       "canTransitionToSelf": false,
       "conditions": []
     }
-  ]
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

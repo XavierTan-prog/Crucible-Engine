@@ -35,7 +35,8 @@
     {
       "name": "Cancel",
       "type": "Trigger",
-      "default": false
+      "default": false,
+      "resetOnStateChange": true
     },
     {
       "name": "Attack",
@@ -258,31 +259,6 @@
       ]
     },
     {
-      "from": 12,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 12,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 0.9,
-      "canTransitionToSelf": false,
-      "conditions": []
-    },
-    {
       "from": "Any",
       "to": 13,
       "duration": 0.05,
@@ -301,31 +277,6 @@
           "value": 2
         }
       ]
-    },
-    {
-      "from": 13,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 13,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 0.9,
-      "canTransitionToSelf": false,
-      "conditions": []
     },
     {
       "from": "Any",
@@ -348,31 +299,6 @@
       ]
     },
     {
-      "from": 14,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 14,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 0.9,
-      "canTransitionToSelf": false,
-      "conditions": []
-    },
-    {
       "from": "Any",
       "to": 11,
       "duration": 0.05,
@@ -386,31 +312,6 @@
           "mode": "If"
         }
       ]
-    },
-    {
-      "from": 11,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 11,
-      "to": 0,
-      "duration": 0.25,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 0.9,
-      "canTransitionToSelf": false,
-      "conditions": []
     },
     {
       "from": "Any",
@@ -441,6 +342,190 @@
           "mode": "If"
         }
       ]
+    },
+    {
+      "from": "Any",
+      "to": 4,
+      "duration": 0.05,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 2,
+          "mode": "If"
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 5,
+      "duration": 0.05,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 2,
+          "mode": "If"
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 6,
+      "duration": 0.05,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 2,
+          "mode": "If"
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 7,
+      "duration": 0.05,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 2,
+          "mode": "If"
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "from": 12,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": [
+        {
+          "parameter": 6,
+          "mode": "If"
+        }
+      ]
+    },
+    {
+      "from": 12,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 0.9,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 13,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": [
+        {
+          "parameter": 6,
+          "mode": "If"
+        }
+      ]
+    },
+    {
+      "from": 13,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 0.9,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 14,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": [
+        {
+          "parameter": 6,
+          "mode": "If"
+        }
+      ]
+    },
+    {
+      "from": 14,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 0.9,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 11,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": [
+        {
+          "parameter": 6,
+          "mode": "If"
+        }
+      ]
+    },
+    {
+      "from": 11,
+      "to": 0,
+      "duration": 0.25,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 0.9,
+      "canTransitionToSelf": false,
+      "conditions": []
     },
     {
       "from": 8,
@@ -491,86 +576,6 @@
       "exitTime": 0.71,
       "canTransitionToSelf": false,
       "conditions": []
-    },
-    {
-      "from": "Any",
-      "to": 4,
-      "duration": 0.05,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 2,
-          "mode": "If"
-        },
-        {
-          "parameter": 3,
-          "mode": "Equals",
-          "value": 0
-        }
-      ]
-    },
-    {
-      "from": "Any",
-      "to": 5,
-      "duration": 0.05,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 2,
-          "mode": "If"
-        },
-        {
-          "parameter": 3,
-          "mode": "Equals",
-          "value": 1
-        }
-      ]
-    },
-    {
-      "from": "Any",
-      "to": 6,
-      "duration": 0.05,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 2,
-          "mode": "If"
-        },
-        {
-          "parameter": 3,
-          "mode": "Equals",
-          "value": 2
-        }
-      ]
-    },
-    {
-      "from": "Any",
-      "to": 7,
-      "duration": 0.05,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 2,
-          "mode": "If"
-        },
-        {
-          "parameter": 3,
-          "mode": "Equals",
-          "value": 3
-        }
-      ]
     },
     {
       "from": 4,
@@ -870,5 +875,6 @@
         }
       ]
     }
-  ]
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

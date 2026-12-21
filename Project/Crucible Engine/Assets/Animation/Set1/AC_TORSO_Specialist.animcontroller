@@ -36,6 +36,26 @@
       "name": "PowerUp",
       "type": "Trigger",
       "default": false
+    },
+    {
+      "name": "AttackSpeed",
+      "type": "Float",
+      "default": 1.0
+    },
+    {
+      "name": "RunPhase",
+      "type": "Float",
+      "default": 0.0
+    },
+    {
+      "name": "Strafe",
+      "type": "Float",
+      "default": 0.0
+    },
+    {
+      "name": "Forward",
+      "type": "Float",
+      "default": 1.0
     }
   ],
   "states": [
@@ -48,171 +68,195 @@
     },
     {
       "name": "SwordSlash1_Attack_L",
-      "clip": 16,
+      "clip": 20,
       "clipName": "TorsoSpecialist_SwordSlash1_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash1_Recover_L",
-      "clip": 18,
+      "clip": 22,
       "clipName": "TorsoSpecialist_SwordSlash1_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Attack_L",
-      "clip": 20,
+      "clip": 24,
       "clipName": "TorsoSpecialist_SwordSlash2_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Recover_L",
-      "clip": 22,
+      "clip": 26,
       "clipName": "TorsoSpecialist_SwordSlash2_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordThrust3_Attack_L",
-      "clip": 24,
+      "clip": 28,
       "clipName": "TorsoSpecialist_SwordThrust3_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordThrust3_Recover_L",
-      "clip": 26,
+      "clip": 30,
       "clipName": "TorsoSpecialist_SwordThrust3_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam1_Attack_L",
       "clip": 5,
       "clipName": "TorsoSpecialist_MaceSlam1_Attack_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam1_Recover_L",
       "clip": 9,
       "clipName": "TorsoSpecialist_MaceSlam1_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam2_Attack_L",
       "clip": 11,
       "clipName": "TorsoSpecialist_MaceSlam2_Attack_L",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam2_Recover_L",
       "clip": 13,
       "clipName": "TorsoSpecialist_MaceSlam2_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam1_AttackChain_L",
       "clip": 7,
       "clipName": "TorsoSpecialist_MaceSlam1_AttackChain_L",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "AxeThrow_L",
       "clip": 2,
       "clipName": "TorsoSpecialist_AxeThrow_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash1_Attack_R",
-      "clip": 17,
+      "clip": 21,
       "clipName": "TorsoSpecialist_SwordSlash1_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash1_Recover_R",
-      "clip": 19,
+      "clip": 23,
       "clipName": "TorsoSpecialist_SwordSlash1_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Attack_R",
-      "clip": 21,
+      "clip": 25,
       "clipName": "TorsoSpecialist_SwordSlash2_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Recover_R",
-      "clip": 23,
+      "clip": 27,
       "clipName": "TorsoSpecialist_SwordSlash2_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordThrust3_Attack_R",
-      "clip": 25,
+      "clip": 29,
       "clipName": "TorsoSpecialist_SwordThrust3_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordThrust3_Recover_R",
-      "clip": 27,
+      "clip": 31,
       "clipName": "TorsoSpecialist_SwordThrust3_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam1_Attack_R",
       "clip": 6,
       "clipName": "TorsoSpecialist_MaceSlam1_Attack_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam1_Recover_R",
       "clip": 10,
       "clipName": "TorsoSpecialist_MaceSlam1_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam2_Attack_R",
       "clip": 12,
       "clipName": "TorsoSpecialist_MaceSlam2_Attack_R",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam2_Recover_R",
       "clip": 14,
       "clipName": "TorsoSpecialist_MaceSlam2_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSlam1_AttackChain_R",
       "clip": 8,
       "clipName": "TorsoSpecialist_MaceSlam1_AttackChain_R",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "AxeThrow_R",
       "clip": 3,
       "clipName": "TorsoSpecialist_AxeThrow_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "PowerUp",
@@ -915,6 +959,307 @@
   ],
   "layers": [
     {
+      "name": "RunSwing",
+      "blend": "Override",
+      "weight": 0.0,
+      "mask": [
+        "TorsoUpper",
+        "Shoulder.L",
+        "Shoulder.R",
+        "ArmUpper.L",
+        "ArmUpper.R"
+      ],
+      "entryState": 0,
+      "states": [
+        {
+          "name": "Forward",
+          "clip": 17,
+          "clipName": "TorsoSpecialist_RunSwing_Forward",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        },
+        {
+          "name": "Back",
+          "clip": 16,
+          "clipName": "TorsoSpecialist_RunSwing_Back",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        },
+        {
+          "name": "Left",
+          "clip": 18,
+          "clipName": "TorsoSpecialist_RunSwing_Left",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        },
+        {
+          "name": "Right",
+          "clip": 19,
+          "clipName": "TorsoSpecialist_RunSwing_Right",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        }
+      ],
+      "transitions": [
+        {
+          "from": 0,
+          "to": 1,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Less",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": 0.6
+            }
+          ]
+        },
+        {
+          "from": 0,
+          "to": 3,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": -0.6
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Greater",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": 0.6
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": -0.6
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Greater",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Less",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": -0.6
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Greater",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Less",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 2,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": 0.6
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Recoil",
       "blend": "Additive",
       "weight": 1.0,
@@ -1012,5 +1357,6 @@
         }
       ]
     }
-  ]
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

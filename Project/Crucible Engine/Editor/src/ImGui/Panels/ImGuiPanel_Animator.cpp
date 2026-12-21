@@ -307,6 +307,15 @@ namespace Crucible {
         ImGui::BeginDisabled(!m_document.CanRedo()); if (ImGui::Button("Redo")) UndoRedo(true); ImGui::EndDisabled();
         ImGui::EndDisabled();
         if (m_hasDocument) ImGui::TextWrapped("%s%s", m_asset ? m_core.GetResources().GetName(m_asset).c_str() : "New controller", IsUnsaved() ? " *" : "");
+        // A controller a tool wrote (22 Dec 2026): say so before it is changed. Saving it here makes it the user's
+        // (the tool then leaves the file alone); events on the Timeline are the clips' and are not part of this.
+        if (m_hasDocument && !m_document.GeneratedBy().empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(240, 200, 120, 255));
+            ImGui::TextWrapped("Written by %s. If you change and save it here it becomes yours: the script will no longer update it "
+                               "(run it with --force to get the script's version back). Events on the Timeline are saved to the clips and do not count.",
+                               m_document.GeneratedBy().c_str());
+            ImGui::PopStyleColor();
+        }
         if (playing) ImGui::TextDisabled("Play Mode: graph authoring is read-only; live parameters remain available.");
     }
     void AnimatorPanel::DrawParameters(bool readOnly) {
@@ -756,7 +765,39 @@ namespace Crucible {
                 }
             } else { int clip = s.clip == InvalidModelIndex ? -1 : static_cast<int>(s.clip); if (ImGui::InputInt("Clip (-1 rest)", &clip)) { s.clip = clip < 0 ? InvalidModelIndex : static_cast<uint32_t>(clip); s.clipName.clear(); } }
             if (!s.IsBlendTree() && !s.clipName.empty()) { ImGui::TextDisabled("Bound by name: %s", s.clipName.c_str()); ImGui::SetItemTooltip("The state finds its clip by this name, so a re-export that adds or reorders clips keeps it. The number is the fallback."); }
-            ImGui::DragFloat("Speed", &s.speed, .01f); ImGui::Checkbox("Loop", &s.loop);
+            ImGui::DragFloat("Speed", &s.speed, .01f);
+            {   // A Float parameter that multiplies the speed while the state plays (22 Dec 2026).
+                const bool by = s.speedParameter < c.parameters.size();
+                if (ImGui::BeginCombo("Speed x", by ? c.parameters[s.speedParameter].name.c_str() : "(no parameter)")) {
+                    if (ImGui::Selectable("(no parameter)", !by)) s.speedParameter = InvalidModelIndex;
+                    for (uint32_t i = 0; i < c.parameters.size(); ++i) {
+                        if (c.parameters[i].type != AnimatorParameterType::Float) continue;
+                        ImGui::PushID(static_cast<int>(i));
+                        if (ImGui::Selectable(c.parameters[i].name.c_str(), s.speedParameter == i)) s.speedParameter = i;
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::SetItemTooltip("A Float parameter that multiplies this state's Speed while it plays: an attack-speed buff, a chain whose "
+                                      "later hits play faster. Give the parameter a default of 1 (or the rate wanted); a script changes it with SetFloat.");
+            }
+            {   // A Float parameter that gives the state's place in its cycle instead of the clock (22 Dec 2026).
+                const bool by = s.timeParameter < c.parameters.size();
+                if (ImGui::BeginCombo("Time from", by ? c.parameters[s.timeParameter].name.c_str() : "(the clock)")) {
+                    if (ImGui::Selectable("(the clock)", !by)) s.timeParameter = InvalidModelIndex;
+                    for (uint32_t i = 0; i < c.parameters.size(); ++i) {
+                        if (c.parameters[i].type != AnimatorParameterType::Float) continue;
+                        ImGui::PushID(static_cast<int>(i) + 100000);
+                        if (ImGui::Selectable(c.parameters[i].name.c_str(), s.timeParameter == i)) s.timeParameter = i;
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::SetItemTooltip("A Float parameter that says where in its clip this state is (0 = the start, 0.5 = half way; a looping state "
+                                      "takes the fraction), instead of the state running by itself. For a clip that must stay in step with "
+                                      "something else: a script sets the parameter every frame. Speed then does nothing here.");
+            }
+            ImGui::Checkbox("Loop", &s.loop);
             // ---- Blend tree (animation plan step 7b) ----
             ImGui::SeparatorText("Blend tree");
             const char* blendTypes[] = {"None (plays its clip)", "1D (by one parameter)", "2D (by two parameters)"};

@@ -28,6 +28,15 @@
 *    model (AnimatedModelSystem::PreviewClip): nothing in the scene changes,
 *    and its own animation carries on when the Timeline lets go.
 *
+*    22 Dec 2026, later: the wheel zooms the bar about the mouse (Shift +
+*    wheel or a middle drag moves it, Fit shows the whole clip again); the
+*    state's speed is shown when it is not 1; the state's blends are drawn
+*    on the bar (orange: it blends out from there, green: it blends in);
+*    right-click an empty track to copy the clip's events, paste them, or
+*    copy them to the mirrored clip (_L / _R); an event still called
+*    "Event" is marked; and a sound dropped on an event is heard when the
+*    playhead passes it while the Timeline plays (outside Play).
+*
 *    An event's asset (step 8, 22 Dec 2026): a sound or an effect prefab
 *    dropped on it plays by itself in game, at the bone or foot its Text
 *    names (Assets/Scripts/Animation/AnimationCues.cs); the panel says which.
@@ -37,6 +46,7 @@
 #include "ImGui/EditorWidgets.h"
 #include "Animation/AnimatedModelSystem.h"
 #include "AssetPipe/Assetmanager.h"
+#include "ECS/ECSAudioSystem.h"
 #include "Core.h"
 #include <algorithm>
 #include <cmath>
@@ -86,6 +96,68 @@ namespace Crucible {
             if (!ImGui::InputText(label, buffer.data(), limit + 1)) return false;
             text = buffer.data();
             return true;
+        }
+        // The name a double-click gives a new event. One still called this was most likely left by accident.
+        constexpr const char* unnamedEvent = "Event";
+
+        // The clip that mirrors `name` in this model (..._L <-> ..._R, .L <-> .R, Left <-> Right), or empty.
+        std::string MirrorClipName(const ModelResource& model, const std::string& name) {
+            static const std::pair<const char*, const char*> sides[] = {{"_L", "_R"}, {"_R", "_L"}, {".L", ".R"}, {".R", ".L"},
+                                                                         {"Left", "Right"}, {"Right", "Left"}};
+            for (const auto& [a, b] : sides) {
+                const std::string from(a), to(b);
+                for (size_t at = name.rfind(from); at != std::string::npos; at = at ? name.rfind(from, at - 1) : std::string::npos) {
+                    const size_t after = at + from.size();
+                    // "_L" only as a whole part of the name: at its end, or before another part (Attack_L_Chain).
+                    if (from.size() == 2 && after < name.size() && name[after] != '_' && name[after] != '.') continue;
+                    const std::string other = name.substr(0, at) + to + name.substr(after);
+                    for (const auto& animation : model.animations) if (animation.name == other) return other;
+                }
+            }
+            return {};
+        }
+        // A side in an event's text, swapped for the mirrored clip: L <-> R, FL <-> FR, BL <-> BR, and a bone's
+        // .L / .R or _L / _R ending.
+        std::string MirrorText(const std::string& text) {
+            static const std::pair<const char*, const char*> whole[] = {{"L", "R"}, {"R", "L"}, {"FL", "FR"}, {"FR", "FL"}, {"BL", "BR"}, {"BR", "BL"}};
+            for (const auto& [a, b] : whole) if (text == a) return b;
+            static const std::pair<const char*, const char*> endings[] = {{".L", ".R"}, {".R", ".L"}, {"_L", "_R"}, {"_R", "_L"}};
+            for (const auto& [a, b] : endings) {
+                const std::string from(a);
+                if (text.size() > from.size() && text.compare(text.size() - from.size(), from.size(), from) == 0)
+                    return text.substr(0, text.size() - from.size()) + b;
+            }
+            return text;
+        }
+        // Puts copies of `source` on `clip` in place of the events it has. Times are kept (held inside a clip of
+        // `length` seconds). A copy that is exactly an event the clip already had from a tool stays the tool's;
+        // the others are the user's. Returns how many were put.
+        size_t PutEvents(AnimationEventLibrary& library, const std::string& clip, const std::vector<AnimationClipEvent>& source,
+                         float length, bool mirror) {
+            const std::vector<AnimationClipEvent> old = FindClip(library, clip) ? *FindClip(library, clip) : std::vector<AnimationClipEvent>{};
+            std::vector<AnimationClipEvent> list;
+            for (AnimationClipEvent e : source) {
+                if (e.name.empty()) continue;
+                e.time = std::clamp(e.time, 0.0f, length);
+                if (e.IsWindow()) e.duration = std::max(std::min(e.duration, length - e.time), 1e-3f);
+                if (mirror) e.text = MirrorText(e.text);
+                e.autoSource.clear();
+                for (const auto& was : old) if (!was.autoSource.empty() && SameEvent(was, e)) { e.autoSource = was.autoSource; break; }
+                list.push_back(std::move(e));
+            }
+            // In the clip's own place in the file, so that the file changes only where its events did.
+            for (auto it = library.clips.begin(); it != library.clips.end(); ++it)
+                if (it->first == clip) {
+                    if (list.empty()) library.clips.erase(it); else it->second = list;
+                    return list.size();
+                }
+            if (!list.empty()) library.clips.emplace_back(clip, list);
+            return list.size();
+        }
+        // A state's speed as authored: its Speed, times its speed parameter's default if it has one (22 Dec 2026).
+        float AuthoredSpeed(const AnimatorController& c, const AnimatorState& s) {
+            const float by = s.speedParameter < c.parameters.size() ? c.parameters[s.speedParameter].initial.number : 1.0f;
+            return std::isfinite(s.speed * by) ? s.speed * by : s.speed;
         }
         std::string FrameText(float seconds, float fps) {
             char text[48];
@@ -216,15 +288,48 @@ namespace Crucible {
         const float frame = 1.0f / fps;
         if (animation.name != m_timelineClipName) {   // another clip: from its start, nothing selected
             m_timelineClipName = animation.name; m_timelineTime = 0; m_event = -1; m_timelineDrag = TimelineDrag::None;
+            m_timelineZoom = 1.0f; m_timelineScroll = 0.0f;
         }
         ImGui::SameLine();
         ImGui::TextDisabled("%s  %s frames, %.2f s", tree ? "" : animation.name.c_str(), FrameText(length, fps).c_str(), length);
+        {   // How fast the state plays it: the frames below are the clip's own; in game they pass this much faster.
+            const auto& s = c.states[m_state];
+            const float rate = AuthoredSpeed(c, s) * (tree ? s.blend.motions[m_timelineMotion].speed : 1.0f);
+            if (std::isfinite(rate) && std::abs(rate) > 1e-4f && std::abs(std::abs(rate) - 1.0f) > 1e-3f) {
+                ImGui::SameLine();
+                ImGui::TextColored({0.94f, 0.78f, 0.47f, 1.0f}, "played at %.2f x: %.2f s in game%s", std::abs(rate), length / std::abs(rate), rate < 0 ? ", backwards" : "");
+                ImGui::SetItemTooltip("This state plays the clip at %.2f times its own rate (the state's Speed%s%s). The frames here are the clip's: "
+                                      "an event on frame 20 comes %.3f s after the state starts.", rate, s.speedParameter < c.parameters.size() ? " x its speed parameter's default" : "", tree ? " x the motion's" : "", 20.0f / fps / std::abs(rate));
+            }
+        }
         // The playhead moves while playing, the Timeline folded or not: the preview (step 4b) follows it.
+        const float timeBefore = m_timelineTime;
+        const bool wasPlaying = m_timelinePlaying;   // a clip that is not looped stops on its last frame: its sounds there still count
+        bool wrapped = false;
         if (m_timelinePlaying) {
             m_timelineTime += ImGui::GetIO().DeltaTime;
-            if (m_timelineTime > length) { if (m_timelineLoop) m_timelineTime = std::fmod(m_timelineTime, length); else { m_timelineTime = length; m_timelinePlaying = false; } }
+            if (m_timelineTime > length) { if (m_timelineLoop) { m_timelineTime = std::fmod(m_timelineTime, length); wrapped = true; } else { m_timelineTime = length; m_timelinePlaying = false; } }
         }
         m_timelineTime = std::clamp(m_timelineTime, 0.0f, length);
+        // A sound dropped on an event is heard as the playhead passes it (22 Dec 2026): through the Editor's clip
+        // preview (ECSAudioSystem::LoadPreview: one sound at a time, full volume, not placed in the world), so its
+        // timing against the pose can be judged without entering Play. Only while the Timeline itself plays.
+        if (m_timelineSound && wasPlaying && m_timelineTime != timeBefore && !m_core.GetScenes().IsPlaySessionActive()) {
+            std::shared_ptr<const AnimationEventLibrary> file;
+            const AnimationEventLibrary* sounds = m_document.Events(model);
+            if (!sounds) { file = m_core.GetResources().GetModelEvents(model); sounds = file.get(); }
+            if (const auto* list = sounds ? sounds->Find(animation.name) : nullptr)
+                for (const auto& e : *list) {
+                    if (!e.asset) continue;
+                    const bool passed = wrapped ? (e.time > timeBefore || e.time <= m_timelineTime)
+                                                : (e.time <= m_timelineTime && (e.time > timeBefore || (timeBefore <= 0.0f && e.time <= 0.0f)));
+                    if (!passed) continue;
+                    const AssetEntry* entry = m_core.GetAssets().FindByGuid(xresource::instance_guid{e.asset});
+                    if (!entry || entry->type != AssetType::Audio) continue;
+                    if (auto* audio = m_core.Systems().FindSystem<ECSAudioSystem>(); audio && audio->LoadPreview(entry->virtualPath)) audio->PlayPreview();
+                    break;   // the preview holds one sound
+                }
+        }
         if (!m_timelineOpen) return;
 
         // ---- Transport ----
@@ -243,6 +348,9 @@ namespace Crucible {
         ImGui::SetItemTooltip("Times snap to the clip's frames (hold Alt while dragging not to).");
         ImGui::SameLine(); if (EditorWidgets::ToolbarToggle("Pose entity", m_timelinePose)) m_timelinePose = !m_timelinePose;
         ImGui::SetItemTooltip("Outside Play, the selected entity shows the clip at the playhead (if it has this model). Nothing in the scene changes.");
+        ImGui::SameLine(); if (EditorWidgets::ToolbarToggle("Sound", m_timelineSound)) m_timelineSound = !m_timelineSound;
+        ImGui::SetItemTooltip("While the Timeline plays (outside Play), a sound dropped on an event is heard as the playhead passes it: "
+                              "one at a time, at full volume, not placed in the world. Effects are not shown.");
         ImGui::SameLine();
         float current = m_timelineTime * fps;
         ImGui::SetNextItemWidth(70);
@@ -250,6 +358,11 @@ namespace Crucible {
         ImGui::SameLine(); ImGui::SetNextItemWidth(55);
         ImGui::DragFloat("##Fps", &m_timelineFps, 0.25f, 1.0f, 240.0f, "%.0f fps");
         ImGui::SetItemTooltip("The clip's frame rate, for frame numbers and snapping (the Set 1 clips: 30).");
+        if (m_timelineZoom > 1.001f) {
+            ImGui::SameLine(); if (ImGui::SmallButton("Fit")) { m_timelineZoom = 1.0f; m_timelineScroll = 0.0f; }
+            ImGui::SetItemTooltip("Show the whole clip again. The wheel zooms about the mouse; Shift + wheel or a middle drag moves the bar.");
+        }
+        if (!m_timelineNote.empty() && ImGui::GetTime() < m_timelineNoteUntil) { ImGui::SameLine(); ImGui::TextDisabled("%s", m_timelineNote.c_str()); }
         m_timelineTime = std::clamp(m_timelineTime, 0.0f, length);
 
         // Who else plays this clip: its events are the clip's, so they change for them too.
@@ -301,12 +414,32 @@ namespace Crucible {
         if (events && m_event >= static_cast<int>(events->size())) m_event = -1;
         if (!events) m_event = -1;
 
+        // Events still called "Event" (the name a double-click gives): most likely left by accident. Said here for
+        // this clip and counted for the model's other clips, so they can be found (22 Dec 2026).
+        if (library) {
+            int here = 0, elsewhere = 0; std::string where;
+            for (const auto& [name, list] : library->clips) {
+                const int n = static_cast<int>(std::count_if(list.begin(), list.end(), [](const auto& e) { return e.name == unnamedEvent; }));
+                if (!n) continue;
+                if (name == animation.name) here += n;
+                else { elsewhere += n; if (where.size() < 90) where += (where.empty() ? "" : ", ") + name; }
+            }
+            if (here || elsewhere) {
+                std::string text;
+                if (here) text = std::to_string(here) + (here == 1 ? " event here is" : " events here are") + " still called \"Event\": name or delete " + (here == 1 ? "it" : "them") + ".";
+                if (elsewhere) text += std::string(text.empty() ? "" : " ") + std::to_string(elsewhere) + " more on " + where + ".";
+                ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 160, 110, 255));
+                ImGui::TextWrapped("%s", text.c_str());
+                ImGui::PopStyleColor();
+            }
+        }
+
         // ---- The tracks: one row per name (in the order they first come), and a last row to add a new name ----
         std::vector<std::string> rows;
         if (events) for (const auto& e : *events) if (std::find(rows.begin(), rows.end(), e.name) == rows.end()) rows.push_back(e.name);
         rows.push_back(std::string());
         const float labels = 96.0f, ruler = 20.0f, rowHeight = std::max(20.0f, ImGui::GetTextLineHeight() + 8.0f);
-        ImGui::BeginChild("##TimelineTracks", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_None);
+        ImGui::BeginChild("##TimelineTracks", {0, 0}, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollWithMouse);   // the wheel zooms the bar
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         const ImVec2 avail = ImGui::GetContentRegionAvail();
         const float contentHeight = ruler + rowHeight * static_cast<float>(rows.size()) + 4.0f;
@@ -315,19 +448,35 @@ namespace Crucible {
         const bool hovered = ImGui::IsItemHovered(), held = ImGui::IsItemActive();
         const float left = origin.x + labels, right = origin.x + std::max(avail.x, 60.0f) - 10.0f, width = std::max(20.0f, right - left);
         const float top = origin.y, tracksTop = top + ruler;
-        const auto X = [&](float t) { return left + t / length * width; };
-        const auto T = [&](float x) { return std::clamp((x - left) / width * length, 0.0f, length); };
+        // The part of the clip the bar shows: all of it at zoom 1, `visible` seconds from `scroll` when zoomed in.
+        const float zoom = std::isfinite(m_timelineZoom) ? std::clamp(m_timelineZoom, 1.0f, 64.0f) : 1.0f;
+        const float visible = length / zoom;
+        const float scroll = std::isfinite(m_timelineScroll) ? std::clamp(m_timelineScroll, 0.0f, length - visible) : 0.0f;
+        float nextZoom = zoom, nextScroll = scroll;   // the wheel and a middle drag change the next frame's view
+        const auto X = [&](float t) { return left + (t - scroll) / visible * width; };
+        const auto T = [&](float x) { return std::clamp(scroll + (x - left) / width * visible, 0.0f, length); };
         const auto snap = [&](float t) { return m_timelineSnap && !io.KeyAlt ? std::round(t * fps) / fps : t; };
         const auto rowY = [&](const std::string& name) {
             const auto it = std::find(rows.begin(), rows.end(), name);
             return tracksTop + rowHeight * (static_cast<float>(it - rows.begin()) + 0.5f);
         };
         const ImVec2 mouse = io.MousePos;
+        if (hovered && io.MouseWheel != 0.0f) {
+            if (io.KeyShift) nextScroll = scroll - io.MouseWheel * visible * 0.15f;
+            else {   // zoom about the time under the mouse
+                const float at = scroll + std::clamp((mouse.x - left) / width, 0.0f, 1.0f) * visible;
+                nextZoom = std::clamp(zoom * std::pow(1.25f, io.MouseWheel), 1.0f, 64.0f);
+                nextScroll = at - std::clamp((mouse.x - left) / width, 0.0f, 1.0f) * (length / nextZoom);
+            }
+        }
+        if (hovered && ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f)) nextScroll = scroll - io.MouseDelta.x / width * visible;
+        // While playing zoomed in, the bar follows the playhead when it leaves the view.
+        if (m_timelinePlaying && zoom > 1.001f && (m_timelineTime < scroll || m_timelineTime > scroll + visible)) nextScroll = m_timelineTime - visible * 0.1f;
 
         // What the mouse is over: an event (and which end of a window), or a row. Looked at on the frame of a
         // press too: ImGui makes the tracks active on the press itself, so "not held" would miss every click.
         int over = -1; TimelineDrag overPart = TimelineDrag::None;
-        if (events && hovered)
+        if (events && hovered && mouse.x >= left - 8.0f && mouse.x <= right + 8.0f)   // not under the names, where a zoomed-out-of-view event would be
             for (int i = static_cast<int>(events->size()) - 1; i >= 0 && over < 0; --i) {
                 const auto& e = (*events)[i];
                 const float y = rowY(e.name);
@@ -375,7 +524,7 @@ namespace Crucible {
         if (!held) m_timelineDrag = TimelineDrag::None;
         if (editable && hovered && over < 0 && overRow >= 0 && overRow < static_cast<int>(rows.size()) && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
             AnimationClipEvent e;
-            e.name = rows[overRow].empty() ? std::string("Event") : rows[overRow];
+            e.name = rows[overRow].empty() ? std::string(unnamedEvent) : rows[overRow];
             e.time = snap(T(mouse.x));
             auto& list = ClipList(*library, animation.name);
             list.push_back(e);
@@ -414,6 +563,33 @@ namespace Crucible {
                 };
                 if (ImGui::MenuItem(("Add a moment here (" + name + ")").c_str())) add(0.0f);
                 if (ImGui::MenuItem(("Add a window here (" + name + ")").c_str())) add(std::max(frame, std::min(5 * frame, length - contextTime)));
+                // The whole clip's events: to another clip, or to its mirror (..._L <-> ..._R), so a pair is done once.
+                ImGui::Separator();
+                const bool any = events && !events->empty();
+                const auto note = [&](const std::string& text) { m_timelineNote = text; m_timelineNoteUntil = ImGui::GetTime() + 6.0; };
+                if (ImGui::MenuItem("Copy this clip's events", nullptr, false, any)) {
+                    m_eventClipboard = *events;
+                    note("Copied " + std::to_string(events->size()) + " events: right-click another clip's track to paste them.");
+                }
+                if (ImGui::MenuItem(("Paste " + std::to_string(m_eventClipboard.size()) + " copied events (in place of this clip's)").c_str(), nullptr, false,
+                                    !m_eventClipboard.empty())) {
+                    const size_t put = PutEvents(*library, animation.name, m_eventClipboard, length, false);
+                    events = FindClip(*library, animation.name); m_event = -1;
+                    note("Pasted " + std::to_string(put) + " events.");
+                }
+                const std::string mirror = MirrorClipName(*loaded, animation.name);
+                if (!mirror.empty()) {
+                    float mirrorLength = length;
+                    for (const auto& other : loaded->animations) if (other.name == mirror) mirrorLength = std::max(other.duration, 1e-4f);
+                    const auto* theirs = FindClip(*library, mirror);
+                    const std::string label = "Copy these events to " + mirror + " (in place of its " + std::to_string(theirs ? theirs->size() : 0) + ")";
+                    if (ImGui::MenuItem(label.c_str(), nullptr, false, any)) {
+                        const std::vector<AnimationClipEvent> mine = *events;   // PutEvents may move the lists
+                        const size_t put = PutEvents(*library, mirror, mine, mirrorLength, true);
+                        events = FindClip(*library, animation.name);
+                        note("Copied " + std::to_string(put) + " events to " + mirror + (std::abs(mirrorLength - length) > frame ? " (its length differs: check them)." : "."));
+                    }
+                }
             }
             ImGui::EndDisabled();
             ImGui::EndPopup();
@@ -430,12 +606,13 @@ namespace Crucible {
         draw->AddRectFilled(origin, {end.x, tracksTop}, IM_COL32(36, 40, 48, 255));
         // Frames on the bar: a tick each frame where there is room, a number every few.
         const int frames = std::max(1, static_cast<int>(std::lround(length * fps)));
-        const float perFrame = width / static_cast<float>(frames);
+        const float perFrame = width / static_cast<float>(frames) * zoom;
         int every = 1;
         for (int step : {1, 2, 5, 10, 15, 30, 60, 120, 300}) { every = step; if (perFrame * static_cast<float>(step) >= 38.0f) break; }
         for (int f = 0; f <= frames; ++f) {
             const float x = X(std::min(length, static_cast<float>(f) / fps));
             const bool major = f % every == 0;
+            if (x < left - 0.5f || x > right + 0.5f) continue;   // zoomed in: not in view
             if (!major && perFrame < 5.0f) continue;
             draw->AddLine({x, tracksTop - (major ? 9.0f : 4.0f)}, {x, tracksTop}, IM_COL32(150, 160, 175, 255));
             if (major) {
@@ -449,17 +626,56 @@ namespace Crucible {
             const char* label = rows[r].empty() ? (editable ? "+ double-click" : "") : rows[r].c_str();
             draw->PushClipRect({origin.x, y}, {left - 4, y + rowHeight}, true);
             draw->AddText({origin.x + 4, y + (rowHeight - ImGui::GetTextLineHeight()) * 0.5f},
-                          rows[r].empty() ? IM_COL32(120, 128, 140, 255) : IM_COL32(225, 229, 236, 255), label);
+                          rows[r].empty() ? IM_COL32(120, 128, 140, 255) : rows[r] == unnamedEvent ? IM_COL32(255, 160, 110, 255) : IM_COL32(225, 229, 236, 255), label);
             draw->PopClipRect();
         }
         draw->AddLine({left, top}, {left, end.y}, IM_COL32(70, 76, 88, 255));
         draw->AddLine({right, top}, {right, end.y}, IM_COL32(70, 76, 88, 255));
+        draw->PushClipRect({left - 8.0f, top}, {right + 8.0f, end.y}, true);   // zoomed in: nothing drawn over the names
+        // ---- The state's blends, on the bar (22 Dec 2026) ----
+        // Where this state starts to blend out by itself (a transition with an exit time: orange, and a line down the
+        // tracks) and how long it blends in (green), in the clip's own seconds: a fade of d seconds covers d x the
+        // state's speed of the clip. So a Cancel or a Hit can be put against the blends. Not for a blend tree.
+        if (!tree) {
+            const auto& s = c.states[m_state];
+            const float authored = AuthoredSpeed(c, s);
+            const float rate = std::abs(authored);
+            struct Band { float from, to; bool out; std::string text; };
+            std::vector<Band> bands;
+            if (authored > 1e-4f && std::isfinite(rate))
+                for (const auto& t : c.transitions) {
+                    if (!std::isfinite(t.duration) || t.duration < 0.0f) continue;
+                    const float fade = t.duration * rate;
+                    if (t.from == static_cast<uint32_t>(m_state) && t.hasExitTime && t.to < c.states.size() && std::isfinite(t.exitTime)) {
+                        float leave = std::max(0.0f, t.exitTime);
+                        if (s.loop && leave > 1.0f) { leave -= std::floor(leave); if (leave <= 0.0f) leave = 1.0f; }
+                        const float at = std::min(leave, 1.0f) * length;
+                        bands.push_back({at, at + fade, true, "Blends out to " + c.states[t.to].name + " from frame " + FrameText(at, fps) +
+                                                               ", over " + FrameText(fade, fps) + " frames of the clip (" + std::to_string(t.duration).substr(0, 5) + " s)"});
+                    } else if (t.to == static_cast<uint32_t>(m_state) && t.from != static_cast<uint32_t>(m_state) && !t.keepPhase && fade > 0.0f) {
+                        const float at = std::clamp(t.offset, 0.0f, 1.0f) * length;
+                        const bool known = std::any_of(bands.begin(), bands.end(), [&](const Band& b) { return !b.out && std::abs(b.from - at) < 1e-4f && std::abs(b.to - at - fade) < 1e-4f; });
+                        if (!known && bands.size() < 12)
+                            bands.push_back({at, at + fade, false, "Blends in over " + FrameText(fade, fps) + " frames of the clip (" + std::to_string(t.duration).substr(0, 5) + " s)" +
+                                                                    (t.from < c.states.size() ? ", from " + c.states[t.from].name : t.from == InvalidModelIndex ? ", from Any State" : "")});
+                    }
+                }
+            for (const auto& b : bands) {
+                const float a = X(std::min(b.from, length)), z = std::max(X(std::min(b.to, length)), a + 2.0f);
+                const ImU32 colour = b.out ? IM_COL32(255, 165, 70, 220) : IM_COL32(110, 200, 130, 220);
+                draw->AddRectFilled({a, tracksTop - (b.out ? 6.0f : 3.0f)}, {z, tracksTop - (b.out ? 3.0f : 0.0f)}, colour);
+                if (b.out) draw->AddLine({a, tracksTop}, {a, end.y}, IM_COL32(255, 165, 70, 90));
+                if (hovered && mouse.y >= tracksTop - 9.0f && mouse.y <= tracksTop + 1.0f && mouse.x >= a - 2.0f && mouse.x <= z + 2.0f)
+                    ImGui::SetTooltip("%s", b.text.c_str());
+            }
+        }
         if (events)
             for (int i = 0; i < static_cast<int>(events->size()); ++i) {
                 const auto& e = (*events)[i];
                 const float y = rowY(e.name);
                 const bool selected = i == m_event, hot = i == over && !held;   // no hover mark while dragging
-                const ImU32 outline = selected ? IM_COL32(255, 255, 255, 255) : hot ? IM_COL32(255, 230, 160, 255) : IM_COL32(20, 22, 26, 255);
+                const bool unnamed = e.name == unnamedEvent;   // left by a double-click? marked in orange
+                const ImU32 outline = selected ? IM_COL32(255, 255, 255, 255) : hot ? IM_COL32(255, 230, 160, 255) : unnamed ? IM_COL32(255, 120, 70, 255) : IM_COL32(20, 22, 26, 255);
                 const int alpha = e.autoSource.empty() ? 255 : 190;   // made by a tool: a little dimmer
                 if (e.IsWindow()) {
                     const float a = X(e.time), b = std::max(X(std::min(length, e.time + e.duration)), a + 4.0f);
@@ -475,12 +691,16 @@ namespace Crucible {
                     ImGui::Text("%s%s%s, frame %s%s", e.name.c_str(), e.text.empty() ? "" : " ", e.text.c_str(), FrameText(e.time, fps).c_str(),
                                 e.IsWindow() ? (" for " + FrameText(e.duration, fps) + " frames").c_str() : "");
                     if (!e.autoSource.empty()) ImGui::TextDisabled("Made by Tools/animation_events.py (%s); change it and it is yours.", e.autoSource.c_str());
+                    if (unnamed) ImGui::TextColored({1.0f, 0.63f, 0.43f, 1.0f}, "Still called \"Event\": give it a name, or delete it.");
                     ImGui::EndTooltip();
                 }
             }
         const float head = X(m_timelineTime);
         draw->AddLine({head, top}, {head, end.y}, IM_COL32(255, 96, 80, 255), 1.5f);
         draw->AddTriangleFilled({head - 5, top}, {head + 5, top}, {head, top + 8}, IM_COL32(255, 96, 80, 255));
+        draw->PopClipRect();
+        m_timelineZoom = nextZoom;
+        m_timelineScroll = std::isfinite(nextScroll) ? std::clamp(nextScroll, 0.0f, length - length / nextZoom) : 0.0f;
         ImGui::EndChild();
 
         // ---- The selected entity, posed at the playhead (Edit mode only) ----
@@ -519,6 +739,7 @@ namespace Crucible {
         }
         ImGui::SetItemTooltip("The usual names, so Hit is not hit in one clip and Hit in the next.");
         if (e.name.empty()) ImGui::TextColored({1.0f, 0.55f, 0.43f, 1.0f}, "A name is needed to save.");
+        else if (e.name == unnamedEvent) ImGui::TextColored({1.0f, 0.63f, 0.43f, 1.0f}, "Still the name a double-click gives: choose one.");
         bool window = e.IsWindow();
         if (ImGui::RadioButton("Moment", !window) && window) e.duration = 0.0f;
         ImGui::SameLine();

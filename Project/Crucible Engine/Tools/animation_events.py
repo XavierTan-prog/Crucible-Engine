@@ -59,6 +59,7 @@ def strike(hit, cancel, speed=1.0, active_until=None):
     return events
 
 
+SWORD = 1.2        # make_controllers.SWORD_SPEED: the Specialist's three sword attacks
 MACE_CHAIN = 1.2   # make_controllers.MACE_CHAIN_SPEED: the Specialist's slam 2 and chained slam 1
 
 
@@ -69,9 +70,9 @@ def _sides(name, frames, events):
 TIMINGS = {
     # MoveTiming's Specialist rows: sword 22/27, 20/25, 23/28; every slam 25/31 (slam 2 and the chained 1 at 1.2 x).
     'TORSO_Specialist': {
-        **_sides('TorsoSpecialist_SwordSlash1_Attack_{}', 34, strike(22, 27)),
-        **_sides('TorsoSpecialist_SwordSlash2_Attack_{}', 32, strike(20, 25)),
-        **_sides('TorsoSpecialist_SwordThrust3_Attack_{}', 36, strike(23, 28)),
+        **_sides('TorsoSpecialist_SwordSlash1_Attack_{}', 34, strike(22, 27, SWORD)),
+        **_sides('TorsoSpecialist_SwordSlash2_Attack_{}', 32, strike(20, 25, SWORD)),
+        **_sides('TorsoSpecialist_SwordThrust3_Attack_{}', 36, strike(23, 28, SWORD)),
         **_sides('TorsoSpecialist_MaceSlam1_Attack_{}', 34, strike(25, 31)),
         **_sides('TorsoSpecialist_MaceSlam2_Attack_{}', 34, strike(25, 31, MACE_CHAIN)),
         **_sides('TorsoSpecialist_MaceSlam1_AttackChain_{}', 34, strike(25, 31, MACE_CHAIN)),

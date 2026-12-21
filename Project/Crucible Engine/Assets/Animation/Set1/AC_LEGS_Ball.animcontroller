@@ -46,6 +46,11 @@
       "name": "Forward",
       "type": "Float",
       "default": 1.0
+    },
+    {
+      "name": "AttackSpeed",
+      "type": "Float",
+      "default": 1.0
     }
   ],
   "states": [
@@ -284,169 +289,193 @@
       "name": "SwordSlash1_Attack_L",
       "clip": 24,
       "clipName": "LegsBall_SwordSlash1_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordSlash1_Recover_L",
       "clip": 26,
       "clipName": "LegsBall_SwordSlash1_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordSlash2_Attack_L",
       "clip": 28,
       "clipName": "LegsBall_SwordSlash2_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordSlash2_Recover_L",
       "clip": 30,
       "clipName": "LegsBall_SwordSlash2_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordThrust3_Attack_L",
       "clip": 32,
       "clipName": "LegsBall_SwordThrust3_Attack_L",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordThrust3_Recover_L",
       "clip": 34,
       "clipName": "LegsBall_SwordThrust3_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam1_Attack_L",
       "clip": 9,
       "clipName": "LegsBall_MaceSlam1_Attack_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam1_Recover_L",
       "clip": 13,
       "clipName": "LegsBall_MaceSlam1_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam2_Attack_L",
       "clip": 15,
       "clipName": "LegsBall_MaceSlam2_Attack_L",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam2_Recover_L",
       "clip": 17,
       "clipName": "LegsBall_MaceSlam2_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam1_AttackChain_L",
       "clip": 11,
       "clipName": "LegsBall_MaceSlam1_AttackChain_L",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "AxeThrow_L",
       "clip": 0,
       "clipName": "LegsBall_AxeThrow_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordSlash1_Attack_R",
       "clip": 25,
       "clipName": "LegsBall_SwordSlash1_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordSlash1_Recover_R",
       "clip": 27,
       "clipName": "LegsBall_SwordSlash1_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordSlash2_Attack_R",
       "clip": 29,
       "clipName": "LegsBall_SwordSlash2_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordSlash2_Recover_R",
       "clip": 31,
       "clipName": "LegsBall_SwordSlash2_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordThrust3_Attack_R",
       "clip": 33,
       "clipName": "LegsBall_SwordThrust3_Attack_R",
-      "speed": 1.0,
-      "loop": false
+      "speed": 1.2,
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "SwordThrust3_Recover_R",
       "clip": 35,
       "clipName": "LegsBall_SwordThrust3_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam1_Attack_R",
       "clip": 10,
       "clipName": "LegsBall_MaceSlam1_Attack_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam1_Recover_R",
       "clip": 14,
       "clipName": "LegsBall_MaceSlam1_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam2_Attack_R",
       "clip": 16,
       "clipName": "LegsBall_MaceSlam2_Attack_R",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam2_Recover_R",
       "clip": 18,
       "clipName": "LegsBall_MaceSlam2_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "MaceSlam1_AttackChain_R",
       "clip": 12,
       "clipName": "LegsBall_MaceSlam1_AttackChain_R",
       "speed": 1.2,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     },
     {
       "name": "AxeThrow_R",
       "clip": 1,
       "clipName": "LegsBall_AxeThrow_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 9
     }
   ],
   "transitions": [
@@ -2231,5 +2260,6 @@
       "canTransitionToSelf": false,
       "conditions": []
     }
-  ]
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

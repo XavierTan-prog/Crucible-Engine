@@ -14,12 +14,17 @@ put on top of the base layer's pose on some bones); the torsos' shoulder recoil 
 Naming: Assets/Animation/Set1/AC_<model file name>.animcontroller, so AC_LEGS_Biped drives LEGS_Biped.glb.
 It never touches a controller outside Animation/Set1. It also writes Set1/README.md (every parameter, for scripts).
 
-WARNING: it overwrites the AC_ files. Changes made to them in the editor's Animator window are lost on the next
-run; make lasting changes here instead. Plain Python 3, nothing to install.
+Whose a controller is (22 Dec 2026): every file this script writes carries "generatedBy". The Animator panel shows a
+notice on such a file, and a Save there writes the panel's own layout ("editor") and drops the mark: the controller is
+then the user's. This script leaves a controller with an "editor" section alone and says so ("KEPT"); --force writes
+over it anyway. So: change a controller here OR in the panel, not both. Plain Python 3, nothing to install.
+
+    python make_controllers.py "<repo>/Project/Crucible Engine" --apply --force     also over controllers saved in the panel
 """
 import glob, json, os, re, struct, sys
 
 NONE = 4294967295          # "no clip": the model's rest pose
+GENERATED_BY = 'Tools/make_controllers.py'
 ANY = 'Any'
 # The Spinner's Spin: how fast its loop plays. The SpinLoop clip is one turn in 0.4 s (2.5 turns a second), so 1.5
 # gives 3.75. SpinStart and SpinEnd stay as authored. MechPlayer's spinTurnsPerSecond (MechBodyAnimation.cs) is
@@ -51,9 +56,14 @@ class Machine:
     def __init__(self):
         self.states, self.trans, self.exits = [], [], []
 
-    def state(self, name, clip, speed=1.0, loop=True):
+    def state(self, name, clip, speed=1.0, loop=True, speed_by=None, time_by=None):
+        """speed_by: a Float parameter that multiplies the state's speed while it plays (the engine's "Speed x",
+        22 Dec 2026): its "speedParameter". An engine built before that ignores it and plays at `speed`."""
         assert name not in [s['name'] for s in self.states], name
-        self.states.append({'name': name, 'clip': clip, 'speed': float(speed), 'loop': loop}); return name
+        # time_by: a Float parameter that GIVES the state's place in its cycle instead of the clock (the engine's "Time
+        # from", 22 Dec 2026): its "timeParameter". For a clip kept in step with something else (the arms with the legs).
+        self.states.append({'name': name, 'clip': clip, 'speed': float(speed), 'loop': loop, **({'speedBy': speed_by} if speed_by else {}),
+                            **({'timeBy': time_by} if time_by else {})}); return name
 
     def tree(self, name, parameter, motions, speed=1.0, loop=True, stride=None, cadence=(1.0, 1.0)):
         """A 1D blend tree state (animation plan step 7b): motions = [(clip, threshold, speed), ...], thresholds increasing.
@@ -88,7 +98,9 @@ class Machine:
                                  **({'groundSpeed': ground[c]} if ground.get(c, 0) > 0 else {})} for c, th, sp in b['motions']]}
         states = [{'name': s['name'], 'clip': NONE if s['clip'] is None else clips.index(s['clip']),
                    **({} if s['clip'] is None else {'clipName': s['clip']}),
-                   **{k: v for k, v in s.items() if k not in ('name', 'clip', 'blend')},
+                   **{k: v for k, v in s.items() if k not in ('name', 'clip', 'blend', 'speedBy', 'timeBy')},
+                   **({'speedParameter': p_index[s['speedBy']]} if 'speedBy' in s else {}),
+                   **({'timeParameter': p_index[s['timeBy']]} if 'timeBy' in s else {}),
                    **({'blend': blend(s['blend'])} if 'blend' in s else {})} for s in self.states]
         modes = {'>': 'Greater', '<': 'Less', '==': 'Equals', '!=': 'NotEqual'}
         out = []
@@ -125,10 +137,15 @@ class Controller(Machine):
         self.ground = {}      # filled by main(): {clip: ground speed}
         self.layers = []      # step 6
 
-    def param(self, name, kind, default=None, note=''):
+    def param(self, name, kind, default=None, note='', reset=False):
+        """reset (a Trigger only): "Reset when the state changes" (animation plan step 1): if no transition has used it
+        by the time the next state change starts, it is dropped, so it cannot go off later in a state it was not
+        meant for."""
         if default is None:
             default = {'Float': 0.0, 'Integer': 0, 'Bool': False, 'Trigger': False}[kind]
-        self.params.append({'name': name, 'type': kind, 'default': default}); self.notes.append(note)
+        assert not reset or kind == 'Trigger', name
+        self.params.append({'name': name, 'type': kind, 'default': default, **({'resetOnStateChange': True} if reset else {})})
+        self.notes.append(note)
 
     def layer(self, name, blend='Override', weight=1.0, mask=()):
         assert name not in [l.name for l in self.layers] and name != 'Base Layer', name
@@ -152,6 +169,7 @@ class Controller(Machine):
                 s, tr = l.encode_machine(clips, self.params, self.ground)
                 doc['layers'].append({'name': l.name, 'blend': l.blend, 'weight': l.weight, 'mask': l.mask,
                                       'entryState': 0, 'states': s, 'transitions': tr})
+        doc['generatedBy'] = GENERATED_BY   # the engine ignores it; the Animator panel shows a notice (see the top)
         return json.dumps(doc, indent=2)
 
 # ------------------------------------------------------------------------------------------------ shared pieces
@@ -164,9 +182,14 @@ ATTACK_FADE = 0.1
 # authored, every attack that follows it in the chain plays this much faster. The same clips, only the states' speed.
 # Specialist: slam 2 and the chained slam 1 (Combo 2 and 3) on the torso, head, legs and the mace itself.
 # Spinner: the looping hit (MaceSpin_Hit) on the torso and the mace; its start and its wind-down stay at 1.
-# The scripts time the hits from the clips' frames, so the same number is in MechMaceCombo.ChainSpeed (MechMaceCombo.cs,
-# used by MechBodyAnimation.MoveTiming too): change the two together.
+# The scripts ask the animator when a hit comes (Animator.EventTime, which knows a state's speed), so since 22 Dec 2026
+# this is the only place the number is typed for the game; Tools/animation_events.py has it as MACE_CHAIN, for where
+# it puts the Trail windows.
 MACE_CHAIN_SPEED = 1.2
+# The Specialist's sword attacks (22 Dec 2026, the user, set first in the Animator panel on the torso's left side): the three
+# attack states play this much faster, on both sides and on the legs, torso and head alike; their recovers stay at 1.
+# Tools/animation_events.py has the same number as SWORD (for where it puts the Trail windows).
+SWORD_SPEED = 1.2
 WEAPON = {'Sword': 1, 'Mace': 2, 'Axe': 3}
 
 def melee_params(c):
@@ -175,13 +198,23 @@ def melee_params(c):
     c.param('Combo', 'Integer', 1, 'which hit of the combo: 1, 2 or 3')
     c.param('Side', 'Integer', 0, 'which arm holds the weapon: 0 = left, 1 = right')
 
+# Attack speed (22 Dec 2026): every melee state (the swings, their recovers, the Spinner's mace combo, the mace's own
+# slams) plays at its speed x this Float parameter, 1 by default, so nothing plays differently until a script sets it
+# (MechAnimation.AttackSpeed: an attack-speed buff; set it on every part, or they fall out of step). The clips' Hit
+# and Cancel come that much sooner by themselves: the scripts ask the animator when (Animator.EventTime).
+ATTACK_SPEED = 'AttackSpeed'
+def attack_speed(c):
+    if ATTACK_SPEED not in [p['name'] for p in c.params]:
+        c.param(ATTACK_SPEED, 'Float', 1.0, 'x the speed of every melee state (1 = as authored): an attack-speed buff')
+    return ATTACK_SPEED
+
 def strike(c, prefix, base, weapon, combo, attack, recover, side, side_value, speed=1.0):
     """Any -> attack -> recover -> base. Firing Attack again (next Combo, or the other arm) cuts in from wherever
     it is, a running crossfade included (cut=True): otherwise an attack that comes within the last one's 0.05 s
     blend waits for it and plays late against a hit timed from the press (the left / right melee trouble, 18 Dec).
     Since 19 Dec MechPlayer only sends Attack once the last move has reached its cancel frame, so the cut is into
     its follow-through, never before its hit."""
-    a = c.state(f'{attack}_{side}', f'{prefix}{attack}_{side}', speed=speed, loop=False)
+    a = c.state(f'{attack}_{side}', f'{prefix}{attack}_{side}', speed=speed, loop=False, speed_by=attack_speed(c))
     when = [('Attack',), ('Weapon', '==', WEAPON[weapon]), ('Side', '==', side_value)]
     if combo:
         when.append(('Combo', '==', combo))
@@ -189,7 +222,7 @@ def strike(c, prefix, base, weapon, combo, attack, recover, side, side_value, sp
     if recover:
         r = f'{recover}_{side}'
         if not c.has(r):
-            c.state(r, f'{prefix}{recover}_{side}', loop=False)
+            c.state(r, f'{prefix}{recover}_{side}', loop=False, speed_by=attack_speed(c))
             c.exits.append((r, base, 0.15))
         c.exits.append((a, r, 0.03))
     else:
@@ -197,9 +230,9 @@ def strike(c, prefix, base, weapon, combo, attack, recover, side, side_value, sp
 
 def specialist_melee(c, prefix, base):
     for side, v in SIDES:
-        strike(c, prefix, base, 'Sword', 1, 'SwordSlash1_Attack', 'SwordSlash1_Recover', side, v)
-        strike(c, prefix, base, 'Sword', 2, 'SwordSlash2_Attack', 'SwordSlash2_Recover', side, v)
-        strike(c, prefix, base, 'Sword', 3, 'SwordThrust3_Attack', 'SwordThrust3_Recover', side, v)
+        strike(c, prefix, base, 'Sword', 1, 'SwordSlash1_Attack', 'SwordSlash1_Recover', side, v, speed=SWORD_SPEED)
+        strike(c, prefix, base, 'Sword', 2, 'SwordSlash2_Attack', 'SwordSlash2_Recover', side, v, speed=SWORD_SPEED)
+        strike(c, prefix, base, 'Sword', 3, 'SwordThrust3_Attack', 'SwordThrust3_Recover', side, v, speed=SWORD_SPEED)
         strike(c, prefix, base, 'Mace', 1, 'MaceSlam1_Attack', 'MaceSlam1_Recover', side, v)
         strike(c, prefix, base, 'Mace', 2, 'MaceSlam2_Attack', 'MaceSlam2_Recover', side, v, speed=MACE_CHAIN_SPEED)
         strike(c, prefix, base, 'Mace', 3, 'MaceSlam1_AttackChain', 'MaceSlam1_Recover', side, v, speed=MACE_CHAIN_SPEED)
@@ -307,6 +340,7 @@ def torso_specialist(out):
     s = c.state('PowerUp', P + 'PowerUp', loop=False)
     c.go(ANY, s, [('PowerUp',)], fade=0.1); c.exits.append((s, idle, 0.2))
     finish(c)
+    run_swing(c, P, mask=('TorsoUpper', 'Shoulder.L', 'Shoulder.R', 'ArmUpper.L', 'ArmUpper.R'))   # under the recoil
     shoulder_recoil(c, [(f'CannonFire_{side}', f'Torso_CannonFire_{side}', [('ShoulderSide', '==', v)]) for side, v in SIDES],
                     mask=('TorsoLower', 'TorsoUpper', 'Shoulder.L', 'Shoulder.R'))
     return c
@@ -326,6 +360,29 @@ def shoulder_recoil(c, recoils, mask):
         r.exits.append((s, empty, 0.15))
     finish(r)
 
+# The arm swing of the out-of-combat run (22 Dec 2026; the user: "a small arm swing animation for the sped up run (out
+# of combat), for forward, the strafes and backwards"): an Override layer "RunSwing" on the torso, on the arms' bones
+# only, under the Recoil layer (so a shoulder shot still kicks on top). Four states, one clip each
+# (<Torso>_RunSwing_Forward / _Back / _Left / _Right, 22 frames, built by Lithomachia/Engine_Import/build_run_swing.py
+# in step with the legs' run: left foot down on frame 0), each played where RunPhase says, not by the clock, so the arms
+# keep time with the feet whatever the legs blend. Strafe and Forward choose the state as they do for the legs (+1 =
+# to the mech's left; ahead). Its weight is 0 in the file: Assets/Scripts/Animation/RunSwing.cs fades it in while the
+# mech auto-runs on legs that step, with the torso free, and gives it the legs' place every frame.
+# MechAnimation.RunSwingLayer names it for gameplay.
+def run_swing(c, prefix, mask):
+    c.param('RunPhase', 'Float', 0.0, "run swing: the legs' place in their run cycle, 0..1 (0 = the left foot lands); RunSwing.cs sets it every frame")
+    c.param('Strafe', 'Float', 0.0, 'run swing: +1 = moving to the left, -1 = to the right (as the legs get it)')
+    c.param('Forward', 'Float', 1.0, 'run swing: +1 = moving ahead, -1 = backwards (as the legs get it)')
+    r = c.layer('RunSwing', 'Override', weight=0.0, mask=mask)
+    s = {d: r.state(d, f'{prefix}RunSwing_{d}', time_by='RunPhase') for d in ('Forward', 'Back', 'Left', 'Right')}
+    mid = [('Strafe', '<', 0.6), ('Strafe', '>', -0.6)]
+    want = {'Forward': mid + [('Forward', '>', -0.05)], 'Back': mid + [('Forward', '<', -0.05)],
+            'Left': [('Strafe', '>', 0.6)], 'Right': [('Strafe', '<', -0.6)]}
+    for src in s:
+        for dst in s:
+            if src != dst:
+                r.go(src, dst, want[dst], fade=0.15)
+
 def head_specialist(out):
     P = 'HeadSpecialist_'
     c = Controller(out, 'HEAD_Specialist', 'Specialist head: follows the torso through every melee move.'); c.exits = []
@@ -340,7 +397,9 @@ def head_specialist(out):
 
 def held_combo(c, base, start, hit, end, when, clip=lambda n: n):
     """start -> hit (loops, one hit per loop, while AttackHeld) -> end -> base. The loop plays at MACE_CHAIN_SPEED."""
-    a = c.state(start, clip(start), loop=False); h = c.state(hit, clip(hit), speed=MACE_CHAIN_SPEED); e = c.state(end, clip(end), loop=False)
+    by = attack_speed(c)
+    a = c.state(start, clip(start), loop=False, speed_by=by); h = c.state(hit, clip(hit), speed=MACE_CHAIN_SPEED, speed_by=by)
+    e = c.state(end, clip(end), loop=False, speed_by=by)
     # From ANY state, a running crossfade included (20 Dec 2026). It used to start from rest only, so a combo asked for
     # while the part was anywhere else (the torso still in a sword swing's follow-through or a shoulder recoil, the
     # mace in its recover, a wind-down running a frame or a loop late) waited there with its trigger set and played
@@ -374,6 +433,7 @@ def torso_spinner(out):
     c.go(l, e, [('Spin', False)], fade=0.0, exit=0.999)
     c.exits.append((e, idle, 0.15))
     finish(c)
+    run_swing(c, P, mask=('Disc_Spin', 'ArmUpper.L', 'ArmUpper.R'))   # the disc rocks, the arms tip under it
     # The arms hang from the spinning disc on the lower torso, so they get only TorsoLower's part of the kick.
     shoulder_recoil(c, [('ShoulderFire', P + 'ShoulderFire', [])], mask=('TorsoLower', 'TorsoUpper'))
     return c
@@ -409,10 +469,10 @@ def mace(out):
     c.param('Style', 'Integer', 0, '0 = Specialist slams, 1 = Spinner spin combo')
     c.param('AttackHeld', 'Bool', False, 'Style 1: keep true while the button is held')
     for combo, attack, recover in ((1, 'Slam1_Attack', 'Slam1_Recover'), (2, 'Slam2_Attack', 'Slam2_Recover'), (3, 'Slam1_AttackChain', 'Slam1_Recover')):
-        a = c.state(attack, 'Mace_' + attack, speed=1.0 if combo == 1 else MACE_CHAIN_SPEED, loop=False)
+        a = c.state(attack, 'Mace_' + attack, speed=1.0 if combo == 1 else MACE_CHAIN_SPEED, loop=False, speed_by=attack_speed(c))
         c.go(ANY, a, [('Attack',), ('Style', '==', 0), ('Combo', '==', combo)], fade=0.05, again=True, cut=True)   # cut: in step with the torso, whose slams cut in too
         if not c.has(recover):
-            c.state(recover, 'Mace_' + recover, loop=False); c.exits.append((recover, 'Hold', 0.15))
+            c.state(recover, 'Mace_' + recover, loop=False, speed_by=attack_speed(c)); c.exits.append((recover, 'Hold', 0.15))
         c.exits.append((a, recover, 0.03))
     c.go(ANY, 'Slam1_Attack', [('Fire',)], fade=0.05, again=True)
     held_combo(c, 'Hold', 'Spin_Start', 'Spin_Hit', 'Spin_End', [('Attack',), ('Style', '==', 1)], clip=lambda n: 'Mace_' + n)
@@ -440,7 +500,7 @@ def axe_flying(out):
 def shoulder(out, model, prefix, reload=False):
     c = weapon_base(out, model, 'Shoulder weapon. Fire alone works with MechPart; Charge / Cancel are for a charged shot.')
     c.param('Charge', 'Trigger', note='start charging: ChargeStart, then ChargeLoop until Fire or Cancel')
-    c.param('Cancel', 'Trigger', note='stop charging without firing')
+    c.param('Cancel', 'Trigger', note='stop charging without firing', reset=True)   # one sent outside a charge must not stop the next
     a = c.state('ChargeStart', prefix + 'ChargeStart', loop=False); l = c.state('ChargeLoop', prefix + 'ChargeLoop'); f = c.state('Fire', prefix + 'Fire', loop=False)
     c.go(ANY, f, [('Fire',)], fade=0.04, again=True)
     c.go('Hold', a, [('Charge',)], fade=0.1)
@@ -458,7 +518,11 @@ def fodder_params(c):
     c.param('Speed', 'Float', 0.0, 'm/s'); c.param('Strafe', 'Float', 0.0, 'above 0.6 = left, below -0.6 = right')
     c.param('Hit', 'Trigger', note='play a hit reaction'); c.param('HitDirection', 'Integer', 0, '0 front, 1 back, 2 left, 3 right')
     c.param('Charge', 'Trigger', note='cannon: start charging'); c.param('Fire', 'Trigger', note='cannon: fire')
-    c.param('Cancel', 'Trigger', note='stop an attack or a charge'); c.param('Attack', 'Trigger', note='melee attack')
+    # Cancel resets when the state changes (22 Dec 2026): EnemyWeapon.CancelAttack sends it whenever an attack is called
+    # off, also before its slash has started (a slash can start later than its attack since step 5) or after a hit
+    # reaction took the body. Nothing used it there, it stayed set, and it cut the NEXT slash 0.08 s in while the
+    # damage still landed: a hit with no swing.
+    c.param('Cancel', 'Trigger', note='stop an attack or a charge', reset=True); c.param('Attack', 'Trigger', note='melee attack')
 
 def fodder(out):
     """Same states, order and timings as the team's "Enemy Fodder" controller (so EnemyAnimation drives it unchanged), plus sword attacks."""
@@ -478,16 +542,20 @@ def fodder(out):
     cs = c.state('CannonChargeStart', P + 'CannonChargeStart', loop=False); cl = c.state('CannonChargeLoop', P + 'CannonChargeLoop')
     cf = c.state('CannonFire', P + 'CannonFire', loop=False); ms = c.state('MeleeSlash', P + 'MeleeSlash', speed=1.19, loop=False)
     swords = [c.state(n, P + n, speed=1.19, loop=False) for n in ('SwordSlash_L', 'SwordSlash_R', 'SwordSlam')]   # same speed-up as MeleeSlash, so the hit lands when the enemy's attack does
+    # Order = priority. The attacks first, then the hit reactions, then the cancels (22 Dec 2026): a golem hit in
+    # mid-slash gets Hit and Cancel in one frame, and with the cancels first it faded to Idle for 0.25 s before the
+    # reaction began (0.28 s late). The reactions may also interrupt a blend, so one never waits for a fade.
     for i, s in enumerate(swords):
         c.go(ANY, s, [('Attack',), ('AttackType', '==', i + 1)], fade=0.05)
-        c.go(s, idle, [('Cancel',)], fade=0.25); c.go(s, idle, fade=0.25, exit=0.9)
     c.go(ANY, ms, [('Attack',)], fade=0.05)
-    c.go(ms, idle, [('Cancel',)], fade=0.25); c.go(ms, idle, fade=0.25, exit=0.9)
     c.go(ANY, cf, [('Fire',)], fade=0.05); c.go(ANY, cs, [('Charge',)], fade=0.15)
+    for i, h in enumerate(hits):
+        c.go(ANY, h, [('Hit',), ('HitDirection', '==', i)], fade=0.05, cut=True)
+    for s in swords:
+        c.go(s, idle, [('Cancel',)], fade=0.25); c.go(s, idle, fade=0.25, exit=0.9)
+    c.go(ms, idle, [('Cancel',)], fade=0.25); c.go(ms, idle, fade=0.25, exit=0.9)
     c.go(cs, idle, [('Cancel',)], fade=0.25); c.go(cl, idle, [('Cancel',)], fade=0.25)
     c.go(cs, cl, fade=0.1, exit=1.0); c.go(cf, idle, fade=0.3, exit=0.71)
-    for i, h in enumerate(hits):
-        c.go(ANY, h, [('Hit',), ('HitDirection', '==', i)], fade=0.05)
     for h in hits:
         c.go(h, idle, fade=0.2, exit=0.6)
     moving = [('Speed', '>', 0.3)]
@@ -667,7 +735,7 @@ def read_meta(path):
 def readme(done):
     out = ['# Set 1 animation controllers', '',
            'Written by `Tools/make_controllers.py`. Naming: `AC_` + the model\'s file name, so `AC_LEGS_Biped` drives `LEGS_Biped.glb`. '
-           'Do not edit these in the Animator window: the next run overwrites them. Change the script instead, and run it again after every model re-export '
+           'Change a controller in the script OR in the Animator panel, not both: the panel shows a notice on a file the script wrote, a Save there makes it yours, and the script then leaves it alone (`--force` writes over it). Run the script again after every model re-export '
            '(controllers store clip numbers, and the numbers move when a model gains a clip; each state also names its clip, which the engine uses first).', '',
            'Scripts only set parameters (`SetTrigger`, `SetBool`, `SetInteger`, `SetFloat`). A part that does not have a parameter '
            'returns false and ignores it, so the same calls can be sent to legs, torso, head and weapon alike.', '',
@@ -697,7 +765,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     if not args:
         print(__doc__); return 1
-    assets = os.path.join(args[0], 'Assets'); apply = '--apply' in sys.argv
+    assets = os.path.join(args[0], 'Assets'); apply = '--apply' in sys.argv; force = '--force' in sys.argv; kept = 0
     if not os.path.isdir(assets):
         print('No Assets folder in', args[0]); return 1
     done, failed = [], 0
@@ -726,9 +794,12 @@ def main():
             c.ground.update({n: v for n, v in AUTHORED_GROUND.items() if n in tree_clips})
         text = c.encode(clips)
         try:
-            same = json.load(open(target, encoding='utf-8')) == json.loads(text)
+            on_disk = json.load(open(target, encoding='utf-8')); same = on_disk == json.loads(text)
         except (OSError, ValueError):
-            same = False
+            on_disk = None; same = False
+        if isinstance(on_disk, dict) and 'editor' in on_disk and not force:   # saved in the Animator panel: the user's now
+            print(f'KEPT        {c.out}  (saved in the Animator panel; --force writes over it)'); kept += 1
+            done.append((c, c.out, clips)); continue
         meta = read_meta(target + '.meta')
         guid = int(meta['guid'], 16) if 'guid' in meta else fnv(('crucible-set1:' + c.out).encode())
         print(f'{"same       " if same else "WROTE      " if apply else "would write"} {c.out}  ({len(c.states)} states, {len(c.trans)} transitions)')
@@ -744,6 +815,8 @@ def main():
     if apply and done:
         path = os.path.join(assets, 'Animation', 'Set1', 'README.md'); os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, 'w', encoding='utf-8', newline='\n').write(readme(done))
+    if kept:
+        print(f'{kept} controller(s) kept as saved in the Animator panel: what this script says about them is not in them')
     if failed:
         print(f'{failed} controller(s) skipped: see above')
     if not apply:

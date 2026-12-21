@@ -1149,6 +1149,7 @@ namespace Crucible.Scripts
         public enum LegPose { Neutral = 0, Locomotion = 1, Boost = 2, BoostStop = 3, Jump = 4 }
         public LegPose CurrentLegPose { get; private set; }
         readonly RollingBall legsBall = new RollingBall();
+        readonly RunSwing runSwing = new RunSwing();   // the torso's arm swing while auto-running out of combat (RunSwing.cs)
 
         void UpdateLegsAnimation()
         {
@@ -1182,6 +1183,11 @@ namespace Crucible.Scripts
             bool ok = MechAnimation.Legs(legsAnimator, (int)next, speed, MechAnimation.Strafe(Velocity, Transform.Forward),
                                         MechAnimation.Ahead(Velocity, Transform.Forward));
             legsBall.Update(legsAnimator, Velocity, IsGrounded, dt);   // the ball legs' ball rolls with the ground (RollingBall.cs)
+            // The arms swing with the stride while the mech auto-runs out of combat (22 Dec 2026): on legs that step (not
+            // the ball), on the ground, with the torso free of any attack, Spin or power-up.
+            bool swing = IsAutoRunning && next == LegPose.Locomotion && legsBall.Steps && !Health.IsDead && TorsoFreeForRunSwing();
+            runSwing.Update(AnimatorOf(TorsoVisual()), legsAnimator, swing, MechAnimation.Strafe(Velocity, Transform.Forward),
+                            MechAnimation.Ahead(Velocity, Transform.Forward), dt);
             if (!ok && !legsWarned) Log.Warning("MechPlayer: '" + legsEntityName + "' needs an AnimatedModel controller with an Integer 'Pose' and a Float 'Speed'.");
             legsWarned = !ok;
 

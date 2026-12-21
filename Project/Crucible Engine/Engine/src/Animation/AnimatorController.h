@@ -67,6 +67,17 @@ namespace Crucible {
         // sampled at that fraction of its own clip, and one cycle lasts the weighted mix of the
         // motions' lengths. So feet stay in step across the blend and a weight change never jumps.
         AnimatorBlendTree blend;
+        // A Float parameter that multiplies `speed` while the state plays, or InvalidModelIndex for none (22 Dec 2026):
+        // an attack-speed buff, a chain whose later hits play faster. Read every update, so it may change while the
+        // state plays; a value that is not a number counts as 1. StateLength and EventTime use its value now.
+        // (Last, so that code which lists a state's first members in order still means the same.)
+        uint32_t speedParameter = InvalidModelIndex;
+        // A Float parameter that GIVES the state's place in its cycle instead of the clock (Unity's "Motion Time"),
+        // or InvalidModelIndex (22 Dec 2026): 0 = the clip's start, 0.5 = half way, 1 = its end; a looping state
+        // takes the fraction (2.25 = a quarter in). For a clip that must stay in step with something else: the
+        // torso's arm swing with the legs' stride. The state's speed and the playback speed then do not move it
+        // (a playback speed of 0, a hit stop, still holds it). Its events fire as the place moves forward.
+        uint32_t timeParameter = InvalidModelIndex;
         bool IsBlendTree() const { return blend.type != AnimatorBlendType::None; }
     };
     struct AnimatorCondition {
@@ -178,6 +189,8 @@ namespace Crucible {
         // (a blend tree: its cycle at the current weights). 0 for the rest pose or a speed of 0;
         // -1 for no such state.
         float StateLength(uint32_t state) const;
+        // A state's own speed now: its `speed`, times its speed parameter's value if it has one (0 for no such state).
+        float StateSpeed(uint32_t state) const;
         // A blend tree's motion weights now (from the current parameters). False, and empty, for a
         // state without a tree.
         bool MotionWeights(uint32_t state, std::vector<float>& weights) const;
@@ -230,6 +243,8 @@ namespace Crucible {
     private:
         struct Clock { float time = 0.0f; double progress = 0.0; };
         Clock EntryClock(uint32_t state, float offset, float speed) const;
+        // A state whose place a parameter gives (timeParameter): that place now, 0..1; -1 for any other state.
+        double DrivenPlace(uint32_t state) const;
         void StepClock(uint32_t state, Clock&, double elapsed, float speed) const;
         float ClipDuration(uint32_t state) const;          // the state's own clip (not a blend tree's)
         float TreeLength(uint32_t state) const;            // seconds of one cycle at the current weights

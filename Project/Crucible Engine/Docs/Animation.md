@@ -313,3 +313,18 @@ The rules and the file format: `Docs/AnimatorController.md`, step 6.
   switches (a stride no longer restarts at each speed tier: the start-up stutter).
 - The network player (`NetMechPlayer.cs`) animates only its legs and its weapons' own Fire
   and Idle: no torso or head moves for attacks, Spin or the power-up.
+
+## After the review (22 Dec 2026, after the review)
+
+- A Blender re-export: copy the `.glb` into `Assets/Models`, then run `Tools/refresh_animation.bat` (controllers and the
+  tools' events in one step).
+- A Set 1 controller can now be changed in the Animator panel: the panel says when a file is the script's, and a Save
+  makes it yours (`Docs/AnimatorController.md`, "Whose a controller is").
+- The golems' `Cancel` no longer waits for a later attack, and their hit reactions no longer wait for a cancel's blend.
+- Left and right clips: right-click an empty track in the Timeline, `Copy these events to <the mirrored clip>`.
+- Attack speed: `MechAnimation.AttackSpeed(part, rate)` plays a part's melee states that much faster (the controllers'
+  `AttackSpeed`, 1 by default). Set it on the legs, torso, head and the arm weapons' models alike. Hits and cancels
+  follow by themselves, as they come from the clips' events.
+- The run's arm swing: `RunSwing.cs` + the torsos' `RunSwing` layer (`MechAnimation.RunSwingLayer`, `RunSwingWeight`,
+  `RunSwingPlace`). It plays while the mech auto-runs on biped legs with the torso free; change `FadeSeconds` there, the
+  clips in Blender (`build_run_swing.py`), and when it plays in `MechPlayer.UpdateLegsAnimation`.
