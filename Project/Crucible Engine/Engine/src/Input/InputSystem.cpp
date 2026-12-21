@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          14 September 2026
-* \version       1.3
+* \version       1.4
 * \brief
 *                Crucible::Input's implementation: the GLFW callbacks, the
 *                gamepad poll and the per-frame snapshot.
@@ -23,6 +23,8 @@
 *                throwing out of the key queries
 *    -v1.3       gamepad: polled in BeginFrame - buttons into the same
 *                bitset, sticks (dead zone) and triggers beside it
+*    -v1.4       17 December 2026: the wheel also sets the buttons
+*                MouseScrollUp / MouseScrollDown for the frame it turns
 *
 **************************************************************************/
 #include "InputSystem.h"
@@ -133,6 +135,14 @@ namespace Crucible{
         // function has to run immediately before PollEvents.
         m_mouseDelta = Math::vec2{ 0.f, 0.f };
         m_mouseScroll = Math::vec2{ 0.f, 0.f };
+
+        // The wheel "buttons" are down only on a frame the wheel turned (OnScroll sets them), so
+        // they are let go here, AFTER the copy: last frame still has them down, which is what
+        // gives them a pressed edge and a released edge like a real button. Turning the wheel
+        // on several frames in a row keeps the button held, so that counts as ONE press: a fast
+        // flick steps a menu once or twice, not once per notch.
+        m_current.reset(static_cast<std::size_t>(KeyCode::MouseScrollUp));
+        m_current.reset(static_cast<std::size_t>(KeyCode::MouseScrollDown));
 
         // AFTER the copy: the pad's buttons land in m_current as this frame's state, so
         // IsPressed(GamepadA) compares them against last frame's exactly like a key.
@@ -476,6 +486,11 @@ namespace Crucible{
         // Accumulated for the same reason as the delta: one frame can hold several notches.
         m_mouseScroll.x += static_cast<float>(xOffset);
         m_mouseScroll.y += static_cast<float>(yOffset);
+
+        // The wheel as buttons too, so an action can bind it like a key. GLFW's positive y is
+        // the wheel rolled away from the player, which every app calls "up".
+        if (yOffset > 0.0) m_current.set(static_cast<std::size_t>(KeyCode::MouseScrollUp));
+        if (yOffset < 0.0) m_current.set(static_cast<std::size_t>(KeyCode::MouseScrollDown));
     }
 
     void Input::OnFocusChanged(const bool& focused) {

@@ -3,7 +3,9 @@
 * \author:       <your name>
 * \par:          Email: <your email>
 * \date          28 November 2026
-* \version       1.0
+* \version       1.1 (Hugo Low Ren Hao: ShowSelection, the "1/3" counter and the
+*                one-line key prompts; long names shrink to one line, stats never
+*                wrap: FitLongText)
 * \brief         One part card of the part swap UI. Goes on the root entity of
 *                the PartSwapWindow prefab (the two screen-space windows under
 *                PartSwapHUD/RAnchor and /LAnchor) and of the PartSwapWorldSpace
@@ -15,6 +17,8 @@
 *        PartName, PartType, PartStatName, PartStat   UIText
 *        PartIcon                                     UIImage
 *        INTERACTABLE Background                      UIButton (optional)
+*        Tooltip                                      UIText (optional): the key prompts
+*                                                     on the world card (ShowSelection)
 *
 *    Two states, both about the root's UIRect:
 *
@@ -38,6 +42,8 @@
 *
 *        window.ShowPart(def);        // name, type, stat names, stats and icon from a part
 *        window.ShowEmpty();          // "-EMPTY-", icon alpha 0, no stat text
+*        window.ShowSelection(0, 3);  // "HAMMER  < 1/3 >" and "[F] Swap   [Scroll] Cycle";
+*                                     // with one part: "HAMMER" and "[F] Swap" only
 *
 *    Clicking: the card listens to its own INTERACTABLE Background button
 *    (OnButtonClicked), whatever the button's Action Id is, so the left and
@@ -62,6 +68,21 @@ namespace Crucible.Scripts
         public bool startActive = false;
         /// <summary>The entity carrying MechHud, where the part icon textures are assigned.</summary>
         public string hudEntityName = "Player HUD";
+        // --- Selection prompts (world card only; ShowSelection, called by MechPlayer) --------- //
+        // Rich text: <color> and <b> work. The key is white, its action the Tooltip's own yellow,
+        // so the key reads like a key cap. An empty prompt leaves the Tooltip as the prefab wrote it.
+        /// <summary>The Tooltip whenever a part is highlighted.</summary>
+        public string swapPrompt = "<color=#FFFFFF>[F]</color> Swap";
+        /// <summary>Added after swapPrompt, on the same line, while two or more parts are in reach.</summary>
+        public string cyclePrompt = "<color=#FFFFFF>[Scroll]</color> Cycle";
+        /// <summary>After the part name while two or more parts are in reach: {0} = this part (from 1), {1} = how many.</summary>
+        public string counterFormat = "  <color=#FFFFFF>< {0}/{1} ></color>";
+        /// <summary>The Tooltip's text size for the prompts. 0 keeps the prefab's (20, which fits only "Press F to Swap!").</summary>
+        public float promptFontSize = 16f;
+        /// <summary>The Tooltip's width for the prompts, grown to the LEFT so it stays inside the card's right edge. 0 keeps the prefab's (171).</summary>
+        public float promptWidth = 230f;
+        /// <summary>How small a long name ("GIANT ROCK ON A ROPE  &lt; 1/3 &gt;") may shrink to stay on one line. The prefab's size is the largest.</summary>
+        public float nameMinFontSize = 12f;
 
         /// <summary>What PartName reads for a socket with nothing in it.</summary>
         public const string EmptyName = "-EMPTY-";
@@ -72,6 +93,7 @@ namespace Crucible.Scripts
         const string StatChild = "PartStat";
         const string IconChild = "PartIcon";
         const string ButtonChild = "INTERACTABLE Background";
+        const string TooltipChild = "Tooltip";
 
         /// <summary>Active: the root UIRect is on and a click swaps.</summary>
         public bool IsActive { get; private set; }
@@ -83,7 +105,10 @@ namespace Crucible.Scripts
 
         MechPlayer player;
         bool ready;
-        UIText nameText, typeText, statNameText, statText;
+        UIText nameText, typeText, statNameText, statText, tooltipText;
+        string shownName = EmptyName;           // PartName without the counter, so the counter can be redrawn
+        int selectionIndex = -1, selectionCount = -1;   // what ShowSelection last drew (-1: nothing yet)
+        bool promptLayoutDone;
         UIImage iconImage;
         Entity button;
         Texture defaultIcon;
@@ -106,6 +131,8 @@ namespace Crucible.Scripts
             typeText = TextOf(TypeChild);
             statNameText = TextOf(StatNameChild);
             statText = TextOf(StatChild);
+            tooltipText = TextOf(TooltipChild);
+            FitLongText();
             Entity icon = Entity.FindChild(IconChild);
             iconImage = icon != null ? icon.GetComponent<UIImage>() : null;
             if (iconImage != null)
@@ -114,6 +141,27 @@ namespace Crucible.Scripts
                 defaultIconColour = iconImage.Color;
             }
             button = Entity.FindChild(ButtonChild);
+        }
+
+        // How text longer than its box behaves, set here rather than in the prefabs (a prefab change
+        // only reaches the game once every scene holding a copy is opened and saved again).
+        void FitLongText()
+        {
+            // The name: one line, shrunk until it fits (best fit), so the "< 1/3 >" counter never
+            // drops to a second line under a long name. Wrap off, or best fit would rather break
+            // the name in two than shrink it. The prefab's size stays the largest it is drawn at.
+            if (nameText != null)
+            {
+                nameText.MaxFontSize = nameText.FontSize;
+                nameText.MinFontSize = nameMinFontSize < nameText.FontSize ? nameMinFontSize : nameText.FontSize;
+                nameText.Wrap = false;
+                nameText.BestFit = true;
+            }
+            // The stats: each label and value is one line, so the two columns stay in line row for
+            // row. A wrapped value ("10.47 / m/s") pushed every row under it down a line. A long
+            // value now runs past its column to the right, into the gap before the icon.
+            if (statNameText != null) statNameText.Wrap = false;
+            if (statText != null) statText.Wrap = false;
         }
 
         UIText TextOf(string childName)
@@ -149,7 +197,9 @@ namespace Crucible.Scripts
         public void SetPartName(string partId)
         {
             EnsureReady();
-            if (nameText != null) nameText.Text = string.IsNullOrEmpty(partId) ? EmptyName : partId.Replace('_', ' ').ToUpperInvariant();
+            shownName = string.IsNullOrEmpty(partId) ? EmptyName : partId.Replace('_', ' ').ToUpperInvariant();
+            if (nameText != null) nameText.Text = shownName;
+            selectionIndex = selectionCount = -1;   // the counter went with the old text: ShowSelection redraws it
         }
 
         public void SetPartName(PartData def) { SetPartName(def != null ? def.Id : null); }
@@ -237,6 +287,49 @@ namespace Crucible.Scripts
 
         /// <summary>As ShowEmpty, with the socket's kind in PartType ("SHOULDER") so the player sees what the slot is.</summary>
         public void ShowEmpty(MechPartKind kind) { ShowEmptyCard(kind.ToString().ToUpperInvariant()); }
+
+        /// <summary>
+        /// Which of the parts in reach this card shows: index from 0, count = how many. With two or
+        /// more, PartName gets the counter ("HAMMER  &lt; 1/3 &gt;") and the Tooltip both prompts on one
+        /// line ("[F] Swap   [Scroll] Cycle"); with one, the plain name and swapPrompt only, because
+        /// scrolling would do nothing. Writes only when something changed, so it is free to call
+        /// every frame. Call it after ShowPart: a new name drops the old counter.
+        /// </summary>
+        public void ShowSelection(int index, int count)
+        {
+            EnsureReady();
+            if (index == selectionIndex && count == selectionCount) return;
+            selectionIndex = index;
+            selectionCount = count;
+            bool several = count > 1;
+
+            if (nameText != null)
+                nameText.Text = several && !string.IsNullOrEmpty(counterFormat)
+                    ? shownName + string.Format(counterFormat, index + 1, count)
+                    : shownName;
+
+            if (tooltipText == null || string.IsNullOrEmpty(swapPrompt)) return;
+            FitPromptLayout();
+            tooltipText.Text = several && !string.IsNullOrEmpty(cyclePrompt) ? swapPrompt + "   " + cyclePrompt : swapPrompt;
+        }
+
+        // The prefab's Tooltip (171 wide, size 20) was made for "Press F to Swap!" alone; both prompts
+        // on one line need it wider and a little smaller. Done from here, once, rather than in the
+        // prefab, because a prefab change only reaches the game after every scene with a copy (8 of
+        // them) is opened and saved again. Grown to the left: the right edge is the card's edge.
+        void FitPromptLayout()
+        {
+            if (promptLayoutDone) return;
+            promptLayoutDone = true;
+            if (promptFontSize > 0f) tooltipText.FontSize = promptFontSize;
+            UIRect rect = tooltipText.Entity.GetComponent<UIRect>();
+            if (rect == null || promptWidth <= 0f) return;
+            Vector2 size = rect.Size;
+            Vector2 position = rect.Position;
+            // The pivot is the centre (0.5), so keeping the right edge moves the centre left by half the growth.
+            rect.Position = new Vector2(position.X - (promptWidth - size.X) * 0.5f, position.Y);
+            rect.Size = new Vector2(promptWidth, size.Y);
+        }
 
         void ShowEmptyCard(string type)
         {

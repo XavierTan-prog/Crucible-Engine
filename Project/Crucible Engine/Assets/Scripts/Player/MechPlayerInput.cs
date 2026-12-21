@@ -22,7 +22,8 @@
 *        Player/Reload                   R
 *        Player/HeadAbility, TorsoAbility   Tab, Left Ctrl
 *        Player/Interact                 open / close the part swap: F
-*        Player/CyclePart                next nearby part: V
+*        Player/CyclePart                nearby part (Axis): V or wheel down
+*                                        = next, wheel up = previous
 *        Player/CycleAimMode             Free Aim -> Soft -> Hard Lock: Z, right stick press
 *        Player/Look, LookStick          the hard-lock look offset: mouse, right stick
 *        Debug/Damage, Debug/Heal        K, H: in the editor only (the map
