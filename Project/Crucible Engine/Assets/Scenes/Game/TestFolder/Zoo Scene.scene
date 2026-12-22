@@ -9280,7 +9280,7 @@
                     "name": "Text"
                 },
                 "WorldText": {
-                    "text": "Enemies spawn from spawners.\n\nQ, E, LMB and RMB to attack from your\nequipped weapons\n\nF to toggle lock-on.",
+                    "text": "Enemies spawn from spawners.\n\nQ, E, LMB and RMB to attack from your\nequipped weapons\n\nZ to change lock-on.",
                     "colour": {
                         "x": 0.019999999552965164,
                         "y": 0.019999999552965164,
@@ -22596,7 +22596,7 @@
                     "raycastTarget": false
                 },
                 "UIText": {
-                    "text": "WASD move  |  Shift dodge  |  Space jump  |  walk 5 s to auto-run  |  F on a pad: use it\nLMB / RMB arms  |  Q / E shoulders  |  R reload  |  F lock-on (flick to switch)  |  Tab / Ctrl abilities\nNear parts: 1 left / only slot, 2 right slot, V cycle  |  K damage  |  H heal  |  ` debug  |  Esc free mouse",
+                    "text": "WASD move  |  Shift dodge  |  Space jump  |  walk 5 s to auto-run  |  F on a pad: use it\nLMB / RMB arms  |  Q / E shoulders  |  R reload  |  Z lock-on mode  |  Tab / Ctrl abilities\nNear parts: 1 left / only slot, 2 right slot, V cycle  |  K damage  |  H heal  |  ` debug  |  Esc free mouse",
                     "colour": {
                         "x": 1.0,
                         "y": 1.0,

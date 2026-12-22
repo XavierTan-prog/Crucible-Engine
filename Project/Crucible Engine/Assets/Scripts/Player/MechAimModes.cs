@@ -33,10 +33,16 @@ namespace Crucible.Scripts
         // --- aim modes (Unity's MechTargetLockController on FullPlayer_mech_specialist) ------------ //
         public int startAimMode = 1;               // 0 Free Aim, 1 Soft Lock (Unity's start), 2 Hard Lock
         public float lockRange = 60f;              // metres
-        public float autoAimRadius = 0.4f;         // soft acquisition circle, fraction of the smaller screen side
-        public float targetSwitchRadius = 0.025f;  // hidden targeting cursor radius, same units
-        public float targetSwitchDwell = 0.12f;    // seconds another enemy must stay under the cursor to take over
-        public float softLockKeepScale = 1.25f;    // soft lock keeps its target out to this x the auto-aim circle
+        public float autoAimRadius = 0.3f;         // soft lock circle, fraction of the smaller screen side (0.3 = 324 px at 1080p)
+        public float closeAimRadius = 0.4f;        // the same circle for enemies within closeAimRange, which show far off-centre
+        public float closeAimRange = 8f;           // metres from the mech
+        public float targetSwitchRadius = 0.025f;  // this near the screen centre counts as under it, same units
+        public float targetSwitchDwell = 0.12f;    // seconds another enemy must stay the better one to take over
+        public float softLockKeepScale = 1.15f;    // soft lock keeps its target out to this x the lock circle
+        public float softSwitchMargin = 0.05f;     // soft lock: how much nearer the centre another enemy must be, same units
+        public float softDistanceWeight = 0.1f;    // soft lock: how much real distance counts. 0 = screen centre only
+        public float lockHiddenTime = 1.5f;        // seconds a target stays locked behind a wall
+        public float hardLockMinPickRange = 3.5f;  // hard lock never picks by itself an enemy nearer than this (metres): the view would swing straight down
 
         // --- camera hard lock (Unity's CameraControlThirdPerson.UpdateCameraOrbit) ------------------- //
         public float hardLockPitch = 20f;          // base pitch while locked (looks down)
@@ -51,6 +57,8 @@ namespace Crucible.Scripts
         Entity pivot;
         float orbitSensitivity = -1f, orbitStick, orbitMaxPitch, pivotBaseY, lockHeight;
         float lookYaw, lookPitch, lookIdle;
+        float lookHold;                            // seconds the view has been held for a waiting switch since the last look input
+        const float MaxSwitchHold = 0.5f;          // at most this long per mouse movement
         float lastDesiredYaw, lastDesiredPitch;
         bool haveDesired;
         MechCombatTargets.Target cameraTarget;
@@ -62,9 +70,20 @@ namespace Crucible.Scripts
         {
             Targeting.LockRange = Math.Max(0.1f, lockRange);
             Targeting.AutoAimRadius = MechMath.Clamp(autoAimRadius, 0.01f, 0.5f);
+            Targeting.CloseAimRadius = MechMath.Clamp(closeAimRadius, 0.01f, 0.5f);
+            Targeting.CloseRange = Math.Max(0f, closeAimRange);
             Targeting.TargetSwitchRadius = MechMath.Clamp(targetSwitchRadius, 0f, 0.25f);
             Targeting.SwitchDwellSeconds = Math.Max(0f, targetSwitchDwell);
             Targeting.KeepRadiusScale = Math.Max(1f, softLockKeepScale);
+            Targeting.SwitchMargin = Math.Max(0f, softSwitchMargin);
+            Targeting.DistanceWeight = Math.Max(0f, softDistanceWeight);
+            Targeting.HiddenKeepSeconds = Math.Max(0f, lockHiddenTime);
+            Targeting.HardPickMinRange = Math.Max(0f, hardLockMinPickRange);
+            // Hard lock may switch only while the player holds the view away from the target: some look
+            // offset, and input recent enough that it is not easing back yet. The camera rests its target
+            // up to about 75 px off the centre, so otherwise an enemy walking under the centre dot would
+            // take the lock with no input at all. (Last frame's offset: UpdateLockCamera runs later.)
+            Targeting.HardLookAway = lookIdle < hardLookReturnDelay && Math.Abs(lookYaw) + Math.Abs(lookPitch) > 1f;
         }
 
         void UpdateAimModeInput(bool gameplay)
@@ -78,7 +97,7 @@ namespace Crucible.Scripts
         void ResetHardLook()
         {
             lookYaw = lookPitch = 0f;
-            lookIdle = 0f;
+            lookIdle = lookHold = 0f;
             haveDesired = false;
             cameraTarget = null;
         }
@@ -134,11 +153,16 @@ namespace Crucible.Scripts
                     // Re-based offsets may sit past the limits; input never pushes them further out.
                     lookYaw = MechMath.Clamp(lookYaw + yawInput, Math.Min(-yawLimit, lookYaw), Math.Max(yawLimit, lookYaw));
                     lookPitch = MechMath.Clamp(lookPitch + pitchInput, Math.Min(-pitchLimit, lookPitch), Math.Max(pitchLimit, lookPitch));
-                    lookIdle = 0f;
+                    lookIdle = lookHold = 0f;
                 }
                 else
                 {
-                    lookIdle += deltaTime;
+                    // Hold the view while a switch waits out its dwell: easing back now would undo a quick
+                    // flick, and HardLookAway would end before the new enemy can take over. Only up to
+                    // MaxSwitchHold per mouse movement, or enemies taking turns under the centre could hold
+                    // the view away from the target for good.
+                    if (Targeting.IsSwitchPending && lookHold < MaxSwitchHold) lookHold += deltaTime;
+                    else lookIdle += deltaTime;
                     if (lookIdle >= hardLookReturnDelay)
                     {
                         float keep = (float)Math.Exp(-deltaTime / Math.Max(0.01f, hardLookReturnTime));

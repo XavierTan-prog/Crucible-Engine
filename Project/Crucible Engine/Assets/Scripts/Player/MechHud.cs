@@ -22,6 +22,7 @@
 *        Ability Tab|Ctrl|Spc/ Key, Icon (+ child Sweep Line), Cooldown
 *        Vignette Top|Bottom|Left|Right
 *        Movement Debug
+*        Cursor (the ring), Centre Dot (always at the screen centre; no script)
 *
 *    Icons: the part / ability Texture fields below (Unity: PartData.icon and
 *    abilityIcon). A missing piece is skipped, so the layout can be edited.
@@ -91,14 +92,18 @@ namespace Crucible.Scripts
         public Texture cursorCamLock;
         public bool showCursorWhenUnlocked = true;   // LockOnCursor.showAtScreenCenterWhenUnlocked
         public float cursorSize = 110f;              // the crosshair's width and height in reference pixels (1920 x 1080); 0 = as laid out in the prefab
+        public float ringGlideTime = 0.15f;          // seconds the ring takes to slide to a new target, or back to the centre. 0 = jumps
 
         UIRect cursorRect;
         UIImage cursorImage;
         Color cursorBase;
+        MechCombatTargets.Target ringTarget;         // what the ring is on (null = the screen centre)
+        Vector2 ringPosition, glideFrom;
+        float glideLeft;
 
         // LockOnCursor.LateUpdate: on the selected enemy's aim point while it is on screen, else the
         // screen centre. Camera lock outranks the automatic lock for the sprite.
-        void RefreshCursor()
+        void RefreshCursor(float deltaTime)
         {
             if (cursorRect == null) return;
             MechTargetLock targeting = player.Targeting;
@@ -106,7 +111,7 @@ namespace Crucible.Scripts
             Vector2 size = Camera.ScreenSize;
             Vector2 position = Vector2.Zero;
             bool visibleTarget = false;
-            if (targeting != null && targeting.CurrentTarget != null && camera != null && size.X > 0f && size.Y > 0f)
+            if (targeting != null && !player.IsDead && targeting.CurrentTarget != null && camera != null && size.X > 0f && size.Y > 0f)
             {
                 Vector2 screen; float depth;
                 if (camera.WorldToScreenPoint(targeting.CurrentTarget.AimPosition, out screen, out depth)
@@ -118,7 +123,14 @@ namespace Crucible.Scripts
                     visibleTarget = true;
                 }
             }
-            cursorRect.Position = position;
+            // On a change the ring slides over from where it is, fast at first, and is exactly on the
+            // target once the time is up. A spring would always trail a running enemy.
+            MechCombatTargets.Target shown = visibleTarget ? targeting.CurrentTarget : null;
+            if (shown != ringTarget) { ringTarget = shown; glideFrom = ringPosition; glideLeft = ringGlideTime; }
+            glideLeft = Math.Max(0f, glideLeft - deltaTime);
+            float behind = ringGlideTime > 0f ? MechMath.Clamp01(glideLeft / ringGlideTime) : 0f;   // 1 = just changed, 0 = there
+            ringPosition = position + (glideFrom - position) * (behind * behind);
+            cursorRect.Position = ringPosition;
             if (cursorImage == null) return;
             cursorImage.Color = WithAlpha(cursorBase, visibleTarget || showCursorWhenUnlocked ? cursorBase.A : 0f);
             Texture wanted = targeting != null && targeting.IsHardLockMode ? cursorCamLock
@@ -256,7 +268,7 @@ namespace Crucible.Scripts
             RefreshHealth();
             foreach (var pod in pods) RefreshPod(pod, now);
             RefreshVignette();
-            RefreshCursor();
+            RefreshCursor(deltaTime);
             RefreshDebug();
         }
 

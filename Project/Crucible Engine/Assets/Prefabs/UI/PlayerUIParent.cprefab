@@ -5641,7 +5641,7 @@
                     "raycastTarget": false
                 },
                 "UIText": {
-                    "text": "WASD move  |  Shift dodge  |  Space jump  |  walk 5 s to auto-run\nLMB / RMB arms  |  Q / E shoulders  |  R reload  |  F lock-on (flick to switch)  |  Tab / Ctrl abilities\nNear parts: 1 left / only slot, 2 right slot, V cycle  |  K damage  |  H heal  |  ` debug  |  Esc free mouse",
+                    "text": "WASD move  |  Shift dodge  |  Space jump  |  walk 5 s to auto-run\nLMB / RMB arms  |  Q / E shoulders  |  R reload  |  Z lock-on mode  |  Tab / Ctrl abilities\nNear parts: 1 left / only slot, 2 right slot, V cycle  |  K damage  |  H heal  |  ` debug  |  Esc free mouse",
                     "colour": {
                         "x": 1.0,
                         "y": 1.0,
@@ -23928,6 +23928,76 @@
                 "PrefabInstance": {
                     "prefabAsset": 681091234067284337,
                     "fileId": 4600205501490160977,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "5EC738E5CC5BC301",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Centre Dot"
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 10.0,
+                        "y": 10.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.8999999761581421
+                    },
+                    "textureAsset": 17322599640338691763
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 8993135286659924105,
+                    "fileId": 7840213782053077129,
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []
