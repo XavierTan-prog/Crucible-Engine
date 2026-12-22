@@ -640,6 +640,7 @@ namespace Crucible::ScriptBindings
 	void SetEvents(EventBuses* events)
 	{
 		SetPhysicsEvents(events); // the scripts' OnCollision* / OnTrigger* (PhysicsBindings.cpp)
+		SetAnimationEvents(events); // the scripts' OnAnimationEvent (AnimationEventBindings.cpp)
 		onClick = {};
 		onSlider = {};
 		onAction = {};

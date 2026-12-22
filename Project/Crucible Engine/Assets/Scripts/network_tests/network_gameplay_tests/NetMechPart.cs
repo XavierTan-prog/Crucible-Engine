@@ -181,7 +181,7 @@ namespace Crucible.Scripts.NetGameplay
         {
             SetIdle(false);   // MechWeaponAnimator.PlayAttack resets the weapon idle
             Entity model = Entity.FindChild("Model");
-            if (model != null && !model.Animator.SetTrigger("Fire") && !fireWarned)
+            if (model != null && !MechAnimation.WeaponFire(model.Animator) && !fireWarned)
             {
                 // False before the controller's first update, or without a "Fire" Trigger parameter.
                 fireWarned = true;
@@ -261,7 +261,7 @@ namespace Crucible.Scripts.NetGameplay
             if (idlePlaying == playing) return;
             idlePlaying = playing;
             Entity model = Entity.FindChild("Model");
-            if (model != null) model.Animator.SetBool("Idle", playing);
+            if (model != null) MechAnimation.WeaponIdle(model.Animator, playing);
         }
         bool idlePlaying, fireWarned;
 

@@ -33,36 +33,42 @@
     {
       "name": "Fire",
       "clip": 0,
+      "clipName": "Blaster_Fire",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SpinStart",
       "clip": 3,
+      "clipName": "Blaster_SpinStart",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SpinLoop",
       "clip": 2,
+      "clipName": "Blaster_SpinLoop",
       "speed": 1.5,
       "loop": true
     },
     {
       "name": "SpinEnd",
       "clip": 1,
+      "clipName": "Blaster_SpinEnd",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSpin3_Attack",
       "clip": 4,
+      "clipName": "Blaster_SwordSpin3_Attack",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SwordSpin3_Recover",
       "clip": 5,
+      "clipName": "Blaster_SwordSpin3_Recover",
       "speed": 1.0,
       "loop": false
     }
@@ -193,5 +199,6 @@
       "canTransitionToSelf": false,
       "conditions": []
     }
-  ]
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

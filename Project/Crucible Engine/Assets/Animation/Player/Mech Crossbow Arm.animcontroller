@@ -17,24 +17,28 @@
     {
       "name": "Hold",
       "clip": 9,
+      "clipName": "CrossBowArm_Neutral",
       "speed": 0.0,
       "loop": true
     },
     {
       "name": "Idle",
       "clip": 9,
+      "clipName": "CrossBowArm_Neutral",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Fire",
       "clip": 8,
+      "clipName": "CrossBowArm_Fire",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "Reload",
       "clip": 10,
+      "clipName": "CrossBowArm_Reload",
       "speed": 0.143,
       "loop": false
     }

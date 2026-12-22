@@ -12,12 +12,14 @@
         {
             "name": "Neutral",
             "clip": 16,
+            "clipName": "SwordArm_Neutral",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Fire",
             "clip": 15,
+            "clipName": "SwordArm_Fire",
             "speed": 1.0,
             "loop": false
         }

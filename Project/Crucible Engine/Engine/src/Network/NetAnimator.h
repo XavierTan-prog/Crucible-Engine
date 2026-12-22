@@ -129,6 +129,11 @@ namespace Crucible
 			: m_target(target), m_world(world), m_resolver(std::move(resolver)), m_role(std::move(role)) {}
 
 		bool SetParameter(uint32_t index, uint32_t generation, const ScriptAnimatorCommand& command) override;
+		/// Passed straight on: a state change asked for by name is local and never recorded.
+		bool Play(uint32_t index, uint32_t generation, const std::string& state, float seconds, float offset) override
+		{
+			return m_target.Play(index, generation, state, seconds, offset);
+		}
 
 	private:
 		IScriptAnimatorBinding&        m_target;

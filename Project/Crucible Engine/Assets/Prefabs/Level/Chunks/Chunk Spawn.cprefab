@@ -24,6 +24,9 @@
                         "z": 1.0
                     }
                 },
+                "EntityName": {
+                    "name": "Chunk Spawn"
+                },
                 "ScriptComponent": {
                     "scripts": [
                         {
@@ -35,8 +38,8 @@
                         }
                     ]
                 },
-                "EntityName": {
-                    "name": "Chunk Spawn"
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -47,7 +50,7 @@
                 "Transform": {
                     "positions": {
                         "x": 0.0,
-                        "y": 0.05,
+                        "y": 0.05000000074505806,
                         "z": 0.0
                     },
                     "rotation": {
@@ -78,6 +81,9 @@
                 },
                 "EntityName": {
                     "name": "Footprint"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -119,6 +125,9 @@
                 },
                 "EntityName": {
                     "name": "Beacon"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         },
@@ -146,6 +155,9 @@
                 },
                 "EntityName": {
                     "name": "PlayerStart"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
                 }
             }
         }

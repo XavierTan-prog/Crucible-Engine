@@ -10,7 +10,11 @@ endforeach()
 function(crucible_add_managed_library target)
     # FALLBACK_SOURCE: compile errors in this library warn instead of failing the build. It keeps
     # its last good DLL, or builds a placeholder from this one source if it has none.
-    cmake_parse_arguments(PARSE_ARGV 1 library "" "ASSEMBLY;FALLBACK_SOURCE" "SOURCES;REFERENCES")
+    # NO_SYSTEM_CORE: compile without System.Core.dll (HashSet, System.Linq ...), as the engine runs
+    # the library: its Mono cannot load System.Core for the game scripts, so a script that uses it
+    # compiled but then failed to load in the engine (TypeLoadException), taking with it every
+    # script that touches its classes. Now it is a compile error, with the file and line.
+    cmake_parse_arguments(PARSE_ARGV 1 library "NO_SYSTEM_CORE" "ASSEMBLY;FALLBACK_SOURCE" "SOURCES;REFERENCES")
     if(library_UNPARSED_ARGUMENTS OR NOT library_ASSEMBLY MATCHES "^[A-Za-z_][A-Za-z0-9_.]*$" OR NOT library_SOURCES)
         message(FATAL_ERROR "${target}: provide ASSEMBLY, SOURCES and optional REFERENCES. See Docs/ScriptingDevelopment.md.")
     endif()
@@ -26,7 +30,11 @@ function(crucible_add_managed_library target)
     # No -sdk option: mcs's default (4.x) resolves to lib/mono/4.5, the framework the runtime
     # deploys. -sdk:4.5 asks for lib/mono/4.5-api, which the vendored SDK does not ship, so it
     # printed warning CS8001 "SDK path could not be resolved" and fell back to lib/mono/4.5 anyway.
-    set(arguments "-noconfig\n-langversion:7.2\n-platform:anycpu\n-target:library\n-debug\n-r:System.dll\n-r:System.Core.dll\n$<IF:$<CONFIG:Debug>,-optimize-,-optimize+>\n-define:TRACE\n$<$<CONFIG:Debug>:-define:DEBUG>\n-out:\"${staged}\"\n")
+    set(system_core "-r:System.Core.dll\n")
+    if(library_NO_SYSTEM_CORE)
+        set(system_core "")
+    endif()
+    set(arguments "-noconfig\n-langversion:7.2\n-platform:anycpu\n-target:library\n-debug\n-r:System.dll\n${system_core}$<IF:$<CONFIG:Debug>,-optimize-,-optimize+>\n-define:TRACE\n$<$<CONFIG:Debug>:-define:DEBUG>\n-out:\"${staged}\"\n")
     set(fallback_arguments "${arguments}")
     set(inputs)
     set(references)

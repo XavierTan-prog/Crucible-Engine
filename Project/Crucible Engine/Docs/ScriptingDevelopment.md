@@ -171,6 +171,11 @@ DLLs beside the script assemblies in each app's Managed folder. List every
 non-framework transitive dependency explicitly; this is not a NuGet resolver or
 automatic dependency scanner. External symbol files are not automatically copied.
 System and System.Core are framework references provided by the selected SDK.
+The gameplay scripts (`Crucible.Scripts`) are compiled without System.Core
+(`NO_SYSTEM_CORE`, in the build and in the Editor's own compile): the engine's
+Mono cannot load it for them, so `HashSet` or `System.Linq` there is a compile
+error (use `List` or `Dictionary`), where before it compiled and the script then
+failed to load in game (`TypeLoadException`).
 To reference a library from the default project scripts, declare it before
 CrucibleProjectScripts and add REFERENCES to that existing declaration.
 Other compatible framework references may be added to the helper's compiler

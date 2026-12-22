@@ -12,12 +12,14 @@
         {
             "name": "Neutral",
             "clip": 12,
+            "clipName": "CrossBow_Neutral",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Fire",
             "clip": 11,
+            "clipName": "CrossBow_Fire",
             "speed": 1.0,
             "loop": false
         }

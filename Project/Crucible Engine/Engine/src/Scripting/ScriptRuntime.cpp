@@ -1899,6 +1899,8 @@ namespace Crucible
 		std::map<MonoClass*, MonoMethod*> uiListeners;
 		// Same for the physics callbacks (OnCollisionEnter/Exit, OnTriggerEnter/Exit).
 		std::map<MonoClass*, MonoMethod*> physicsListeners;
+		// Same for OnAnimationEvent (animation plan step 3).
+		std::map<MonoClass*, MonoMethod*> animationListeners;
 		// Same for the network callbacks (OnNetworkStarted/Stopped, OnPeer*, OnNetworkCommand).
 		std::map<MonoClass*, MonoMethod*> networkListeners;
 
@@ -2171,6 +2173,7 @@ namespace Crucible
 			fieldDefaults.clear();
 			uiListeners.clear();
 			physicsListeners.clear();
+			animationListeners.clear();
 			networkListeners.clear();
 			validatedClasses.clear();
 			assemblies.clear(); // metadata/images are owned by Mono until final cleanup
@@ -3140,6 +3143,78 @@ namespace Crucible
 		(void)point;
 		(void)normal;
 		(void)impactSpeed;
+		return false;
+#endif
+	}
+
+	/*********************************************************************
+	 \brief  See ScriptRuntime.h. Calls EntityScript.DispatchAnimationEvent,
+	         which builds the AnimationEvent and calls OnAnimationEvent.
+	 *********************************************************************/
+	bool ScriptRuntime::DispatchAnimationEvent(ScriptInstanceHandle instance, int32_t kind, uint32_t sourceIndex,
+	                                           uint32_t sourceGeneration, const std::string& name, const std::string& clip,
+	                                           const std::string& state, float time, float duration, float number,
+	                                           const std::string& text, uint64_t asset, int32_t layer)
+	{
+		auto& data = *m_impl;
+		if (!data.Ready())
+			return false;
+#if CRUCIBLE_WITH_MONO
+		auto* owned = data.GetInstance(instance);
+		if (!owned)
+			return false;
+		if (!owned->info.entityOwned || !owned->started || owned->info.state != ScriptInstanceState::Running)
+			return true;
+		const auto object = data.objects.find(owned->object.value);
+		if (object == data.objects.end())
+			return true;
+
+		MonoMethod* const dispatch =
+		    FindListener(data.animationListeners, object->second.type, "DispatchAnimationEvent", 13, {{"OnAnimationEvent", 1}});
+		if (!dispatch)
+			return true; // nothing to call
+
+		// The 64-bit asset id goes as two 32-bit halves (ScriptValue has no 64-bit integer).
+		const std::vector<ScriptValue> arguments{kind,
+		                                         std::bit_cast<int32_t>(sourceIndex),
+		                                         std::bit_cast<int32_t>(sourceGeneration),
+		                                         name,
+		                                         clip,
+		                                         state,
+		                                         time,
+		                                         duration,
+		                                         number,
+		                                         text,
+		                                         std::bit_cast<int32_t>(static_cast<uint32_t>(asset & 0xFFFFFFFFu)),
+		                                         std::bit_cast<int32_t>(static_cast<uint32_t>(asset >> 32)),
+		                                         layer};
+		std::string failure;
+		if (!data.Callback(*owned, dispatch, "animation callback", arguments, failure))
+		{
+			// Same as an OnUpdate that throws: the script faults and is cleaned up.
+			owned->info.state = ScriptInstanceState::Faulted;
+			std::string cleanup;
+			if (!data.Dispose(*owned, cleanup))
+				failure += "\nCleanup also failed: " + cleanup;
+			owned->info.lastError = failure;
+			return data.Fail(failure);
+		}
+		data.error.clear();
+		return true;
+#else
+		(void)instance;
+		(void)kind;
+		(void)sourceIndex;
+		(void)sourceGeneration;
+		(void)name;
+		(void)clip;
+		(void)state;
+		(void)time;
+		(void)duration;
+		(void)number;
+		(void)text;
+		(void)asset;
+		(void)layer;
 		return false;
 #endif
 	}

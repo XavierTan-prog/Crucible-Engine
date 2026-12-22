@@ -256,7 +256,15 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": true,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": true,
+                    "footLegs": "LegFront_Upper.L/LegFront_Lower.L, LegBack_Upper.L/LegBack_Lower.L, LegFront_Upper.R/LegFront_Lower.R, LegBack_Upper.R/LegBack_Lower.R",
+                    "footPelvis": "Hip",
+                    "footSettleDepth": 0.10000000149011612,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.15000000596046448,
+                    "footStepHeight": 0.11999999731779099,
+                    "footStepSeconds": 0.20000000298023224
                 },
                 "EntityName": {
                     "name": "Body"

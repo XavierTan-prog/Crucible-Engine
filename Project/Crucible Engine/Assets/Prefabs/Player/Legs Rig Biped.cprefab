@@ -26,7 +26,19 @@
                     "speed": 1.0,
                     "loop": true,
                     "previewInEditor": false,
-                    "playOnStart": true
+                    "playOnStart": true,
+                    "footPlanting": true,
+                    "footLegs": "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R",
+                    "strideMaxCadence": 2.0,
+                    "strideBeforeCadence": 1.0,
+                    "footMaxStride": 1.25,
+                    "footPelvis": "Hips",
+                    "footMaxPelvisDrop": 0.3,
+                    "footSettleDepth": 0.05999999865889549,
+                    "footSettleSeconds": 0.10000000149011612,
+                    "footStepDistance": 0.15000000596046448,
+                    "footStepHeight": 0.10000000149011612,
+                    "footStepSeconds": 0.25
                 },
                 "MaterialParams": {
                     "emissiveScale": 1.0,

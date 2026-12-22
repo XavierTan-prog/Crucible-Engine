@@ -16,9 +16,13 @@ crucible_add_managed_library(CrucibleManagedExamples
 # regenerates the build; no runtime file watcher or source-asset loader is added.
 # AssemblyInfo.cs stays here so the assembly still builds when there are no scripts.
 file(GLOB_RECURSE project_scripts CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Assets/Scripts/*.cs")
+# NO_SYSTEM_CORE: the engine's Mono cannot load System.Core for them, so HashSet or System.Linq in a
+# gameplay script is a compile error here (use List / Dictionary), not a script that fails to load in game.
+# The Editor's own compile (Editor/src/Scripting/ScriptCompiler.cpp) leaves it out too.
 crucible_add_managed_library(CrucibleProjectScripts
     ASSEMBLY Crucible.Scripts SOURCES AssemblyInfo.cs ${project_scripts} REFERENCES CrucibleScriptCore
-    FALLBACK_SOURCE AssemblyInfo.cs)   # a broken gameplay script warns; it never stops the engine build
+    FALLBACK_SOURCE AssemblyInfo.cs   # a broken gameplay script warns; it never stops the engine build
+    NO_SYSTEM_CORE)
 add_custom_target(CrucibleManagedScripts)
 get_property(managed_targets GLOBAL PROPERTY CRUCIBLE_MANAGED_TARGETS)
 add_dependencies(CrucibleManagedScripts ${managed_targets})

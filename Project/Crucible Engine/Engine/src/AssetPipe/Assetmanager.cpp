@@ -226,7 +226,8 @@ namespace Crucible {
             return AssetType::Script;
  
         if (e == ".json" || e == ".txt" || e == ".xml" ||
-            e == ".yaml" || e == ".yml" || e == ".ini" || e == ".cfg")
+            e == ".yaml" || e == ".yml" || e == ".ini" || e == ".cfg" ||
+            e == ".animevents")   // a model's clips' events, JSON (Animation/AnimationEvents.h)
             return AssetType::Text;
  
         return AssetType::Unknown;
