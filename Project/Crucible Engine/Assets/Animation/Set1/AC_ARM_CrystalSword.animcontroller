@@ -21,5 +21,6 @@
       "loop": true
     }
   ],
-  "transitions": []
+  "transitions": [],
+  "generatedBy": "Tools/make_controllers.py"
 }

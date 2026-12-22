@@ -135,8 +135,9 @@ namespace Crucible::Cook {
 			case AssetType::InputActions:    // the controls: Core loads Config/Game.inputactions at start
 				return true;
 			case AssetType::Text:
-				// Only the engine's config is read by the game (font sample texts are editor-only).
-				return virtualPath.rfind("Config/", 0) == 0;
+				// Only the engine's config and the clips' events beside the models (.animevents, read by
+				// ResourceManager::GetModelEvents) are read by the game (font sample texts are editor-only).
+				return virtualPath.rfind("Config/", 0) == 0 || extension == ".animevents";
 			default:
 				return false;
 		}

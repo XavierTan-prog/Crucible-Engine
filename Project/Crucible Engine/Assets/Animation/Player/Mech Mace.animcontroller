@@ -17,18 +17,21 @@
     {
       "name": "Hold",
       "clip": 14,
+      "clipName": "MaceArm_Neutral",
       "speed": 0.0,
       "loop": true
     },
     {
       "name": "Idle",
       "clip": 14,
+      "clipName": "MaceArm_Neutral",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "Fire",
       "clip": 13,
+      "clipName": "MaceArm_Fire",
       "speed": 1.0,
       "loop": false
     }

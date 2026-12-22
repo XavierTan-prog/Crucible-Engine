@@ -87,6 +87,8 @@ namespace Crucible {
     struct ModelPose;
     struct RenderedModel;
     struct AnimatorController;
+    struct AnimationEventLibrary;
+    struct ClipEventTable;
     struct StateGraph;
     class BehaviorGraph;
     class Prefab;
@@ -234,6 +236,24 @@ namespace Crucible {
         std::shared_ptr<const ModelResource> GetModel(AssetId id);
         std::shared_ptr<const ModelPose> GetModelRestPose(AssetId id);
         std::shared_ptr<const AnimatorController> GetAnimatorController(AssetId id);
+        // ---- Events on a model's clips (animation plan step 3, Animation/AnimationEvents.h) ----
+        // <model>.animevents beside the model (same folder and name), read on first use and cached.
+        // Null when the model has none, or its file could not be read (said once, with the reason).
+        // A new, changed or deleted file is read again after a refresh (ReloadChanged); freed with
+        // the model (UnloadUnused).
+        std::shared_ptr<const AnimationEventLibrary> GetModelEvents(AssetId model);
+        // The same by clip number, for the model as loaded now: what the animator fires from. Null
+        // when there is nothing to fire. Rebuilt when the model is re-imported; clips the file names
+        // but the model does not have are said in the Console then.
+        std::shared_ptr<const ClipEventTable> GetModelEventTable(AssetId model);
+        // Where a model's events file is or would be ("Models/Golem model/LEGS_Biped.animevents");
+        // empty for an id that is not a model.
+        std::string GetModelEventsPath(AssetId model) const;
+        // Writes a model's events file (the Animator panel's Timeline, step 4), as EncodeAnimationEvents
+        // writes it, the safe way SaveTextAsset does (a temporary file swapped in, the index refreshed; a
+        // new file gets its .meta). The cache is dropped, so animators use the new events from their next
+        // update. False, with the reason in `error`, if the events are not valid or the file not written.
+        bool SaveModelEvents(AssetId model, const AnimationEventLibrary& events, std::string* error = nullptr);
         // A .stategraph, loaded and cached like an Animator Controller (failures warn
         // once and are cached). Own the shared_ptr while using it: an enemy's running
         // copy keeps its graph alive even if the cache drops it.
@@ -698,6 +718,16 @@ namespace Crucible {
         void RegisterBuiltins();
         void WarnOnce(AssetId id, const std::string& message);
 
+        // Clip events per model (GetModelEvents).
+        struct ModelEvents {
+            AssetId file = 0;                                     // the .animevents asset; 0 = none found
+            std::shared_ptr<const AnimationEventLibrary> library; // null = no file, or it could not be read
+            bool built = false;                                   // `table` was built for `builtFor`
+            std::weak_ptr<const ModelResource> builtFor;
+            std::shared_ptr<const ClipEventTable> table;          // null = nothing to fire
+        };
+        ModelEvents& LoadModelEvents(AssetId model);
+
         // Preloading - see BeginPreload.
         enum class PreloadAction : std::uint8_t { Model, Material, Texture, Cubemap, Font, Prefab, AnimatorController, StateGraph, BehaviorGraph };
         struct PreloadItem { AssetId id = 0; PreloadAction action = PreloadAction::Model; std::uintmax_t weight = 1; };
@@ -720,6 +750,7 @@ namespace Crucible {
         std::unordered_map<AssetId, std::shared_ptr<const ModelPose>> m_modelRestPoses;
         std::unordered_map<AssetId, std::uint64_t> m_modelFileHashes;   // the .cmodel's content hash when it was loaded
         std::unordered_map<AssetId, std::shared_ptr<const AnimatorController>> m_controllers;
+        std::unordered_map<AssetId, ModelEvents> m_modelEvents;   // by model id
         std::unordered_map<AssetId, std::shared_ptr<const StateGraph>> m_stateGraphs;   // null = failed load
         std::unordered_map<AssetId, std::shared_ptr<const BehaviorGraph>> m_behaviorGraphs;   // null = failed load
         std::unordered_map<AssetId, std::shared_ptr<const RenderedModel>> m_renderedModels;

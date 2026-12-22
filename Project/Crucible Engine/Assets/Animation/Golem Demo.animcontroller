@@ -17,12 +17,14 @@
         {
             "name": "Walk",
             "clip": 4,
+            "clipName": "Heavy_Walk",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Boost",
             "clip": 0,
+            "clipName": "Fast_Boost",
             "speed": 1.0,
             "loop": true
         }

@@ -400,6 +400,42 @@
                     "tag": "Untagged"
                 }
             }
+        },
+        {
+            "id": "494D504143540001",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Impact"
+                },
+                "SocketAttachment": {
+                    "enabled": true,
+                    "socketName": "Impact",
+                    "modelAsset": 16439221546490527757,
+                    "node": 14
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
         }
     ]
 }

@@ -151,6 +151,14 @@ namespace Crucible
 		void SetPhysicsEvents(EventBuses* events);
 
 		/*********************************************************************
+		 \brief  Subscribes the scripts' OnAnimationEvent callback to
+		         AnimationEventMessage on the engine bus; nullptr
+		         unsubscribes. Called by SetEvents. Defined in
+		         Bindings/AnimationEventBindings.cpp.
+		 *********************************************************************/
+		void SetAnimationEvents(EventBuses* events);
+
+		/*********************************************************************
 		 \brief  Gives the C# Network class the engine's network session
 		         (Core::GetNetwork) and subscribes the scripts' OnNetwork* /
 		         OnPeer* callbacks to NetworkEvents on the network bus; nullptr

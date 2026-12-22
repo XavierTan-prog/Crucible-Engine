@@ -1,0 +1,348 @@
+{
+  "version": 1,
+  "model": "LEGS_Biped",
+  "clips": {
+    "LegsBiped_Dash": [
+      {
+        "name": "Boost",
+        "time": 0.13333334,
+        "auto": "markers"
+      },
+      {
+        "name": "Brake",
+        "time": 0.6,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.8,
+        "auto": "markers"
+      }
+    ],
+    "LegsBiped_Jog": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.5,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_JogBack": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.5,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_JumpLand": [
+      {
+        "name": "Land",
+        "time": 0.0,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.46666667,
+        "auto": "markers"
+      }
+    ],
+    "LegsBiped_JumpStart": [
+      {
+        "name": "TakeOff",
+        "time": 0.36666667,
+        "auto": "markers"
+      }
+    ],
+    "LegsBiped_LongRun": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.36666667,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_LongRunBack": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.36666667,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_PowerUp": [
+      {
+        "name": "Release",
+        "time": 0.53333336,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.4666667,
+        "auto": "markers"
+      }
+    ],
+    "LegsBiped_Run": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.43333334,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_RunBack": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.43333334,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeJogBack_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.5,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeJogBack_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.5,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeJog_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.5,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeJog_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.5,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeLongRunBack_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.36666667,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeLongRunBack_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.36666667,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeLongRun_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.36666667,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeLongRun_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.36666667,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeRunBack_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.43333334,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeRunBack_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.43333334,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeRun_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.43333334,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeRun_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.43333334,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeWalk_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.8,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_StrafeWalk_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.8,
+        "text": "R",
+        "auto": "feet"
+      }
+    ],
+    "LegsBiped_Walk": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "L",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.8,
+        "text": "R",
+        "auto": "feet"
+      }
+    ]
+  }
+}

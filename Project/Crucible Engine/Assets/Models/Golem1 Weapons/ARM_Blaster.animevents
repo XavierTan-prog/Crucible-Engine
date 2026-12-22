@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "model": "ARM_Blaster",
+  "clips": {
+    "Blaster_Fire": [
+      {
+        "name": "Fire",
+        "time": 0.0,
+        "auto": "markers"
+      }
+    ]
+  }
+}

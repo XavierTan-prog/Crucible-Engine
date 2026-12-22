@@ -22,11 +22,14 @@ namespace Crucible.Scripts
     // is - slopes and bumps - by a projected material (LayLaneOverGround).
     //
     // Melee contact timing: the body's MeleeSlash lunge lands at releaseFrame (0.6 of 0.7 s
-    // = clip frame 15 of Fodder_MeleeSlash at speed 1.19). The equipped weapon has its own
-    // short Fire clip (MaceArm_Fire / SwordArm_Fire, 0.375 s); weaponContactSeconds says how
-    // far into that clip it connects, and the swing is started that long before the release,
-    // so the weapon, the body and the damage meet on the same frame. 0 keeps the old
-    // behaviour (the weapon swings as the attack starts).
+    // = clip frame 15 of Fodder_MeleeSlash at speed 1.19). Since animation plan step 5 the
+    // damage of a melee slash lands on that clip's Hit event (EnemyAnimation.cs: HitDue), and
+    // the slash is started so that its Hit meets the move's Release At; a clip without a Hit
+    // keeps this timing. An equipped weapon with its own short Fire clip (MaceArm_Fire /
+    // SwordArm_Fire, 0.375 s; no Set 1 golem has one): weaponContactSeconds says how far into
+    // that clip it connects, and the swing is started that long before the release, so the
+    // weapon, the body and the damage meet on the same frame. 0 keeps the old behaviour (the
+    // weapon swings as the attack starts).
     //
     // Heavy Cannon (groundTargetSplash): the shot is committed at the start of the attack
     // to a point on the ground just in front of the target's feet (straight down from its
@@ -177,7 +180,7 @@ namespace Crucible.Scripts
         public bool AttackInProgress { get { return attacking; } }
         public float CooldownRemaining { get { return cooldownLeft; } }
         /// <summary>Seconds from the start of an attack to its hit / shot.</summary>
-        public float ReleaseTime { get { return fireDuration * releaseFrame; } }
+        public float ReleaseTime { get { return fireDuration * releaseFrame + hitLate; } }   // hitLate: a slash clip that strikes later (EnemyAnimation.cs)
         /// <summary>Seconds from the start of an attack to the weapon's own swing animation.</summary>
         public float WeaponSwingTime { get { return melee && weaponContactSeconds > 0f ? Math.Max(0f, ReleaseTime - weaponContactSeconds) : 0f; } }
         /// <summary>Where the current ranged attack is committed to (valid while AttackInProgress).</summary>
@@ -414,8 +417,9 @@ namespace Crucible.Scripts
                 else
                 {
                     age += deltaTime;
+                    UpdateSlash(age);                        // EnemyAnimation.cs: a slash started so that its Hit lands on the release
                     if (melee && !weaponSwung && age >= weaponSwingAt) SwingWeapon();
-                    bool releasing = !released && age >= fireDuration * releaseFrame;
+                    bool releasing = !released && HitDue(age);   // EnemyAnimation.cs: the slash clip's Hit, or the move's Release At
                     UpdateAttackSound(age, releasing);       // EnemyAudio.cs: starts early enough to peak on the hit
                     if (releasing)
                     {
@@ -426,9 +430,9 @@ namespace Crucible.Scripts
                         else FireWeapon(boltPrefab);
                         AnimateAttackRelease();
                     }
-                    // A dash or a leap goes on past the move's Duration until it is done.
+                    // A dash or a leap goes on past the move's Duration until it is done; a hit waiting for its clip, until it lands.
                     bool going = attacking && currentAttack != null && currentAttack.Tick(this, deltaTime, released);
-                    if (attacking && age >= fireDuration && !going && !NextStep()) CancelAttack();
+                    if (attacking && age >= fireDuration && (released || !hitOnEvent) && !going && !NextStep()) CancelAttack();
                 }
             }
             if (!attacking && !TargetDetected) ReloadWhenIdle();
@@ -601,8 +605,8 @@ namespace Crucible.Scripts
             attacking = true;
             released = false;
             weaponSwung = false;
-            weaponSwingAt = WeaponSwingTime;
-            AnimateAttackStart();                    // EnemyAnimation.cs: the slash, or the cannon's charge
+            AnimateAttackStart();                    // EnemyAnimation.cs: the slash (timed by its clip's Hit), or the cannon's charge
+            weaponSwingAt = WeaponSwingTime;         // after it: a slash clip that strikes later moves the release (ReleaseTime)
             ScheduleAttackSound(ReleaseTime);
         }
 
@@ -620,6 +624,7 @@ namespace Crucible.Scripts
         public void CancelAttack()
         {
             if (attacking && !released) AnimateAttackCancel();
+            ResetSlash();                            // EnemyAnimation.cs: a slash still to start, or a Hit still awaited, is dropped
             if (currentAttack != null) currentAttack.End(this);   // a dash, a leap: tidied up
             if (SpinnerStage != SpinnerPhase.Idle) EndSpinner();
             sequence = null;
@@ -1041,7 +1046,7 @@ namespace Crucible.Scripts
             Vector3 lane = end - start;
             float length = lane.Length;
             Vector3 direction = length > 0.01f ? lane * (1f / length) : strikeFacing;
-            float progress = Math.Max(0.1f, Math.Min(1f, age / Math.Max(0.01f, fireDuration * releaseFrame)));
+            float progress = Math.Max(0.1f, Math.Min(1f, age / Math.Max(0.01f, ReleaseTime)));
             if (glowFill)
             {
                 float ramp = Math.Max(0f, Math.Min(1f, (progress - 0.1f) / 0.9f));

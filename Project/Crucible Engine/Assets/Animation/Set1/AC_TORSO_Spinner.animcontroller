@@ -36,156 +36,214 @@
       "name": "ShoulderFire",
       "type": "Trigger",
       "default": false
+    },
+    {
+      "name": "AttackSpeed",
+      "type": "Float",
+      "default": 1.0
+    },
+    {
+      "name": "RunPhase",
+      "type": "Float",
+      "default": 0.0
+    },
+    {
+      "name": "Strafe",
+      "type": "Float",
+      "default": 0.0
+    },
+    {
+      "name": "Forward",
+      "type": "Float",
+      "default": 1.0
     }
   ],
   "states": [
     {
       "name": "Idle",
       "clip": 2,
+      "clipName": "TorsoSpinner_Idle",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "SwordSlash1_Attack_L",
-      "clip": 13,
+      "clip": 17,
+      "clipName": "TorsoSpinner_SwordSlash1_Attack_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash1_Recover_L",
-      "clip": 15,
+      "clip": 19,
+      "clipName": "TorsoSpinner_SwordSlash1_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Attack_L",
-      "clip": 17,
+      "clip": 21,
+      "clipName": "TorsoSpinner_SwordSlash2_Attack_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Recover_L",
-      "clip": 19,
+      "clip": 23,
+      "clipName": "TorsoSpinner_SwordSlash2_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSpin3_Attack_L",
-      "clip": 21,
+      "clip": 25,
+      "clipName": "TorsoSpinner_SwordSpin3_Attack_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSpin3_Recover_L",
-      "clip": 23,
+      "clip": 27,
+      "clipName": "TorsoSpinner_SwordSpin3_Recover_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "AxeThrow_L",
       "clip": 0,
+      "clipName": "TorsoSpinner_AxeThrow_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSpin_Start_L",
       "clip": 7,
+      "clipName": "TorsoSpinner_MaceSpin_Start_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSpin_Hit_L",
       "clip": 5,
-      "speed": 1.0,
-      "loop": true
+      "clipName": "TorsoSpinner_MaceSpin_Hit_L",
+      "speed": 1.2,
+      "loop": true,
+      "speedParameter": 7
     },
     {
       "name": "MaceSpin_End_L",
       "clip": 3,
+      "clipName": "TorsoSpinner_MaceSpin_End_L",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash1_Attack_R",
-      "clip": 14,
+      "clip": 18,
+      "clipName": "TorsoSpinner_SwordSlash1_Attack_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash1_Recover_R",
-      "clip": 16,
+      "clip": 20,
+      "clipName": "TorsoSpinner_SwordSlash1_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Attack_R",
-      "clip": 18,
+      "clip": 22,
+      "clipName": "TorsoSpinner_SwordSlash2_Attack_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSlash2_Recover_R",
-      "clip": 20,
+      "clip": 24,
+      "clipName": "TorsoSpinner_SwordSlash2_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSpin3_Attack_R",
-      "clip": 22,
+      "clip": 26,
+      "clipName": "TorsoSpinner_SwordSpin3_Attack_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SwordSpin3_Recover_R",
-      "clip": 24,
+      "clip": 28,
+      "clipName": "TorsoSpinner_SwordSpin3_Recover_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "AxeThrow_R",
       "clip": 1,
+      "clipName": "TorsoSpinner_AxeThrow_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSpin_Start_R",
       "clip": 8,
+      "clipName": "TorsoSpinner_MaceSpin_Start_R",
       "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "MaceSpin_Hit_R",
       "clip": 6,
-      "speed": 1.0,
-      "loop": true
+      "clipName": "TorsoSpinner_MaceSpin_Hit_R",
+      "speed": 1.2,
+      "loop": true,
+      "speedParameter": 7
     },
     {
       "name": "MaceSpin_End_R",
       "clip": 4,
+      "clipName": "TorsoSpinner_MaceSpin_End_R",
       "speed": 1.0,
-      "loop": false
-    },
-    {
-      "name": "ShoulderFire",
-      "clip": 9,
-      "speed": 1.0,
-      "loop": false
+      "loop": false,
+      "speedParameter": 7
     },
     {
       "name": "SpinStart",
-      "clip": 12,
+      "clip": 16,
+      "clipName": "TorsoSpinner_SpinStart",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "SpinLoop",
-      "clip": 11,
+      "clip": 15,
+      "clipName": "TorsoSpinner_SpinLoop",
       "speed": 1.5,
       "loop": true
     },
     {
       "name": "SpinEnd",
-      "clip": 10,
+      "clip": 14,
+      "clipName": "TorsoSpinner_SpinEnd",
       "speed": 1.0,
       "loop": false
     }
@@ -194,11 +252,12 @@
     {
       "from": "Any",
       "to": 1,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -224,11 +283,12 @@
     {
       "from": "Any",
       "to": 3,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -254,11 +314,12 @@
     {
       "from": "Any",
       "to": 5,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -284,11 +345,12 @@
     {
       "from": "Any",
       "to": 7,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -307,13 +369,14 @@
       ]
     },
     {
-      "from": 0,
+      "from": "Any",
       "to": 8,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": false,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -374,11 +437,12 @@
     {
       "from": "Any",
       "to": 11,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -404,11 +468,12 @@
     {
       "from": "Any",
       "to": 13,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -434,11 +499,12 @@
     {
       "from": "Any",
       "to": 15,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -464,11 +530,12 @@
     {
       "from": "Any",
       "to": 17,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": true,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -487,13 +554,14 @@
       ]
     },
     {
-      "from": 0,
+      "from": "Any",
       "to": 18,
-      "duration": 0.05,
+      "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
       "exitTime": 1.0,
       "canTransitionToSelf": false,
+      "interruptible": true,
       "conditions": [
         {
           "parameter": 0,
@@ -554,36 +622,6 @@
     {
       "from": 0,
       "to": 21,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 21,
-      "to": 21,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": false,
-      "exitTime": 1.0,
-      "canTransitionToSelf": true,
-      "conditions": [
-        {
-          "parameter": 6,
-          "mode": "If"
-        }
-      ]
-    },
-    {
-      "from": 0,
-      "to": 22,
       "duration": 0.08,
       "offset": 0.0,
       "hasExitTime": false,
@@ -597,8 +635,8 @@
       ]
     },
     {
-      "from": 22,
-      "to": 23,
+      "from": 21,
+      "to": 22,
       "duration": 0.0,
       "offset": 0.0,
       "hasExitTime": true,
@@ -607,8 +645,8 @@
       "conditions": []
     },
     {
-      "from": 23,
-      "to": 24,
+      "from": 22,
+      "to": 23,
       "duration": 0.0,
       "offset": 0.0,
       "hasExitTime": true,
@@ -782,17 +820,7 @@
       "conditions": []
     },
     {
-      "from": 21,
-      "to": 0,
-      "duration": 0.15,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": []
-    },
-    {
-      "from": 24,
+      "from": 23,
       "to": 0,
       "duration": 0.15,
       "offset": 0.0,
@@ -801,5 +829,360 @@
       "canTransitionToSelf": false,
       "conditions": []
     }
-  ]
+  ],
+  "layers": [
+    {
+      "name": "RunSwing",
+      "blend": "Override",
+      "weight": 0.0,
+      "mask": [
+        "Disc_Spin",
+        "ArmUpper.L",
+        "ArmUpper.R"
+      ],
+      "entryState": 0,
+      "states": [
+        {
+          "name": "Forward",
+          "clip": 10,
+          "clipName": "TorsoSpinner_RunSwing_Forward",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        },
+        {
+          "name": "Back",
+          "clip": 9,
+          "clipName": "TorsoSpinner_RunSwing_Back",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        },
+        {
+          "name": "Left",
+          "clip": 11,
+          "clipName": "TorsoSpinner_RunSwing_Left",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        },
+        {
+          "name": "Right",
+          "clip": 12,
+          "clipName": "TorsoSpinner_RunSwing_Right",
+          "speed": 1.0,
+          "loop": true,
+          "timeParameter": 8
+        }
+      ],
+      "transitions": [
+        {
+          "from": 0,
+          "to": 1,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Less",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 0,
+          "to": 2,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": 0.6
+            }
+          ]
+        },
+        {
+          "from": 0,
+          "to": 3,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": -0.6
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Greater",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": 0.6
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": -0.6
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Greater",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Less",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": -0.6
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Greater",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Less",
+              "value": 0.6
+            },
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": -0.6
+            },
+            {
+              "parameter": 10,
+              "mode": "Less",
+              "value": -0.05
+            }
+          ]
+        },
+        {
+          "from": 3,
+          "to": 2,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": [
+            {
+              "parameter": 9,
+              "mode": "Greater",
+              "value": 0.6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Recoil",
+      "blend": "Additive",
+      "weight": 1.0,
+      "mask": [
+        "TorsoLower",
+        "TorsoUpper"
+      ],
+      "entryState": 0,
+      "states": [
+        {
+          "name": "Empty",
+          "clip": 4294967295,
+          "speed": 1.0,
+          "loop": true
+        },
+        {
+          "name": "ShoulderFire",
+          "clip": 13,
+          "clipName": "TorsoSpinner_ShoulderFire",
+          "speed": 1.0,
+          "loop": false
+        }
+      ],
+      "transitions": [
+        {
+          "from": "Any",
+          "to": 1,
+          "duration": 0.03,
+          "offset": 0.0,
+          "hasExitTime": false,
+          "exitTime": 1.0,
+          "canTransitionToSelf": true,
+          "interruptible": true,
+          "conditions": [
+            {
+              "parameter": 6,
+              "mode": "If"
+            }
+          ]
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "duration": 0.15,
+          "offset": 0.0,
+          "hasExitTime": true,
+          "exitTime": 1.0,
+          "canTransitionToSelf": false,
+          "conditions": []
+        }
+      ]
+    }
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

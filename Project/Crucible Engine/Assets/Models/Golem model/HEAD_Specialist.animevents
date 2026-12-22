@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "model": "HEAD_Specialist",
+  "clips": {
+    "HeadSpecialist_PowerUp": [
+      {
+        "name": "Release",
+        "time": 0.53333336,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.4666667,
+        "auto": "markers"
+      }
+    ]
+  }
+}

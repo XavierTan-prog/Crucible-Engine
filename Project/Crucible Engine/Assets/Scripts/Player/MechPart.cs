@@ -41,6 +41,9 @@
 *    v1.4  hitSound: played (3D, SFX bus) where one of the player's attacks with
 *          this weapon lands, once per attack. equipSound / unequipSound for
 *          part swaps (2D).
+*    v1.5  (21 Dec 2026, animation plan) a ranged weapon's barrel follows the
+*          crosshair while mounted: aimAtCrosshair, its limits and catch-up
+*          (MechWeaponAim.cs drives it, WeaponAim.cs turns the bones).
 *
 **************************************************************************/
 using System;
@@ -99,6 +102,19 @@ namespace Crucible.Scripts
         // (MechPartStatRoll). A part that starts mounted on the mech keeps the catalogue's
         // stats, and a rolled part keeps its roll through every swap. Untick for exact balance.
         public bool rollLootStats = true;
+        // The barrel follows the crosshair while the part is mounted (a ranged weapon whose model has the art
+        // contract's aim bones, <Part>_AimYaw / <Part>_AimPitch: the Small Crossbow, the Cannon, the Large
+        // Crossbow; MechWeaponAim.cs). It turns at most these many degrees from where it rests, and covers 90% of
+        // a change in aimCatchUpSeconds (0 = at once). Past a limit it stops there; the shot still goes to the
+        // crosshair, so these only change the look.
+        public bool aimAtCrosshair = true;
+        public float aimYawLimit = 35f;           // either side
+        public float aimUpLimit = 35f;
+        public float aimDownLimit = 35f;
+        public float aimCatchUpSeconds = 0.1f;
+        // Only for a model whose aim bones are named otherwise: "YawBone,PitchBone". Empty: <Part>_AimYaw and
+        // <Part>_AimPitch, <Part> from the model's file name (ARM_Blaster.glb: Blaster_AimYaw).
+        public string aimBones = "";
 
         public PartData Def { get; private set; }
         public MechWeapon Weapon { get; private set; }     // weapons only
@@ -181,7 +197,7 @@ namespace Crucible.Scripts
                 if (flash != null) Entity.Destroy(flash, Math.Max(0.1f, fireVfxSeconds));
             }
             Entity model = Entity.FindChild("Model");
-            if (model != null && model.HasComponent<Animator>() && !model.Animator.SetTrigger("Fire") && !fireWarned)
+            if (model != null && model.HasComponent<Animator>() && !MechAnimation.WeaponFire(model.Animator) && !fireWarned)
             {
                 // False before the controller's first update, or without a "Fire" Trigger parameter.
                 fireWarned = true;
@@ -294,7 +310,7 @@ namespace Crucible.Scripts
             if (idlePlaying == playing) return;
             idlePlaying = playing;
             Entity model = Entity.FindChild("Model");
-            if (model != null) model.Animator.SetBool("Idle", playing);
+            if (model != null) MechAnimation.WeaponIdle(model.Animator, playing);
         }
         bool idlePlaying, fireWarned;
 
@@ -338,6 +354,7 @@ namespace Crucible.Scripts
         public void SetMounted(bool mounted)
         {
             IsMounted = mounted;
+            if (aim != null) aim.Remount();   // on or off the mech, the barrel starts from rest
             if (HasComponent<Collider>()) Entity.SetEnabled<Collider>(!mounted);
             if (mounted) highlighted = false;
             // A melee weapon's ribbons (Trail components under it) draw only during a swing: off here,
@@ -350,6 +367,37 @@ namespace Crucible.Scripts
                 Trail.ClearReachAll(Entity);
             }
             RefreshLabel();
+        }
+
+        // ---- the barrel following the crosshair (MechWeaponAim.cs) ------------------------------ //
+        WeaponAim aim;          // made the first time the barrel is asked to aim
+        Entity aimModel;        // the "Model" child whose aim bones it turns
+
+        /// <summary>
+        /// Every frame while mounted (MechPlayer): the barrel turns toward point (on), or eases back to rest
+        /// (off) and is given back to the clips. Nothing happens for a model without aim bones.
+        /// </summary>
+        public void UpdateAim(bool on, Vector3 point, float deltaTime)
+        {
+            if (aim == null)
+            {
+                if (!on) return;
+                aim = new WeaponAim();
+            }
+            if (aim.NoBones) return;
+            if (aimModel == null || !aimModel.IsAlive) aimModel = Entity.FindChild("Model");
+            Animator model = aimModel != null && aimModel.HasComponent<Animator>() ? aimModel.Animator : null;
+            aim.Update(model, on && aimAtCrosshair, point, aimYawLimit, aimUpLimit, aimDownLimit, aimCatchUpSeconds,
+                       aimBones, deltaTime);
+        }
+
+        /// <summary>Its model was looked at and has no aim bones (the sword, the axe ...): nothing to aim.</summary>
+        public bool AimHasNoBones { get { return aim != null && aim.NoBones; } }
+
+        /// <summary>The clips have the barrel again at once (the part came off the mech, the mech died).</summary>
+        public void ReleaseAim()
+        {
+            if (aim != null) aim.Release();
         }
 
         /// <summary>The selected pickup shows the swap prompt, the others just their name.</summary>

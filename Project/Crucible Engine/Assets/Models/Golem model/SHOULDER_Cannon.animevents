@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "model": "SHOULDER_Cannon",
+  "clips": {
+    "Cannon_ChargeStart": [
+      {
+        "name": "ChargeStart",
+        "time": 0.0,
+        "auto": "markers"
+      }
+    ],
+    "Cannon_Fire": [
+      {
+        "name": "Fire",
+        "time": 0.033333335,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.0,
+        "auto": "markers"
+      }
+    ]
+  }
+}

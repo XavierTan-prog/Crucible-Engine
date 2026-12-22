@@ -1,0 +1,337 @@
+{
+  "version": 1,
+  "model": "ENEMY_Fodder",
+  "clips": {
+    "Fodder_BlasterFire": [
+      {
+        "name": "Fire",
+        "time": 0.0,
+        "auto": "markers"
+      }
+    ],
+    "Fodder_CannonChargeStart": [
+      {
+        "name": "ChargeStart",
+        "time": 0.0,
+        "auto": "markers"
+      }
+    ],
+    "Fodder_CannonFire": [
+      {
+        "name": "Fire",
+        "time": 0.033333335,
+        "auto": "markers"
+      },
+      {
+        "name": "Land",
+        "time": 0.33333334,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.1333333,
+        "auto": "markers"
+      }
+    ],
+    "Fodder_HitReact_Back": [
+      {
+        "name": "Impact",
+        "time": 0.0,
+        "auto": "markers"
+      },
+      {
+        "name": "Land",
+        "time": 0.26666668,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.4,
+        "auto": "markers"
+      }
+    ],
+    "Fodder_HitReact_Front": [
+      {
+        "name": "Impact",
+        "time": 0.0,
+        "auto": "markers"
+      },
+      {
+        "name": "Land",
+        "time": 0.26666668,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.4,
+        "auto": "markers"
+      }
+    ],
+    "Fodder_HitReact_Left": [
+      {
+        "name": "Impact",
+        "time": 0.0,
+        "auto": "markers"
+      },
+      {
+        "name": "Land",
+        "time": 0.26666668,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.4,
+        "auto": "markers"
+      }
+    ],
+    "Fodder_HitReact_Right": [
+      {
+        "name": "Impact",
+        "time": 0.0,
+        "auto": "markers"
+      },
+      {
+        "name": "Land",
+        "time": 0.26666668,
+        "auto": "markers"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.4,
+        "auto": "markers"
+      }
+    ],
+    "Fodder_Idle": [
+      {
+        "name": "Look",
+        "time": 0.73333335,
+        "text": "L",
+        "auto": "markers"
+      },
+      {
+        "name": "Look",
+        "time": 1.6666666,
+        "text": "R",
+        "auto": "markers"
+      },
+      {
+        "name": "FootTap",
+        "time": 2.1,
+        "text": "FL",
+        "auto": "markers"
+      },
+      {
+        "name": "FootTap",
+        "time": 2.2333333,
+        "text": "FL",
+        "auto": "markers"
+      },
+      {
+        "name": "Sag",
+        "time": 2.9333334,
+        "auto": "markers"
+      },
+      {
+        "name": "Footstep",
+        "time": 3.2,
+        "text": "BR",
+        "auto": "markers"
+      },
+      {
+        "name": "JerkUp",
+        "time": 3.3333333,
+        "auto": "markers"
+      },
+      {
+        "name": "Footstep",
+        "time": 3.7333333,
+        "text": "BR",
+        "auto": "markers"
+      }
+    ],
+    "Fodder_Jog": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "BR",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "FL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.4,
+        "text": "BL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.4,
+        "text": "FR",
+        "auto": "feet"
+      }
+    ],
+    "Fodder_MeleeSlash": [
+      {
+        "name": "Hit",
+        "time": 0.5,
+        "auto": "timing"
+      }
+    ],
+    "Fodder_StrafeJog_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "BR",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "FL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.4,
+        "text": "BL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.4,
+        "text": "FR",
+        "auto": "feet"
+      }
+    ],
+    "Fodder_StrafeJog_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "BR",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "FL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.4,
+        "text": "BL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.4,
+        "text": "FR",
+        "auto": "feet"
+      }
+    ],
+    "Fodder_StrafeWalk_L": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "BL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.3,
+        "text": "FL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.6,
+        "text": "BR",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.9,
+        "text": "FR",
+        "auto": "feet"
+      }
+    ],
+    "Fodder_StrafeWalk_R": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "BL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.3,
+        "text": "FL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.6,
+        "text": "BR",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.9,
+        "text": "FR",
+        "auto": "feet"
+      }
+    ],
+    "Fodder_SwordSlam": [
+      {
+        "name": "Hit",
+        "time": 0.7,
+        "auto": "timing"
+      }
+    ],
+    "Fodder_SwordSlash_L": [
+      {
+        "name": "Hit",
+        "time": 0.5,
+        "auto": "timing"
+      }
+    ],
+    "Fodder_SwordSlash_R": [
+      {
+        "name": "Hit",
+        "time": 0.5,
+        "auto": "timing"
+      }
+    ],
+    "Fodder_Walk": [
+      {
+        "name": "Footstep",
+        "time": 0.0,
+        "text": "BL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.3,
+        "text": "FL",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.6,
+        "text": "BR",
+        "auto": "feet"
+      },
+      {
+        "name": "Footstep",
+        "time": 0.9,
+        "text": "FR",
+        "auto": "feet"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "model": "ENEMY_Elite",
+  "clips": {
+    "Elite_MeleeSlash": [
+      {
+        "name": "Hit",
+        "time": 0.56666666,
+        "auto": "timing"
+      }
+    ]
+  }
+}
