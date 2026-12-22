@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 November 2026
-* \version       1.0
+* \version       1.1   Rush(): the rise can be fast-forwarded
 * \brief         The little ridge rocks on the main menu's quest table: the
 *                first time the quests are shown they rise out of the tray in
 *                a far-to-near wave, then QuestStoneDrop drops the stones.
@@ -13,7 +13,8 @@
 * \details
 *    Goes on the scene's "manager" entity next to QuestStoneDrop, which calls
 *    Play(board, slabSpots) once its stones are laid out and waits while
-*    IsRevealing; Settle() ends the rise at once (leaving the view mid-way).
+*    IsRevealing; Rush() fast-forwards the rise (a skip press, or leaving the
+*    view mid-way).
 *
 *    Each rock is a copy of rockPrefab ("Board Rock": a MeshRenderer and a
 *    MaterialParams) spawned as a child of the board ("QuestStones", in
@@ -97,6 +98,7 @@ namespace Crucible.Scripts
         }
         private readonly List<Rock> rocks = new List<Rock>();
         private float elapsed;
+        private float rate = 1f;    // how fast the reveal's clock runs (Rush speeds it up)
 
         // An on-screen footprint: the rock's flat box on the floor (board space, metres).
         private struct Box { public float minX, maxX, minZ, maxZ; }
@@ -105,8 +107,8 @@ namespace Crucible.Scripts
         {
             if (!IsRevealing) return;
             // Unity clamps the step too: a long frame (the first one after a load) must not skip the rise.
-            elapsed += Math.Min(deltaTime, 0.05f);
-            if (elapsed >= riseSeconds + revealStagger + settlePause) { Settle(); return; }
+            elapsed += Math.Min(deltaTime, 0.05f) * rate;
+            if (elapsed >= RevealSeconds) { Settle(); return; }
             Apply(elapsed);
         }
 
@@ -128,15 +130,26 @@ namespace Crucible.Scripts
             Build(board, slabSpots, models);
             if (rocks.Count == 0) return false;
             elapsed = 0f;
+            rate = 1f;
             IsRevealing = true;
             Apply(0f);   // under the floor before the first frame draws them
             return true;
         }
 
-        /// <summary>Every rock to its resting spot at once (the rise is over or skipped).</summary>
-        public void Settle()
+        /// <summary>Fast-forward: the rest of the rise takes `seconds`. Nothing once they are up.</summary>
+        public void Rush(float seconds)
         {
             if (!IsRevealing) return;
+            if (seconds <= 0f) { Settle(); return; }
+            rate = Math.Max(rate, (RevealSeconds - elapsed) / seconds);
+        }
+
+        // The whole reveal: the last rock's start, its rise, and the pause after it.
+        private float RevealSeconds { get { return riseSeconds + revealStagger + settlePause; } }
+
+        // Every rock exactly on its resting spot: the rise is over.
+        private void Settle()
+        {
             IsRevealing = false;
             foreach (Rock rock in rocks) rock.entity.Transform.Position = rock.rest;
         }

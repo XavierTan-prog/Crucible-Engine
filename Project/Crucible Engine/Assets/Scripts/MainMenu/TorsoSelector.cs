@@ -3,7 +3,8 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 November 2026
-* \version       1.0
+* \version       1.1   Rush(): a skip fast-forwards the drop or a turn; a whole set
+*                      stands back from the title's logo (setStepBack)
 * \brief         The main menu's torso carousel: a ring of torso copies whose
 *                front slot is the golem's own torso. The arrows turn the
 *                ring, dragging spins the front torso, Confirm puts the
@@ -30,6 +31,12 @@
 *    While the ring is out the golem's head rises headLift metres (it is a
 *    child of the golem's "Torso", not of the torso mesh, so the copies
 *    would clip through it) and drops back down as the others lift away.
+*
+*    A whole set the golem wears (the Spinner) stands setStepBack metres
+*    further back once the ring is away: its blade reaches 2.7 m forward, at
+*    the height of the title's logo, which sits 1.2 to 1.6 m in front of the
+*    golem. It steps back as the others lift away, and forward again as they
+*    drop in. The golem's own torso (1.15 m forward) clears the logo as it is.
 *
 *    One copy per slot prefab (torso1..torso6, empty ones skipped), spawned
 *    once at start and kept hidden until Open.
@@ -62,6 +69,7 @@ namespace Crucible.Scripts
         public float dropHeight = 6f;        // metres above the ring the other torsos drop from (and lift back to)
         public float dropSeconds = 0.45f;    // falling into the ring, all together
         public float liftSeconds = 0.4f;     // rising back out on Back / Confirm
+        public float setStepBack = 1.7f;     // metres a worn whole set stands behind the golem's spot (see above)
         public float turnSeconds = 0.5f;     // one slot along
         public float dragSpin = 0.4f;        // degrees the front torso turns per pixel dragged
         public float spinBackSeconds = 0.3f; // back to facing forward after a drag
@@ -90,6 +98,7 @@ namespace Crucible.Scripts
         private int selected;                // the slot in front
         private int equipped;                // the slot the golem wears (the last confirmed)
         private float drop;                  // how far above the ring the other torsos are now (0 = in place)
+        private float stepBack;              // metres the front torso stands behind the golem's spot now
         private float turn;                  // extra ring angle while a turn runs (degrees)
         private int turnDirection;           // +1 Right, -1 Left
         private float spin;                  // the front torso's own drag spin (degrees)
@@ -188,7 +197,9 @@ namespace Crucible.Scripts
             drop = dropHeight;
             Layout();
             // Ease In: they speed up as they fall, so they land hard instead of floating down.
-            dropping = MenuTween.Value(dropHeight, 0f, dropSeconds, h => { drop = h; Layout(); }, Ease.In);
+            // A set standing back from the title (else 0) steps up to the golem's spot meanwhile.
+            float fromStep = stepBack;
+            dropping = MenuTween.Value(1f, 0f, dropSeconds, k => { drop = dropHeight * k; stepBack = fromStep * k; Layout(); }, Ease.In);
             // The head rises out of the way meanwhile (Ease Out: quick off, gentle stop).
             // Whole sets bring their own head: the golem's is hidden instead of lifted.
             headLifted = head != null && !wholeSets;
@@ -214,15 +225,34 @@ namespace Crucible.Scripts
             float fromSpin = spin;
             // From wherever the head got to (Back pressed before it finished rising, say).
             float fromHead = headLifted ? head.Transform.WorldPosition.Y - headHome.Y : 0f;
+            // The set the golem wears steps back, clear of the title's logo. Not a set that was only
+            // looked at: PutBack swaps that one for the worn torso.
+            float fromStep = stepBack;
+            float toStep = selected == equipped && StandsIn(slots[selected]) ? setStepBack : 0f;
             return MenuTween.Value(0f, 1f, liftSeconds, k =>
             {
                 drop = dropHeight * k;
                 spin = fromSpin * (1f - k);   // the front torso turns back to forward meanwhile
+                stepBack = fromStep + (toStep - fromStep) * k;
                 Layout();
                 // The head drops back onto the torso as the others rise (Ease In: it lands, not floats).
                 if (headLifted) head.Transform.WorldPosition = headHome + new Vector3(0f, fromHead * (1f - k), 0f);
                 if (k >= 1f) PutBack();   // exactly 1 at the end (Finish writes the end value)
             }, Ease.In);
+        }
+
+        /// <summary>
+        /// A skip press: what is left of the torsos dropping in, or of the ring turning, takes
+        /// `seconds`. False when neither is running. The lift out is MainMenuFlow's to rush.
+        /// </summary>
+        public bool Rush(float seconds)
+        {
+            if (!IsOpen || (dropping == null && turning == null)) return false;
+            // spinBack with them: the drag spin belongs to the torso leaving the front, so it must be
+            // gone by the time the turn lands and another one is there.
+            foreach (MenuTween tween in new[] { dropping, headRise, spinBack, turning })
+                if (tween != null) tween.Rush(seconds);
+            return true;
         }
 
         /// <summary>The front torso becomes the golem's (shown when the others lift away) and the game's.</summary>
@@ -262,6 +292,7 @@ namespace Crucible.Scripts
                 float angle = (i - selected) * step + turn;
                 Transform t = slots[i].Transform;
                 Vector3 onRing = centre + Quaternion.Euler(0f, angle, 0f) * centreToFront;
+                if (i == selected) onRing += new Vector3(0f, 0f, -stepBack);   // the title's camera looks along -Z
                 // The torso in front stays on the golem; the others hang `drop` above their spots.
                 t.WorldPosition = i == selected ? onRing : onRing + new Vector3(0f, drop, 0f);
                 // Each copy turns with the ring (so the front one faces like the golem's torso);
@@ -369,7 +400,8 @@ namespace Crucible.Scripts
         // Hold the left button and drag sideways to spin the front torso; it eases back when let go.
         private void UpdateDrag()
         {
-            if (turning == null && dropping == null && Input.IsPressed(KeyCode.MouseLeft) && !Input.IsPointerOverUI)
+            if (turning == null && dropping == null && Input.IsPressed(KeyCode.MouseLeft) && !Input.IsPointerOverUI
+                && !MenuSkip.Used)   // the click that skipped the drop doesn't also grab the torso
             {
                 dragging = true;   // a press on the arrows or Confirm doesn't start a drag
                 spinBack = null;
@@ -398,6 +430,14 @@ namespace Crucible.Scripts
             if (headLight != null) headLight.SetActive(active);
         }
 
+        // A whole set that is not the golem's own (the Spinner on its ball legs) cannot be shown by
+        // swapping the torso model: worn, its copy stands in for the golem.
+        private bool StandsIn(Entity slot)
+        {
+            MeshRenderer source = slot.GetComponent<MeshRenderer>();
+            return wholeSets && source != null && golemTorsoModel != null && source.Model != golemTorsoModel;
+        }
+
         // The lift has ended: copies away, and the golem wears the equipped slot's model and tint.
         private void PutBack()
         {
@@ -405,9 +445,13 @@ namespace Crucible.Scripts
             Entity worn = slots[equipped];
             MeshRenderer target = golemTorso.GetComponent<MeshRenderer>();
             MeshRenderer source = worn.GetComponent<MeshRenderer>();
-            // A whole set that is not the golem's own (the Spinner on its ball legs) cannot be shown by
-            // swapping the torso model: its copy stays standing where the golem is, golem hidden.
-            wearingCopy = wholeSets && source != null && golemTorsoModel != null && source.Model != golemTorsoModel;
+            wearingCopy = StandsIn(worn);   // its copy stays standing, golem hidden
+            // The worn torso is the front one again. If another was in front (looked at, not confirmed)
+            // the worn copy has just lifted away with the rest, and would be left hanging up there.
+            selected = equipped;
+            drop = 0f; spin = 0f;
+            stepBack = wearingCopy ? setStepBack : 0f;
+            Layout();
             foreach (Entity slot in slots) slot.SetActive(wearingCopy && slot == worn);
             ShowGolem(!wearingCopy);
             SetHeadLightActive(!wearingCopy);   // the ring is away and the head is back down: light on again

@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          27 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         Ends a mission level: back to the menu once the mission is
 *                complete, or failed because every player is down.
 *
@@ -19,10 +19,13 @@
 *                 as alive, so test scenes with a stand-in never fail.
 *    Under the outcome the HUD shows "Returning to the main menu"
 *    (MissionController.ReturnNote). The load goes through Scene.Load, so
-*    the loading screen shows as usual.
+*    the loading screen shows as usual. After a completed mission the menu
+*    opens on its quest board (QuestBoard.MissionCompleted); after a failed
+*    one it opens on the title.
 *    Multiplayer: the mission fails only once all players are down.
 *
 * \history
+*    -v1.1       complete: the menu opens on the quest board (Hugo)
 *    -v1.0       new: complete / all players dead -> main menu
 *
 **************************************************************************/
@@ -69,6 +72,9 @@ namespace Crucible.@Scripts
             if (returnIn > 0f) return;
             loadRequested = true;
             if (!Scene.Load(menuScene)) Log.Warning("MissionExit: could not load '" + menuScene + "' - check the path (inside Assets)");
+            // Told only now, with the menu really on its way: set any earlier, quitting from the pause
+            // menu during returnDelay would open the board too. State can't be Complete after a Fail().
+            else if (controller.State == MissionState.Complete) QuestBoard.MissionCompleted();
         }
 
         public override void OnDestroy()
