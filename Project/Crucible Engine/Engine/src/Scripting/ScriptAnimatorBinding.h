@@ -68,5 +68,21 @@ namespace Crucible
 		 *********************************************************************/
 		virtual bool SetParameter(uint32_t index, uint32_t generation,
 		                          const ScriptAnimatorCommand& command) = 0;
+
+		/*********************************************************************
+		 \brief  Queues a crossfade to the state named `state` (0 seconds = a
+		         cut), applied in the animation system's next update before that
+		         update's parameter writes. Local to this machine: it is never
+		         sent over the network (a network object's state follows its
+		         synced parameters).
+		 \return true if the entity has a controller with that state and the
+		         numbers are valid. The default refuses (a binding without it).
+		 *********************************************************************/
+		virtual bool Play(uint32_t index, uint32_t generation, const std::string& state,
+		                  float seconds, float offset)
+		{
+			(void)index; (void)generation; (void)state; (void)seconds; (void)offset;
+			return false;
+		}
 	};
 }

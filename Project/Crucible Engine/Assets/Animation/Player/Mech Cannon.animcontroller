@@ -29,6 +29,7 @@
     {
       "name": "Fire",
       "clip": 2,
+      "clipName": "Cannon_Fire",
       "speed": 1.0,
       "loop": false
     }

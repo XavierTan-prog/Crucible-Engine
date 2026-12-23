@@ -1,0 +1,125 @@
+{
+    "version": 3,
+    "name": "Footstep_Dust",
+    "entities": [
+        {
+            "id": "3C41F894A95511C8",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 8,
+                    "maxParticles": 80,
+                    "subEmitter": "Off",
+                    "shape": "Circle",
+                    "shapeRadius": 0.3499999940395355,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 32.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.6000000238418579,
+                    "lifetimeMax": 1.0,
+                    "speedMin": 1.600000023841858,
+                    "speedMax": 3.200000047683716,
+                    "sizeMin": 0.6000000238418579,
+                    "sizeMax": 1.0,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        0.550000011920929,
+                        0.25,
+                        0.8999999761581421,
+                        1.0,
+                        1.399999976158142
+                    ],
+                    "gravityScale": -0.05999999865889549,
+                    "drag": 4.0,
+                    "spinDeg": 45.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.30000001192092896,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 0.6600000262260437,
+                        "y": 0.6000000238418579,
+                        "z": 0.5099999904632568
+                    },
+                    "colourEnd": {
+                        "x": 0.5799999833106995,
+                        "y": 0.5299999713897705,
+                        "z": 0.46000000834465027
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [
+                        0.0,
+                        0.0,
+                        0.07999999821186066,
+                        0.699999988079071,
+                        0.4000000059604645,
+                        0.44999998807907104,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 1.0,
+                    "blend": "Alpha",
+                    "textureAsset": 14603732015273410595,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.25,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 31
+                },
+                "EntityName": {
+                    "name": "Footstep_Dust"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

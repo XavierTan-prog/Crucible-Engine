@@ -535,6 +535,7 @@ namespace Crucible {
         m_systems.RegisterSystem<ECSPhysicsInterpolationSystem>(*m_systems.FindSystem<ECSPhysicsSystem>());   // PreRender, after NetInterpolation, before ragdoll and hierarchy: moving physics objects drawn between their last two steps
         m_systems.RegisterSystem<HierarchyTransformSystem>();   // after CPU poses/socket preparation: fills WorldTransform
         auto& animator = m_systems.RegisterSystem<AnimatedModelSystem>(*m_resources, *m_playMode, m_world.get());
+        animator.SetPhysics(m_systems.FindSystem<ECSPhysicsSystem>());   // foot planting's ground probes (step 7d)
         // PreRender, before the animation system: C# Animator calls go through its binding (the host's writes on a
         // network object that syncs "Animator" are recorded and sent); on a client it hands the host's values to the animator.
         auto& netAnimator = m_systems.RegisterSystem<NetAnimatorSystem>(*m_network, animator, *m_world,

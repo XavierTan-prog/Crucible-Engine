@@ -35,7 +35,8 @@
     {
       "name": "Cancel",
       "type": "Trigger",
-      "default": false
+      "default": false,
+      "resetOnStateChange": true
     },
     {
       "name": "Attack",
@@ -47,18 +48,21 @@
     {
       "name": "Idle",
       "clip": 0,
+      "clipName": "Elite_Idle",
       "speed": 1.0,
       "loop": true
     },
     {
       "name": "MeleeSlash",
       "clip": 1,
+      "clipName": "Elite_MeleeSlash",
       "speed": 1.0,
       "loop": false
     },
     {
       "name": "ShoulderFire",
       "clip": 2,
+      "clipName": "Elite_ShoulderFire",
       "speed": 1.0,
       "loop": false
     }
@@ -144,5 +148,6 @@
       "canTransitionToSelf": false,
       "conditions": []
     }
-  ]
+  ],
+  "generatedBy": "Tools/make_controllers.py"
 }

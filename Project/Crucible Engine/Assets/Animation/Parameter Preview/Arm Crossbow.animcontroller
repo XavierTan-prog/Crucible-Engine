@@ -17,18 +17,21 @@
         {
             "name": "Neutral",
             "clip": 9,
+            "clipName": "CrossBowArm_Neutral",
             "speed": 1.0,
             "loop": true
         },
         {
             "name": "Fire",
             "clip": 8,
+            "clipName": "CrossBowArm_Fire",
             "speed": 1.0,
             "loop": false
         },
         {
             "name": "Reload",
             "clip": 10,
+            "clipName": "CrossBowArm_Reload",
             "speed": 1.0,
             "loop": false
         }

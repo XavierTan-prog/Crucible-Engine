@@ -204,6 +204,47 @@ namespace Crucible
 		bool controllerFailed = false;
 		AnimatorInstance controller;
 		std::shared_ptr<const AnimatorController> controllerDefinition; // pins a saved revision until reset
+		// Bones turned by scripts after the animation (C# Animator.SetBoneRotation): world rotations,
+		// applied every frame until cleared. Emptied when the model, controller or play session changes.
+		std::vector<WorldBoneRotation> worldBoneRotations;
+
+		// ---- Foot planting (animation plan step 7d). Saved and shown in the Inspector. ----
+		bool footPlanting = false;          // hold the feet on the ground while the animation has them down
+		std::string footLegs;               // "LegUpper.L/LegLower.L, LegUpper.R/LegLower.R": each leg's upper/lower bone
+		std::string footPelvis;             // optional: the bone that sinks to keep held feet in reach (e.g. "Hips")
+		bool footGroundProbe = true;        // in Play, find the ground under each foot (steps, slopes)
+		float footPlantHeight = 0.15f;      // model units above the model's ground below which a foot is down
+		float footMaxStride = 1.3f;         // the stride may lengthen up to this many times the clip's
+		float footMaxPelvisDrop = 0.0f;     // model units the pelvis may sink (0 = never)
+		float strideMaxCadence = 0.0f;      // stride matching: at most this many times the clip's own rate (0 = the controller's range)
+		float strideBeforeCadence = 1.0f;   // stride matching: steps widen up to this many times the clip's before the pace rises
+		// Weight (animation plan step 7e): with foot planting on.
+		float footSettleDepth = 0.0f;       // model units footPelvis dips at each footfall and springs back (0 = never)
+		float footSettleSeconds = 0.1f;     // ... from the footfall to the lowest point
+		float footStepDistance = 0.0f;      // x the leg's length: a planted foot this far from where the pose wants it (the body
+		                                    // turned on the spot) steps there; 0 = it is held until out of reach, then glides back
+		float footStepHeight = 0.12f;       // x the leg's length: how high such a step lifts the foot
+		float footStepSeconds = 0.2f;       // how long such a step takes
+		// Runtime only
+		FootPlanter footPlanter;
+		std::string footSetup;              // what footPlanter was set up from (model + bones); empty = not yet
+		bool footFailed = false;
+		Math::vec3 footLastPosition{0.0f};
+		Math::vec3 footVelocity{0.0f};      // the body's, eased (step 7e: physics moves it in whole 1/60 s steps)
+		float footSinceMove = 0.0f;         // seconds since the body last moved (EaseFootVelocity)
+		bool footHasLastPosition = false;
+
+		// ---- Events on clips (animation plan step 3). Runtime only. ----
+		AnimationEventTracker eventTracker;      // the windows open on this entity's clips
+		ClipEventCursor eventCursor;             // the clip played without a controller
+		std::vector<FiredClipEvent> eventsFired; // scratch
+
+		// ---- Layers (animation plan step 6). Runtime only. ----
+		std::vector<AnimationEventTracker> layerEventTrackers;   // per controller layer above the base: its clips' open windows
+		// Weights scripts asked for (Animator.SetLayerWeight), per layer above the base, applied before every
+		// update; NaN = the controller's own. Kept while the controller asset stays; emptied when it changes
+		// and when the play session ends. Local to this machine (never sent over the network).
+		std::vector<float> layerWeights;
 	};
 
 	struct MeshRenderer

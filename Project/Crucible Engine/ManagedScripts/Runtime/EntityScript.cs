@@ -175,6 +175,17 @@ namespace Crucible
         /// <summary>Something left this trigger - or this left another's trigger.</summary>
         public virtual void OnTriggerExit(Entity other) {}
 
+        // --- animation events -------------------------------------------------------
+        // Events placed on the clips (<model>.animevents beside the model): called as the
+        // clip's own clock passes one - a moment (Hit, Footstep), or a window beginning or
+        // ending (Active, Trail). Heard by the scripts of the entity whose animation it is
+        // AND of its ancestors, so a mech's script hears its arm's Hit: e.Source says which
+        // part. At the start of the frame after the animation passed it, before OnUpdate;
+        // only while Playing. Speed 0 (a hit stop) and Pause hold them with the pose.
+
+        /// <summary>An animation on this entity, or on one below it, passed an event on its clip.</summary>
+        public virtual void OnAnimationEvent(AnimationEvent e) {}
+
         // --- network callbacks ------------------------------------------------------
         // Multiplayer (see Networking/Network.cs). Called at the start of the frame the event
         // happened in, before OnUpdate, in the order the events arrived. Every running
@@ -309,6 +320,21 @@ namespace Crucible
                 case 2: OnTriggerEnter(other); break;
                 case 3: OnTriggerExit(other); break;
             }
+        }
+
+        /// <summary>
+        /// Called by the engine (ScriptRuntime::DispatchAnimationEvent) with plain values.
+        /// kind: 0 moment, 1 window began, 2 window ended. The asset id comes as two halves.
+        /// layer: the controller layer that played the clip (0 the base layer).
+        /// </summary>
+        internal void DispatchAnimationEvent(int kind, int index, int generation, string name, string clip, string state,
+                                             float time, float duration, float number, string text, int assetLow, int assetHigh,
+                                             int layer)
+        {
+            var source = new global::Crucible.Entity(unchecked((uint)index), unchecked((uint)generation));
+            ulong asset = (ulong)unchecked((uint)assetLow) | ((ulong)unchecked((uint)assetHigh) << 32);
+            OnAnimationEvent(new AnimationEvent((AnimationEventKind)kind, source, name, clip, state, time, duration, number, text, asset,
+                                                layer));
         }
 
         /// <summary>

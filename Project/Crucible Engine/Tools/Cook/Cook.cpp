@@ -135,9 +135,11 @@ namespace Crucible::Cook {
 			case AssetType::InputActions:    // the controls: Core loads Config/Game.inputactions at start
 				return true;
 			case AssetType::Text:
-				// Only the engine's config and the generators' recipes (Generators/Trees/*.json, read
-				// when a level makes its trees) are read by the game (font sample texts are editor-only).
-				return virtualPath.rfind("Config/", 0) == 0 || virtualPath.rfind("Generators/", 0) == 0;
+				// Only the engine's config, the clips' events beside the models (.animevents, read by
+				// ResourceManager::GetModelEvents) and the generators' recipes (Generators/Trees/*.json,
+				// read when a level makes its trees) are read by the game (font sample texts are editor-only).
+				return virtualPath.rfind("Config/", 0) == 0 || extension == ".animevents" ||
+				       virtualPath.rfind("Generators/", 0) == 0;
 			default:
 				return false;
 		}

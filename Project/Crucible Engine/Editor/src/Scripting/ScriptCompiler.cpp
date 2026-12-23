@@ -3,8 +3,15 @@
 * \author:       Tan Chun Kwang Xavier
 * \par:          Email: chunkwangxavier.tan@digipen.edu
 * \date          1 November 2026
-* \version       1.0
+* \version       1.1
 * \brief         Implementation - see ScriptCompiler.h.
+*
+* \details
+*    v1.1  (Chewn Thing Kwan, 22 Dec 2026) The game scripts are compiled
+*          without System.Core.dll, as the build does (ManagedLibrary.cmake,
+*          NO_SYSTEM_CORE): the engine's Mono cannot load it for them, so a
+*          script using HashSet or System.Linq is now a compile error instead
+*          of a script that fails to load in game.
 *
 **************************************************************************/
 #include "Scripting/ScriptCompiler.h"
@@ -235,12 +242,13 @@ namespace Crucible
 		fs::remove(output, ec);
 		fs::remove(fs::path(output.string() + ".mdb"), ec);
 
-		// Same options as ManagedScripts/ManagedLibrary.cmake (which explains why there is no -sdk).
+		// Same options as ManagedScripts/ManagedLibrary.cmake (which explains why there is no -sdk), with
+		// NO_SYSTEM_CORE as there: the engine's Mono cannot load System.Core for the game scripts.
 		const fs::path response = m_workDir / "Crucible.Scripts.rsp";
 		{
 			std::ofstream file(response, std::ios::binary | std::ios::trunc);
 			file << "-noconfig\n-langversion:7.2\n-platform:anycpu\n-target:library\n-debug\n"
-			     << "-r:System.dll\n-r:System.Core.dll\n"
+			     << "-r:System.dll\n"
 			     << (m_paths.debug ? "-optimize-\n-define:TRACE\n-define:DEBUG\n" : "-optimize+\n-define:TRACE\n")
 			     << "-r:" << Quoted(scriptCore) << "\n"
 			     << "-out:" << Quoted(output) << "\n";
