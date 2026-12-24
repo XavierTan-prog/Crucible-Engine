@@ -355,7 +355,8 @@ namespace Crucible.Scripts
         // One short name for the action's keys: "Scroll" while the wheel does it, else its first key.
         // An action with nothing on the device in use (CyclePart has no pad button) names its other
         // device's key. Null: every binding is unbound. An empty Inspector field keeps the old label.
-        static string KeyLabel(InputActionReference reference, string current)
+        // Public because the HUD's pods name their keys the same way (MechHud).
+        public static string KeyLabel(InputActionReference reference, string current)
         {
             if (reference == null) return current;
             InputBinding[] bindings = reference.Action.Bindings;

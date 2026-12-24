@@ -27657,6 +27657,62 @@
                                     "entityId": 0,
                                     "assetId": 2914654905581083339,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "cameraLockButton",
+                                    "type": "Entity",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 3843269113968820495,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "partPickupButton",
+                                    "type": "Entity",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 4419729866272243985,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "cameraLockInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5065146429757847861,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "partPickupInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 8461448680092659652,
+                                    "componentType": ""
                                 }
                             ]
                         },

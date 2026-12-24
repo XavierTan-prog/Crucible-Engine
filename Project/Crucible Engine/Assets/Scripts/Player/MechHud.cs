@@ -20,6 +20,7 @@
 *        Health HUD/ Glow, Bar Back, Bar White, Bar Front, Health Label (optional)
 *        Weapon Q|E|LMB|RMB/ Name, Key, Icon (+ child Sweep Line), Ammo
 *        Ability Tab|Ctrl|Spc/ Key, Icon (+ child Sweep Line), Cooldown
+*          (these names stay when the player changes a key; only the Key text follows)
 *        Vignette Top|Bottom|Left|Right
 *        Movement Debug
 *        Cursor (the ring), Centre Dot (always at the screen centre; no script)
@@ -29,6 +30,7 @@
 *    The player is found by name (playerName) and must have a MechPlayer.
 *
 *    v1.1  Unity sprites and icons, glow, rising sweep line (HudCooldownSweep).
+*    v1.2  The pods' Key texts are the player's own keys, also after a rebind.
 *
 **************************************************************************/
 using System;
@@ -212,6 +214,8 @@ namespace Crucible.Scripts
             public Color LineBase;
             public MechWeapon Weapon;
             public MechAbility Ability;
+            public MechSocket Socket;       // whose key the Key text names
+            public string DefaultKey;       // the Key text if that key can't be looked up
         }
 
         MechPlayer player;
@@ -227,6 +231,7 @@ namespace Crucible.Scripts
         readonly List<Pod> pods = new List<Pod>();
         readonly Dictionary<string, Pod> podCache = new Dictionary<string, Pod>();
         int boundLoadout = -1;
+        float nextKeyCheck;             // when RefreshKeys looks at the bindings again
         readonly List<UIImage> vignette = new List<UIImage>();
 
         bool healthVisible = true;
@@ -267,6 +272,7 @@ namespace Crucible.Scripts
             if (player.LoadoutVersion != boundLoadout) BindPods();
             RefreshHealth();
             foreach (var pod in pods) RefreshPod(pod, now);
+            RefreshKeys(now);
             RefreshVignette();
             RefreshCursor(deltaTime);
             RefreshDebug();
@@ -330,6 +336,7 @@ namespace Crucible.Scripts
         {
             pods.Clear();
             boundLoadout = player.LoadoutVersion;
+            nextKeyCheck = 0f;
             for (int i = 0; i < MechLoadout.WeaponSockets.Length; i++)
             {
                 MechSocket socket = MechLoadout.WeaponSockets[i];
@@ -339,7 +346,8 @@ namespace Crucible.Scripts
                 // Unity's MechWeaponsHud only builds rows for equipped weapons: an empty socket has no pod.
                 pod.Root.SetActive(pod.Weapon != null);
                 if (pod.Name != null) pod.Name.Text = pod.Weapon != null ? pod.Weapon.Name : "EMPTY";
-                if (pod.Key != null) pod.Key.Text = MechWeapon.KeyLabelFor(socket);
+                pod.Socket = socket;
+                pod.DefaultKey = MechWeapon.KeyLabelFor(socket);
                 // The part's own Icon (PartData), else the HUD's icon for that id.
                 SetIcon(pod, pod.Weapon == null ? null : pod.Weapon.Def.Icon ?? WeaponIcon(pod.Weapon.Def.Id));
                 pods.Add(pod);
@@ -352,10 +360,86 @@ namespace Crucible.Scripts
                 pod.Ability = player.Abilities[i];
                 pod.Root.SetActive(pod.Ability != null);
                 if (pod.Name != null) pod.Name.Text = pod.Ability != null ? pod.Ability.Name : string.Empty;
-                if (pod.Key != null) pod.Key.Text = MechAbility.KeyLabelFor(socket);
+                pod.Socket = socket;
+                pod.DefaultKey = MechAbility.KeyLabelFor(socket);
                 SetIcon(pod, pod.Ability != null ? AbilityIconFor(pod.Ability.Def) : null);
                 pods.Add(pod);
             }
+        }
+
+        // Twice a second, not every frame: each look builds strings, and a key only changes in the
+        // options menu or when the player moves between the keyboard and a pad.
+        void RefreshKeys(float now)
+        {
+            if (now < nextKeyCheck) return;
+            nextKeyCheck = now + 0.5f;
+            foreach (var pod in pods)
+            {
+                if (pod.Key == null) continue;
+                string label = ShortKey(PartSwapWindow.KeyLabel(InputFor(pod.Socket), pod.DefaultKey));
+                if (pod.Key.Text != label) pod.Key.Text = label;
+            }
+        }
+
+        // The action that fires a socket's part (MechPlayer: the Legs' ability is the jump).
+        InputActionReference InputFor(MechSocket socket)
+        {
+            switch (socket)
+            {
+                case MechSocket.ShoulderL: return player.shoulderLeftInput;
+                case MechSocket.ShoulderR: return player.shoulderRightInput;
+                case MechSocket.ArmL:      return player.fireLeftInput;
+                case MechSocket.ArmR:      return player.fireRightInput;
+                case MechSocket.Head:      return player.headAbilityInput;
+                case MechSocket.Torso:     return player.torsoAbilityInput;
+                case MechSocket.Legs:      return player.jumpInput;
+                default:                   return null;
+            }
+        }
+
+        // A key's name, short enough for a pod: "MouseLeft" is "LMB", "Ctrl+Space" is "Ctrl+Spc".
+        // "-" for an action with no key.
+        static string ShortKey(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "-";
+            int modifiers = text.LastIndexOf('+') + 1;
+            string key = text.Substring(modifiers);
+            switch (key)
+            {
+                case "MouseLeft":    key = "LMB";   break;
+                case "MouseRight":   key = "RMB";   break;
+                case "MouseMiddle":  key = "MMB";   break;
+                case "LeftControl":  key = "Ctrl";  break;
+                case "RightControl": key = "RCtrl"; break;
+                case "LeftShift":    key = "Shift"; break;
+                case "RightShift":   key = "RShift"; break;
+                case "LeftAlt":      key = "Alt";   break;
+                case "RightAlt":     key = "RAlt";  break;
+                case "Space":        key = "Spc";   break;
+                case "Backspace":    key = "Bksp";  break;
+                case "CapsLock":     key = "Caps";  break;
+                case "PageUp":       key = "PgUp";  break;
+                case "PageDown":     key = "PgDn";  break;
+                case "Insert":       key = "Ins";   break;
+                case "Delete":       key = "Del";   break;
+                case "GraveAccent":  key = "`";     break;
+                case "Apostrophe":   key = "'";     break;
+                case "Comma":        key = ",";     break;
+                case "Minus":        key = "-";     break;
+                case "Period":       key = ".";     break;
+                case "Slash":        key = "/";     break;
+                case "Backslash":    key = "\\";    break;
+                case "Semicolon":    key = ";";     break;
+                case "Equal":        key = "=";     break;
+                case "LeftBracket":  key = "[";     break;
+                case "RightBracket": key = "]";     break;
+                default:
+                    if (key.StartsWith("MouseButton")) key = "M" + key.Substring(11);
+                    else if (key.StartsWith("Gamepad")) key = key.Substring(7);         // "GamepadLB"
+                    else if (key.Length == 4 && key.StartsWith("Num")) key = key.Substring(3);   // "Num1"
+                    break;
+            }
+            return text.Substring(0, modifiers) + key;
         }
 
         // Unity: the part's sprite at full white; without art the faint empty slot the prefab was
