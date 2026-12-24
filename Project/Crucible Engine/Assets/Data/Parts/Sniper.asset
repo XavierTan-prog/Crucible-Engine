@@ -161,7 +161,7 @@
             "name": "Ammo",
             "type": "Int",
             "boolean": false,
-            "integer": 30,
+            "integer": 15,
             "single": 0.0,
             "real": 0.0,
             "text": "",
