@@ -13,14 +13,16 @@
 *    script finds the pieces by name and fills them in; a missing one is
 *    skipped:
 *
-*        Level Box / Level Text, Exp Text, Exp Bar Back / Exp Bar Fill,
-*                    Level Up Prompt
+*        Level Box / Level Text, Exp Text, Exp Bar Back / Exp Bar Fill
+*                  / Points Badge / Badge Ring, Badge Number
+*                  / Level Up Key / Key Frame, Key Name
 *        Cards / Cards Title, Cards Later, Card 1, Card 2, Card 3
 *                                each: Stripe, Key, Card Title, Card Detail
 *
 *    Cards never open by themselves, a fight is no time to read them. Each
 *    level gives a point (PlayerProgress.cs) and the bar goes on filling. The
-*    line above it names the key and counts the points; the player presses it
+*    round badge on its left end counts the points, the box on its right
+*    names the key; both are gone without points. The player presses the key
 *    (levelUpInput, Player/LevelUp, C) and then spends one with 1, 2 or 3.
 *    That closes the cards, also with points left: the next card is another
 *    press. The same key puts them away without choosing, and the point stays.
@@ -35,7 +37,7 @@
 *    -v1.1 The cards open with a key instead of by themselves; a full bar
 *          plays the animation of LevelReady.cs.
 *    -v1.2 The bar no longer waits for the key: it shows the way to the next
-*          level all the time, and the line above it the points to spend.
+*          level all the time, and the badge on it the points to spend.
 *
 **************************************************************************/
 using System;
@@ -51,8 +53,10 @@ namespace Crucible.Scripts
         static readonly KeyCode[] Keys = { KeyCode.Num1, KeyCode.Num2, KeyCode.Num3 };
 
         // The small movements, in seconds. The big animation is LevelReady's.
-        const float PromptPopSeconds = 0.12f, PromptGoneSeconds = 0.12f, LevelPopSeconds = 0.3f, CardsSlideSeconds = 0.2f;
-        const float PulseSeconds = 1.1f;       // the "press C" line
+        const float BadgePopSeconds = 0.35f, LevelPopSeconds = 0.3f, CardsSlideSeconds = 0.2f;
+        const float PulseSeconds = 1.1f;       // the key's box
+        const float BadgeBounce = 0.28f;       // how much larger the badge gets when the number goes up
+        const float WiderPerLetter = 11f, WidestKey = 120f;   // the key's box, for names like SPACE
         const float CardsSlideFrom = 80f;      // how far to the right the cards start
 
         static readonly Color ExpColour = new Color(0.25f, 0.7f, 1f);
@@ -69,12 +73,17 @@ namespace Crucible.Scripts
         }
 
         Entity box, cardsRoot;
-        UIText levelText, expText, promptText, titleText, laterText;
+        UIText levelText, expText, badgeNumber, keyText, titleText, laterText;
         UIRect barFill;
         UIImage barImage;
+        Entity badge, key;
+        UIRect badgeRect, ringRect, keyRect, frameRect;
+        UIImage keyImage, frameImage;
+        Vector2 badgeSize, ringSize, keySize;
+        Color keyColour;
         UIRect cardsRect;
         Vector2 cardsPlace;
-        float levelFont, promptFont;
+        float levelFont, badgeFont;
         InputAction levelUp;
         InputActionMap playerMap;    // the pause menu switches it off (PauseMenu.cs)
         LevelReady ready;            // the big animation, on this entity
@@ -86,8 +95,9 @@ namespace Crucible.Scripts
         int shownLevel = -1, shownExp = -1;
         string keyName = "";
         int knownLevel = -1;         // Level the last time; more now = a level up. -1 = nothing known yet
-        string prompt = "";          // the line above the bar; "" = none
-        float promptAt = -10f, levelPopAt = -10f, cardsAt = -10f;   // when each last changed
+        int shownPoints;             // the number on the badge; 0 = no badge
+        bool badgeNew;               // it was not there before: it pops in instead of bouncing
+        float badgeAt = -10f, levelPopAt = -10f, cardsAt = -10f;   // when each last changed
         bool settled;                // none of the small movements runs
 
         public override void OnCreate()
@@ -95,7 +105,7 @@ namespace Crucible.Scripts
             box = Entity.FindChild("Level Box");
             levelText = Text(box, "Level Text");
             expText = Text(box, "Exp Text");
-            promptText = Text(box, "Level Up Prompt");
+            FindPoints();
             Entity back = Child(box, "Exp Bar Back"), fill = Child(box, "Exp Bar Fill");
             UIRect backRect = back != null ? back.GetComponent<UIRect>() : null;
             barFill = fill != null ? fill.GetComponent<UIRect>() : null;
@@ -103,7 +113,6 @@ namespace Crucible.Scripts
             barWidth = backRect != null ? backRect.Size.X : 0f;
 
             if (levelText != null) levelFont = levelText.FontSize;
-            if (promptText != null) { promptFont = promptText.MaxFontSize; promptText.Text = ""; }   // it fits itself to its box, up to this size
 
             cardsRoot = Entity.FindChild("Cards");
             cardsRect = cardsRoot != null ? cardsRoot.GetComponent<UIRect>() : null;
@@ -132,6 +141,28 @@ namespace Crucible.Scripts
             ReadKeyName();
         }
 
+        void FindPoints()
+        {
+            badge = Child(box, "Points Badge");
+            key = Child(box, "Level Up Key");
+            badgeNumber = Text(badge, "Badge Number");
+            keyText = Text(key, "Key Name");
+            Entity ring = Child(badge, "Badge Ring"), frame = Child(key, "Key Frame");
+            badgeRect = badge != null ? badge.GetComponent<UIRect>() : null;
+            ringRect = ring != null ? ring.GetComponent<UIRect>() : null;
+            keyRect = key != null ? key.GetComponent<UIRect>() : null;
+            frameRect = frame != null ? frame.GetComponent<UIRect>() : null;
+            keyImage = key != null ? key.GetComponent<UIImage>() : null;
+            frameImage = frame != null ? frame.GetComponent<UIImage>() : null;
+            if (badgeRect != null) badgeSize = badgeRect.Size;
+            if (ringRect != null) ringSize = ringRect.Size;
+            if (keyRect != null) keySize = keyRect.Size;
+            if (keyImage != null) keyColour = keyImage.Color;
+            if (badgeNumber != null) badgeFont = badgeNumber.MaxFontSize;   // it fits itself to its box, up to this size
+            if (badge != null) badge.SetActive(false);
+            if (key != null) key.SetActive(false);
+        }
+
         public override void OnUpdate(float deltaTime)
         {
             // This canvas would be drawn over the pause menu, and over the screen after the mech's death, where the
@@ -148,7 +179,7 @@ namespace Crucible.Scripts
             }
             RefreshCards(mech);
             RefreshAnimation(visible);
-            if (visible) { RefreshLevel(); Move(); }
+            if (visible) { RefreshLevel(); RefreshPoints(); Move(); }
         }
 
         // A level up: the big words and the burst, once for all the levels that came in this frame.
@@ -170,14 +201,18 @@ namespace Crucible.Scripts
         {
             keyName = levelUp != null ? levelUp.GetBindingDisplayString("Keyboard&Mouse").ToUpperInvariant() : "";
             if (laterText != null) laterText.Text = keyName + "  LATER";
+            if (keyText != null) keyText.Text = keyName;
+            // The box grows to the right with a longer name.
+            Vector2 size = new Vector2(Math.Min(WidestKey, keySize.X + WiderPerLetter * Math.Max(0, keyName.Length - 1)), keySize.Y);
+            if (keyRect != null) keyRect.Size = size;
+            if (frameRect != null) frameRect.Size = size;
+            UIRect name = keyText != null ? keyText.Entity.GetComponent<UIRect>() : null;
+            if (name != null) name.Size = new Vector2(size.X - 6f, size.Y - 4f);
         }
 
         void RefreshLevel()
         {
-            int level = PlayerProgress.Level, exp = PlayerProgress.Exp, points = PlayerProgress.Points;
-            SetPrompt(points == 0 || cardsShown || (ready != null && ready.WordsUp) ? ""
-                      : "PRESS " + keyName + (points > 1 ? "  x" + points : ""));
-
+            int level = PlayerProgress.Level, exp = PlayerProgress.Exp;
             if (level == shownLevel && exp == shownExp) return;
             if (shownLevel >= 0 && level > shownLevel) { levelPopAt = Time.ElapsedTime; settled = false; }
             shownLevel = level;
@@ -189,30 +224,39 @@ namespace Crucible.Scripts
             if (barFill != null) barFill.Size = new Vector2(barWidth * (highest ? 1f : MechMath.Clamp01((float)exp / need)), barFill.Size.Y);
         }
 
-        void SetPrompt(string text)
+        // The badge with the points and the key's box.
+        void RefreshPoints()
         {
-            if (text == prompt) return;
-            prompt = text;
-            promptAt = Time.ElapsedTime;
-            settled = false;
-            if (promptText != null && text.Length > 0) promptText.Text = text;   // a line that goes is cleared at the end of its flash
+            int points = PlayerProgress.Points;
+            // A new point shows when the big words have shrunk into the badge. One that is spent goes at once.
+            if (points < shownPoints || (points > shownPoints && (ready == null || !ready.WordsUp)))
+            {
+                if (points > shownPoints) { badgeAt = Time.ElapsedTime; badgeNew = shownPoints == 0; settled = false; }
+                shownPoints = points;
+                if (badge != null) badge.SetActive(points > 0);
+                if (key != null) key.SetActive(points > 0);
+                if (badgeNumber != null) badgeNumber.Text = points.ToString();
+            }
+            if (points == 0) return;
+            // Filled with gold while the cards are open.
+            Color gold = Pulsing(ReadyColour);
+            if (keyImage != null) keyImage.Color = cardsShown ? ReadyColour : keyColour;
+            if (frameImage != null) frameImage.Color = gold;
+            if (keyText != null) keyText.Color = cardsShown ? new Color(keyColour.R, keyColour.G, keyColour.B) : gold;
         }
 
-        // The small movements: the prompt pops in, pulses, and flashes white as it goes; with a new level its number
-        // pops and the bar, which starts again there, is gold for a moment; the cards slide in.
+        // The small movements: the badge pops in, or bounces when its number goes up; with a new level its number pops
+        // and the bar, which starts again there, is gold for a moment; the cards slide in.
         void Move()
         {
-            bool shown = prompt.Length > 0;
-            if (promptText != null && shown) promptText.Color = Pulsing(ReadyColour);
             if (settled) return;
 
-            float popped = Since(promptAt, PromptPopSeconds), gone = Since(promptAt, PromptGoneSeconds);
-            if (promptText != null)
-            {
-                promptText.MaxFontSize = promptFont * (shown ? 1.22f - 0.22f * popped : 1f);
-                if (!shown) promptText.Color = new Color(1f, 1f, 1f, 1f - gone);
-                if (!shown && gone >= 1f) promptText.Text = "";
-            }
+            float popped = Since(badgeAt, BadgePopSeconds);
+            float larger = 1f + BadgeBounce * (float)Math.Sin(popped * Math.PI);
+            if (badgeNew) larger *= Math.Min(1f, popped * 2f);   // from nothing
+            if (badgeRect != null) badgeRect.Size = badgeSize * larger;
+            if (ringRect != null) ringRect.Size = ringSize * larger;
+            if (badgeNumber != null) badgeNumber.MaxFontSize = Math.Max(badgeNumber.MinFontSize, badgeFont * larger);
             float level = Since(levelPopAt, LevelPopSeconds);
             if (levelText != null)
             {
@@ -222,7 +266,7 @@ namespace Crucible.Scripts
             if (barImage != null) barImage.Color = Color.Lerp(ReadyColour, ExpColour, level);
             float slid = Since(cardsAt, CardsSlideSeconds), left = (1f - slid) * (1f - slid);
             if (cardsRect != null) cardsRect.Position = new Vector2(cardsPlace.X + CardsSlideFrom * left, cardsPlace.Y);
-            settled = popped >= 1f && gone >= 1f && level >= 1f && slid >= 1f;   // everything stands where it belongs
+            settled = popped >= 1f && level >= 1f && slid >= 1f;   // everything stands where it belongs
         }
 
         static float Since(float start, float seconds) { return MechMath.Clamp01((Time.ElapsedTime - start) / seconds); }

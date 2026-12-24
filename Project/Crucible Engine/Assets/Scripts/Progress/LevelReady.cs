@@ -14,8 +14,8 @@
 *        0.00   the mech flashes gold, the burst starts (the Burst prefab)
 *        0.05   LEVEL UP! drops in large, lands at 0.20, bounces a little
 *        0.46   under it, which key to press
-*        1.45   both go: the words shrink into the EXP bar (Words Leave At)
-*        1.74   the "press C" line by the bar takes over (LevelHud.cs)
+*        1.45   both go: the words shrink into the badge on the EXP bar (Words Leave At)
+*        1.74   the badge shows the new point (LevelHud.cs)
 *
 *    Speed, sizes and strengths are fields of this script. The places and
 *    colours are the prefab's, under "Ready Banner":
@@ -45,7 +45,7 @@ namespace Crucible.Scripts
         [Min(0f)] [Tooltip("How strongly the mech lights up gold for a moment. 0 = not at all")] public float mechFlash = 0.9f;
 
         const string Words = "LEVEL UP!";     // the big words; several levels at once add x2, x3
-        const float LeaveSeconds = 0.35f;      // the words' way to the EXP bar
+        const float LeaveSeconds = 0.35f;      // the words' way to the badge
         const float GoneAfter = 0.29f;         // of that, when they can't be seen any more
 
         Entity banner, burstEntity;
@@ -56,15 +56,15 @@ namespace Crucible.Scripts
         float wordsFont, bandAlpha, lineAlpha;
         Color wordsColour;
 
-        // Where the words shrink to, from their own place: the "press C" line by the EXP bar. Right for a 16:9
+        // Where the words shrink to, from their own place: the badge on the EXP bar's left end. Right for a 16:9
         // screen; on another shape it is a little off, by when the words are nearly gone.
-        static readonly Vector2 WayToBar = new Vector2(-737f, 647f);
+        static readonly Vector2 WayToBar = new Vector2(-917f, 672f);
 
         bool playing;
         float time;
         int counted;             // levels the words stand for
 
-        /// <summary>The big words are still there, so the line by the bar waits.</summary>
+        /// <summary>The big words are still there, so the badge by the bar waits.</summary>
         public bool WordsUp { get { return playing && time < wordsLeaveAt + GoneAfter; } }
 
         public override void OnCreate()
