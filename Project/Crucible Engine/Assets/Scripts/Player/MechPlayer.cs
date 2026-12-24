@@ -1300,7 +1300,7 @@ namespace Crucible.Scripts
             // With a melee weapon on both arms, the combo decides which of the two strikes (MechPlayer.DualMelee.cs).
             MeleeStep step; MeleePair pair;
             bool dual = DualStep(weapon, now, out step, out pair);
-            MechWeapon striking = dual ? ArmWeapon(step.Arm) : weapon;
+            MechWeapon striking = dual ? StrikingWeapon(step) : weapon;
             if (IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || striking.CooldownRemaining(now) > 0f))
             {
                 if (buffer) BufferMelee(weapon, held);

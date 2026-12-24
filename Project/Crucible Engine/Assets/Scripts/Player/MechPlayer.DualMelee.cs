@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         MechPlayer, part: combos with a melee weapon on both arms.
 *                Every number is in the Dual Melee fold-out on the script.
 *
@@ -38,6 +38,8 @@
 * \history
 *    -v1.0 First version.
 *    -v1.1 Two maces: the chain speeds up, and a golem braces against it.
+*    -v1.2 Finishers hit sooner and recover for longer; a dash gets out of that.
+*          The big bonk is one hit, by the arm that was clicked.
 *
 **************************************************************************/
 using System;
@@ -52,7 +54,7 @@ namespace Crucible.Scripts
     [Serializable]
     public sealed class ComboHit
     {
-        [Tooltip("Lead: the arm the move starts with. Other: the opposite one. Both: the two weapons land together, each with its own damage. The first hit is always Lead or Both")]
+        [Tooltip("Lead: the arm the move starts with. Other: the opposite one. Both: the two weapons land together, each with its own damage")]
         public ComboArm Arm = ComboArm.Lead;
         [Range(1f, 3f)] [Tooltip("Which of the weapon's own swings plays until the move has its own animation. Sword: 1 and 2 slashes, 3 thrust. Mace: 1 and 2 slams, 3 slam 1 chained")]
         public int StandIn = 1;
@@ -78,7 +80,7 @@ namespace Crucible.Scripts
         public string Name = "Move";
         [Tooltip("In the order they land")]
         public ComboHit[] Hits = { new ComboHit() };
-        [Min(0f)] [Tooltip("Seconds from the last hit until the next attack can start")]
+        [Min(0f)] [Tooltip("Seconds from the last hit until the next attack can start. A dash ends it at once")]
         public float Recovery = 0.2f;
         [Range(0f, 100f)] [Tooltip("Percent of the walking speed for the whole move. Needs Slow Walking (Motion Values)")]
         public float WalkSpeed = 100f;
@@ -113,30 +115,27 @@ namespace Crucible.Scripts
             Cut("Cut 1", 1), Cut("Cut 2", 1), Cut("Cut 3", 2), Cut("Cut 4", 2),
             new ComboMove
             {
-                Name = "Cross cut", Recovery = 0.53f, WalkSpeed = 60f,
-                Hits = new[] { new ComboHit { Arm = ComboArm.Both, StandIn = 1, At = 0.62f, Damage = 140f, Freeze = 0.10f, Push = 1.1f, Shake = 2f } },
+                Name = "Cross cut", Recovery = 0.79f, WalkSpeed = 60f,
+                Hits = new[] { new ComboHit { Arm = ComboArm.Both, StandIn = 1, At = 0.56f, Damage = 165f, Freeze = 0.10f, Push = 1.1f, Shake = 2f } },
             },
         };
 
         [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the SWORD started the combo, whichever arm holds it")]
         public ComboMove SwordFirst = new ComboMove
         {
-            Name = "Big bonk", Recovery = 0.40f, WalkSpeed = 60f,
-            Hits = new[]
-            {
-                new ComboHit { StandIn = 2, At = 0.45f, Damage = 100f, Freeze = 0.05f, Push = 0.2f, Shake = 0.8f },
-                new ComboHit { Arm = ComboArm.Other, StandIn = 1, At = 1.34f, Damage = 250f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f },
-            },
+            // Quick to hit, slow to recover: the mace sticks in the floor. No sword cut in it, the cuts came before it.
+            Name = "Big bonk", Recovery = 1.20f, WalkSpeed = 60f,
+            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, At = 0.86f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f } },
         };
 
         [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the MACE started the combo, whichever arm holds it")]
         public ComboMove MaceFirst = new ComboMove
         {
-            Name = "Crush and skewer", Recovery = 0.50f, WalkSpeed = 60f,
+            Name = "Crush and skewer", Recovery = 0.85f, WalkSpeed = 60f,
             Hits = new[]
             {
-                new ComboHit { StandIn = 1, At = 0.60f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f },
-                new ComboHit { Arm = ComboArm.Other, StandIn = 3, At = 1.40f, Damage = 360f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f },
+                new ComboHit { StandIn = 1, At = 0.52f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f },
+                new ComboHit { Arm = ComboArm.Other, StandIn = 3, At = 1.18f, Damage = 395f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f },
             },
         };
 
@@ -230,16 +229,26 @@ namespace Crucible.Scripts
             }
         }
 
-        // The move a step plays, or null for one of the weapon's own swings.
-        ComboMove MoveOf(MeleeStep step, int kind)
+        // The move a step plays, or null for one of the weapon's own swings. Which one goes by the weapon that started the
+        // combo, not by the one that strikes: the big bonk is started by the sword and struck by the mace.
+        ComboMove MoveOf(MeleeStep step)
         {
-            if (step.Swing > 0) return null;
+            MechWeapon starter = ArmWeapon(step.First);
+            if (step.Swing > 0 || starter == null) return null;
+            int kind = MechAnimation.WeaponKind(starter.Def);
             ComboMove move;
             MechWeapon left, right;
             if (PairInArms(out left, out right) == MeleePair.Mixed) move = kind == MechAnimation.Sword ? dualMelee.SwordFirst : dualMelee.MaceFirst;
             else if (kind == MechAnimation.Mace) move = dualMelee.TwinMace;
             else move = dualMelee.TwinSword != null && step.Count < dualMelee.TwinSword.Length ? dualMelee.TwinSword[step.Count] : null;
             return move != null && move.Hits != null && move.Hits.Length > 0 ? move : null;
+        }
+
+        // The weapon a step strikes with first: the move's first hit can come from the other arm than the one it leads with.
+        MechWeapon StrikingWeapon(MeleeStep step)
+        {
+            ComboMove move = MoveOf(step);
+            return ArmWeapon(move != null && move.Hits[0].Arm == ComboArm.Other ? 1 - step.Arm : step.Arm);
         }
 
         // ---- playing a move ------------------------------------------------------------------- //
@@ -276,7 +285,7 @@ namespace Crucible.Scripts
             dualHit = index;
             ComboHit hit = dualMove.Hits[index];
             bool last = index == dualMove.Hits.Length - 1;
-            int arm = index > 0 && hit.Arm == ComboArm.Other ? 1 - dualMoveStep.Arm : dualMoveStep.Arm;
+            int arm = hit.Arm == ComboArm.Other ? 1 - dualMoveStep.Arm : dualMoveStep.Arm;
             MechWeapon weapon = ArmWeapon(arm);
             int kind = MechAnimation.WeaponKind(weapon.Def);
             int swingNumber = Math.Max(1, Math.Min(3, hit.StandIn));

@@ -452,7 +452,7 @@ namespace Crucible.Scripts
                 // A melee weapon on both arms: a move of the pair, or this weapon's own next swing.
                 keptComboStep = 0;                       // the pair keeps its combo itself (DashDualCombo)
                 lastAttackDual = true;
-                ComboMove move = MoveOf(dualStep, kind);
+                ComboMove move = MoveOf(dualStep);
                 if (move != null) BeginDualMove(move, dualStep, now);
                 else PlaySwing(weapon, side, kind, Math.Max(1, dualStep.Swing), null, now);
                 // For as long as it plays and then comboResetSeconds; EndSwing counts it again from when the hit really lands.
@@ -668,7 +668,7 @@ namespace Crucible.Scripts
             if (!bufferedHeld && BodyMoveBlocks(weapon) && KeepsClickForSwing(weapon)) bufferedMeleeAt = bodyClock;
             if (bodyClock - bufferedMeleeAt > meleeBufferSeconds || !IsStillEquipped(weapon)) { bufferedMelee = null; return; }
             MeleeStep step; MeleePair pair;
-            MechWeapon striking = DualStep(weapon, now, out step, out pair) ? ArmWeapon(step.Arm) : weapon;   // the arm whose turn it is
+            MechWeapon striking = DualStep(weapon, now, out step, out pair) ? StrikingWeapon(step) : weapon;   // the arm whose turn it is
             if (DashBlocksMelee || BodyMoveBlocks(weapon) || striking.CooldownRemaining(now) > 0f) return;
             if (MechHitStop.BlocksNewActions(Entity)) return;   // a hit stop refuses it: keep it for when the stop ends (it was dropped here)
             bufferedMelee = null;

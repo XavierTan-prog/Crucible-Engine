@@ -108,6 +108,12 @@ namespace Crucible.Scripts
             Animator torso = AnimatorOf(TorsoVisual());
             bool swinging = hitWaiting || activeSwing != null || maceCombo.Running || maceHeld
                          || dualMove != null || (torso != null && IsSwingState(NewestState(torso)));
+            if (dualMove != null)
+            {
+                // Both arms waited for the end of the move (BeginDualMove). A finisher's recovery is long, and a dash is
+                // the way out of it, so neither arm may go on waiting for what no longer plays.
+                foreach (MechWeapon arm in new[] { ArmWeapon(0), ArmWeapon(1) }) if (arm != null) arm.SetReadyIn(Time.ElapsedTime, 0f);
+            }
             dualMove = null;                        // its hits that have not started are lost
             ForgetSwing();                          // its clip speed and its slow walk
             if (!swinging) return false;
