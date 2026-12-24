@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 December 2026
-* \version       1.2
+* \version       1.4
 * \brief         MechPlayer, part: how a dash looks. The camera trails behind
 *                and tilts, and the mech's model leans into the dash with a
 *                small hop. Every number is in the Dash Look fold-out on the
@@ -36,6 +36,11 @@
 *    3. Mech lean: only the "Mech Visual" entity moves (the parent of every
 *       model). The collider, the camera and the hit boxes are on the Player.
 *
+*    The player's own say: the options menu's Camera Motion (0 to 100) scales the
+*    trail, the tilt and the dash's speed zoom (UpdateFov in MechPlayer.cs), on
+*    top of the numbers here. At 0 the camera is fixed to the mech, as with
+*    Camera Trail off. The lean stays: it moves the model, not the view.
+*
 *    Swings and the trail: a swing goes the way the mech faces, which is the way
 *    the camera looks. With the camera metres to the side, that is a line beside
 *    the one the centre dot is on, and the swing misses what the dot is on. So
@@ -51,6 +56,9 @@
 *    -v1.1 Aim Swings: a swing in a dash turned the mech to the centre dot.
 *    -v1.2 Without Aim Swings, the sudden turn looked wrong. The camera catches
 *          up for a swing instead.
+*    -v1.3 Camera Motion in the options, for players who get motion sick.
+*    -v1.4 The camera stays almost fixed to the mech while walking (Walk Trail);
+*          that drift, not the dash, was what made them sick.
 *
 **************************************************************************/
 using System;
@@ -68,7 +76,9 @@ namespace Crucible.Scripts
         public float TrailStrength = 1f;
         [ShowIf("CameraTrail")] [Min(0f)] [Tooltip("How fast the camera catches up during a dash, per second. Lower = it stays further behind")]
         public float FollowInDash = 0.4f;
-        [ShowIf("CameraTrail")] [Min(0f)] [Tooltip("The same while walking or running")]
+        [ShowIf("CameraTrail")] [Range(0f, 1f)] [Tooltip("How much of walking and running the camera lags behind. 0 = it stays fixed to the mech, 1 = it lags as in a dash. High values make some players motion sick")]
+        public float WalkTrail = 0.1f;
+        [ShowIf("CameraTrail")] [Min(0f)] [Tooltip("How fast the camera catches up after a dash while walking or running, per second")]
         public float FollowMoving = 2.4f;
         [ShowIf("CameraTrail")] [Min(0f)] [Tooltip("The same while standing still")]
         public float FollowStanding = 3.6f;
@@ -172,6 +182,9 @@ namespace Crucible.Scripts
         float dashTurn;                     // degrees the model is turned towards the dash
         float hopAge = float.PositiveInfinity;
 
+        // The options menu's Camera Motion, 0..1. Read every frame, so moving the slider counts at once.
+        static float CameraMotion { get { return QualitySettings.CameraMotion; } }
+
         /// <summary>The point on the mech's level the camera follows: the mech itself without a trail.</summary>
         Vector3 CameraFollowPoint { get { return followsWreck ? wreckFollow : Transform.WorldPosition - cameraTrail; } }   // dead: MechPlayer.Wreck.cs
 
@@ -199,7 +212,9 @@ namespace Crucible.Scripts
             if (orbit == null || pivot == null || !pivot.IsAlive) return;   // UpdateLockCamera finds them on the first frame
             if (followsWreck) ResetCameraTrail();   // alive again without a respawn (the debug heal key): back to the mech
             viewYaw = orbit.Yaw;    // now, because Hard Lock changes it below for the NEXT frame
-            if (dashLook == null || !dashLook.CameraTrail || dashLook.TrailStrength <= 0f) { AttachCameraPivot(); return; }
+            float strength = dashLook != null && dashLook.CameraTrail ? dashLook.TrailStrength : 0f;
+            float motion = CameraMotion;
+            if (strength <= 0f || motion <= 0f) { AttachCameraPivot(); return; }
             if (!pivotLoose)
             {
                 if (!pivot.Transform.SetParent(null, true)) return;
@@ -216,6 +231,7 @@ namespace Crucible.Scripts
 
             trail.DashFollow = dashLook.FollowInDash;     // Inspector changes apply live
             trail.MoveFollow = dashLook.FollowMoving;
+            trail.WalkShare = dashLook.WalkTrail;
             trail.StandFollow = dashLook.FollowStanding;
             trail.RegainSeconds = dashLook.FollowRegain;
             trail.EdgeStart = dashLook.EdgeStart;
@@ -236,8 +252,8 @@ namespace Crucible.Scripts
             Vector3 right, ahead;
             YawAxes(viewYaw, out right, out ahead);
             bool moving = MechMath.Flat(Velocity).Length > 0.5f;
-            trail.Step(moved, IsQuickBoosting, moving, right, ahead, boom.X, halfWidth, dashLook.TrailStrength, deltaTime);
-            Vector3 shown = trail.Gap * dashLook.TrailStrength;
+            trail.Step(moved, IsQuickBoosting, moving, right, ahead, boom.X, halfWidth, strength, deltaTime);
+            Vector3 shown = trail.Gap * strength;
 
             // Hard Lock looks from the follow point to the enemy, so a long trail beside a near one would spin
             // the view. The limit bends the length (tanh) instead of cutting it, and eases in and out, because
@@ -254,6 +270,10 @@ namespace Crucible.Scripts
             if (length * lockTighten > 1e-3f) shown = shown * ((float)Math.Tanh(length * lockTighten) / (length * lockTighten));
 
             shown = SwingCatchUp(shown, right, boom.X, locked, deltaTime);
+
+            // The options' Camera Motion scales the finished trail, not the strength above: the limits in Step and in
+            // Hard Lock are metres on the screen, so they would give a weaker trail more room, and half would not be half.
+            shown = shown * motion;
 
             // The follow point must not end up inside or behind a wall: the camera's own check starts from it.
             if (avoidObstacles && shown.Length > 0.05f)
@@ -392,7 +412,7 @@ namespace Crucible.Scripts
                 YawAxes(viewYaw, out right, out ahead);
                 // Times the dash's own speed curve, so it starts to level out as the dash slows down.
                 float speed = MechMath.Clamp01(planarVelocity.Length / Math.Max(0.1f, quickBoostPeakSpeed));
-                wanted = dashLook.TiltDegrees * Vector3.Dot(quickBoostDirection, right) * speed;
+                wanted = dashLook.TiltDegrees * CameraMotion * Vector3.Dot(quickBoostDirection, right) * speed;
             }
             if (wanted == 0f && cameraTilt == 0f) return;   // level and staying level: leave the camera alone
             float seconds = dashLook == null ? 0.28f : Math.Abs(wanted) > Math.Abs(cameraTilt) ? dashLook.TiltIn : dashLook.TiltOut;

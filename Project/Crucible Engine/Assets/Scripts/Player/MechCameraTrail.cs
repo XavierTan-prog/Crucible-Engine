@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         How far the third-person camera trails behind the mech: the
 *                maths only. Unity's nearest equivalent is Cinemachine's
 *                Third Person Follow "Damping", with a different damping for
@@ -15,12 +15,14 @@
 *    ground from the point the camera follows to the mech. Every frame:
 *
 *      1. the mech's movement is added to the gap (the mech walked away from
-*         the follow point),
+*         the follow point). Of walking only WalkShare counts, so the camera
+*         goes with the mech and does not drift at every change of direction,
 *      2. the gap shrinks by a share of itself (the follow point catches up).
 *         "Follow" is that share per second: 0.4 in a dash (it almost stays
 *         behind), 2.4 while moving, 3.6 while standing. It drops at once when
 *         a dash starts and climbs back slowly, so the camera does not lurch
-*         after the mech the moment the dash ends.
+*         after the mech the moment the dash ends. WalkShare comes in just as
+*         slowly after a dash, for the same reason.
 *
 *    The edge of the screen: a dash is 8.1 m and the left edge is 7.8 m away,
 *    so the gap needs a limit. As the mech nears the edge the follow point
@@ -33,6 +35,7 @@
 *
 * \history
 *    -v1.0 First version: the dash camera trial.
+*    -v1.1 WalkShare: trailing while walking made players motion sick.
 *
 **************************************************************************/
 using System;
@@ -46,6 +49,8 @@ namespace Crucible.Scripts
         public float MoveFollow = 2.4f;
         public float StandFollow = 3.6f;
         public float RegainSeconds = 0.5f;     // time constant of the climb back to a faster follow
+
+        public float WalkShare = 0.1f;         // how much of the mech's movement outside a dash the camera lags behind: 0 = none, 1 = all
 
         // The mech's distance from the screen centre, as a fraction of half the screen's width.
         public float EdgeStart = 0.5f;         // the follow point starts to catch up faster here...
@@ -87,6 +92,8 @@ namespace Crucible.Scripts
             // The dash's longer limit fades out with the slow follow: ending at once would pull the camera in.
             float dash = MechMath.InverseLerp(MoveFollow, DashFollow, follow);
             float aheadLimit = MechMath.Lerp(WalkAheadLimit, DashAheadLimit, dash);
+            // So does the dash's full share of the movement: the camera would go from almost still to the mech's speed in one frame.
+            moved = moved * MechMath.Lerp(WalkShare, 1f, dash);
 
             float side = Vector3.Dot(Gap, right), depth = Vector3.Dot(Gap, ahead);
             int steps = Math.Max(1, Math.Min(60, (int)Math.Ceiling(deltaTime / LongestStep)));

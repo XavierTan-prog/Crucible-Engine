@@ -33,8 +33,9 @@
 *        Ultra     MSAA4x        Ultra    on   on     on
 *
 *    VSync, FrameRateLimit, Brightness, FieldOfViewOffset, Vignette,
-*    FilmGrain and ChromaticAberration are preferences outside the presets:
-*    picking a Level keeps them, and changing them never makes it Custom.
+*    FilmGrain, ChromaticAberration and CameraMotion are preferences outside
+*    the presets: picking a Level keeps them, and changing them never makes it
+*    Custom.
 *
 *    IN THE EDITOR changes apply too, so a menu can be tested in Play, but
 *    Stop puts the Scene View panel's renderer settings back. The editor
@@ -202,6 +203,17 @@ namespace Crucible
             set { SetChromaticAberrationInternal(value ? 1 : 0); }
         }
 
+        /// <summary>
+        /// How much the camera moves by itself when the player dashes, 0 .. 1 (clamped); default 1 =
+        /// as designed, 0 = it stays still, for players who get motion sick. The engine only stores it:
+        /// a script that moves the camera for effect multiplies that movement by it (MechPlayer does).
+        /// </summary>
+        public static float CameraMotion
+        {
+            get { float v; return GetCameraMotionInternal(out v) != 0 ? v : 1.0f; }
+            set { SetCameraMotionInternal(value); }
+        }
+
         /// <summary>Writes every player setting to UserSettings.json. False if it could not.</summary>
         public static bool Save() { return SaveInternal() != 0; }
 
@@ -239,6 +251,8 @@ namespace Crucible
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetFilmGrainInternal(int value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetChromaticAberrationInternal(out int value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetChromaticAberrationInternal(int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetCameraMotionInternal(out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetCameraMotionInternal(float value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SaveInternal();
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int RevertInternal();
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int ResetToDefaultsInternal();

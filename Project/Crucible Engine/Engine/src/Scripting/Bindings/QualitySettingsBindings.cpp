@@ -171,7 +171,7 @@ namespace Crucible::ScriptBindings
 		}
 
 		/*********************************************************************
-		 \brief  Float settings (brightness, FOV offset): `clamp` makes the
+		 \brief  Float settings (brightness, FOV offset, camera motion): `clamp` makes the
 		         value valid. NaN / infinity are refused.
 		 *********************************************************************/
 		template <float GraphicsSettings::*Member>
@@ -204,6 +204,7 @@ namespace Crucible::ScriptBindings
 
 		float BrightnessClamp(float v) { return ClampBrightness(v); }
 		float FovOffsetClamp(float v) { return ClampFovOffset(v); }
+		float CameraMotionClamp(float v) { return ClampCameraMotion(v); }
 
 		// ======================================================================
 		// Save / revert / defaults
@@ -286,6 +287,8 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.QualitySettings::SetFilmGrainInternal", &SetFlag<&GraphicsSettings::filmGrain>);
 		Add("Crucible.QualitySettings::GetChromaticAberrationInternal", &GetFlag<&GraphicsSettings::chromaticAberration>);
 		Add("Crucible.QualitySettings::SetChromaticAberrationInternal", &SetFlag<&GraphicsSettings::chromaticAberration>);
+		Add("Crucible.QualitySettings::GetCameraMotionInternal", &GetFloat<&GraphicsSettings::cameraMotion>);
+		Add("Crucible.QualitySettings::SetCameraMotionInternal", &SetFloat<&GraphicsSettings::cameraMotion, &CameraMotionClamp>);
 		Add("Crucible.QualitySettings::SaveInternal", &ManagedSave);
 		Add("Crucible.QualitySettings::RevertInternal", &ManagedRevert);
 		Add("Crucible.QualitySettings::ResetToDefaultsInternal", &ManagedResetToDefaults);
