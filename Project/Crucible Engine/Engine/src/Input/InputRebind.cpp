@@ -194,6 +194,10 @@ namespace Crucible {
         s_rebind.endedThisFrame = false;
         if (s_rebind.state != InputRebind::State::Listening) return;
 
+        // Alt+Tab: Alt went down here, and leaving the window let go of it. That is no choice of
+        // Alt as the key, so forget it and keep listening until the player is back.
+        if (!Input::HasFocus()) { s_rebind.pendingModifier = KeyCode::Unknown; return; }
+
         // Escape cancels, so a player can back out without losing the old key.
         if (Input::IsPressed(KeyCode::Escape)) { Finish(InputRebind::State::Cancelled); return; }
 

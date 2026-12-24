@@ -42,7 +42,8 @@
 *
 *        window.ShowPart(def);        // name, type, stat names, stats and icon from a part
 *        window.ShowEmpty();          // "-EMPTY-", icon alpha 0, no stat text
-*        window.ShowSelection(0, 3);  // "HAMMER  < 1/3 >" and "[F] Swap   [Scroll] Cycle";
+*        window.ShowSelection(0, 3);  // "HAMMER  < 1/3 >" and "[F] Swap   [Scroll] Cycle"
+*                                     // (the keys are the player's own bindings);
 *                                     // with one part: "HAMMER" and "[F] Swap" only
 *
 *    Clicking: the card listens to its own INTERACTABLE Background button
@@ -71,10 +72,11 @@ namespace Crucible.Scripts
         // --- Selection prompts (world card only; ShowSelection, called by MechPlayer) --------- //
         // Rich text: <color> and <b> work. The key is white, its action the Tooltip's own yellow,
         // so the key reads like a key cap. An empty prompt leaves the Tooltip as the prefab wrote it.
+        // {0} is the key the action is bound to right now, so a rebind shows here too (KeyLabel).
         /// <summary>The Tooltip whenever a part is highlighted.</summary>
-        public string swapPrompt = "<color=#FFFFFF>[F]</color> Swap";
+        public string swapPrompt = "<color=#FFFFFF>[{0}]</color> Swap";
         /// <summary>Added after swapPrompt, on the same line, while two or more parts are in reach.</summary>
-        public string cyclePrompt = "<color=#FFFFFF>[Scroll]</color> Cycle";
+        public string cyclePrompt = "<color=#FFFFFF>[{0}]</color> Cycle";
         /// <summary>After the part name while two or more parts are in reach: {0} = this part (from 1), {1} = how many.</summary>
         public string counterFormat = "  <color=#FFFFFF>< {0}/{1} ></color>";
         /// <summary>The Tooltip's text size for the prompts. 0 keeps the prefab's (20, which fits only "Press F to Swap!").</summary>
@@ -83,6 +85,8 @@ namespace Crucible.Scripts
         public float promptWidth = 230f;
         /// <summary>How small a long name ("GIANT ROCK ON A ROPE  &lt; 1/3 &gt;") may shrink to stay on one line. The prefab's size is the largest.</summary>
         public float nameMinFontSize = 12f;
+        /// <summary>The mech whose Interact and CyclePart actions the prompts name (the world card is not bound to one).</summary>
+        public string playerName = "Player";
 
         /// <summary>What PartName reads for a socket with nothing in it.</summary>
         public const string EmptyName = "-EMPTY-";
@@ -109,6 +113,9 @@ namespace Crucible.Scripts
         string shownName = EmptyName;           // PartName without the counter, so the counter can be redrawn
         int selectionIndex = -1, selectionCount = -1;   // what ShowSelection last drew (-1: nothing yet)
         bool promptLayoutDone;
+        string swapKey = "F", cycleKey = "Scroll";      // the prompts' {0}; null: the action has no key
+        MechPlayer promptPlayer;                        // whose actions they are
+        float nextKeyCheck;                             // when ShowSelection looks at the bindings again
         UIImage iconImage;
         Entity button;
         Texture defaultIcon;
@@ -298,7 +305,8 @@ namespace Crucible.Scripts
         public void ShowSelection(int index, int count)
         {
             EnsureReady();
-            if (index == selectionIndex && count == selectionCount) return;
+            bool keysChanged = RefreshPromptKeys();
+            if (index == selectionIndex && count == selectionCount && !keysChanged) return;
             selectionIndex = index;
             selectionCount = count;
             bool several = count > 1;
@@ -310,7 +318,69 @@ namespace Crucible.Scripts
 
             if (tooltipText == null || string.IsNullOrEmpty(swapPrompt)) return;
             FitPromptLayout();
-            tooltipText.Text = several && !string.IsNullOrEmpty(cyclePrompt) ? swapPrompt + "   " + cyclePrompt : swapPrompt;
+            string text = PromptFor(swapPrompt, swapKey);
+            string cycle = several ? PromptFor(cyclePrompt, cycleKey) : string.Empty;
+            if (text.Length > 0 && cycle.Length > 0) text += "   ";
+            tooltipText.Text = text + cycle;
+        }
+
+        // The prompt with its key, or nothing while the action has no key: it could not be used.
+        static string PromptFor(string prompt, string key)
+        {
+            return string.IsNullOrEmpty(prompt) || key == null ? string.Empty : prompt.Replace("{0}", key);
+        }
+
+        // Twice a second, not every frame: each look builds strings, and a key only changes in a menu
+        // or when the player moves between the keyboard and a pad. True when a prompt must be redrawn.
+        bool RefreshPromptKeys()
+        {
+            float now = Time.ElapsedTime;
+            if (now < nextKeyCheck) return false;
+            nextKeyCheck = now + 0.5f;
+
+            if (promptPlayer == null || !promptPlayer.Entity.IsAlive)
+            {
+                Entity found = Entity.Find(playerName);
+                promptPlayer = player != null ? player : found != null ? found.GetComponent<MechPlayer>() : null;
+                if (promptPlayer == null) return false;
+            }
+            string swap = KeyLabel(promptPlayer.interactInput, swapKey);
+            string cycle = KeyLabel(promptPlayer.cyclePartInput, cycleKey);
+            if (swap == swapKey && cycle == cycleKey) return false;
+            swapKey = swap;
+            cycleKey = cycle;
+            return true;
+        }
+
+        // One short name for the action's keys: "Scroll" while the wheel does it, else its first key.
+        // An action with nothing on the device in use (CyclePart has no pad button) names its other
+        // device's key. Null: every binding is unbound. An empty Inspector field keeps the old label.
+        static string KeyLabel(InputActionReference reference, string current)
+        {
+            if (reference == null) return current;
+            InputBinding[] bindings = reference.Action.Bindings;
+            return KeyLabel(bindings, InputActions.CurrentControlScheme) ?? KeyLabel(bindings, null);
+        }
+
+        static string KeyLabel(InputBinding[] bindings, string scheme)
+        {
+            string first = null;
+            foreach (InputBinding binding in bindings)
+            {
+                if (binding.IsAnalog || (scheme != null && binding.ControlScheme != scheme)) continue;
+                string label = null;
+                foreach (string part in binding.IsComposite ? binding.Parts : new[] { "" })
+                {
+                    KeyCode key = binding.GetKey(part);
+                    if (key == KeyCode.Unknown) continue;
+                    string text = binding.GetKeyText(part);   // with its modifiers: "Ctrl+K"
+                    if (key == KeyCode.MouseScrollUp || key == KeyCode.MouseScrollDown)
+                        return text.Substring(0, text.LastIndexOf('+') + 1) + "Scroll";
+                    label = label == null ? text : label + "/" + text;
+                }
+                if (first == null) first = label;
+            }
+            return first;
         }
 
         // The prefab's Tooltip (171 wide, size 20) was made for "Press F to Swap!" alone; both prompts

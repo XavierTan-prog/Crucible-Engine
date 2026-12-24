@@ -90,6 +90,7 @@ namespace Crucible.Scripts
         public static Prefab ChosenGameTorso;     // the slot's own rig (TorsoSlot.gameTorso), or null
         public static Prefab ChosenGameSet;       // the slot's whole rig, legs included (TorsoSlot.gameSet), or null
         public static Prefab ChosenGameHead;      // the slot's head part (TorsoSlot.gameHead), or null
+        private static int chosenSlot;            // which slot that was, for the next time the menu loads
 
         /// <summary>True from Open until Close: the ring is out and takes the arrows and drags.</summary>
         public bool IsOpen { get; private set; }
@@ -118,6 +119,7 @@ namespace Crucible.Scripts
         private bool wholeSets;
         private bool headLifted;
         private bool wearingCopy;            // the equipped slot's copy stands in for the golem
+        private int wearChosenIn;            // back from a mission: updates until the confirmed torso goes on (0 = nothing to do)
         private Model golemTorsoModel;       // the golem's own torso model, before any swap
         private Vector3 legsHome;            // the golem's feet (its legs mesh), at each Open
         private Quaternion legsRotation = Quaternion.Identity;
@@ -152,10 +154,22 @@ namespace Crucible.Scripts
                 headLight = intro != null && intro.headLight != null ? intro.headLight : Entity.Find("MainMenuHeadLight");
             }
             if (headLight == null) Log.Warning("TorsoSelector: no head light found (set the headLight field).");
+
+            // The choice is static, so it is still what the next mission starts with: without this the
+            // menu came back wearing slot 1 while the game kept the torso confirmed before.
+            // On the second update, not now or on the first: that one still runs in this frame, and the
+            // copies made above get their scripts in the next. Layout would find no TorsoSlot on them,
+            // take legsDrop for 0 and draw the Spinner's ball legs up inside its torso.
+            if (HasChoice && chosenSlot > 0 && chosenSlot < slots.Count)
+            {
+                equipped = chosenSlot;
+                wearChosenIn = 2;
+            }
         }
 
         public override void OnUpdate(float deltaTime)
         {
+            if (wearChosenIn > 0 && --wearChosenIn == 0) WearChosen();
             if (!IsOpen) return;
             if (dropping != null) { dropping.Update(deltaTime); if (dropping.Done) dropping = null; }
             if (spinBack != null) { spinBack.Update(deltaTime); if (spinBack.Done) spinBack = null; }
@@ -264,6 +278,7 @@ namespace Crucible.Scripts
             Entity slot = slots[equipped];
             TorsoSlot info = slot.GetComponent<TorsoSlot>();
             HasChoice = true;
+            chosenSlot = equipped;
             ChosenPartId = info != null && !string.IsNullOrEmpty(info.partId) ? info.partId : "golem_torso";
             ChosenTint = TintOf(slot);
             ChosenGameTorso = info != null ? info.gameTorso : null;
@@ -466,6 +481,20 @@ namespace Crucible.Scripts
             MaterialParams tint = golemTorso.GetComponent<MaterialParams>();
             if (tint != null) tint.Tint = TintOf(worn);
             else if (HasChoice) Log.Warning("TorsoSelector: golemTorso has no MaterialParams, so the chosen tint can't show.");
+        }
+
+        // The menu has loaded again: the golem wears the torso confirmed before, as when the ring is
+        // put away. A whole set stands upright from the start: only the golem's own body can play the
+        // intro's waking up, so for the pose it stands in, the golem is straightened for a moment.
+        private void WearChosen()
+        {
+            MainMenuIntro intro = Entity.GetComponent<MainMenuIntro>();
+            Transform hunched = intro != null && intro.torso != null ? intro.torso.Transform : null;
+            Quaternion now = hunched != null ? hunched.Rotation : Quaternion.Identity;
+            if (hunched != null) hunched.Rotation = Quaternion.Euler(intro.torsoUpright, 0f, 0f);
+            CapturePose();
+            if (hunched != null) hunched.Rotation = now;
+            PutBack();
         }
 
         private static Color TintOf(Entity slot)

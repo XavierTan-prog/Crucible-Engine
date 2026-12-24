@@ -835,9 +835,11 @@ namespace Crucible.Scripts
         {
             MechWeapon gun = GunFor(attack);
             float now = Time.ElapsedTime;
-            if (gun.IsEmpty) { gun.Rearm(); gun.SetReadyIn(now, gun.Def.Reload); }   // enemies never run out: the reserve refills
             int cost = WeaponMechanic.AmmoFor(gun, WeaponMechanic.ShotsFor(gun));
             if (!gun.TryAttack(now, cost)) return false;
+            // Enemies never run out: the reserve refills with its last round, and the reload starts right then,
+            // as after any other magazine. Filled only at the next attack, that attack would aim and not fire.
+            if (gun.IsEmpty) gun.RefillAndReload(now);
             FireMoveShot(attack);
             return true;
         }

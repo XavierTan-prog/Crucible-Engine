@@ -52,7 +52,7 @@ namespace Crucible {
         // A script's OnStart can run before this Play's first Update, so the
         // old session's copies may still be here: drop them first.
         SyncSession();
-        Running& running = Prepare(world, entity, agent->m_graph);
+        Running& running = Prepare(entity, agent->m_graph, true);
         return running.instance ? &running.instance->Variables() : nullptr;
 
     }   // ECSStateGraphSystem::VariablesOf()
@@ -62,7 +62,7 @@ namespace Crucible {
         const StateGraphAgent* agent = world.Read<StateGraphAgent>(entity);
         if (!agent) return false;
         SyncSession();   // as VariablesOf: a script may call this before the first Update
-        Running& running = Prepare(world, entity, agent->m_graph);
+        Running& running = Prepare(entity, agent->m_graph, true);
         if (!running.instance) return false;
         running.targetOverride = target;
         return true;
@@ -96,13 +96,27 @@ namespace Crucible {
         // at entities that Stop has put back, so start over. Their nodes aren't
         // ended one by one - the scene they acted on has already been restored.
         if (m_playMode.SessionRevision() != m_session) {
+            for (auto& [key, running] : m_running) {
+                if (running.instance) m_retired.push_back({ std::move(running.instance), false });
+            }
             m_running.clear();
             m_session = m_playMode.SessionRevision();
         }
 
     }   // ECSStateGraphSystem::SyncSession()
 
-    ECSStateGraphSystem::Running& ECSStateGraphSystem::Prepare(World& world, Entity entity, std::uint64_t asset) {
+    void ECSStateGraphSystem::FreeRetired() {
+
+        if (m_retired.empty()) return;
+
+        // Taken out first: ending a node runs its C# OnEnd, which may retire another copy.
+        std::vector<Retired> retired = std::move(m_retired);
+        m_retired.clear();
+        for (Retired& old : retired) if (old.abort) old.instance->Abort();
+
+    }   // ECSStateGraphSystem::FreeRetired()
+
+    ECSStateGraphSystem::Running& ECSStateGraphSystem::Prepare(Entity entity, std::uint64_t asset, bool fromScript) {
 
         Running& running = m_running[KeyOf(entity)];
 
@@ -110,14 +124,18 @@ namespace Crucible {
         // (cutting any old one short). A graph that fails to load leaves no
         // copy - ResourceManager has warned once, and remembers the failure,
         // so asking again each frame costs only a lookup.
+        // From a script, the old copy is only put aside: ending and freeing it
+        // calls C#, which can't be done from inside a script - and that script may
+        // be one of the old copy's own nodes. Update frees it (FreeRetired).
         if (running.asset != asset || !running.instance) {
-            if (running.instance) running.instance->Abort();
+            if (running.instance && fromScript) m_retired.push_back({ std::move(running.instance), true });
+            else if (running.instance) running.instance->Abort();
             running.asset = asset;
             running.instance.reset();
             if (asset != 0) {
                 if (std::shared_ptr<const StateGraph> graph = m_resources.GetStateGraph(asset)) {
                     running.instance = StateGraphInstance::Create(std::move(graph), m_host, entity,
-                        [this](std::uint64_t id) { return m_resources.GetBehaviorGraph(id); });   // Subgraph states' .behaviorgraph files
+                        [this](std::uint64_t id) { return m_resources.GetBehaviorGraph(id); }, !fromScript);   // Subgraph states' .behaviorgraph files
                 }
             }
         }
@@ -184,7 +202,10 @@ namespace Crucible {
 
         for (const Found& found : m_found) {
 
-            Running& running = Prepare(world, found.entity, found.asset);
+            // Before each enemy runs, so what ending an old copy does (Move To
+            // stops the agent) can't undo an order its new graph has just given.
+            FreeRetired();
+            Running& running = Prepare(found.entity, found.asset, false);
             running.seenFrame = m_frame;
             if (!running.instance) continue;
 
@@ -206,6 +227,8 @@ namespace Crucible {
             }
 
         }
+
+        FreeRetired();   // what the last enemy put aside, or all of them when no enemy is running
 
         // Enemies not seen this frame (removed, switched off, or their
         // StateGraphAgent taken away): end their running nodes so nothing
