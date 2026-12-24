@@ -66,6 +66,9 @@ namespace Crucible.Scripts
         /// <summary>Metres along the ground from the follow point to the mech, before Strength.</summary>
         public Vector3 Gap { get; private set; }
 
+        /// <summary>How much of the mech's movement the camera lags behind right now: 1 in a dash, then down to WalkShare.</summary>
+        public float Share { get; private set; }
+
         float follow = 3.6f;                   // the share per second in use now
 
         /// <summary>The follow point is back on the mech (start, respawn, teleport).</summary>
@@ -93,7 +96,8 @@ namespace Crucible.Scripts
             float dash = MechMath.InverseLerp(MoveFollow, DashFollow, follow);
             float aheadLimit = MechMath.Lerp(WalkAheadLimit, DashAheadLimit, dash);
             // So does the dash's full share of the movement: the camera would go from almost still to the mech's speed in one frame.
-            moved = moved * MechMath.Lerp(WalkShare, 1f, dash);
+            Share = MechMath.Lerp(WalkShare, 1f, dash);
+            moved = moved * Share;
 
             float side = Vector3.Dot(Gap, right), depth = Vector3.Dot(Gap, ahead);
             int steps = Math.Max(1, Math.Min(60, (int)Math.Ceiling(deltaTime / LongestStep)));
