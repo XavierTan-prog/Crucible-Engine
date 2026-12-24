@@ -18,11 +18,14 @@
 *        Cards / Cards Title, Cards Later, Card 1, Card 2, Card 3
 *                                each: Stripe, Key, Card Title, Card Detail
 *
-*    Cards never open by themselves, a fight is no time to read them. A full
-*    bar turns gold and names the key; the player presses it (levelUpInput,
-*    Player/LevelUp, C) and then chooses with 1, 2 or 3. The same key puts
-*    the cards away again, and the choice waits. They also hide while a key
-*    would not work: in a menu, or with the mech destroyed.
+*    Cards never open by themselves, a fight is no time to read them. Each
+*    level gives a point (PlayerProgress.cs) and the bar goes on filling. The
+*    line above it names the key and counts the points; the player presses it
+*    (levelUpInput, Player/LevelUp, C) and then spends one with 1, 2 or 3.
+*    That closes the cards, also with points left: the next card is another
+*    press. The same key puts them away without choosing, and the point stays.
+*    They also hide while a key would not work: in a menu, or with the mech
+*    destroyed.
 *
 *    The fight goes on meanwhile (Level Rules, Pause On Level Up), so the
 *    cards stand at the right edge and not in the middle.
@@ -31,6 +34,8 @@
 *    -v1.0 First version.
 *    -v1.1 The cards open with a key instead of by themselves; a full bar
 *          plays the animation of LevelReady.cs.
+*    -v1.2 The bar no longer waits for the key: it shows the way to the next
+*          level all the time, and the line above it the points to spend.
 *
 **************************************************************************/
 using System;
@@ -47,7 +52,7 @@ namespace Crucible.Scripts
 
         // The small movements, in seconds. The big animation is LevelReady's.
         const float PromptPopSeconds = 0.12f, PromptGoneSeconds = 0.12f, LevelPopSeconds = 0.3f, CardsSlideSeconds = 0.2f;
-        const float PulseSeconds = 1.1f;       // the full bar and the "press C" line
+        const float PulseSeconds = 1.1f;       // the "press C" line
         const float CardsSlideFrom = 80f;      // how far to the right the cards start
 
         static readonly Color ExpColour = new Color(0.25f, 0.7f, 1f);
@@ -64,7 +69,7 @@ namespace Crucible.Scripts
         }
 
         Entity box, cardsRoot;
-        UIText levelText, expText, promptText, laterText;
+        UIText levelText, expText, promptText, titleText, laterText;
         UIRect barFill;
         UIImage barImage;
         UIRect cardsRect;
@@ -80,7 +85,7 @@ namespace Crucible.Scripts
         bool wantsCards;             // the player opened the cards, and has not chosen or put them away
         int shownLevel = -1, shownExp = -1;
         string keyName = "";
-        int knownReady = -1;         // LevelsReady the last time; more now = the bar just filled. -1 = nothing known yet
+        int knownLevel = -1;         // Level the last time; more now = a level up. -1 = nothing known yet
         string prompt = "";          // the line above the bar; "" = none
         float promptAt = -10f, levelPopAt = -10f, cardsAt = -10f;   // when each last changed
         bool settled;                // none of the small movements runs
@@ -103,6 +108,7 @@ namespace Crucible.Scripts
             cardsRoot = Entity.FindChild("Cards");
             cardsRect = cardsRoot != null ? cardsRoot.GetComponent<UIRect>() : null;
             if (cardsRect != null) cardsPlace = cardsRect.Position;
+            titleText = Text(cardsRoot, "Cards Title");
             laterText = Text(cardsRoot, "Cards Later");
             for (int i = 0; i < pieces.Length; i++)
             {
@@ -122,7 +128,7 @@ namespace Crucible.Scripts
                 playerMap = levelUp.ActionMap;
                 if (!playerMap.IsValid) playerMap = null;   // asked once: it makes a list of all maps each time
             }
-            else Log.Warning("LevelHud: 'levelUpInput' has no action set on Level HUD.cprefab, so no level can be taken.");
+            else Log.Warning("LevelHud: 'levelUpInput' has no action set on Level HUD.cprefab, so no card can be chosen.");
             ReadKeyName();
         }
 
@@ -145,18 +151,18 @@ namespace Crucible.Scripts
             if (visible) { RefreshLevel(); Move(); }
         }
 
-        // Another level is ready: the big words and the burst.
+        // A level up: the big words and the burst, once for all the levels that came in this frame.
         void RefreshAnimation(bool visible)
         {
             if (ready == null) ready = Entity.GetComponent<LevelReady>();
-            int now = PlayerProgress.LevelsReady;
-            bool more = knownReady >= 0 && now > knownReady;   // not in the first frame, when levels carried over are no news
-            // Not noted while hidden: the fight goes on behind the pause menu, and a bar that fills there gets its
+            int now = PlayerProgress.Level;
+            int gained = knownLevel >= 0 ? now - knownLevel : 0;   // none in the first frame, when a level carried over is no news
+            // Not noted while hidden: the fight goes on behind the pause menu, and a level that comes there gets its
             // words after it. A smaller number always is, or starting over would swallow the next level's words.
-            if (visible || knownReady < 0 || now < knownReady) knownReady = now;
+            if (visible || knownLevel < 0 || now < knownLevel) knownLevel = now;
             if (ready == null) return;
             if (!visible) ready.Stop();
-            else if (more) { ReadKeyName(); ready.Play(now, keyName); }
+            else if (gained > 0) { ReadKeyName(); ready.Play(gained, keyName); }
             else if (cardsShown) ready.Leave();
         }
 
@@ -168,25 +174,19 @@ namespace Crucible.Scripts
 
         void RefreshLevel()
         {
-            int level = PlayerProgress.Level, exp = PlayerProgress.Exp, levels = PlayerProgress.LevelsReady;
-            bool pick = PlayerProgress.PickWaiting && !cardsShown;   // taken, but the cards were put away
-            SetPrompt(cardsShown || (ready != null && ready.WordsUp) ? ""
-                      : pick ? "PRESS " + keyName + " TO PICK YOUR CARD" : levels > 0 ? "PRESS " + keyName + " TO LEVEL UP" : "");
-            if (barImage != null && levels > 0) barImage.Color = Pulsing(ReadyColour);
+            int level = PlayerProgress.Level, exp = PlayerProgress.Exp, points = PlayerProgress.Points;
+            SetPrompt(points == 0 || cardsShown || (ready != null && ready.WordsUp) ? ""
+                      : "PRESS " + keyName + (points > 1 ? "  x" + points : ""));
 
             if (level == shownLevel && exp == shownExp) return;
+            if (shownLevel >= 0 && level > shownLevel) { levelPopAt = Time.ElapsedTime; settled = false; }
             shownLevel = level;
             shownExp = exp;
             bool highest = PlayerProgress.AtHighestLevel;
             int need = LevelRules.Current.ExpToNext(level);
             if (levelText != null) levelText.Text = "LEVEL " + level;
-            if (expText != null)
-            {
-                expText.Text = highest ? "HIGHEST LEVEL" : levels > 1 ? levels + " LEVELS READY" : levels == 1 ? "LEVEL READY" : exp + " / " + need + " EXP";
-                expText.Color = levels > 0 ? ReadyColour : Color.White;
-            }
+            if (expText != null) expText.Text = highest ? "HIGHEST LEVEL" : exp + " / " + need + " EXP";
             if (barFill != null) barFill.Size = new Vector2(barWidth * (highest ? 1f : MechMath.Clamp01((float)exp / need)), barFill.Size.Y);
-            if (barImage != null && levels == 0) barImage.Color = ExpColour;
         }
 
         void SetPrompt(string text)
@@ -198,8 +198,8 @@ namespace Crucible.Scripts
             if (promptText != null && text.Length > 0) promptText.Text = text;   // a line that goes is cleared at the end of its flash
         }
 
-        // The small movements: the prompt pops in, pulses, and flashes white as it goes; the level number pops when a
-        // level is taken; the cards slide in.
+        // The small movements: the prompt pops in, pulses, and flashes white as it goes; with a new level its number
+        // pops and the bar, which starts again there, is gold for a moment; the cards slide in.
         void Move()
         {
             bool shown = prompt.Length > 0;
@@ -219,6 +219,7 @@ namespace Crucible.Scripts
                 levelText.FontSize = levelFont * (1.3f - 0.3f * level);
                 levelText.Color = Color.Lerp(ReadyColour, Color.White, level);
             }
+            if (barImage != null) barImage.Color = Color.Lerp(ReadyColour, ExpColour, level);
             float slid = Since(cardsAt, CardsSlideSeconds), left = (1f - slid) * (1f - slid);
             if (cardsRect != null) cardsRect.Position = new Vector2(cardsPlace.X + CardsSlideFrom * left, cardsPlace.Y);
             settled = popped >= 1f && gone >= 1f && level >= 1f && slid >= 1f;   // everything stands where it belongs
@@ -234,19 +235,16 @@ namespace Crucible.Scripts
         void RefreshCards(MechPlayer mech)
         {
             bool canPress = mech != null && !mech.IsDead && mech.GameplayInputActive;
+            bool chosen = false;
             if (canPress && cardsShown)
-                for (int i = 0; i < Keys.Length; i++)
-                    if (Input.IsPressed(Keys[i]) && PlayerProgress.Choose(i, mech)) break;
+                for (int i = 0; i < Keys.Length && !chosen; i++)
+                    chosen = Input.IsPressed(Keys[i]) && PlayerProgress.Choose(i, mech);
 
-            // Opens the cards, taking a level if none is taken yet, or puts them away.
-            if (canPress && levelUp != null && levelUp.WasPressedThisFrame())
-            {
-                bool taken = !wantsCards && PlayerProgress.TakeLevel();
-                if (taken) { levelPopAt = Time.ElapsedTime; settled = false; }
-                wantsCards = !wantsCards && PlayerProgress.PickWaiting;   // also a card that was put away before
-            }
-            // Chosen, or everything started over: closed, also if more levels are ready. The next is another press.
-            if (!PlayerProgress.PickWaiting) wantsCards = false;
+            // Opens the cards or puts them away.
+            if (canPress && levelUp != null && levelUp.WasPressedThisFrame()) wantsCards = !wantsCards;
+            // Chosen: closed, also with points left. (With the key pressed in the same frame too: these cards are spent.)
+            // Without a point, as after everything started over, the key does nothing.
+            if (chosen || PlayerProgress.Points == 0) wantsCards = false;
 
             bool show = canPress && wantsCards;
             if (show == cardsShown) return;
@@ -255,6 +253,7 @@ namespace Crucible.Scripts
             if (!show) return;
             cardsAt = Time.ElapsedTime;
             settled = false;
+            if (titleText != null) titleText.Text = "LEVEL " + PlayerProgress.CardLevel + ", PICK ONE";
             IList<UpgradeCard> cards = PlayerProgress.CardsFor(mech);
             for (int i = 0; i < pieces.Length; i++) Fill(pieces[i], i < cards.Count ? cards[i] : null);
         }

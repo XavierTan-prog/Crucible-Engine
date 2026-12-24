@@ -16,7 +16,7 @@
 *    are drawn. A weapon type that has a rune is offered that same rune one
 *    rank higher, never another one, so a choice is not lost by accident.
 *
-*    The cards are drawn once and stay until one is chosen. If they followed
+*    The cards of a point are drawn once and stay until one is chosen. If they followed
 *    the loadout, swapping parts would be a free way to draw again.
 *
 *    Boosts reach the mech through MechStats, under the name "levels".
@@ -53,22 +53,22 @@ namespace Crucible.Scripts
         static readonly List<UpgradeCard> cards = new List<UpgradeCard>();   // on offer now; empty = none drawn yet
         static readonly Dictionary<string, int> boostsTaken = new Dictionary<string, int>();
 
-        /// <summary>The cards to choose from now, at most CardCount; empty with no card to choose.</summary>
+        /// <summary>The cards to choose from now, at most CardCount; empty without a point.</summary>
         public static IList<UpgradeCard> CardsFor(MechPlayer mech)
         {
             DropOldPlay();
-            if (pickWaiting && cards.Count == 0 && mech != null) DrawCards(mech);
+            if (points > 0 && cards.Count == 0 && mech != null) DrawCards(mech);
             return cards;
         }
 
-        /// <summary>Takes the card at option (0, 1 or 2). False if there is no such card.</summary>
+        /// <summary>Takes the card at option (0, 1 or 2) and spends a point. False if there is no such card.</summary>
         public static bool Choose(int option, MechPlayer mech)
         {
             DropOldPlay();
-            if (mech == null || !pickWaiting || option < 0 || option >= cards.Count) return false;
+            if (mech == null || points <= 0 || option < 0 || option >= cards.Count) return false;
             UpgradeCard card = cards[option];
             cards.Clear();
-            pickWaiting = false;
+            points--;
             Log.Info("PlayerProgress: chose " + card.Title + ".");
             switch (card.Kind)
             {

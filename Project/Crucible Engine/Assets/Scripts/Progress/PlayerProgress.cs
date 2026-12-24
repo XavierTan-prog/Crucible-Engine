@@ -3,16 +3,16 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         What the player has earned since the game was started: level
 *                and EXP here, the runes on weapon types in
 *                PlayerProgress.Runes.cs, the cards in PlayerProgress.Cards.cs.
 *
 * \details
-*    A full EXP bar does not level up by itself: the player does it with a
-*    key when there is time to read the cards (LevelHud.cs). Until then the
-*    EXP keeps counting, so several levels can be saved up. One press takes
-*    one level, and its card is chosen before the next can be taken.
+*    A full EXP bar goes up a level at once and starts again with what was
+*    left over, so no EXP is lost and the bar never stands still. Each level
+*    gives one point. The player spends it with a key when there is time to
+*    read the cards (LevelHud.cs): one point, one card. Points can be saved.
 *
 *    Every mission starts over at level 1, a retry after dying too: the mech
 *    calls StartOver on its first frame (MechPlayer.Progress.cs). Being
@@ -30,6 +30,8 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 Levels go up by themselves and give points; before, a full bar
+*          waited for the key (Hugo, 24 Dec 2026).
 *
 **************************************************************************/
 namespace Crucible.Scripts
@@ -37,54 +39,36 @@ namespace Crucible.Scripts
     public static partial class PlayerProgress
     {
         static int madeAt;       // the Generation this progress belongs to
-        static int level = 1, exp;
-        static bool pickWaiting;
+        static int level = 1, exp, points;
 
         public static int Level { get { DropOldPlay(); return level; } }
-        /// <summary>EXP collected since the current level was taken. With a level ready it is at least what that one costs.</summary>
+        /// <summary>EXP collected since the last level: always less than the next one costs, and 0 at the highest.</summary>
         public static int Exp { get { DropOldPlay(); return exp; } }
-        /// <summary>A level was taken and its card is not chosen yet.</summary>
-        public static bool PickWaiting { get { DropOldPlay(); return pickWaiting; } }
+        /// <summary>Levels whose card is not chosen yet. Choose spends one.</summary>
+        public static int Points { get { DropOldPlay(); return points; } }
+        /// <summary>The level the next card is for: the oldest one without a card. Only means something with points.</summary>
+        public static int CardLevel { get { return Level - Points + 1; } }
+        /// <summary>More EXP does nothing from here on.</summary>
         public static bool AtHighestLevel { get { return Level >= LevelRules.Current.HighestLevel; } }
 
-        /// <summary>Levels the collected EXP is enough for and the player has not taken yet.</summary>
-        public static int LevelsReady
-        {
-            get
-            {
-                DropOldPlay();
-                LevelRules rules = LevelRules.Current;
-                int ready = 0, left = exp;
-                while (level + ready < rules.HighestLevel && left >= rules.ExpToNext(level + ready)) left -= rules.ExpToNext(level + ready++);
-                return ready;
-            }
-        }
-
-        /// <summary>The highest level is reached, or saved up: more EXP would do nothing.</summary>
-        public static bool NothingLeftToEarn { get { return Level + LevelsReady >= LevelRules.Current.HighestLevel; } }
-
-        /// <summary>Adds EXP. What a full bar has too much counts towards the level after.</summary>
+        /// <summary>Adds EXP. A full bar gives a level and a point, and what is left counts towards the next, also over several levels.</summary>
         public static void AddExp(int amount)
         {
-            if (amount <= 0 || NothingLeftToEarn) return;
-            int before = LevelsReady;
+            if (amount <= 0 || AtHighestLevel) return;
+            LevelRules rules = LevelRules.Current;
             exp += amount;
-            if (LevelsReady > before) Log.Info("PlayerProgress: " + LevelsReady + " level(s) ready.");
+            while (level < rules.HighestLevel && exp >= rules.ExpToNext(level))
+            {
+                exp -= rules.ExpToNext(level);
+                level++;
+                points++;
+                Log.Info("PlayerProgress: level " + level + ", " + points + " point(s).");
+            }
+            if (AtHighestLevel) exp = 0;   // there is no next level it could count towards
         }
 
-        /// <summary>The EXP for one more level, so the bar fills (the test key).</summary>
-        public static void GiveLevel() { AddExp(LevelRules.Current.ExpToNext(Level + LevelsReady)); }
-
-        /// <summary>Takes one level that is ready; its cards can be chosen from now. False if none is ready, or a card is still to be chosen.</summary>
-        public static bool TakeLevel()
-        {
-            if (LevelsReady == 0 || pickWaiting) return false;
-            exp -= LevelRules.Current.ExpToNext(level);
-            level++;
-            pickWaiting = true;
-            Log.Info("PlayerProgress: level " + level + ".");
-            return true;
-        }
+        /// <summary>The EXP a whole level costs, so there is one more (the test key).</summary>
+        public static void GiveLevel() { AddExp(LevelRules.Current.ExpToNext(Level)); }
 
         /// <summary>Back to level 1, without runes and boosts.</summary>
         public static void StartOver()
@@ -92,7 +76,7 @@ namespace Crucible.Scripts
             madeAt = ScriptableObject.Generation;
             level = 1;
             exp = 0;
-            pickWaiting = false;
+            points = 0;
             runes.Clear();
             ForgetCards();
         }

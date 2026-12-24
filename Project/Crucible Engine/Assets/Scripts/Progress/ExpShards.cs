@@ -59,7 +59,7 @@ namespace Crucible.Scripts
         public static void Drop(Vector3 position, int worth)
         {
             // Without this mech nobody would collect it (the networked test mech is another script).
-            if (worth <= 0 || MechPlayer.Active == null || PlayerProgress.NothingLeftToEarn) return;
+            if (worth <= 0 || MechPlayer.Active == null || PlayerProgress.AtHighestLevel) return;
             LevelRules rules = LevelRules.Current;
             if (rules.ShardPrefab == null) { PlayerProgress.AddExp(worth); return; }
 

@@ -71,7 +71,7 @@ namespace Crucible.Scripts
         {
             progressStarted = true;
             LevelRules rules = LevelRules.Current;
-            // The last mission's level, EXP, runes, boosts and waiting cards go. The loadout was just worked out with
+            // The last mission's level, EXP, runes, boosts and points go. The loadout was just worked out with
             // the old boosts; ApplyNewStats, right after this, does it again without them.
             if (rules.RestartEachMission) PlayerProgress.StartOver();
             Entity hud = rules.Hud != null ? rules.Hud.Instantiate() : null;

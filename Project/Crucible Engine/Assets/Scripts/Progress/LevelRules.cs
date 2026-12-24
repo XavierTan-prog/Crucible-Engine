@@ -51,7 +51,7 @@ namespace Crucible.Scripts
         [Min(1)] [Tooltip("EXP from level 1 to level 2")] public int FirstLevelExp = 20;
         [Min(0)] [Tooltip("Every level after that costs this much more than the one before")] public int MoreEachLevel = 20;
         [Min(1)] public int HighestLevel = 20;
-        [Tooltip("On: every scene with a mech starts at level 1, 0 EXP, no runes, no boosts and no card waiting, a retry too. Off: all of it stays until the game is closed")] public bool RestartEachMission = true;
+        [Tooltip("On: every scene with a mech starts at level 1, 0 EXP, no runes, no boosts and no points, a retry too. Off: all of it stays until the game is closed")] public bool RestartEachMission = true;
         [Tooltip("Does nothing yet: stopping the game while choosing needs an engine change first")] public bool PauseOnLevelUp = false;
 
         [Header("EXP on the ground")]

@@ -3,16 +3,16 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
-* \brief         The short animation when the EXP bar fills: big words over
+* \version       1.1
+* \brief         The short animation of a level up: big words over
 *                the fight and a gold burst around the mech. On the root of
 *                Prefabs/UI/Level HUD, next to LevelHud.cs, which plays it.
 *
 * \details
-*    Built after the clip Hugo approved. In seconds after the bar fills:
+*    Built after the clip Hugo approved. In seconds after the level:
 *
 *        0.00   the mech flashes gold, the burst starts (the Burst prefab)
-*        0.05   LEVEL READY! drops in large, lands at 0.20, bounces a little
+*        0.05   LEVEL UP! drops in large, lands at 0.20, bounces a little
 *        0.46   under it, which key to press
 *        1.45   both go: the words shrink into the EXP bar (Words Leave At)
 *        1.74   the "press C" line by the bar takes over (LevelHud.cs)
@@ -23,9 +23,12 @@
 *        Band, Line Top, Line Bottom, Ready Words, Ready Hint
 *
 *    Nothing pauses and no control is taken. The burst follows the mech.
+*    Levels that come close together start it again instead of queueing up,
+*    and the words count them.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 LEVEL UP! instead of LEVEL READY!: the level comes by itself now.
 *
 **************************************************************************/
 using System;
@@ -35,12 +38,13 @@ namespace Crucible.Scripts
     public sealed class LevelReady : EntityScript
     {
         [Min(0.1f)] [Tooltip("2 = the words come and go twice as fast")] public float speed = 1f;
-        [Min(0.5f)] [Tooltip("When the words start to leave, seconds after the bar fills")] public float wordsLeaveAt = 1.45f;
+        [Min(0.5f)] [Tooltip("When the words start to leave, seconds after the level")] public float wordsLeaveAt = 1.45f;
         [Min(0.1f)] [Tooltip("1 = as large as in the prefab")] public float wordsSize = 1f;
         [Tooltip("The effect around the mech (Prefabs/VFX/Level Ready). Empty = none")] public Prefab burst;
         [Min(0.1f)] [Tooltip("1 = made for the player's mech, rings 3.8 m wide each way")] public float burstSize = 1f;
         [Min(0f)] [Tooltip("How strongly the mech lights up gold for a moment. 0 = not at all")] public float mechFlash = 0.9f;
 
+        const string Words = "LEVEL UP!";     // the big words; several levels at once add x2, x3
         const float LeaveSeconds = 0.35f;      // the words' way to the EXP bar
         const float GoneAfter = 0.29f;         // of that, when they can't be seen any more
 
@@ -58,6 +62,7 @@ namespace Crucible.Scripts
 
         bool playing;
         float time;
+        int counted;             // levels the words stand for
 
         /// <summary>The big words are still there, so the line by the bar waits.</summary>
         public bool WordsUp { get { return playing && time < wordsLeaveAt + GoneAfter; } }
@@ -83,12 +88,13 @@ namespace Crucible.Scripts
             banner.SetActive(false);
         }
 
-        /// <summary>Plays it from the start, also in the middle of the one before.</summary>
+        /// <summary>Plays it from the start for this many new levels. In the middle of the one before, its levels are counted in.</summary>
         public void Play(int levels, string keyName)
         {
+            counted = playing && time < wordsLeaveAt ? counted + levels : levels;
             playing = true;
             time = 0f;
-            if (words != null) words.Text = levels > 1 ? levels + " LEVELS READY!" : "LEVEL READY!";
+            if (words != null) words.Text = counted > 1 ? Words + " x" + counted : Words;
             if (hint != null) hint.Text = "Press " + keyName + " when you want your upgrade";
             Draw();
             if (banner != null) banner.SetActive(true);
