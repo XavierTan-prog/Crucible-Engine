@@ -1555,7 +1555,7 @@ namespace Crucible.Scripts
             }
             Vector3 push = forward * Math.Max(0f, SwingPushSpeed);   // meleeImpulseSpeed, or the swing's own Push
             Vector3 killLaunch = forward * Math.Max(0f, meleeKillImpulseSpeed) + Vector3.Up * Math.Max(0f, meleeKillLiftSpeed);
-            return enemy.ApplyMeleeHit(damage, push, killLaunch, meleePushSeconds);
+            return enemy.ApplyMeleeHit(damage, push, killLaunch, PushSecondsFor(target.Entity));   // 0 for a golem that braces (MechPlayer.DualMelee.cs)
         }
 
         // --- MechWeaponIdle ---        // ------------------------------------------------------------------------------------ //

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         MechPlayer, part: combos with a melee weapon on both arms.
 *                Every number is in the Dual Melee fold-out on the script.
 *
@@ -24,14 +24,24 @@
 *    event at the hit's At. The hits of one move are swings in a row: when one
 *    has landed, UpdateDualMove starts the next, and the body stays busy.
 *
+*    Two maces. The chain has no end, so it winds up: each step plays at the
+*    next number of Twin Mace Speeds, and stays at the last. A push stops a
+*    golem from walking for meleePushSeconds and every hit starts that again,
+*    so a chain faster than that would hold a golem for good. So it braces:
+*    from Brace From bonks in a row on it, they still hurt but no longer push,
+*    until none has hit it for Brace Seconds. The mech counts (it knows which
+*    hit is a bonk); a golem only gets a push of no length.
+*
 *    Not for the Spinner Torso (its mace combo is one long spin), nor with a
 *    gun, an axe or nothing on one arm: then everything is as it was.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 Two maces: the chain speeds up, and a golem braces against it.
 *
 **************************************************************************/
 using System;
+using System.Collections.Generic;
 
 namespace Crucible.Scripts
 {
@@ -89,6 +99,13 @@ namespace Crucible.Scripts
             Name = "Bonk", Recovery = 0.18f,
             Hits = new[] { new ComboHit { StandIn = 1, At = 0.60f, Damage = 100f, Freeze = 0.06f, Push = 1f, Shake = 1.3f } },
         };
+
+        [ShowIf("UseDualCombos")] [Tooltip("Two maces: how fast the first, second, third ... hit of the chain plays. The last number goes on for as long as the chain does")]
+        public float[] TwinMaceSpeeds = { 1f, 1.1f, 1.2f };
+        [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("Two maces: from this many hits in a row on the same golem, they no longer push it, so it can walk again. 0 = they always push")]
+        public int BraceFrom = 3;
+        [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("A golem not hit by the chain for this many seconds can be pushed again")]
+        public float BraceSeconds = 1f;
 
         [ShowIf("UseDualCombos")] [Tooltip("Two swords: these in order, with the arms taking turns. The last one ends the combo")]
         public ComboMove[] TwinSword =
@@ -148,6 +165,7 @@ namespace Crucible.Scripts
 
         ComboMove dualMove;                  // the move that is playing, from the click until the body is free; null = none
         MeleeStep dualMoveStep;
+        float dualMoveSpeed = 1f;            // how fast it plays: times and recovery are divided by it
         int dualHit;                         // which of its hits is winding up, or landed last
         float dualMoveAt;                    // when it started, on the body clock
         bool dualMoveLanded;                 // one of its hits has landed
@@ -233,14 +251,23 @@ namespace Crucible.Scripts
             dualMoveStep = step;
             dualMoveAt = bodyClock;
             dualMoveLanded = false;
+            dualMoveSpeed = move == dualMelee.TwinMace ? TwinMaceSpeed(step.Count) : 1f;
             StartDualHit(0, now);
 
             // How long the whole move takes, for the HUD's countdown and for how long the combo waits after it.
-            float length = Math.Max(0.05f, move.Hits[move.Hits.Length - 1].At) + Math.Max(0f, move.Recovery);
+            float length = (Math.Max(0.05f, move.Hits[move.Hits.Length - 1].At) + Math.Max(0f, move.Recovery)) / dualMoveSpeed;
             ArmWeapon(0).SetReadyIn(now, length);
             ArmWeapon(1).SetReadyIn(now, length);
             lastBodyInterval = length;
             torsoBusyUntil = Math.Max(torsoBusyUntil, now + length + EventSlack);
+        }
+
+        // The chain's speed at its hit number `count` (0 = the first).
+        float TwinMaceSpeed(int count)
+        {
+            float[] speeds = dualMelee.TwinMaceSpeeds;
+            if (speeds == null || speeds.Length == 0) return 1f;
+            return MechMath.Clamp(speeds[Math.Min(count, speeds.Length - 1)], 0.25f, 4f);
         }
 
         // One hit of the move: its weapon's stand-in swing, at the pace that lands it at the hit's At.
@@ -259,8 +286,9 @@ namespace Crucible.Scripts
             {
                 Name = dualMove.Hits.Length > 1 ? dualMove.Name + " hit " + (index + 1) : dualMove.Name,
                 // Counted from the start of the move, so a frame lost at the first hit does not move the second.
-                WindUp = Math.Max(0.05f, dualMoveAt + hit.At - bodyClock),
-                Recovery = last ? Math.Max(0f, dualMove.Recovery) : DualLinkSeconds,
+                WindUp = Math.Max(0.05f, dualMoveAt + hit.At / dualMoveSpeed - bodyClock),
+                Recovery = last ? Math.Max(0f, dualMove.Recovery) / dualMoveSpeed : DualLinkSeconds,
+                Braces = dualMove == dualMelee.TwinMace,
                 Damage = hit.Damage, Freeze = hit.Freeze, Push = hit.Push, Shake = hit.Shake, HitWidth = hit.HitWidth,
                 WalkSpeed = dualMove.WalkSpeed,
             };
@@ -330,6 +358,30 @@ namespace Crucible.Scripts
                 if (dualMove == null || !motionValues.SlowWalking || IsQuickBoosting) return 1f;
                 return MechMath.Clamp01(dualMove.WalkSpeed * 0.01f);
             }
+        }
+
+        // ---- the golems' brace against two maces ------------------------------------------------ //
+
+        // One golem the chain has hit: how many times in a row, and when last.
+        sealed class Braced { public Entity Golem; public int Hits; public float At; }
+        readonly List<Braced> braced = new List<Braced>();
+
+        // ApplyMeleeDamage, once for each golem a swing hits: how long this hit pushes it. 0 = it braces.
+        float PushSecondsFor(Entity golem)
+        {
+            if (hitSwing == null || !hitSwing.Braces || dualMelee.BraceFrom <= 0) return meleePushSeconds;
+            float now = Time.ElapsedTime;
+            Braced row = null;
+            for (int i = braced.Count - 1; i >= 0; i--)
+            {
+                Braced old = braced[i];
+                if (!old.Golem.IsAlive || now - old.At > Math.Max(0f, dualMelee.BraceSeconds)) braced.RemoveAt(i);
+                else if (MechCombatTargets.Same(old.Golem, golem)) row = old;
+            }
+            if (row == null) { row = new Braced { Golem = golem }; braced.Add(row); }
+            row.Hits++;
+            row.At = now;
+            return row.Hits >= dualMelee.BraceFrom ? 0f : meleePushSeconds;
         }
 
         // ---- a dash (MechPlayer.DashAttacks.cs) ------------------------------------------------ //
