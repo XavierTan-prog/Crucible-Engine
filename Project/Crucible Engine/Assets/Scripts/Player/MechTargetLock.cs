@@ -138,6 +138,15 @@ namespace Crucible.Scripts
         static readonly Comparison<Candidate> ByScore = (a, b) => a.Score.CompareTo(b.Score);
         readonly Entity owner;
 
+        /// <summary>MechPlayer's: the camera looks past small obstacles behind the mech, and so must the rays here. Null = they stop at everything.</summary>
+        public MechCameraObstacles CameraObstacles;
+
+        bool Cast(Vector3 from, Vector3 direction, out RaycastHit hit, float length, int layerMask)
+        {
+            return CameraObstacles != null ? CameraObstacles.Look(from, direction, out hit, length, layerMask, OwnerPosition, owner)
+                                           : Physics.Raycast(from, direction, out hit, length, layerMask, owner);
+        }
+
         public MechTargetLock(Entity owner) { this.owner = owner; Mode = MechAimMode.SoftLock; }
 
         Vector3 OwnerPosition { get { return owner.Transform.WorldPosition; } }
@@ -307,7 +316,7 @@ namespace Crucible.Scripts
             Ray ray; RaycastHit hit;
             if (!camera.ViewportPointToRay(new Vector2(0.5f, 0.5f), out ray)) return null;
             eye = ray.Origin;
-            if (!Physics.Raycast(ray, out hit, LockRange + (OwnerPosition - ray.Origin).Length, owner)) return null;
+            if (!Cast(ray.Origin, ray.Direction, out hit, LockRange + (OwnerPosition - ray.Origin).Length, LayerMask.All)) return null;
             MechCombatTargets.Target owning = MechCombatTargets.Owning(hit.Entity);
             return owning != null && IsValidTarget(owning, camera) ? owning : null;
         }
@@ -396,7 +405,9 @@ namespace Crucible.Scripts
             {
                 Vector3 line = to - from;
                 RaycastHit wall;
-                if (!Physics.Raycast(from, line, out wall, line.Length, WallMask, skip)) return trunks == 0 ? Sight.Clear : Sight.BehindTree;
+                bool blocked = trunks == 0 ? Cast(from, line, out wall, line.Length, WallMask)
+                                           : Physics.Raycast(from, line, out wall, line.Length, WallMask, skip);
+                if (!blocked) return trunks == 0 ? Sight.Clear : Sight.BehindTree;
                 if (wall.Entity.Collider.Shape != ColliderShape.Capsule) return Sight.Hidden;
                 from = wall.Point;   // carry on from the trunk, looking through that one tree
                 skip = wall.Entity;

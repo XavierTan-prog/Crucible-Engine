@@ -8,6 +8,7 @@
 #include "Graphics/Camera.h"
 #include "Graphics/DebugDraw.h"
 #include "Graphics/ModelBounds.h"
+#include "Spatial/SegmentDistance.h"
 #include "Threading/WorkerPool.h"
 
 #include <algorithm>
@@ -119,6 +120,14 @@ namespace Crucible {
         m_proxies[handle.id].effectSeed  = seed;
 
     }   // RenderScene::SetProxyEffect()
+
+    void RenderScene::SetProxyFade(RenderProxyHandle handle, float fade) {
+
+        if (!handle.IsValid() || handle.id >= m_proxies.size() || !m_proxies[handle.id].alive) { return; }
+        // Read straight from the proxy when a view is built; nothing else depends on it.
+        m_proxies[handle.id].fade = std::clamp(fade, 0.0f, 1.0f);
+
+    }   // RenderScene::SetProxyFade()
 
     void RenderScene::DestroyProxy(RenderProxyHandle handle) {
 
@@ -275,6 +284,8 @@ namespace Crucible {
         if (m_treeHits.size() < size_t{ treeParts } * kMaxPasses) { m_treeHits.resize(size_t{ treeParts } * kMaxPasses); }
 
         const bool hideInThisView = sceneView && !m_showSceneHidden;   // read-only in the culling tasks
+        // A fade is for the game's own camera: the editor's Scene view shows the objects as they are.
+        m_fadeInView = !sceneView;
 
         // A hit's sort key: by (material, mesh) in the main pass (GroupPass then orders the
         // materials by shader); by mesh alone in the depth-only
@@ -365,10 +376,10 @@ namespace Crucible {
                 const uint32_t       high = static_cast<uint32_t>(bucket.key >> 32);
                 const MaterialHandle material = pass == 0 ? MaterialHandle{ high }
                                               : high != 0 ? MaterialHandle{ high - 1 } : MaterialHandle{};   // see DepthKey
-                for (uint32_t orientation = 0; orientation < 2; ++orientation)
-                    if (bucket.count[orientation])
-                        out.push_back(DrawBatch{ mesh, material, ps.firstInstance + bucket.first[orientation],
-                                                 bucket.count[orientation], orientation != 0 });
+                for (uint32_t variant = 0; variant < kVariants; ++variant)
+                    if (bucket.count[variant])
+                        out.push_back(DrawBatch{ mesh, material, ps.firstInstance + bucket.first[variant],
+                                                 bucket.count[variant], (variant & 1u) != 0, (variant & kFadingVariant) != 0 });
             }
             next += static_cast<uint32_t>(ps.grouped.size());
         }
@@ -393,7 +404,8 @@ namespace Crucible {
                     m_instanceScratch[index] = InstanceData{ r.model, r.params, glm::uvec2(r.skin), r.effect.x, r.effect.y };
                 } else {
                     const RenderProxy& p = m_proxies[item.ref];
-                    m_instanceScratch[index] = InstanceData{ p.model, p.params, glm::uvec2(p.skin), static_cast<float>(std::max(m_effectNow - p.effectStart, 0.0)), p.effectSeed };
+                    m_instanceScratch[index] = InstanceData{ p.model, p.params, glm::uvec2(p.skin), static_cast<float>(std::max(m_effectNow - p.effectStart, 0.0)),
+                                                             PackEffectSeed(p.effectSeed, m_fadeInView ? p.fade : 0.0f) };
                 }
             }
         });
@@ -489,16 +501,18 @@ namespace Crucible {
             fn(ps.immediate);
         };
 
-        const auto orientationOf = [&](const SortItem& item) -> uint32_t {
-            const glm::mat4& model = item.ref & kImmediateRef
-                ? m_renderQueue[item.ref & ~kImmediateRef].model : m_proxies[item.ref].model;
-            return IsMirroredTransform(model) ? 1u : 0u;
+        // Only the main pass tells faded objects apart: a shadow stays solid.
+        const auto variantOf = [&](const SortItem& item) -> uint32_t {
+            if (item.ref & kImmediateRef) { return IsMirroredTransform(m_renderQueue[item.ref & ~kImmediateRef].model) ? 1u : 0u; }
+            const RenderProxy& proxy = m_proxies[item.ref];
+            const uint32_t fading = pass == 0 && m_fadeInView && proxy.fade > 0.0f ? kFadingVariant : 0u;
+            return fading | (IsMirroredTransform(proxy.model) ? 1u : 0u);
         };
 
-        // Count each winding separately: an instanced draw has one front-face state.
+        // Count each variant separately: an instanced draw has one front-face state and one pipeline.
         uint32_t total = 0;
         forEachList([&](const HitList& list) {
-            for (const SortItem& item : list.items) { ++bucketOf(item.key).count[orientationOf(item)]; }
+            for (const SortItem& item : list.items) { ++bucketOf(item.key).count[variantOf(item)]; }
             total += static_cast<uint32_t>(list.items.size());
         });
 
@@ -519,11 +533,11 @@ namespace Crucible {
             std::sort(ps.keyOrder.begin(), ps.keyOrder.end(), [&](uint32_t a, uint32_t b) { return ps.buckets[a].key < ps.buckets[b].key; });
         }
         uint32_t first = 0;
-        for (uint32_t b : ps.keyOrder) for (uint32_t orientation = 0; orientation < 2; ++orientation) {
+        for (uint32_t b : ps.keyOrder) for (uint32_t variant = 0; variant < kVariants; ++variant) {
             auto& bucket = ps.buckets[b];
-            bucket.first[orientation] = first;
-            first += bucket.count[orientation];
-            bucket.count[orientation] = 0;
+            bucket.first[variant] = first;
+            first += bucket.count[variant];
+            bucket.count[variant] = 0;
         }
 
         // Place (count is rebuilt as each bucket's fill level).
@@ -531,8 +545,8 @@ namespace Crucible {
         forEachList([&](const HitList& list) {
             for (const SortItem& item : list.items) {
                 Bucket& bucket = bucketOf(item.key);
-                const uint32_t orientation = orientationOf(item);
-                ps.grouped[bucket.first[orientation] + bucket.count[orientation]++] = item;
+                const uint32_t variant = variantOf(item);
+                ps.grouped[bucket.first[variant] + bucket.count[variant]++] = item;
             }
         });
 
@@ -718,6 +732,26 @@ namespace Crucible {
         return found;
 
     }   // RenderScene::Raycast()
+
+    bool RenderScene::IsProxyNear(RenderProxyHandle handle, const glm::vec3& a, const glm::vec3& b, float distance) const {
+
+        if (!handle.IsValid() || handle.id >= m_proxies.size()) { return false; }
+        const RenderProxy& p = m_proxies[handle.id];
+        if (!p.alive || p.spatial == SpatialIndex::kInvalid) { return false; }   // hidden, or not uploaded yet
+        if (!IsBoxNearSegment(a, b, m_spatial.GetBounds(p.spatial), distance)) { return false; }
+        if (!p.mesh.IsValid() || p.mesh.id >= m_resources.Meshes().size()) { return false; }
+
+        const GpuMesh& mesh = m_resources.Meshes()[p.mesh.id];
+        // No triangles kept, or bent by a skeleton: the box is the best there is, as in Raycast.
+        if (mesh.cpuIndices.empty() || !p.palette.empty()) { return true; }
+        // In world space, where `distance` is metres however the object is scaled.
+        const auto world = [&](size_t corner) { return glm::vec3(p.model * glm::vec4(mesh.cpuPositions[mesh.cpuIndices[corner]], 1.0f)); };
+        for (size_t i = 0; i + 2 < mesh.cpuIndices.size(); i += 3) {
+            if (IsTriangleNearSegment(a, b, world(i), world(i + 1), world(i + 2), distance)) { return true; }
+        }
+        return false;
+
+    }   // RenderScene::IsProxyNear()
 
     void RenderScene::DrawBoundsDebug() const {
 

@@ -35,6 +35,7 @@ namespace Crucible {
         uint32_t       firstInstance = 0;
         uint32_t       instanceCount = 0;
         bool           mirrored = false; // all instances share front-face winding
+        bool           fading = false;   // all instances are partly faded (Renderer::SetRenderProxyFade): drawn with the pipeline that can leave out pixels
     };
 
     // One particle draw: `count` particles from `first` on in this frame's particle buffer,

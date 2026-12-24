@@ -29,6 +29,10 @@
 *    ResourceManager::BuiltinId(name), checked against the ResourceManager,
 *    and set with its AssignMesh (which also clears the model).
 *
+*    FadeThisFrame, FadeSquareSize and IsDrawnNear (Hugo, 23 Dec 2026) are not component
+*    data: they go to RenderExtractSystem and the Renderer, through SetCore's
+*    engine.
+*
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
 #include "Scripting/ScriptInterop.h"
@@ -37,6 +41,9 @@
 #include "ECS/Components/Components.h"
 #include "Resources/ResourceManager.h"
 #include "Resources/ModelResource.h"
+#include "Core.h"
+#include "Graphics/RenderExtractSystem.h"
+#include "Graphics/RenderSystem.h"
 #if CRUCIBLE_WITH_MONO
 #include <cmath>
 #include <string>
@@ -312,6 +319,71 @@ namespace Crucible::ScriptBindings
 		}
 
 		// ======================================================================
+		// MeshRenderer: fading (Hugo, 23 Dec 2026)
+		// ======================================================================
+
+		/*********************************************************************
+		 \brief  C# MeshRenderer.FadeThisFrame: see
+		         RenderExtractSystem::FadeThisFrame.
+		 *********************************************************************/
+		int32_t ManagedMeshRendererFadeThisFrame(int32_t index, int32_t generation, const float* amount) noexcept
+		{
+			try
+			{
+				Entity entity;
+				Core* core = CurrentCore();
+				if (!core || !amount || !std::isfinite(*amount) || !EntityContext::ResolveEntity(index, generation, entity))
+					return 0;
+				RenderExtractSystem* extract = core->Systems().FindSystem<RenderExtractSystem>();
+				return extract && extract->FadeThisFrame(entity, *amount) ? 1 : 0;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  C# MeshRenderer.IsDrawnNear: see
+		         RenderExtractSystem::IsDrawnNear.
+		 *********************************************************************/
+		int32_t ManagedMeshRendererIsDrawnNear(int32_t index, int32_t generation, const ScriptVec3* from, const ScriptVec3* to, float distance) noexcept
+		{
+			try
+			{
+				Entity entity;
+				Core* core = CurrentCore();
+				if (!core || !from || !to || !std::isfinite(from->x + from->y + from->z + to->x + to->y + to->z + distance) || distance < 0.0f ||
+				    !EntityContext::ResolveEntity(index, generation, entity))
+					return 0;
+				const RenderExtractSystem* extract = core->Systems().FindSystem<RenderExtractSystem>();
+				return extract && extract->IsDrawnNear(entity, { from->x, from->y, from->z }, { to->x, to->y, to->z }, distance) ? 1 : 0;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		int32_t ManagedMeshRendererGetFadeSquareSize(float* out) noexcept
+		{
+			Core* core = CurrentCore();
+			if (!core || !out)
+				return 0;
+			*out = core->GetRenderer().GetFadeSquareSize();
+			return 1;
+		}
+
+		int32_t ManagedMeshRendererSetFadeSquareSize(const float* value) noexcept
+		{
+			Core* core = CurrentCore();
+			if (!core || !value || !std::isfinite(*value))
+				return 0;
+			core->GetRenderer().SetFadeSquareSize(*value);
+			return 1;
+		}
+
+		// ======================================================================
 		// Built-in meshes (Mesh.Cube ...): ids are ResourceManager::BuiltinId(name),
 		// fixed hashes of the primitive's name, not asset files.
 		// ======================================================================
@@ -520,6 +592,10 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.MeshRenderer::SetSlotMaterialInternal", &ManagedMeshRendererSetSlotMaterial);
 		Add("Crucible.MeshRenderer::GetMeshInternal", &ManagedMeshRendererGetMesh);
 		Add("Crucible.MeshRenderer::SetMeshInternal", &ManagedMeshRendererSetMesh);
+		Add("Crucible.MeshRenderer::FadeThisFrameInternal", &ManagedMeshRendererFadeThisFrame);
+		Add("Crucible.MeshRenderer::IsDrawnNearInternal", &ManagedMeshRendererIsDrawnNear);
+		Add("Crucible.MeshRenderer::GetFadeSquareSizeInternal", &ManagedMeshRendererGetFadeSquareSize);
+		Add("Crucible.MeshRenderer::SetFadeSquareSizeInternal", &ManagedMeshRendererSetFadeSquareSize);
 
 		Add("Crucible.Mesh::GetBuiltinInternal", &ManagedMeshGetBuiltin);
 		Add("Crucible.Mesh::GetNameInternal", &ManagedMeshGetName);

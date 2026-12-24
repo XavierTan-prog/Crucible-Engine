@@ -30,6 +30,11 @@
 *    Only the material the object USES changes - the .mat itself, and other
 *    objects using it, are untouched.
 *
+*    FadeThisFrame draws the object partly see-through, in a pattern of small
+*    squares, for one frame (Hugo, 23 Dec 2026):
+*
+*        mesh.FadeThisFrame(0.6f);           // every frame while it is in the way
+*
 *    MaterialParams (a separate component, added in the Inspector) gives each
 *    object its own glow strength without its own material:
 *
@@ -119,6 +124,29 @@ namespace Crucible
                                            material != null ? material.IdHigh : 0) != 0;
         }
 
+        /// <summary>
+        /// Draws this entity's mesh partly see-through this frame: that share of its pixels is left
+        /// out, in a pattern of small squares (0 = solid, 1 = gone). Call it every frame for as long as
+        /// it should last; without a call the object is solid again. Its shadow stays solid and its
+        /// children are not affected. False when it has not been drawn yet. A material that is
+        /// already see-through does not change.
+        /// </summary>
+        public bool FadeThisFrame(float amount) { return FadeThisFrameInternal(I, G, ref amount) != 0; }
+
+        /// <summary>
+        /// Does any part of this entity's mesh come within distance metres of the straight line between
+        /// two world positions? Tested against the mesh itself, not a collider: a tree's leaves count.
+        /// Costs a pass over the mesh, so ask it of the few objects nearby, not of a whole level.
+        /// </summary>
+        public bool IsDrawnNear(Vector3 from, Vector3 to, float distance) { return IsDrawnNearInternal(I, G, ref from, ref to, distance) != 0; }
+
+        /// <summary>The size of those squares for every faded object, in pixels of a 1080p screen (1 to 64).</summary>
+        public static float FadeSquareSize
+        {
+            get { float v; return GetFadeSquareSizeInternal(out v) != 0 ? v : 3f; }
+            set { SetFadeSquareSizeInternal(ref value); }
+        }
+
         public override string ToString() { return "MeshRenderer on " + Entity; }
 
         [MethodImpl(MethodImplOptions.InternalCall)]
@@ -143,6 +171,14 @@ namespace Crucible
         private static extern int GetSlotMaterialInternal(int index, int generation, int slot, out int low, out int high);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int SetSlotMaterialInternal(int index, int generation, int slot, int low, int high);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int FadeThisFrameInternal(int index, int generation, ref float amount);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int IsDrawnNearInternal(int index, int generation, ref Vector3 from, ref Vector3 to, float distance);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int GetFadeSquareSizeInternal(out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int SetFadeSquareSizeInternal(ref float value);
     }
 
     /// <summary>

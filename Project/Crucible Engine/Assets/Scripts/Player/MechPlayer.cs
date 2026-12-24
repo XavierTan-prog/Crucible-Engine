@@ -1340,7 +1340,7 @@ namespace Crucible.Scripts
             if (gameplayCamera == null || !gameplayCamera.ViewportPointToRay(new Vector2(0.5f, 0.5f), out ray)) return false;
             float cameraToMech = (Transform.WorldPosition - ray.Origin).Length;
             float reach = range + cameraToMech;
-            aimed = Physics.Raycast(ray, out hit, reach, Entity);
+            aimed = cameraObstacles.Look(ray.Origin, ray.Direction, out hit, reach, LayerMask.All, Transform.WorldPosition, Entity);   // not at a trunk behind the mech
             aimPoint = aimed ? hit.Point : ray.Origin + ray.Direction.Normalized * reach;
             if (Targeting != null && Targeting.CurrentTarget != null) aimPoint = Targeting.CurrentTarget.AimPosition;
             return true;
@@ -1717,8 +1717,11 @@ namespace Crucible.Scripts
             {
                 cameraObstacles.CameraRadius = cameraRadius;          // Inspector changes apply live
                 cameraObstacles.ReturnDamping = obstacleReturnDamping;
-                rest = cameraObstacles.Resolve(rig.Transform, cameraRest, gameplayCamera, Entity, deltaTime);
+                UseObstacleLook();                                    // MechPlayer.Obstacles.cs
+                rest = cameraObstacles.Resolve(rig.Transform, cameraRest, gameplayCamera, Entity, deltaTime, RigScale);
             }
+
+            FadeObstacles(rig, rest, deltaTime);   // MechPlayer.Obstacles.cs
 
             Vector3 shake = Vector3.Zero;
             if (shakeTime > 0f)

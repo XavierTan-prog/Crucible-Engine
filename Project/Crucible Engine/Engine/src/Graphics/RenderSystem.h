@@ -1092,6 +1092,28 @@ namespace Crucible {
 
         /*********************************************************************
          \brief
+            Draws a proxy partly see-through: that share of its pixels is left
+            out, in a pattern of small squares. For an obstacle between the
+            camera and the player.
+
+         \param[in] handle  The proxy.
+         \param[in] fade    0 = solid, 1 = gone. Stays until it is set again.
+
+         \details
+            No blending: what is drawn is still solid, so nothing has to be
+            sorted, and only the faded objects pay (they get a draw of their
+            own, with the cut-out pipeline of their material's shader). Its
+            shadow stays solid, it draws no toon outlines, and the editor's
+            Scene view shows it solid. A material that is already see-through
+            is not changed. RenderExtractSystem::FadeThisFrame sets it.
+         *********************************************************************/
+        ENGINE_API void SetRenderProxyFade(RenderProxyHandle handle, float fade);
+        /// The size of those squares, in pixels of a 1080p picture (they grow with the resolution). For every faded object.
+        void  SetFadeSquareSize(float pixels) { m_fadeSquareSize = std::clamp(pixels, 1.0f, 64.0f); }
+        float GetFadeSquareSize() const       { return m_fadeSquareSize; }
+
+        /*********************************************************************
+         \brief
             Hides a proxy in Scene-role viewports only (the editor's scene
             visibility - RenderExtractSystem sets it from the SceneHidden
             component). Game viewports and the window pass draw it as usual.
@@ -1135,6 +1157,16 @@ namespace Crucible {
          *********************************************************************/
         ENGINE_API bool Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, RenderRaycastHit& outHit,
                                 bool ignoreSceneHidden = false) const;
+
+        /*********************************************************************
+         \brief
+            Whether any part of what a proxy draws comes within `distance`
+            metres of the straight line from a to b. Tested against the
+            mesh's triangles, so a tree's leaves count where they are and the
+            air below them does not. (A mesh bent by a skeleton: its box.)
+            Costs one pass over the mesh when the line is near its box.
+         *********************************************************************/
+        ENGINE_API bool IsRenderProxyNear(RenderProxyHandle handle, const glm::vec3& a, const glm::vec3& b, float distance) const;
 
         /*********************************************************************
          \brief  Last frame's culling numbers for an editor viewport.
@@ -1249,6 +1281,7 @@ namespace Crucible {
         // Post-processing (HDR scene image -> bloom -> tonemap). Pool BEFORE m_windowPost and
         // m_viewportSet, whose PostTargets hold sets allocated from it.
         PostSettings                                m_postSettings;
+        float                                       m_fadeSquareSize = 3.0f;   // SetFadeSquareSize
         // The player's own screen effects (GetScreenEffects), and this frame's combined result:
         // what the tonemap pass is given for Game views and the window.
         ScreenEffectStack                           m_screenEffects;
