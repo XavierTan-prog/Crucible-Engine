@@ -471,12 +471,18 @@ namespace Crucible.Scripts
         private void StartHeadLightFade()
         {
             headLightFade = MenuTween.Value(0f, 1f, headLightFadeSeconds, SetHeadLightLevel);
+            // TorsoSelector may have the whole light off (a worn set with no place for it). An emitter
+            // switched on would show all the same, so the light comes on for just this moment: off again
+            // below, it remembers that its emitters are to be on when TorsoSelector next shows it.
+            bool keptOff = headLight != null && !headLight.IsActiveSelf;
+            if (keptOff) headLight.SetActive(true);
             // The scene saves Sprite and Sparks switched off: on now, starting from alpha 0.
             foreach (GlowParts glow in headLightGlows)
             {
                 glow.emitter.Entity.SetEnabled<ParticleEmitter>(true);
                 glow.emitter.Play();
             }
+            if (keptOff) headLight.SetActive(false);
         }
 
         /*********************************************************************

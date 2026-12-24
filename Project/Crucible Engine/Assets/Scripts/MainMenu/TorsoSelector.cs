@@ -38,6 +38,12 @@
 *    golem. It steps back as the others lift away, and forward again as they
 *    drop in. The golem's own torso (1.15 m forward) clears the logo as it is.
 *
+*    The head light (its glow and falling sparks) follows the worn torso. On the
+*    golem's own it stays where the scene has it, in front of the golem's eye. A
+*    whole set has its own place for it: an empty child "Set Head Light" in its
+*    slot prefab, moved like any other child (turning it turns the sparks). A
+*    set without that child has no head light.
+*
 *    One copy per slot prefab (torso1..torso6, empty ones skipped), spawned
 *    once at start and kept hidden until Open.
 *
@@ -79,6 +85,7 @@ namespace Crucible.Scripts
         public float swapVolume = 1f;
 
         // ---- The head light: off while the ring is out, on otherwise ----
+        // Where it goes on a whole set: that slot prefab's "Set Head Light" child (see above).
         public Entity headLight;             // "MainMenuHeadLight" (empty: MainMenuIntro's, else found by name)
 
         // ---- The confirmed torso, for the game (MechPlayer reads these when a level starts) ----
@@ -123,6 +130,9 @@ namespace Crucible.Scripts
         private Model golemTorsoModel;       // the golem's own torso model, before any swap
         private Vector3 legsHome;            // the golem's feet (its legs mesh), at each Open
         private Quaternion legsRotation = Quaternion.Identity;
+        private Entity lightSpot;            // the worn set's "Set Head Light", or null (see PlaceHeadLight)
+        private Vector3 lightHome;           // the head light's place on the golem's own head, as the scene has it
+        private Quaternion lightHomeRotation = Quaternion.Identity;
 
         public override void OnCreate()
         {
@@ -154,6 +164,11 @@ namespace Crucible.Scripts
                 headLight = intro != null && intro.headLight != null ? intro.headLight : Entity.Find("MainMenuHeadLight");
             }
             if (headLight == null) Log.Warning("TorsoSelector: no head light found (set the headLight field).");
+            else
+            {
+                lightHome = headLight.Transform.Position;
+                lightHomeRotation = headLight.Transform.Rotation;
+            }
 
             // The choice is static, so it is still what the next mission starts with: without this the
             // menu came back wearing slot 1 while the game kept the torso confirmed before.
@@ -164,12 +179,14 @@ namespace Crucible.Scripts
             {
                 equipped = chosenSlot;
                 wearChosenIn = 2;
+                SetHeadLightActive(false);   // nothing glows at the golem's own head until then
             }
         }
 
         public override void OnUpdate(float deltaTime)
         {
             if (wearChosenIn > 0 && --wearChosenIn == 0) WearChosen();
+            FollowLightSpot();
             if (!IsOpen) return;
             if (dropping != null) { dropping.Update(deltaTime); if (dropping.Done) dropping = null; }
             if (spinBack != null) { spinBack.Update(deltaTime); if (spinBack.Done) spinBack = null; }
@@ -445,6 +462,31 @@ namespace Crucible.Scripts
             if (headLight != null) headLight.SetActive(active);
         }
 
+        // Puts the head light where the worn torso has it, and on: the golem's own place, or the worn
+        // set's "Set Head Light". A set without one keeps the light off, not floating where the golem's head was.
+        private void PlaceHeadLight()
+        {
+            lightSpot = wearingCopy ? slots[equipped].FindChild("Set Head Light") : null;
+            if (wearingCopy && lightSpot == null)
+                Log.Warning("TorsoSelector: '" + slots[equipped].Name + "' has no \"Set Head Light\" child, so it has no head light.");
+            if (headLight != null && lightSpot == null)
+            {
+                headLight.Transform.Position = lightHome;
+                headLight.Transform.Rotation = lightHomeRotation;
+            }
+            FollowLightSpot();
+            SetHeadLightActive(!wearingCopy || lightSpot != null);
+        }
+
+        // Every update, not once: the light is still a child of the golem's head, and the golem, though
+        // hidden, still wakes up and looks up in the intro.
+        private void FollowLightSpot()
+        {
+            if (headLight == null || lightSpot == null) return;
+            headLight.Transform.WorldPosition = lightSpot.Transform.WorldPosition;
+            headLight.Transform.WorldRotation = lightSpot.Transform.WorldRotation;
+        }
+
         // A whole set that is not the golem's own (the Spinner on its ball legs) cannot be shown by
         // swapping the torso model: worn, its copy stands in for the golem.
         private bool StandsIn(Entity slot)
@@ -469,7 +511,7 @@ namespace Crucible.Scripts
             Layout();
             foreach (Entity slot in slots) slot.SetActive(wearingCopy && slot == worn);
             ShowGolem(!wearingCopy);
-            SetHeadLightActive(!wearingCopy);   // the ring is away and the head is back down: light on again
+            PlaceHeadLight();   // the ring is away and the head is back down: light on again
             if (wearingCopy) return;
             // Only swap the model when it differs: setting it also clears the slot's material
             // overrides (the golem's texture), so the same model is left alone.
