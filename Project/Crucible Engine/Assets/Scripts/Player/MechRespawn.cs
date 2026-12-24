@@ -81,6 +81,7 @@ namespace Crucible.Scripts
         {
             attacksArmed = false;                 // the click held through death must not fire at once
             meleeWeapon = null; meleeTarget = null;
+            CancelSwing();                        // a swing still winding up, its slow walk and its clip speed
             ClearWeaponEffects();                 // punches, hook pull, rock sweeps, shield (damage blocking)
             externalVelocity = Vector3.Zero; externalRemaining = externalDuration = 0f;   // knockback
             planarVelocity = Vector3.Zero;

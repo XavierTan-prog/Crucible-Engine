@@ -35,7 +35,7 @@ namespace Crucible.Scripts
             // The same point as the hit box's middle (MeleeHit): straight ahead of the mech, never off to the side.
             float ahead = centreAhead >= 0f ? centreAhead / Math.Max(0.0001f, unityScale) : meleeCenterZ;
             Vector3 centre = GroundImpactCentre(origin, forward, ahead, extension, unityScale);
-            CombatVfx.HeavyBlowLanded(part.impactVfx, part.impactMark, centre, GroundImpactRadius(meleeSizeX, unityScale, groundImpactSize), Entity);
+            CombatVfx.HeavyBlowLanded(part.impactVfx, part.impactMark, centre, GroundImpactRadius(meleeSizeX * SwingWidthScale, unityScale, groundImpactSize), Entity);
         }
 
         /// <summary>

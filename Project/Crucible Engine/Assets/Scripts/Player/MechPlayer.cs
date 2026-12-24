@@ -259,7 +259,7 @@ namespace Crucible.Scripts
         public float QuickBoostCooldownRemaining { get { return quickBoostRecoveryTimer; } }
         public bool IsAutoRunning { get; private set; }
         public float AutoRunProgress { get { return autoRunDelay > 0f ? MechMath.Clamp01(uninterruptedMoveTime / autoRunDelay) : IsAutoRunning ? 1f : 0f; } }
-        public float WalkSpeed { get { return baseSpeed * speedMultiplier * AbilitySpeedMultiplier * SpinSpeedMultiplier; } }   // x1.7 during Big Ball's boost
+        public float WalkSpeed { get { return baseSpeed * speedMultiplier * AbilitySpeedMultiplier * SpinSpeedMultiplier * SwingWalkFactor; } }   // x1.7 during Big Ball's boost; slower in a heavy swing's wind-up (MechPlayer.Swings.cs)
         public float RunSpeed { get { return WalkSpeed * Math.Max(1f, autoRunSpeedMultiplier); } }
         public bool GameplayInputActive { get; private set; }
 
@@ -413,6 +413,7 @@ namespace Crucible.Scripts
                 lockSoundTarget = null;   // dead: the lock is forgotten silently (no lock-off sound)
                 attacksArmed = false;
                 meleeWeapon = null;   // a swing still sliding in dies with the mech
+                CancelSwing();        // and so does one still winding up (MechPlayer.Swings.cs)
                 ClearWeaponEffects();
                 planarVelocity = Vector3.Zero;
                 externalRemaining = 0f;
@@ -462,6 +463,7 @@ namespace Crucible.Scripts
                 quickBoost |= hitStopDash;
                 hitStopDash = false;
                 if (!ApplyHookPull(quickBoost, deltaTime)) Tick(move, quickBoost, deltaTime);
+                else SwingLeapStep(deltaTime);   // the hook moves the mech: this frame's part of a leap is lost, not saved up
                 UpdateMelee(deltaTime);   // after movement: a dash or a jump this frame cancels an assisted swing
                 UpdateWeaponEffects(deltaTime);
                 UpdateLegsAnimation();
@@ -962,6 +964,7 @@ namespace Crucible.Scripts
             bool boostEnded;
             Vector3 planarStep = StepPlanarMotion(sprint, moveDirection, deltaTime, out boostEnded);
             planarStep += KnockbackStep(deltaTime);
+            planarStep += SwingLeapStep(deltaTime);   // the thrust's small leap (MechPlayer.Swings.cs)
             UpdateFacing(moveDirection, hasMove, cameraForward, deltaTime);
 
             // Gravity, the ground and jumping (the legs ability, RequestAbility) belong to the
@@ -1410,7 +1413,7 @@ namespace Crucible.Scripts
         {
             // Fixed at the swing's start, as Unity's strikeDamage / StrikeRotation: a Damage Amp running
             // out, or the mech turning, during the approach changes nothing.
-            meleeDamage = weapon.Def.Damage * DamageMultiplier;   // Unity's MeleeAttack: x DamageModifiers.Total
+            meleeDamage = weapon.Def.Damage * DamageMultiplier * SwingDamageScale;   // Unity's MeleeAttack: x DamageModifiers.Total; x the swing's own percent
             meleeForward = MechMath.Flat(Transform.Forward).Normalized;
             if (weapon.Def.MeleeWidth > 0f)
             {
@@ -1476,7 +1479,7 @@ namespace Crucible.Scripts
             // Sliding the box forward only helps a target beside or above it if it is already
             // inside the box's width and height; then the gap is how far beyond its front face it is.
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
-            if (Math.Abs(Vector3.Dot(offset, right)) > meleeSizeX * 0.5f * k || Math.Abs(offset.Y) > meleeSizeY * 0.5f * k) return 0f;
+            if (Math.Abs(Vector3.Dot(offset, right)) > meleeSizeX * 0.5f * k * SwingWidthScale || Math.Abs(offset.Y) > meleeSizeY * 0.5f * k) return 0f;
             float gap = Vector3.Dot(offset, forward) - (centreAhead + meleeSizeZ * 0.5f * k);
             if (gap <= 0f || gap + 0.03f > budget) return 0f;     // already in reach, or too far for the assist
 
@@ -1506,9 +1509,11 @@ namespace Crucible.Scripts
                 if (!target.Entity.IsAlive) continue;
                 Vector3 offset = target.Entity.Transform.WorldPosition + Vector3.Up * 1f - origin;
                 float side = Vector3.Dot(offset, right), up = offset.Y, ahead = Vector3.Dot(offset, forward);
-                if (Math.Abs(side) > meleeSizeX * 0.5f * k || Math.Abs(up) > meleeSizeY * 0.5f * k) continue;
+                if (Math.Abs(side) > meleeSizeX * 0.5f * k * SwingWidthScale || Math.Abs(up) > meleeSizeY * 0.5f * k) continue;
                 if (Math.Abs(ahead - (centreAhead + extension)) > meleeSizeZ * 0.5f * k) continue;
-                if (ApplyMeleeDamage(target, damage, origin, forward)) ConfirmHit(target.Entity, MechHitKind.Melee);
+                if (!ApplyMeleeDamage(target, damage, origin, forward)) continue;
+                LogSwingHit(target.Entity, damage);
+                ConfirmHit(target.Entity, MechHitKind.Melee);
             }
         }
 
@@ -1520,7 +1525,7 @@ namespace Crucible.Scripts
                 target.OnDamage(damage, origin);
                 return true;
             }
-            Vector3 push = forward * Math.Max(0f, meleeImpulseSpeed);
+            Vector3 push = forward * Math.Max(0f, SwingPushSpeed);   // meleeImpulseSpeed, or the swing's own Push
             Vector3 killLaunch = forward * Math.Max(0f, meleeKillImpulseSpeed) + Vector3.Up * Math.Max(0f, meleeKillLiftSpeed);
             return enemy.ApplyMeleeHit(damage, push, killLaunch, meleePushSeconds);
         }
@@ -1610,11 +1615,11 @@ namespace Crucible.Scripts
             if (victim != null && now >= nextHitShake)
             {
                 CombatHealth health = CombatHealth.Find(victim);
-                StartShake(hitShake * (health != null && health.IsDead ? 1.15f : 1f), hitShakeDuration);
+                StartShake(hitShake * SwingShakeScale * (health != null && health.IsDead ? 1.15f : 1f), hitShakeDuration);
                 nextHitShake = now + Math.Max(0f, hitShakeInterval);
             }
             if (!hitStop || !withHitStop) return;   // withHitStop false: the Spinner's Spin, whose hits come several a second
-            float seconds = kind == MechHitKind.Melee ? meleeHitStop
+            float seconds = kind == MechHitKind.Melee ? (hitSwing != null ? hitSwing.Freeze : meleeHitStop)
                           : kind == MechHitKind.Blast ? blastHitStop : projectileHitStop;
             MechHitStop.Request(Entity, seconds);
             MechHitStop.Request(victim, seconds);   // and the victim (refused if the hit killed it)
