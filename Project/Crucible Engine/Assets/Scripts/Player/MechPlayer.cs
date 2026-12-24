@@ -1261,46 +1261,53 @@ namespace Crucible.Scripts
             if (!gameplay || Input.IsPointerOverUI) { attacksArmed = false; bufferedMelee = null; return; }
             // The click that captures the mouse must not also attack: arm once everything is released.
             if (!attacksArmed) { attacksArmed = !left && !right && !q && !e; return; }
-            if (MechHitStop.BlocksNewActions(Entity)) return;   // Unity's MechCombat.TryAttack during a hit stop
+            if (MechHitStop.BlocksNewActions(Entity)) { KeepClicksInHitStop(); return; }   // Unity's MechCombat.TryAttack during a hit stop
             UpdateBufferedMelee(now);   // an attack kept until the body was free (MechBodyAnimation.cs)
             foreach (var weapon in Weapons)
             {
                 if (weapon == null) continue;
                 InputAction attack = AttackAction(weapon.Socket);   // MechPlayerInput.cs
                 if (attack == null) continue;
-                bool requested = weapon.RepeatWhileHeld ? attack.IsPressed() : attack.WasPressedThisFrame();
-                if (requested) TryUseWeapon(weapon, now);
+                bool clicked = attack.WasPressedThisFrame();
+                bool requested = weapon.RepeatWhileHeld ? attack.IsPressed() : clicked;
+                if (requested) TryUseWeapon(weapon, now, true, !clicked);
             }
         }
 
         // buffer: an attack that must wait for the body (MechBodyAnimation.cs) is kept and started when it is
-        // free. False when it is that kept attack being started.
-        internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true)
+        // free. False when it is that kept attack being started. held: the button is only still down, not clicked now.
+        internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true, bool held = false)
         {
             if (!IsStillEquipped(weapon) || Health.IsDead) return false;
             if (MechHitStop.BlocksNewActions(Entity))
             {
                 // A sword, mace or axe press during a hit stop is kept, like one during a swing: a combo's own hit
                 // stops it, and a press lost here could let the combo go (UpdateBufferedMelee starts it after).
-                if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon);
+                if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon, held);
                 return false;
             }
             // No melee in a dash or just after it (MechPlayer.DashAttacks.cs). The click is kept from the last frame it was
             // pressed, not the first: of two clicks in a dash, the later one is the one that still counts at its end.
             if (weapon.IsMelee && DashBlocksMelee)
             {
-                if (buffer) { BufferMelee(weapon); bufferedMeleeAt = bodyClock; }
+                if (buffer) { BufferMelee(weapon, held); if (bufferedMelee == weapon) bufferedMeleeAt = bodyClock; }
                 return false;
             }
             // An assisted swing or a punch sequence occupies the mech's melee attack slot.
             if (weapon.IsMelee && (meleeWeapon != null || punchWeapon != null)) return false;
             // One body move at a time: a sword, mace or axe attack waits for the body's current move to reach its
             // cancel frame, from either arm, so it cannot cut a swing whose hit is still to land.
-            if (IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f))
+            // With a melee weapon on both arms, the combo decides which of the two strikes (MechPlayer.DualMelee.cs).
+            MeleeStep step; MeleePair pair;
+            bool dual = DualStep(weapon, now, out step, out pair);
+            MechWeapon striking = dual ? ArmWeapon(step.Arm) : weapon;
+            if (IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || striking.CooldownRemaining(now) > 0f))
             {
-                if (buffer) BufferMelee(weapon);
+                if (buffer) BufferMelee(weapon, held);
                 return false;
             }
+            if (held && pair == MeleePair.Mixed && step.Finisher) return false;   // the finisher takes a click, not a button still held
+            weapon = striking;
 
             // The weapon's mechanics (Weapons/Mechanics.cs) decide the shots per attack, the rounds
             // it costs and whether it needs a target in range (the tentacles, the Tesla coil).
@@ -1326,7 +1333,9 @@ namespace Crucible.Scripts
             StartShake(mounted);
             ResetWeaponIdle();
             WeaponFired?.Invoke(weapon);
+            dualStep = step; dualStepSet = dual;
             AnimateBodyAttack(weapon, mounted, now);   // MechBodyAnimation.cs
+            dualStepSet = false;
             return true;
         }
 

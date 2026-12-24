@@ -1,0 +1,346 @@
+/*************************************************************************
+* \file:         MechPlayer.DualMelee.cs
+* \author:       Hugo Low Ren Hao
+* \par:          Email: low.h@digipen.edu
+* \date          24 December 2026
+* \version       1.0
+* \brief         MechPlayer, part: combos with a melee weapon on both arms.
+*                Every number is in the Dual Melee fold-out on the script.
+*
+* \details
+*    MechMeleeCombo has the rules (what a click does). This plays the answer:
+*
+*      1. TryUseWeapon asks DualStep once the body is free. The arm that
+*         strikes can be the other one than the button's: two weapons of the
+*         same type take turns, whichever button is used.
+*      2. A step that is one of the weapon's own swings goes on as before
+*         (AnimateBodyAttack, with the motion values' row).
+*      3. A move of the pair (the twin steps and the two finishers) is a
+*         ComboMove: one or more hits, each with its arm, its moment and its
+*         own numbers. BeginDualMove plays it.
+*
+*    Stand-ins: until a move has clips of its own, each hit borrows one of its
+*    weapon's swings (Stand In), played at the pace that puts that swing's Hit
+*    event at the hit's At. The hits of one move are swings in a row: when one
+*    has landed, UpdateDualMove starts the next, and the body stays busy.
+*
+*    Not for the Spinner Torso (its mace combo is one long spin), nor with a
+*    gun, an axe or nothing on one arm: then everything is as it was.
+*
+* \history
+*    -v1.0 First version.
+*
+**************************************************************************/
+using System;
+
+namespace Crucible.Scripts
+{
+    /// <summary>Which arm a hit of a combo move comes from: the one the move starts with, the other one, or both at once.</summary>
+    public enum ComboArm { Lead, Other, Both }
+
+    /// <summary>One hit of a combo move.</summary>
+    [Serializable]
+    public sealed class ComboHit
+    {
+        [Tooltip("Lead: the arm the move starts with. Other: the opposite one. Both: the two weapons land together, each with its own damage. The first hit is always Lead or Both")]
+        public ComboArm Arm = ComboArm.Lead;
+        [Range(1f, 3f)] [Tooltip("Which of the weapon's own swings plays until the move has its own animation. Sword: 1 and 2 slashes, 3 thrust. Mace: 1 and 2 slams, 3 slam 1 chained")]
+        public int StandIn = 1;
+        [Min(0.05f)] [Tooltip("Seconds from the click to this hit")]
+        public float At = 0.5f;
+        [Min(0f)] [Tooltip("Percent of the weapon's damage")]
+        public float Damage = 100f;
+        [Range(0f, 0.1f)] [Tooltip("Hit stop in seconds. MechHitStop never holds longer than 0.1")]
+        public float Freeze = 0.05f;
+        [Min(0f)] [Tooltip("Metres a golem that survives the hit slides back")]
+        public float Push = 1f;
+        [Min(0f)] [Tooltip("Times the usual camera shake of a hit (Hit Shake)")]
+        public float Shake = 1f;
+        [Min(0.1f)] [Tooltip("Times the usual width of the hit area. The mace's ground crack grows with it")]
+        public float HitWidth = 1f;
+    }
+
+    /// <summary>A move only two melee weapons have.</summary>
+    [Serializable]
+    public sealed class ComboMove
+    {
+        [Tooltip("Only a label, for this list and the Console")]
+        public string Name = "Move";
+        [Tooltip("In the order they land")]
+        public ComboHit[] Hits = { new ComboHit() };
+        [Min(0f)] [Tooltip("Seconds from the last hit until the next attack can start")]
+        public float Recovery = 0.2f;
+        [Range(0f, 100f)] [Tooltip("Percent of the walking speed for the whole move. Needs Slow Walking (Motion Values)")]
+        public float WalkSpeed = 100f;
+    }
+
+    /// <summary>The switch and the moves, as one fold-out on the MechPlayer script.</summary>
+    [Serializable]
+    public sealed class DualMeleeValues
+    {
+        [Tooltip("Off: each arm has only its own weapon's swings, as with one melee weapon")]
+        public bool UseDualCombos = true;
+        [ShowIf("UseDualCombos")] [Range(1f, 5f)] [Tooltip("Two different weapons: this many swings with one arm, then a click with the other arm is the finisher")]
+        public int FinisherAfter = 2;
+
+        [ShowIf("UseDualCombos")] [Tooltip("Two maces: every hit is this one, with the arms taking turns. The chain has no end")]
+        public ComboMove TwinMace = new ComboMove
+        {
+            Name = "Bonk", Recovery = 0.18f,
+            Hits = new[] { new ComboHit { StandIn = 1, At = 0.60f, Damage = 100f, Freeze = 0.06f, Push = 1f, Shake = 1.3f } },
+        };
+
+        [ShowIf("UseDualCombos")] [Tooltip("Two swords: these in order, with the arms taking turns. The last one ends the combo")]
+        public ComboMove[] TwinSword =
+        {
+            Cut("Cut 1", 1), Cut("Cut 2", 1), Cut("Cut 3", 2), Cut("Cut 4", 2),
+            new ComboMove
+            {
+                Name = "Cross cut", Recovery = 0.53f, WalkSpeed = 60f,
+                Hits = new[] { new ComboHit { Arm = ComboArm.Both, StandIn = 1, At = 0.62f, Damage = 140f, Freeze = 0.10f, Push = 1.1f, Shake = 2f } },
+            },
+        };
+
+        [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the SWORD started the combo, whichever arm holds it")]
+        public ComboMove SwordFirst = new ComboMove
+        {
+            Name = "Big bonk", Recovery = 0.40f, WalkSpeed = 60f,
+            Hits = new[]
+            {
+                new ComboHit { StandIn = 2, At = 0.45f, Damage = 100f, Freeze = 0.05f, Push = 0.2f, Shake = 0.8f },
+                new ComboHit { Arm = ComboArm.Other, StandIn = 1, At = 1.34f, Damage = 250f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f },
+            },
+        };
+
+        [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the MACE started the combo, whichever arm holds it")]
+        public ComboMove MaceFirst = new ComboMove
+        {
+            Name = "Crush and skewer", Recovery = 0.50f, WalkSpeed = 60f,
+            Hits = new[]
+            {
+                new ComboHit { StandIn = 1, At = 0.60f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f },
+                new ComboHit { Arm = ComboArm.Other, StandIn = 3, At = 1.40f, Damage = 360f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f },
+            },
+        };
+
+        static ComboMove Cut(string name, int standIn)
+        {
+            return new ComboMove
+            {
+                Name = name, Recovery = 0.14f,
+                Hits = new[] { new ComboHit { StandIn = standIn, At = 0.24f, Damage = 90f, Freeze = 0.03f, Push = 0.5f, Shake = 0.5f } },
+            };
+        }
+    }
+
+    public sealed partial class MechPlayer
+    {
+        public DualMeleeValues dualMelee = new DualMeleeValues();
+
+        // From one hit of a move to the next hit's swing: long enough to see the first one follow through.
+        const float DualLinkSeconds = 0.08f;
+
+        readonly MechMeleeCombo dualCombo = new MechMeleeCombo();
+        MechWeapon dualLeft, dualRight;      // the weapons the combo was made with: another one starts a new combo
+        MeleeStep dualStep;                  // TryUseWeapon: what the click being used does ...
+        bool dualStepSet;                    // ... for AnimateBodyAttack, in the same call
+        bool lastAttackDual;                 // the last sword or mace attack was a step of this combo (CancelMeleeForDash)
+
+        ComboMove dualMove;                  // the move that is playing, from the click until the body is free; null = none
+        MeleeStep dualMoveStep;
+        int dualHit;                         // which of its hits is winding up, or landed last
+        float dualMoveAt;                    // when it started, on the body clock
+        bool dualMoveLanded;                 // one of its hits has landed
+
+        // ---- what a click does ---------------------------------------------------------------- //
+
+        MeleePair PairInArms(out MechWeapon left, out MechWeapon right)
+        {
+            left = socketWeapons[(int)MechSocket.ArmL];
+            right = socketWeapons[(int)MechSocket.ArmR];
+            // The moves are timed by the clips, on the Golem Torso's; Spin has the arms for itself.
+            if (dualMelee == null || !dualMelee.UseDualCombos || motionValues == null || !meleeFollowsAnimation
+                || torsoRig != null || spinning || left == null || right == null) return MeleePair.None;
+            int a = MechAnimation.WeaponKind(left.Def), b = MechAnimation.WeaponKind(right.Def);
+            if (!ClipTimed(a) || !ClipTimed(b)) return MeleePair.None;
+            return a == b ? MeleePair.Twin : MeleePair.Mixed;
+        }
+
+        // What a click with this weapon's button would do now. False: this weapon is not part of a pair.
+        bool DualStep(MechWeapon weapon, float now, out MeleeStep step, out MeleePair pair)
+        {
+            step = new MeleeStep();
+            MechWeapon left, right;
+            pair = PairInArms(out left, out right);
+            if (pair == MeleePair.None || (weapon != left && weapon != right)) return false;
+            if (left != dualLeft || right != dualRight) { dualCombo.Reset(); dualLeft = left; dualRight = right; }
+            int kind = MechAnimation.WeaponKind(weapon.Def);
+            int steps = kind == MechAnimation.Sword && dualMelee.TwinSword != null ? Math.Max(1, dualMelee.TwinSword.Length) : 0;
+            step = dualCombo.Peek(pair, weapon == right ? 1 : 0, kind, steps, dualMelee.FinisherAfter, now);
+            return true;
+        }
+
+        MechWeapon ArmWeapon(int arm) { return socketWeapons[(int)(arm == 1 ? MechSocket.ArmR : MechSocket.ArmL)]; }
+
+        /// <summary>
+        /// The next click with this arm is the finisher of a sword and a mace (the HUD lights that weapon up).
+        /// </summary>
+        public bool FinisherOpen(MechSocket socket)
+        {
+            if ((socket != MechSocket.ArmL && socket != MechSocket.ArmR) || Health == null || Health.IsDead) return false;
+            MeleeStep step; MeleePair pair;
+            return DualStep(socketWeapons[(int)socket], Time.ElapsedTime, out step, out pair) && pair == MeleePair.Mixed && step.Finisher;
+        }
+
+        // A click is kept for the whole swing with a pair (UpdateBufferedMelee), not only for meleeBufferSeconds.
+        bool KeepsClickForSwing(MechWeapon weapon)
+        {
+            MechWeapon left, right;
+            return PairInArms(out left, out right) != MeleePair.None && (weapon == left || weapon == right);
+        }
+
+        // UpdateAttacks, while a hit stop refuses attacks: a click that comes just then is kept. A button still held after
+        // it counts as held, and a held button never starts a mixed finisher, so the click itself must not be lost.
+        void KeepClicksInHitStop()
+        {
+            for (int arm = 0; arm < 2; arm++)
+            {
+                MechWeapon weapon = ArmWeapon(arm);
+                if (weapon == null || !KeepsClickForSwing(weapon)) continue;
+                InputAction attack = AttackAction(weapon.Socket);
+                if (attack != null && attack.WasPressedThisFrame()) BufferMelee(weapon, false);
+            }
+        }
+
+        // The move a step plays, or null for one of the weapon's own swings.
+        ComboMove MoveOf(MeleeStep step, int kind)
+        {
+            if (step.Swing > 0) return null;
+            ComboMove move;
+            MechWeapon left, right;
+            if (PairInArms(out left, out right) == MeleePair.Mixed) move = kind == MechAnimation.Sword ? dualMelee.SwordFirst : dualMelee.MaceFirst;
+            else if (kind == MechAnimation.Mace) move = dualMelee.TwinMace;
+            else move = dualMelee.TwinSword != null && step.Count < dualMelee.TwinSword.Length ? dualMelee.TwinSword[step.Count] : null;
+            return move != null && move.Hits != null && move.Hits.Length > 0 ? move : null;
+        }
+
+        // ---- playing a move ------------------------------------------------------------------- //
+
+        // AnimateBodyAttack: the click was accepted and QueueMelee has queued the first hit's weapon.
+        void BeginDualMove(ComboMove move, MeleeStep step, float now)
+        {
+            dualMove = move;
+            dualMoveStep = step;
+            dualMoveAt = bodyClock;
+            dualMoveLanded = false;
+            StartDualHit(0, now);
+
+            // How long the whole move takes, for the HUD's countdown and for how long the combo waits after it.
+            float length = Math.Max(0.05f, move.Hits[move.Hits.Length - 1].At) + Math.Max(0f, move.Recovery);
+            ArmWeapon(0).SetReadyIn(now, length);
+            ArmWeapon(1).SetReadyIn(now, length);
+            lastBodyInterval = length;
+            torsoBusyUntil = Math.Max(torsoBusyUntil, now + length + EventSlack);
+        }
+
+        // One hit of the move: its weapon's stand-in swing, at the pace that lands it at the hit's At.
+        void StartDualHit(int index, float now)
+        {
+            dualHit = index;
+            ComboHit hit = dualMove.Hits[index];
+            bool last = index == dualMove.Hits.Length - 1;
+            int arm = index > 0 && hit.Arm == ComboArm.Other ? 1 - dualMoveStep.Arm : dualMoveStep.Arm;
+            MechWeapon weapon = ArmWeapon(arm);
+            int kind = MechAnimation.WeaponKind(weapon.Def);
+            int swingNumber = Math.Max(1, Math.Min(3, hit.StandIn));
+            if (index > 0) QueueDualHit(weapon);   // the first is the click's own attack: TryUseWeapon did this
+
+            MechSwing swing = new MechSwing
+            {
+                Name = dualMove.Hits.Length > 1 ? dualMove.Name + " hit " + (index + 1) : dualMove.Name,
+                // Counted from the start of the move, so a frame lost at the first hit does not move the second.
+                WindUp = Math.Max(0.05f, dualMoveAt + hit.At - bodyClock),
+                Recovery = last ? Math.Max(0f, dualMove.Recovery) : DualLinkSeconds,
+                Damage = hit.Damage, Freeze = hit.Freeze, Push = hit.Push, Shake = hit.Shake, HitWidth = hit.HitWidth,
+                WalkSpeed = dualMove.WalkSpeed,
+            };
+            PlaySwing(weapon, arm, kind, swingNumber, swing, now);
+            if (hit.Arm != ComboArm.Both) return;
+
+            // The other weapon lands with it. No push of its own: a second push would add to the first.
+            MechWeapon second = ArmWeapon(1 - arm);
+            QueueDualHit(second);
+            PendingMelee first = NewestPending(weapon), with = NewestPending(second);
+            if (first == null || with == null) return;
+            MechSwing also = swing.Copy();
+            also.Push = 0f;
+            with.State = first.State; with.At = first.At; with.Due = first.Due;
+            with.Swing = also; with.SwingState = first.SwingState; with.ClickedAt = first.ClickedAt;
+            with.Together = first;
+        }
+
+        // What TryUseWeapon does for a click, for a hit the move makes by itself.
+        void QueueDualHit(MechWeapon weapon)
+        {
+            QueueMelee(weapon);
+            MechPart mounted = mountedParts[(int)weapon.Socket];
+            if (mounted == null) return;
+            mounted.BeginAttack();     // a new attack number: its hit sound plays again
+            mounted.PlayAttack();
+        }
+
+        PendingMelee NewestPending(MechWeapon weapon)
+        {
+            for (int i = pendingMelee.Count - 1; i >= 0; i--)
+                if (pendingMelee[i].Weapon == weapon) return pendingMelee[i];
+            return null;
+        }
+
+        // More hits of the move are still to start: the body is not free in between.
+        bool DualMoveGoesOn { get { return dualMove != null && dualHit < dualMove.Hits.Length - 1; } }
+
+        // UpdateBodyAnimation, every frame, after this frame's hits were dealt.
+        void UpdateDualMove(float now)
+        {
+            if (dualMove == null) return;
+            MechWeapon left, right;
+            // Swapped off, or Spin took over: what is left of the move is lost.
+            if (PairInArms(out left, out right) == MeleePair.None || left != dualLeft || right != dualRight)
+            {
+                ForgetDualCombo();
+                return;
+            }
+            if (activeSwing != null || bodyClock < bodyMoveFreeAt || MechHitStop.IsFrozen(Entity)) return;
+            if (DualMoveGoesOn) StartDualHit(dualHit + 1, now);
+            else dualMove = null;
+        }
+
+        // Death, Spin, a swapped weapon, a respawn: the next click starts a new combo.
+        void ForgetDualCombo()
+        {
+            dualMove = null;
+            dualCombo.Reset();
+        }
+
+        // SwingWalkFactor, between the hits of a move and after the last one.
+        float DualWalkFactor
+        {
+            get
+            {
+                if (dualMove == null || !motionValues.SlowWalking || IsQuickBoosting) return 1f;
+                return MechMath.Clamp01(dualMove.WalkSpeed * 0.01f);
+            }
+        }
+
+        // ---- a dash (MechPlayer.DashAttacks.cs) ------------------------------------------------ //
+
+        // CancelMeleeForDash, after StopMelee. cutBeforeHit: a hit was still to come. landed: another hit of the same move
+        // had landed already. A step cut before its first hit is played again; after it, the step is used up.
+        void DashDualCombo(bool cutBeforeHit, bool landed)
+        {
+            if (cutBeforeHit && !landed && lastAttackDual) dualCombo.Undo();
+            else if (!dualCombo.IsGoing(Time.ElapsedTime)) dualCombo.Reset();   // too late already: the dash must not bring it back
+            lastAttackDual = false;                                             // a second dash has nothing to undo
+        }
+    }
+}

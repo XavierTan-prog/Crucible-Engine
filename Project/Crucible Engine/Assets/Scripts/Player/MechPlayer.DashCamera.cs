@@ -354,7 +354,7 @@ namespace Crucible.Scripts
         {
             get
             {
-                return bufferedMelee != null || pendingMelee.Count > 0 || meleeWeapon != null || punchWeapon != null || maceCombo.Running
+                return bufferedMelee != null || pendingMelee.Count > 0 || meleeWeapon != null || punchWeapon != null || maceCombo.Running || dualMove != null
                     || (bodyMoveWeapon != null && bodyMoveWeapon.IsMelee && bodyClock < bodyMoveFreeAt);
             }
         }

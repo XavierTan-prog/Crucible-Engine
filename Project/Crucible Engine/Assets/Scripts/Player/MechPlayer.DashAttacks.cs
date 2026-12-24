@@ -53,7 +53,9 @@ namespace Crucible.Scripts
             // The combo as AnimateBodyAttack counts it, asked before StopMelee forgets the swing.
             bool combo = ClipTimed(lastBodyKind)
                       && Time.ElapsedTime - lastBodyAttackAt <= lastBodyInterval + Math.Max(0f, comboResetSeconds);
+            bool landed = dualMove != null && dualMoveLanded;   // asked before StopMelee ends the move
             bool cutBeforeHit = StopMelee(SwingCutSeconds);
+            DashDualCombo(cutBeforeHit, landed);                // a melee weapon on both arms (MechPlayer.DualMelee.cs)
             if (combo) keptComboStep = cutBeforeHit ? lastBodyCombo : NextComboStep(lastBodyKind, lastBodyCombo);
             // No swing since the last dash: what that one kept goes on, unless its time has run out.
             else if (Time.ElapsedTime > keptComboUntil) keptComboStep = 0;
@@ -66,6 +68,7 @@ namespace Crucible.Scripts
             if (dashLook == null) return;
             meleeFreeAt = bodyClock + Math.Max(0f, dashLook.MeleeRecovery);
             keptComboUntil = Time.ElapsedTime + Math.Max(0f, dashLook.ComboKeep);
+            dualCombo.KeepUntil(keptComboUntil);
         }
 
         // sword 1, 2, 3, 1, ...; mace slam 1, 2, 1-chained, 2, ...
@@ -104,7 +107,8 @@ namespace Crucible.Scripts
 
             Animator torso = AnimatorOf(TorsoVisual());
             bool swinging = hitWaiting || activeSwing != null || maceCombo.Running || maceHeld
-                         || (torso != null && IsSwingState(NewestState(torso)));
+                         || dualMove != null || (torso != null && IsSwingState(NewestState(torso)));
+            dualMove = null;                        // its hits that have not started are lost
             ForgetSwing();                          // its clip speed and its slow walk
             if (!swinging) return false;
 
@@ -176,6 +180,7 @@ namespace Crucible.Scripts
         void ResetDashAttacks()
         {
             StopMelee(0f);
+            ForgetDualCombo();
             pendingMelee.Clear();                   // also a hit whose moment had come
             lastBodyAttackAt = -100f;               // the first swing starts a new combo
             keptComboStep = 0;

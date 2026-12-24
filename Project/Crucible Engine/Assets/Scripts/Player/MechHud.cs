@@ -61,6 +61,8 @@ namespace Crucible.Scripts
         // grey at this brightness, with no countdown and no sweep until the effect ends.
         public float abilityActiveGrey = 0.45f;
         public Color cooldownLineColor = new Color(1f, 0.93f, 0.6f, 1f);
+        public Color finisherGlow = new Color(1f, 0.55f, 0.1f, 1f);   // a weapon's icon while its next click is a finisher (sword and mace)
+        public float finisherPulse = 2.5f;                            // pulses a second
 
         // Low-health vignette (PlayerDamageVignette)
         public float vignetteStartsAtHealth = 0.5f;
@@ -504,6 +506,9 @@ namespace Crucible.Scripts
                     pod.Ammo.Color = Dim(pod.AmmoBase, cooling || weapon.IsEmpty ? reloadDim : 1f);
                 }
                 if (pod.Icon != null) pod.Icon.Color = Dim(pod.IconBase, cooling || weapon.IsEmpty ? reloadDim : 1f);
+                // The next click with this weapon is a finisher: it pulses, also while the swing before it still plays.
+                if (pod.Icon != null && player.FinisherOpen(weapon.Socket))
+                    pod.Icon.Color = Mix(pod.IconBase, WithAlpha(finisherGlow, pod.IconBase.A), 0.5f + 0.5f * (float)Math.Sin(now * finisherPulse * 2f * Math.PI));
             }
             else
             {
@@ -586,6 +591,7 @@ namespace Crucible.Scripts
 
         static Color Dim(Color c, float dim) { return new Color(c.R * dim, c.G * dim, c.B * dim, c.A * dim); }
         static Color WithAlpha(Color c, float a) { return new Color(c.R, c.G, c.B, a); }
+        static Color Mix(Color a, Color b, float t) { return new Color(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t, a.A + (b.A - a.A) * t); }
         static Color Grey(Color c, float brightness)
         {
             float l = (c.R * 0.3f + c.G * 0.59f + c.B * 0.11f) * MechMath.Clamp01(brightness);

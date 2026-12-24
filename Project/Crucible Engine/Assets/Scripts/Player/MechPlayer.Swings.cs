@@ -170,7 +170,8 @@ namespace Crucible.Scripts
         {
             get
             {
-                if (activeSwing == null || !activeSwingSlows || IsQuickBoosting) return 1f;
+                if (activeSwing == null) return DualWalkFactor;   // a finisher slows walking to its end (MechPlayer.DualMelee.cs)
+                if (!activeSwingSlows || IsQuickBoosting) return 1f;
                 return MechMath.Clamp01(activeSwing.WalkSpeed * 0.01f);
             }
         }
@@ -271,6 +272,9 @@ namespace Crucible.Scripts
             float recovery = Math.Max(0.001f, activeSwing.Recovery);
             ForgetSwing();
             bodyMoveFreeAt = bodyClock + recovery;
+            // The combo of two weapons waits from when the body is free. One that has run out stays so.
+            float now = Time.ElapsedTime;
+            if (dualCombo.IsGoing(now)) dualCombo.KeepUntil(now + recovery + Math.Max(0f, comboResetSeconds));
         }
 
         void ForgetSwing()
@@ -284,6 +288,7 @@ namespace Crucible.Scripts
         // the mech is dead, so the hit would otherwise land after the respawn).
         void CancelSwing()
         {
+            ForgetDualCombo();
             if (activeSwing == null) return;
             ForgetSwing();
             for (int i = pendingMelee.Count - 1; i >= 0; i--)
