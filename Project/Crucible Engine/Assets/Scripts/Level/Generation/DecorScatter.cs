@@ -189,6 +189,23 @@ namespace Crucible.@Scripts
             return a + (b - a) * tz;
         }
 
+        /// <summary>
+        /// The height of the ground as it is drawn and walked on (map space): each cell is two flat triangles either side
+        /// of its (col, row) to (col + 1, row + 1) diagonal, as the engine's HeightGrid::SampleHeight and its mesh and
+        /// collision have it. HeightAt above blends the four corners instead, which on a steep or twisted cell can be
+        /// well above or below the real surface; small things placed with it sink in or float. (Not the cave volume's
+        /// surface.) Added 23 Dec 2026 for SpawnGround (the critters).
+        /// </summary>
+        public static float SurfaceAt(TerrainMap map, float x, float z)
+        {
+            float fx = (x - map.MinX) / map.CellSize, fz = (z - map.MinZ) / map.CellSize;
+            int col = Math.Max(0, Math.Min(map.Cols - 1, (int)Math.Floor(fx))), row = Math.Max(0, Math.Min(map.Rows - 1, (int)Math.Floor(fz)));
+            float tx = Math.Max(0f, Math.Min(1f, fx - col)), tz = Math.Max(0f, Math.Min(1f, fz - row));
+            float h00 = map.Height(col, row), h10 = map.Height(col + 1, row), h01 = map.Height(col, row + 1), h11 = map.Height(col + 1, row + 1);
+            return tz >= tx ? h00 + (h11 - h01) * tx + (h01 - h00) * tz      // triangle 00, 01, 11
+                            : h00 + (h10 - h00) * tx + (h11 - h10) * tz;     // triangle 00, 11, 10
+        }
+
         // Index picked by weight: roll 0..1 over the weights' total.
         private static int Pick(float[] weights, float roll)
         {

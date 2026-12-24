@@ -288,7 +288,7 @@ namespace Crucible.@Scripts
             if (Application.IsPlaying)
             {
                 TerrainMap built = map;
-                SpawnGround.Register(Entity, (x, z) => DecorScatter.HeightAt(built, x, z));
+                SpawnGround.Register(Entity, (x, z) => DecorScatter.SurfaceAt(built, x, z));   // the surface as drawn (23 Dec: small critters sank into steep cells)
                 SpawnChunks();
                 SpawnTrees();
                 SpawnBorder();
