@@ -70,6 +70,8 @@ namespace Crucible.Scripts
         public float Shake = 1f;
         [Min(0.1f)] [Tooltip("Times the usual width of the hit area. The mace's ground crack grows with it")]
         public float HitWidth = 1f;
+        [Tooltip("The mace stays in the floor where it hit while the mech walks on, then flies back to the arm (Stuck Seconds, Return Seconds)")]
+        public bool Sticks = false;
     }
 
     /// <summary>A move only two melee weapons have.</summary>
@@ -125,8 +127,17 @@ namespace Crucible.Scripts
         {
             // Quick to hit, slow to recover: the mace sticks in the floor. No sword cut in it, the cuts came before it.
             Name = "Big bonk", Recovery = 1.20f, WalkSpeed = 60f,
-            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, At = 0.86f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f } },
+            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, At = 0.86f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
         };
+
+        [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("A hit with Sticks: this long the mace stays in the floor. A dash pulls it out at once")]
+        public float StuckSeconds = 0.83f;
+        [ShowIf("UseDualCombos")] [Min(0.05f)] [Tooltip("Then it takes this long to fly back to the arm, from any distance. Stuck Seconds and this together should be less than the move's Recovery")]
+        public float ReturnSeconds = 0.30f;
+        [ShowIf("UseDualCombos")] [Min(1f)] [Tooltip("It is pulled out early when the mech gets this many metres away from it")]
+        public float StuckReach = 8f;
+        [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("The middle of the mace's head is never lower than this many metres above the floor")]
+        public float StuckHeight = 0.3f;
 
         [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the MACE started the combo, whichever arm holds it")]
         public ComboMove MaceFirst = new ComboMove
@@ -298,6 +309,7 @@ namespace Crucible.Scripts
                 WindUp = Math.Max(0.05f, dualMoveAt + hit.At / dualMoveSpeed - bodyClock),
                 Recovery = last ? Math.Max(0f, dualMove.Recovery) / dualMoveSpeed : DualLinkSeconds,
                 Braces = dualMove == dualMelee.TwinMace,
+                Sticks = hit.Sticks,
                 Damage = hit.Damage, Freeze = hit.Freeze, Push = hit.Push, Shake = hit.Shake, HitWidth = hit.HitWidth,
                 WalkSpeed = dualMove.WalkSpeed,
             };

@@ -74,6 +74,8 @@ namespace Crucible.Scripts
         public float Leap = 0f;
         // Set for a hit of the two-mace chain, not in the list: golems brace against it (MechPlayer.DualMelee.cs).
         [NonSerialized] public bool Braces;
+        // Set for a hit of a combo move, not in the list: the mace stays in the floor (MechPlayer.StuckMace.cs).
+        [NonSerialized] public bool Sticks;
 
         /// <summary>A swing's own copy, so an edit or the Mace Style never changes a swing in progress or the list.</summary>
         public MechSwing Copy() { return (MechSwing)MemberwiseClone(); }

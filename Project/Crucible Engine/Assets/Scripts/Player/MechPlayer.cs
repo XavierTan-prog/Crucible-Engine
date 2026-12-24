@@ -379,6 +379,7 @@ namespace Crucible.Scripts
             StopLowHealthLoop();
             LowerDome();
             EndDashLook();
+            EndStuckWeapon();
             if (gameplayCamera != null && baseFov > 0f) gameplayCamera.FieldOfView = baseFov;
             if (active == this) active = null;
         }
@@ -408,6 +409,7 @@ namespace Crucible.Scripts
             if (Health.IsDead)
             {
                 ReleaseWeaponAim();        // the barrels go back to their clips (MechWeaponAim.cs)
+                EndStuckWeapon();          // the arm has its mace again before the wreck copies the parts (MechPlayer.StuckMace.cs)
                 StraightenMech();          // before the wreck copies the models' pose (MechPlayer.DashCamera.cs)
                 UpdateDeathRagdoll(now);   // MechDeathRagdoll.cs
                 CloseSwap();

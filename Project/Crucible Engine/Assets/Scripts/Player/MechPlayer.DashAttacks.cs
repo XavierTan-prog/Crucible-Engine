@@ -55,6 +55,7 @@ namespace Crucible.Scripts
                       && Time.ElapsedTime - lastBodyAttackAt <= lastBodyInterval + Math.Max(0f, comboResetSeconds);
             bool landed = dualMove != null && dualMoveLanded;   // asked before StopMelee ends the move
             bool cutBeforeHit = StopMelee(SwingCutSeconds);
+            PullStuckWeaponForDash();                           // a mace in the floor comes along (MechPlayer.StuckMace.cs)
             DashDualCombo(cutBeforeHit, landed);                // a melee weapon on both arms (MechPlayer.DualMelee.cs)
             if (combo) keptComboStep = cutBeforeHit ? lastBodyCombo : NextComboStep(lastBodyKind, lastBodyCombo);
             // No swing since the last dash: what that one kept goes on, unless its time has run out.
@@ -186,6 +187,7 @@ namespace Crucible.Scripts
         void ResetDashAttacks()
         {
             StopMelee(0f);
+            EndStuckWeapon();
             ForgetDualCombo();
             pendingMelee.Clear();                   // also a hit whose moment had come
             lastBodyAttackAt = -100f;               // the first swing starts a new combo

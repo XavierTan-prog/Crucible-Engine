@@ -823,6 +823,7 @@ namespace Crucible.Scripts
                 if (pending.AllRound) BeginAllRoundHit(pending.Weapon, now, pending.ActiveEnded ? 0f : pending.ActiveFor,
                                                        pending.ActiveEnded ? null : pending.ActiveState);
                 else StartMelee(pending.Weapon, Transform.WorldPosition, meleeFollowsAnimation);   // on the clip's Hit: no slide after it
+                StickWeapon(pending.Weapon);   // a finisher's mace stays in the floor (MechPlayer.StuckMace.cs)
                 EndSwingHit();
                 hitSoundPart = null;
             }
@@ -922,6 +923,7 @@ namespace Crucible.Scripts
             UpdateDualMove(now);   // the next hit of a two-weapon move (MechPlayer.DualMelee.cs)
             UpdateAllRoundHit(clock);
             UpdateAxeFlights(now, Time.DeltaTime);   // MechAxeBoomerang.cs
+            UpdateStuckWeapon();   // MechPlayer.StuckMace.cs
             UpdateSpin(now);
             UpdateSpinRing();   // MechAbilityVfx.cs
         }
