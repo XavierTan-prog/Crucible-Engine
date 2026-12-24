@@ -64,8 +64,9 @@ namespace Crucible.Scripts
                 orbit.Yaw = yawDegrees;
             }
             lockHeight = 0f;
-            if (pivot != null) { Vector3 p = pivot.Transform.Position; pivot.Transform.Position = new Vector3(p.X, pivotBaseY, p.Z); }
+            if (pivot != null && !pivotLoose) { Vector3 p = pivot.Transform.Position; pivot.Transform.Position = new Vector3(p.X, pivotBaseY, p.Z); }
             if (gameplayCamera != null && baseFov > 0f) gameplayCamera.FieldOfView = baseFov;
+            ResetDashLook();   // the camera comes along at once (MechPlayer.DashCamera.cs)
 
             // Health and stats: the same call BuildLoadout makes at the start of play.
             RefreshLoadout(true);
@@ -82,6 +83,10 @@ namespace Crucible.Scripts
             attacksArmed = false;                 // the click held through death must not fire at once
             meleeWeapon = null; meleeTarget = null;
             CancelSwing();                        // a swing still winding up, its slow walk and its clip speed
+            // What the last life still had coming: the body clock stands still while the mech is dead, so a kept click
+            // would start a swing by itself right after the respawn, a waiting hit would land, and the Spinner's mace
+            // combo would spin on.
+            ResetDashAttacks();                   // MechPlayer.DashAttacks.cs
             ClearWeaponEffects();                 // punches, hook pull, rock sweeps, shield (damage blocking)
             externalVelocity = Vector3.Zero; externalRemaining = externalDuration = 0f;   // knockback
             planarVelocity = Vector3.Zero;

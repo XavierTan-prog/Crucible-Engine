@@ -121,7 +121,7 @@ namespace Crucible.Scripts
                 if (orbitSensitivity < 0f) { orbitSensitivity = orbit.Sensitivity; orbitStick = orbit.StickSpeed; orbitMaxPitch = orbit.MaxPitch; }
                 orbit.Sensitivity = 0f; orbit.StickSpeed = 0f; orbit.MaxPitch = 80f;
 
-                Vector3 d = Targeting.CurrentTarget.AimPosition - Transform.WorldPosition;
+                Vector3 d = Targeting.CurrentTarget.AimPosition - CameraFollowPoint;   // from where the camera follows, so the enemy stays centred while it trails
                 float planar = MechMath.Flat(d).Length;
                 float targetYaw = planar > 0.001f ? (float)(Math.Atan2(-d.X, -d.Z) * 180.0 / Math.PI) : orbit.Yaw;   // view forward = (-sin, 0, -cos)
                 // Raise the view for nearby low targets so the sightline clears the mech.
@@ -183,6 +183,7 @@ namespace Crucible.Scripts
                 ResetHardLook();
                 lockHeight = MechMath.Lerp(lockHeight, 0f, response);
             }
+            if (pivotLoose) return;   // off the mech: PlaceCameraPivot places it, lockHeight included
             Vector3 p = pivot.Transform.Position;
             pivot.Transform.Position = new Vector3(p.X, pivotBaseY + lockHeight, p.Z);
         }

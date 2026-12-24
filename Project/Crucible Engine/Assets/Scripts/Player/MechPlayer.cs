@@ -378,6 +378,7 @@ namespace Crucible.Scripts
         {
             StopLowHealthLoop();
             LowerDome();
+            EndDashLook();
             if (gameplayCamera != null && baseFov > 0f) gameplayCamera.FieldOfView = baseFov;
             if (active == this) active = null;
         }
@@ -407,6 +408,7 @@ namespace Crucible.Scripts
             if (Health.IsDead)
             {
                 ReleaseWeaponAim();        // the barrels go back to their clips (MechWeaponAim.cs)
+                StraightenMech();          // before the wreck copies the models' pose (MechPlayer.DashCamera.cs)
                 UpdateDeathRagdoll(now);   // MechDeathRagdoll.cs
                 CloseSwap();
                 EndAbilityEffects(now);   // running effects stop: the dome, the boost
@@ -422,6 +424,8 @@ namespace Crucible.Scripts
                 body.SimpleMove(Vector3.Zero);
                 Velocity = body.Velocity;
                 UpdateLegsAnimation();
+                UpdateDashCamera(deltaTime);   // the camera catches up with the wreck
+                PlaceCameraPivot();
                 PlaceCamera(deltaTime);   // the camera still orbits the wreck, so it still avoids walls
                 UpdateFov(deltaTime);
                 return;
@@ -472,7 +476,10 @@ namespace Crucible.Scripts
             ApplyAimSettings();
             Targeting.Update(gameplayCamera, deltaTime);
             UpdateLockSound();
+            UpdateDashCamera(deltaTime);  // how far the camera trails (MechPlayer.DashCamera.cs); the lock camera looks from there
             UpdateLockCamera(deltaTime);
+            PlaceCameraPivot();
+            UpdateDashLean(deltaTime);
             UpdateWeaponIdle(deltaTime, now);
             PlaceCamera(deltaTime);
             UpdateFov(deltaTime);
@@ -959,10 +966,12 @@ namespace Crucible.Scripts
                 // so the next dash is allowed exactly duration + recovery after this press.
                 quickBoostRecoveryTimer = Math.Max(0f, quickBoostRecoveryTimer - deltaTime);
                 uninterruptedMoveTime = 0f; IsAutoRunning = false;
+                CancelMeleeForDash();    // a swing whose hit has not come is lost (MechPlayer.DashAttacks.cs)
             }
 
             bool boostEnded;
             Vector3 planarStep = StepPlanarMotion(sprint, moveDirection, deltaTime, out boostEnded);
+            if (IsQuickBoosting || boostEnded) HoldMeleeInDash();
             planarStep += KnockbackStep(deltaTime);
             planarStep += SwingLeapStep(deltaTime);   // the thrust's small leap (MechPlayer.Swings.cs)
             UpdateFacing(moveDirection, hasMove, cameraForward, deltaTime);
@@ -1131,7 +1140,8 @@ namespace Crucible.Scripts
         {
             if (gameplayCamera != null)
             {
-                Transform view = gameplayCamera.Entity.Transform;
+                // The dash tilts the camera, which would skew its right; the pivot it hangs from stays level.
+                Transform view = cameraTilt != 0f && pivot != null ? pivot.Transform : gameplayCamera.Entity.Transform;
                 // From the camera's right, like the engine: a camera looking straight down still has a level right.
                 right = MechMath.Flat(view.Right).Normalized;
                 if (MechMath.SqrLength(right) > 0.001f)
@@ -1274,6 +1284,13 @@ namespace Crucible.Scripts
                 if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon);
                 return false;
             }
+            // No melee in a dash or just after it (MechPlayer.DashAttacks.cs). The click is kept from the last frame it was
+            // pressed, not the first: of two clicks in a dash, the later one is the one that still counts at its end.
+            if (weapon.IsMelee && DashBlocksMelee)
+            {
+                if (buffer) { BufferMelee(weapon); bufferedMeleeAt = bodyClock; }
+                return false;
+            }
             // An assisted swing or a punch sequence occupies the mech's melee attack slot.
             if (weapon.IsMelee && (meleeWeapon != null || punchWeapon != null)) return false;
             // One body move at a time: a sword, mace or axe attack waits for the body's current move to reach its
@@ -1297,6 +1314,7 @@ namespace Crucible.Scripts
             if (!weapon.TryAttack(now, WeaponMechanic.AmmoFor(weapon, shotCount))) return false;
 
             NotifyCombatAction();
+            NoteRangedAttack(weapon, now);   // a dash now keeps the model's facing (MechPlayer.DashAttacks.cs)
             MechPart mounted = mountedParts[(int)weapon.Socket];
             hitSoundPart = mounted;   // this attack's hits play its hit sound (ConfirmHit), once
             hitSoundAttack = mounted != null ? mounted.BeginAttack() : 0;
@@ -1690,7 +1708,7 @@ namespace Crucible.Scripts
         {
             if (gameplayCamera == null) return;
             Transform view = gameplayCamera.Entity.Transform;
-            if (!cameraRestKnown) { cameraRest = view.Position; cameraRestKnown = true; }
+            if (!cameraRestKnown) { cameraRest = view.Position; cameraRestRotation = view.Rotation; cameraRestKnown = true; }
 
             // Only for the third-person rig: a Camera under a CameraOrbit pivot.
             Vector3 rest = cameraRest;
@@ -1712,6 +1730,7 @@ namespace Crucible.Scripts
             }
             else shakeAmplitude = 0f;
             view.Position = rest + shake;
+            UpdateDashTilt(view, deltaTime);   // MechPlayer.DashCamera.cs
         }
 
         // --- abilities (Unity main's MechAbilities) ---------------------------------------- //

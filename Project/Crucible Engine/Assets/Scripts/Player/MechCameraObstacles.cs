@@ -68,6 +68,36 @@ namespace Crucible.Scripts
             return rotation.Inverse * (placed - root);
         }
 
+        /// <summary>
+        /// How much of the way from start to end (0 to 1) a ball of the camera's size can go before a wall.
+        /// Tree trunks do not count, or dashing through a wood would throw the camera about, unless the way
+        /// ends at one: the camera's own check starts from there and must not start inside it.
+        /// </summary>
+        public float ClearShare(Vector3 start, Vector3 end, Camera camera, Entity ignore)
+        {
+            Vector3 line = end - start;
+            float length = line.Length;
+            if (length < 1e-3f) return 1f;
+            Vector3 direction = line * (1f / length);
+            float radius = Radius(camera) * 1.1f;   // a little more than Resolve's ball, so that one starts in the clear
+            float done = 0f;
+            Entity skip = ignore;
+            for (int trunks = 0; trunks <= MaxTrunks; trunks++)
+            {
+                RaycastHit hit;
+                if (!Physics.SphereCast(start + direction * done, radius, direction, out hit, length - done,
+                                        LayerMask.GetMask(PhysicsLayer.NonMoving), skip)) return 1f;
+                done += Math.Max(0f, hit.Distance);
+                bool trunk = hit.Entity != null && hit.Entity.Collider != null && hit.Entity.Collider.Shape == ColliderShape.Capsule;
+                if (!trunk || length - done < TrunkRoom) break;
+                skip = hit.Entity;
+            }
+            return MechMath.Clamp01(done / length);
+        }
+
+        const int MaxTrunks = 3;         // as MechTargetLock: the level's only capsules are tree trunks
+        const float TrunkRoom = 2.2f;    // metres past a trunk's near side that are clear of it (0.6 m thick each way, plus the ball)
+
         // Unity's Resolve: sweep a ball from start to end, and keep it short of the first wall.
         // displacement is how far back from end the result sits; dt < 0 means "jump straight there".
         Vector3 Sweep(Vector3 start, Vector3 end, float radius, float dt, ref float displacement, Entity ignore)

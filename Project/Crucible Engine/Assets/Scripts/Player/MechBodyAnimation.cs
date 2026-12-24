@@ -172,6 +172,7 @@ namespace Crucible.Scripts
         {
             public MechWeapon Weapon; public float Due, At; public bool AllRound;
             public string State, AltState; public bool Combo;
+            public bool HitCame;   // the clip's Hit has played: a dash no longer cancels it (MechPlayer.DashAttacks.cs)
             public float ActiveFor; public string ActiveState; public bool ActiveEnded;
             public MechSwing Swing; public string SwingState; public float ClickedAt;   // its motion values, null for none (MechPlayer.Swings.cs)
         }
@@ -448,9 +449,9 @@ namespace Crucible.Scripts
             int combo = 1;
             bool continues = kind != 3 && side == lastBodySide && kind == lastBodyKind
                              && now - lastBodyAttackAt <= lastBodyInterval + Math.Max(0f, comboResetSeconds);
-            if (continues)
-                combo = kind == 2 ? (lastBodyCombo == 2 ? 3 : 2)     // slam 1, 2, 1-chained, 2, ...
-                                  : lastBodyCombo % 3 + 1;           // sword 1, 2, 3, 1, ...
+            if (continues) combo = NextComboStep(kind, lastBodyCombo);
+            int kept = TakeKeptComboStep(side, kind, now);           // a dash came in between (MechPlayer.DashAttacks.cs)
+            if (kept > 0) combo = kept;
             lastBodySide = side; lastBodyKind = kind; lastBodyCombo = combo; lastBodyAttackAt = now;
             lastBodyInterval = weapon.ShotInterval;
             torsoBusyUntil = now + 1f;
@@ -638,7 +639,7 @@ namespace Crucible.Scripts
             MechWeapon weapon = bufferedMelee;
             if (weapon == null) return;
             if (bodyClock - bufferedMeleeAt > meleeBufferSeconds || !IsStillEquipped(weapon)) { bufferedMelee = null; return; }
-            if (BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f) return;
+            if (DashBlocksMelee || BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f) return;
             if (MechHitStop.BlocksNewActions(Entity)) return;   // a hit stop refuses it: keep it for when the stop ends (it was dropped here)
             bufferedMelee = null;
             TryUseWeapon(weapon, now, false);
@@ -762,7 +763,7 @@ namespace Crucible.Scripts
                 if (pending.State == null || (weapon != null && pending.Weapon != weapon)) continue;
                 if (state != null && pending.State != state && pending.AltState != state) continue;
                 pending.Due = bodyClock;
-                pending.State = null; pending.AltState = null;
+                pending.State = null; pending.AltState = null; pending.HitCame = true;
                 return;
             }
         }
