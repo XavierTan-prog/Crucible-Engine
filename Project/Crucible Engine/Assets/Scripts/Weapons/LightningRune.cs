@@ -31,7 +31,7 @@ namespace Crucible.Scripts
         [Min(0f)] [Tooltip("The damage of each jump, % of a strike")] public float DamagePercent = 25f;
 
         [Header("Look")]
-        [Tooltip("The bolt's colour")] public Color BoltColor = new Color(0.35f, 0.8f, 1f);
+        [Tooltip("The bolt's colour")] public Color BoltColor = new Color(0.95f, 1f, 0.42f);
         [Min(0f)] [Tooltip("The bolt's width, metres")] public float BoltWidth = 0.45f;
         [Min(0.01f)] [Tooltip("How long the bolt is seen, seconds")] public float BoltSeconds = 0.3f;
 
@@ -41,8 +41,10 @@ namespace Crucible.Scripts
             Description = "Hits jump to more golems nearby";
         }
 
-        public override void OnHit(MechPlayer user, MechWeapon weapon, Entity victim, Vector3 point, float strike)
+        public override void OnHit(MechPlayer user, MechWeapon weapon, IList<RuneHit> hits, float strike)
         {
+            Entity victim = hits[0].Victim;   // of a swing through several golems, the bolt starts at the first
+            Vector3 point = hits[0].Point;
             float damage = strike * DamagePercent / 100f;
             if (damage <= 0f) return;
 

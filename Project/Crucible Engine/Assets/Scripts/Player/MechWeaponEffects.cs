@@ -139,6 +139,7 @@ namespace Crucible.Scripts
             if (right.Length < .01f) right = Transform.Right;
             Vector3 up = Vector3.Cross(right, forward).Normalized;
             Vector3 tip = origin + forward * reach;
+            runeArea = AttackArea.Ahead(origin, forward, reach, width * .5f);
             var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
             foreach (var target in targets)
             {
@@ -154,6 +155,7 @@ namespace Crucible.Scripts
                     foreach (WeaponMechanic mechanic in WeaponMechanic.Of(weapon.Def))
                         mechanic.OnDamageDealt(this, weapon, actual);   // lifesteal
             }
+            runeArea = null;
         }
 
         // ---- Punch combo, rock sweep --------------------------------------------------------

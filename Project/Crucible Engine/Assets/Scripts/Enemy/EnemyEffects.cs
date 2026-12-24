@@ -16,7 +16,12 @@
 *    black stays black, so the glow alone is hardly seen. The effect is kept
 *    on the golem and stopped when the burn ends; what still floats fades.
 *    It has to loop, run without an end of its own (EffectLife, Longest
-*    Seconds 0) and be made for a golem one metre wide, high and deep.
+*    Seconds 0) and be made for a golem one metre wide, high and deep. Its
+*    child "Flames" may carry a light: only the golems nearest to the mech
+*    get theirs, since the engine draws no more than 32 of them.
+*
+*    A burn may start before its flames: with the Fire rune's cloud a golem
+*    catches fire when the cloud gets there.
 *
 *    A second burn on the same golem never stacks. It starts the time again
 *    and keeps the stronger of the two. The next bit of damage still comes
@@ -33,6 +38,8 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 The flames can start later than the burn, stand behind the golem's
+*          middle, and the nearest ones give light.
 *
 **************************************************************************/
 using System;
@@ -48,16 +55,24 @@ namespace Crucible.Scripts
             public Enemy Golem;             // null for something without an Enemy script
             public float PerTick, TickSeconds, NextTick;
             public int TicksLeft;
-            public Entity Flames;           // null = none
+            public Entity Flames;           // null = none, or not yet
+            public ParticleEmitter Light;   // the emitter that has the light
+            public Prefab Look;
+            public Color Glow;
+            public float FlamesAt;
+            public Vector3 At;              // its middle, for finding the nearest ones
         }
+
+        const int MostLights = 5;
+        const float BehindTheGolem = 0.4f;      // the flames stand this far behind its middle, seen from the camera: its front stays visible
 
         static readonly List<Burning> burns = new List<Burning>();
 
         /// <summary>How many golems burn right now (tests and tuning).</summary>
         public static int BurningCount { get { return burns.Count; } }
 
-        /// <summary>Sets a target alight: totalDamage spread evenly over seconds, one bit every tickSeconds.</summary>
-        public static void Burn(MechCombatTargets.Target target, float totalDamage, float seconds, float tickSeconds, Color glow, Prefab flames = null)
+        /// <summary>Sets a target alight: totalDamage spread evenly over seconds, one bit every tickSeconds. The flames and the glow come flamesAfter seconds later.</summary>
+        public static void Burn(MechCombatTargets.Target target, float totalDamage, float seconds, float tickSeconds, Color glow, Prefab flames = null, float flamesAfter = 0f)
         {
             if (target == null || target.Entity == null || !target.Entity.IsAlive || !(totalDamage > 0f)) return;
             if (!MechCombatTargets.All.Contains(target)) return;   // it died from the hit that would light it
@@ -72,14 +87,16 @@ namespace Crucible.Scripts
                 burn = new Burning
                 {
                     Target = target, Golem = CombatHealth.Find(target.Entity) as Enemy,
-                    TickSeconds = tickSeconds, NextTick = Time.ElapsedTime + tickSeconds
+                    TickSeconds = tickSeconds, NextTick = Time.ElapsedTime + tickSeconds,
+                    FlamesAt = Time.ElapsedTime + Math.Max(0f, flamesAfter)
                 };
                 burns.Add(burn);
             }
             burn.TicksLeft = ticks;
             burn.PerTick = Math.Max(burn.PerTick, perTick);
-            if (burn.Golem != null) burn.Golem.SetGlow(glow);
-            if (burn.Flames == null) burn.Flames = LightUp(target, flames);
+            burn.Glow = glow;
+            burn.Look = flames;
+            if (Time.ElapsedTime >= burn.FlamesAt) LightUp(burn);
         }
 
         /// <summary>Once a frame: the burn damage that is due, and the end of burns that are over.</summary>
@@ -101,11 +118,17 @@ namespace Crucible.Scripts
                     }
                 }
                 bool dead = gone || !MechCombatTargets.All.Contains(burn.Target);
-                if (!dead && burn.TicksLeft > 0) { Follow(burn); continue; }
+                if (!dead && burn.TicksLeft > 0)
+                {
+                    if (now >= burn.FlamesAt) LightUp(burn);
+                    Follow(burn);
+                    continue;
+                }
                 burns.RemoveAt(i);
                 PutOut(burn.Flames);
                 if (!gone && burn.Golem != null) burn.Golem.SetGlow(null);
             }
+            ShareLights();
         }
 
         /// <summary>Forgets everything that runs (the player is going away, usually with the scene).</summary>
@@ -118,12 +141,34 @@ namespace Crucible.Scripts
         // ---- Flames ---------------------------------------------------------------------------
 
         // Scaled to the golem's collider: that spreads the flames over the whole golem and leaves each flame its size.
-        static Entity LightUp(MechCombatTargets.Target target, Prefab flames)
+        static void LightUp(Burning burn)
         {
-            if (flames == null) return null;
-            Entity effect = Effect.Play(flames, target.AimPosition, target.Entity.Transform.WorldRotation);
-            if (effect != null) effect.Transform.Scale = SizeOf(target.Entity);
-            return effect;
+            if (burn.Golem != null) burn.Golem.SetGlow(burn.Glow);
+            if (burn.Flames != null || burn.Look == null) return;
+            Entity golem = burn.Target.Entity;
+            burn.Flames = Effect.Play(burn.Look, burn.Target.AimPosition, golem.Transform.WorldRotation);
+            if (burn.Flames == null) return;
+            burn.Flames.Transform.Scale = SizeOf(golem);
+            Entity flames = burn.Flames.FindChild("Flames");
+            burn.Light = flames != null && flames.HasComponent<ParticleEmitter>() ? flames.ParticleEmitter : null;
+            if (burn.Light != null) burn.Light.EmitLight = false;   // a copy that is used again may still have it on
+        }
+
+        // The lights go to the golems nearest to the mech.
+        static void ShareLights()
+        {
+            MechPlayer mech = MechPlayer.Active;
+            if (mech == null) return;
+            Vector3 here = mech.Transform.WorldPosition;
+            foreach (Burning burn in burns)
+            {
+                if (burn.Light == null || !burn.Light.Entity.IsAlive) continue;
+                float far = (burn.At - here).Length;
+                int nearer = 0;
+                foreach (Burning other in burns) if (other.Light != null && (other.At - here).Length < far) nearer++;
+                bool on = nearer < MostLights;
+                if (burn.Light.EmitLight != on) burn.Light.EmitLight = on;
+            }
         }
 
         static Vector3 SizeOf(Entity golem)
@@ -140,7 +185,10 @@ namespace Crucible.Scripts
         static void Follow(Burning burn)
         {
             if (burn.Flames == null || !burn.Flames.IsAlive) return;
-            burn.Flames.Transform.Position = burn.Target.AimPosition;
+            burn.At = burn.Target.AimPosition;
+            Camera camera = Camera.Main;
+            Vector3 away = camera != null ? MechMath.Flat(burn.At - camera.Entity.Transform.WorldPosition) : Vector3.Zero;
+            burn.Flames.Transform.Position = away.Length > 0.1f ? burn.At + away.Normalized * BehindTheGolem : burn.At;
             burn.Flames.Transform.Rotation = burn.Target.Entity.Transform.WorldRotation;
         }
 

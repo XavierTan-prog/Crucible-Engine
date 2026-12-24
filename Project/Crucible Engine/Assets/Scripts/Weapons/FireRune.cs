@@ -3,32 +3,36 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
-* \brief         Fire: a hit bursts into flames. Everyone around the target
-*                takes a small splash and burns for a while.
+* \version       1.1
+* \brief         Fire: an attack that hits sends a cloud of fire rolling
+*                along, and what it hit burns for a while.
 *
 * \details
 *    Every hit sets the golem it lands on alight. At most once per cooldown
-*    (for each weapon) the hit also bursts: every other golem within Radius
-*    takes the splash and starts to burn as well. Between bursts a fast
-*    weapon therefore still burns what it hits, without an explosion for
-*    each bullet.
+*    (for each weapon) the attack also rolls a cloud, and every golem it hit
+*    takes a little extra. Between two clouds a fast weapon therefore still
+*    burns what it hits.
 *
-*    The golem that was hit takes no splash: it already took the hit.
+*    Only what the attack itself hits is hurt and burns. The cloud is looks
+*    (FireCloud.cs): it stays inside the attack's area, so that the picture
+*    never says more than what happens. Which one, by AttackArea:
 *
-*    A splash cannot cause another one, because it is dealt with OnDamage
+*        a box ahead            forward from the swing
+*        all round              a ring
+*        a shot that burst      a column of fire (instead of the usual
+*                               explosion, ShowBlast) that falls into a ring
+*        a shot at one target   a small one, on through the target
+*
+*    A golem catches fire when the cloud gets to it; the damage does not
+*    wait for that.
+*
+*    The extra cannot cause another cloud, because it is dealt with OnDamage
 *    and not through ConfirmHit (WeaponEffect.cs).
 *
-*    Radius is measured from middle to middle. A golem is 3.2 m wide, so
-*    under about 4 m it would hardly reach a neighbour.
-*
-*    The burst and the flames on a burning golem are effect prefabs (Fire
-*    Rune Burst and Burning, in Prefabs/VFX). For the burst any effect works;
-*    one with a child called "Fire" is sized to fit. EnemyEffects.cs says
-*    what the flames need.
-*
 * \history
-*    -v1.0 First version.
+*    -v1.0 First version, with an explosion around the target.
+*    -v1.1 The rolling cloud and the column (Hugo, 24 Dec 2026); nobody is
+*          burned any more that the attack did not hit.
 *
 **************************************************************************/
 using System.Collections.Generic;
@@ -37,52 +41,68 @@ namespace Crucible.Scripts
 {
     public sealed class FireRune : WeaponEffect
     {
-        [Header("Splash")]
-        [Min(0f)] [Tooltip("How far around the golem that was hit it reaches, metres from middle to middle")] public float Radius = 5f;
-        [Min(0f)] [Tooltip("The splash on each golem around it, % of a strike")] public float SplashPercent = 10f;
+        [Header("Extra damage")]
+        [Min(0f)] [Tooltip("With each cloud, on every golem the attack hit, % of a strike")] public float SplashPercent = 10f;
 
         [Header("Burn")]
         [Min(0f)] [Tooltip("The whole burn on each golem, % of a strike")] public float BurnPercent = 40f;
         [Min(0.1f)] [Tooltip("How long the burn lasts")] public float BurnSeconds = 3f;
         [Min(0.1f)] [Tooltip("Time between two bits of burn damage")] public float TickSeconds = 0.5f;
-        [Tooltip("Burning golems are multiplied by this colour; above 1 is brighter than normal")] public Color Glow = new Color(1.9f, 0.75f, 0.3f);
+        [Tooltip("Burning golems are multiplied by this colour, so below 1 is darker: charred, and the flames stand out")] public Color Glow = new Color(0.8f, 0.5f, 0.38f);
 
-        [Header("Look")]
-        [Tooltip("The burst's effect. Empty = none")] public Prefab Burst;
+        [Header("Look of the attack")]
+        [Tooltip("Rolls forward from a swing (Fire Cloud). Empty = none")] public Prefab Cloud;
+        [Tooltip("On through one target (Fire Cloud Shot)")] public Prefab ShotCloud;
+        [Tooltip("Outwards from a spin or a blast (Fire Cloud Ring)")] public Prefab RingCloud;
+        [Tooltip("A splash shot's explosion (Fire Column). Empty = the usual one")] public Prefab Column;
+        [Min(0f)] [Tooltip("The ring leaves the column this long after the hit, seconds")] public float RingAfter = 0.2f;
         [Tooltip("Flames on each burning golem, fitted to its size. Empty = none")] public Prefab Flames;
-        [Min(0f)] [Tooltip("The burst's fire reaches this share of Radius (0 = the size the effect was made)")] public float BurstFit = 0.6f;
-        [Min(0f)] [Tooltip("Ground this close under the hit takes the burst, so its ring lies on it, metres")] public float GroundSnap = 3f;
+
+        // A ring round the mech starts outside its body.
+        const float RoundTheMech = 1.5f;
 
         public FireRune()
         {
             Name = "Fire";
-            Description = "Hits burst into flames and burn everyone around";
+            Description = "Hits roll a cloud of fire and burn what they hit";
+            CooldownSeconds = 0.8f;
+        }
+
+        public override void OnHit(MechPlayer user, MechWeapon weapon, IList<RuneHit> hits, float strike)
+        {
+            FireCloud cloud = Roll(user, hits[0]);
+            float extra = strike * SplashPercent / 100f;
+            foreach (RuneHit hit in hits)
+            {
+                MechCombatTargets.Target target = TargetOf(hit.Victim);   // null if the hit killed it
+                if (target == null) continue;
+                Ignite(target, strike, cloud != null ? cloud.ArrivesIn(hit.Point) : 0f);
+                if (extra > 0f && target.OnDamage != null) target.OnDamage(extra, user.Transform.WorldPosition);
+            }
         }
 
         public override void OnEveryHit(MechPlayer user, MechWeapon weapon, Entity victim, float strike)
         {
-            Ignite(TargetOf(victim), strike);   // null if the hit killed it: nothing left to burn
+            Ignite(TargetOf(victim), strike, 0f);   // those OnHit has lit in this frame keep waiting for the cloud
         }
 
-        public override void OnHit(MechPlayer user, MechWeapon weapon, Entity victim, Vector3 point, float strike)
+        public override bool ShowBlast(MechPlayer user, Vector3 point, float radius, float groundSnap)
         {
-            CombatVfx.BlastLanded(Burst, null, point, Radius, BurstFit, false, GroundSnap, user.Entity);
-
-            // A copy of the list: a kill takes the golem out of the real one while we walk it.
-            foreach (var target in new List<MechCombatTargets.Target>(MechCombatTargets.All))
-            {
-                if (target.Entity == null || !target.Entity.IsAlive || !target.Entity.IsActive) continue;
-                if (MechCombatTargets.Same(target.Entity, victim)) continue;
-                if ((target.AimPosition - point).Length > Radius) continue;
-                float splash = strike * SplashPercent / 100f;
-                if (splash > 0f && target.OnDamage != null) target.OnDamage(splash, point);
-                Ignite(target, strike);
-            }
+            return CombatVfx.BlastLanded(Column, null, point, radius, 0f, false, groundSnap, user.Entity) != null;
         }
 
-        void Ignite(MechCombatTargets.Target target, float strike)
+        FireCloud Roll(MechPlayer user, RuneHit first)
         {
-            EnemyEffects.Burn(target, strike * BurnPercent / 100f, BurnSeconds, TickSeconds, Glow, Flames);
+            AttackArea area = first.Area;
+            Vector3 mech = user.Transform.WorldPosition;
+            if (area == null) return FireCloud.Through(ShotCloud, first.Point, first.Point - mech);
+            if (area.Radius > 0f) return FireCloud.Around(RingCloud, area.Origin, area.Radius, area.Burst ? 0f : RoundTheMech, area.Burst ? RingAfter : 0f);
+            return FireCloud.Ahead(Cloud, area.Origin, area.Forward, area.Far, area.HalfWidth);
+        }
+
+        void Ignite(MechCombatTargets.Target target, float strike, float flamesAfter)
+        {
+            EnemyEffects.Burn(target, strike * BurnPercent / 100f, BurnSeconds, TickSeconds, Glow, Flames, flamesAfter);
         }
     }
 }

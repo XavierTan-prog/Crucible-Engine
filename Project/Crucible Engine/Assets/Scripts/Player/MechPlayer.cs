@@ -1525,6 +1525,7 @@ namespace Crucible.Scripts
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
             float k = unityScale;
             if (centreAhead < 0f) centreAhead = meleeCenterZ * k;   // the box's middle, metres ahead
+            runeArea = AttackArea.Ahead(origin, forward, centreAhead + extension + meleeSizeZ * 0.5f * k, meleeSizeX * 0.5f * k * SwingWidthScale);   // for a rune's cloud
             var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
             foreach (var target in targets)
             {
@@ -1537,6 +1538,7 @@ namespace Crucible.Scripts
                 LogSwingHit(target.Entity, damage);
                 ConfirmHit(target.Entity, MechHitKind.Melee);
             }
+            runeArea = null;
         }
 
         bool ApplyMeleeDamage(MechCombatTargets.Target target, float damage, Vector3 origin, Vector3 forward)

@@ -11,7 +11,10 @@
 *    The calls in MechPlayer.cs:
 *      - UpdateProgress, every frame, also while the mech is dead (burns go
 *        on without it). The first one also shows the level display;
-*      - NoteRuneHit, from ConfirmHit: every weapon hit;
+*      - NoteRuneHit, from ConfirmHit: every weapon hit. runeArea is set by the
+*        attack around it: where it hits;
+*      - ShowRuneBlast, from MechProjectile: a splash shot bursts;
+*      - PaintRuneOn, from MechAxeBoomerang: the flying axe;
 *      - EndProgress, from OnDestroy.
 *    MechStats is read where the numbers are made: RefreshLoadout (health
 *    and speed) and DamageMultiplier (attack).
@@ -23,6 +26,8 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 A rune gets all targets of an attack at once and where it hit; it
+*          shows on the weapon.
 *
 **************************************************************************/
 using System;
@@ -55,14 +60,18 @@ namespace Crucible.Scripts
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.L)) PlayerProgress.GiveLevel();
             ApplyNewStats();
             RunRuneHits(now);
+            FireCloud.Update(Time.DeltaTime);
             EnemyEffects.Update();
+            UpdateRuneLooks(Time.DeltaTime);
             ExpShards.Update(Transform.WorldPosition, !Health.IsDead, Time.DeltaTime);   // the mech's position is its middle
         }
 
         void EndProgress()
         {
             runeHits.Clear();
+            FireCloud.Clear();
             EnemyEffects.Clear();
+            foreach (WeaponLook look in runeLooks) look.TakeOff();
             ExpShards.Clear(!LevelRules.Current.RestartEachMission);
         }
 
@@ -104,17 +113,22 @@ namespace Crucible.Scripts
 
         // ---- Runes --------------------------------------------------------------------------
 
-        struct RuneHit
+        struct NotedHit
         {
             public MechWeapon Weapon;
             public WeaponEffect Rune;
-            public Entity Victim;
-            public Vector3 Point;
+            public RuneHit Hit;
             public float Strike;
         }
 
-        readonly List<RuneHit> runeHits = new List<RuneHit>();
+        readonly List<NotedHit> runeHits = new List<NotedHit>();
+        readonly List<RuneHit> attackHits = new List<RuneHit>();
         readonly float[] runeReadyAt = new float[SocketCount];
+
+        AttackArea runeArea;       // the attack being dealt right now; null = a shot at one target
+        AttackArea burstArea;      // the splash shot that burst last, and whose it was. Its hits follow in the same frame
+        MechPart burstPart;
+        int burstFrame = -1;
 
         // ConfirmHit: one of the mech's weapons hit victim. part: the weapon's part. Only noted here and carried
         // out at the start of the next frame, when the swing or blast is done with all its targets (WeaponEffect.cs).
@@ -125,27 +139,86 @@ namespace Crucible.Scripts
             WeaponEffect rune = PlayerProgress.RuneOf(weapon.Def.Id);
             if (rune == null) return;
             MechCombatTargets.Target target = MechCombatTargets.Owning(victim);   // null if this hit killed it
-            runeHits.Add(new RuneHit
+            runeHits.Add(new NotedHit
             {
-                Weapon = weapon, Rune = rune, Victim = victim, Strike = StrikeDamage(weapon) * RankStrength(PlayerProgress.RankOf(weapon.Def.Id)),
-                Point = target != null ? target.AimPosition : victim.Transform.WorldPosition + Vector3.Up * 0.5f
+                Weapon = weapon, Rune = rune, Strike = StrikeDamage(weapon) * RankStrength(PlayerProgress.RankOf(weapon.Def.Id)),
+                Hit = new RuneHit
+                {
+                    Victim = victim, Point = target != null ? target.AimPosition : victim.Transform.WorldPosition + Vector3.Up * 0.5f,
+                    Area = runeArea ?? (burstFrame == Time.FrameCount && burstPart == part ? burstArea : null)
+                }
             });
+        }
+
+        /// <summary>MechProjectile: one of part's splash shots burst at point. True: its rune shows the explosion.</summary>
+        public bool ShowRuneBlast(MechPart part, Vector3 point, float radius, float groundSnap)
+        {
+            MechWeapon weapon = part != null ? part.Weapon : null;
+            WeaponEffect rune = weapon != null ? PlayerProgress.RuneOf(weapon.Def.Id) : null;
+            if (rune == null) return false;
+            burstArea = AttackArea.Around(point, radius, true);
+            burstPart = part;
+            burstFrame = Time.FrameCount;
+            return rune.ShowBlast(this, point, radius, groundSnap);
         }
 
         void RunRuneHits(float now)
         {
             if (runeHits.Count == 0) return;
-            foreach (RuneHit hit in runeHits)   // a rune's own damage adds no hits, so the list stays as it is
+            // A rune's own damage adds no hits, so the list stays as it is.
+            for (int i = 0; i < runeHits.Count; i++)
             {
-                if (!(hit.Strike > 0f)) continue;   // a weapon that does no damage (the Shield)
-                hit.Rune.OnEveryHit(this, hit.Weapon, hit.Victim, hit.Strike);
-                int socket = (int)hit.Weapon.Socket;
+                NotedHit first = runeHits[i];
+                if (!(first.Strike > 0f)) continue;   // a weapon that does no damage (the Shield)
+                int socket = (int)first.Weapon.Socket;
                 if (now < runeReadyAt[socket]) continue;
-                runeReadyAt[socket] = now + Math.Max(0f, hit.Rune.CooldownSeconds);
-                hit.Rune.OnHit(this, hit.Weapon, hit.Victim, hit.Point, hit.Strike);
+                runeReadyAt[socket] = now + Math.Max(0.01f, first.Rune.CooldownSeconds);   // never 0: the other hits of this attack come right after
+                attackHits.Clear();
+                for (int j = i; j < runeHits.Count; j++)
+                    if (runeHits[j].Weapon == first.Weapon && !AlreadyHit(runeHits[j].Hit.Victim)) attackHits.Add(runeHits[j].Hit);
+                first.Rune.OnHit(this, first.Weapon, attackHits, first.Strike);
             }
+            foreach (NotedHit hit in runeHits)
+                if (hit.Strike > 0f) hit.Rune.OnEveryHit(this, hit.Weapon, hit.Hit.Victim, hit.Strike);
             runeHits.Clear();
         }
+
+        // The Cannon's shell hits its target twice: directly and with its splash.
+        bool AlreadyHit(Entity victim)
+        {
+            foreach (RuneHit hit in attackHits) if (hit.Victim == victim) return true;
+            return false;
+        }
+
+        // ---- The rune's look on the weapon (WeaponLook.cs) ------------------------------------
+
+        readonly WeaponLook[] runeLooks = NewLooks();
+
+        static WeaponLook[] NewLooks()
+        {
+            var looks = new WeaponLook[SocketCount];
+            for (int i = 0; i < looks.Length; i++) looks[i] = new WeaponLook();
+            return looks;
+        }
+
+        void UpdateRuneLooks(float deltaTime)
+        {
+            for (int s = 0; s < SocketCount; s++)
+            {
+                MechPart part = mountedParts[s];
+                MechWeapon weapon = part != null && part.Entity.IsAlive ? part.Weapon : null;
+                runeLooks[s].Show(weapon != null ? part : null, weapon != null ? PlayerProgress.RuneOf(weapon.Def.Id) : null, !Health.IsDead, Velocity, deltaTime);
+            }
+        }
+
+        // MechAxeBoomerang: the axe that flies looks like the one on the arm.
+        void PaintRuneOn(Entity flyer, MechPart part)
+        {
+            WeaponEffect rune = part != null && part.Def != null ? PlayerProgress.RuneOf(part.Def.Id) : null;
+            if (rune != null) WeaponLook.Paint(flyer, part.Def, rune);
+        }
+
+        // ---- Strength --------------------------------------------------------------------------
 
         // Taking the same rune again makes everything it does stronger: x 1, 1.4, 1.8.
         static float RankStrength(int rank) { return 1f + LevelRules.Current.RuneStrengthPerRank * Math.Max(0, rank - 1); }

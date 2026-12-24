@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         Base class of runes: something extra that happens when a
 *                weapon's hit lands (FireRune, LightningRune).
 *
@@ -29,11 +29,17 @@
 *    Without that, a burn from a Minigun bullet (9 damage) would be nothing
 *    and one from a Mace (150) a lot.
 *
+*    The look: a weapon with a rune gets the rune's crystal, trail and small
+*    flames (the fields under "Look on the weapon", put on by WeaponLook.cs),
+*    and a rune can show a splash shot's explosion its own way (ShowBlast).
+*
 *    Rune assets are shared: keep no state in them. What runs on a golem is
 *    in EnemyEffects, cooldowns are in MechPlayer.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 OnHit gets everything one attack hit at once, and where it hit; the
+*          look on the weapon.
 *
 **************************************************************************/
 using System.Collections.Generic;
@@ -47,10 +53,21 @@ namespace Crucible.Scripts
         [Min(0f)] [Tooltip("On Hit happens at most this often for each weapon, in seconds. A bit under 1, so a weapon that attacks once a second never misses its turn")]
         public float CooldownSeconds = 0.9f;
 
-        /// <summary>A hit landed and the cooldown is over: the rune's main effect. point is the middle of the victim, which may have just died.</summary>
-        public abstract void OnHit(MechPlayer user, MechWeapon weapon, Entity victim, Vector3 point, float strike);
+        [Header("Look on the weapon")]
+        [Tooltip("In place of the weapon's crystal (Crystal Slots of its part). Empty = its own")] public Material Crystal;
+        [Tooltip("In place of the glowing cracks of a weapon without a crystal (Crack Slots of its part). Empty = its own")] public Material Cracks;
+        [Tooltip("The ribbon behind the blade. Alpha 0 = its own colour")] public Color TrailColor = new Color(0f, 0f, 0f, 0f);
+        [Tooltip("The sparks behind a mace, at their start. Alpha 0 = their own colour")] public Color TrailSparkColor = new Color(0f, 0f, 0f, 0f);
+        [Tooltip("The same sparks at their end")] public Color TrailSparkEndColor = new Color(0f, 0f, 0f, 0f);
+        [Tooltip("Small flames that stay on the weapon (Prefabs/VFX/Weapon Flames). Empty = none")] public Prefab WeaponFlames;
 
-        /// <summary>Every hit, before OnHit and whatever the cooldown says. Most runes need nothing here.</summary>
+        /// <summary>An attack landed and the cooldown is over: the rune's main effect. hits: every target it hit, the first one first; never empty.</summary>
+        public abstract void OnHit(MechPlayer user, MechWeapon weapon, IList<RuneHit> hits, float strike);
+
+        /// <summary>One of the weapon's splash shots burst at point. True: the rune showed it, so the usual explosion is left out.</summary>
+        public virtual bool ShowBlast(MechPlayer user, Vector3 point, float radius, float groundSnap) { return false; }
+
+        /// <summary>Every hit, after OnHit and whatever the cooldown says. Most runes need nothing here.</summary>
         public virtual void OnEveryHit(MechPlayer user, MechWeapon weapon, Entity victim, float strike) {}
 
         /// <summary>The victim as a target, or null when the hit killed it. Checked first: runes run a frame after the hit, and the entity may be gone by then.</summary>

@@ -827,6 +827,7 @@ namespace Crucible.Scripts
             Vector3 origin = Transform.WorldPosition;
             float reach = Math.Max(1f, weapon.Def.Range) * 1.1f;
             float damage = weapon.Def.Damage * DamageMultiplier;
+            runeArea = AttackArea.Around(origin, reach);
             var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
             foreach (var target in targets)
             {
@@ -845,6 +846,7 @@ namespace Crucible.Scripts
                 LogSwingHit(target.Entity, damage);
                 ConfirmHit(target.Entity, MechHitKind.Melee);
             }
+            runeArea = null;
         }
 
         // UpdateAbilities, every frame: lets the Spinner's mace combo wind down, and runs Spin.
@@ -1003,6 +1005,7 @@ namespace Crucible.Scripts
                 int socket = (int)weapon.Socket;
                 float reach = SpinMeleeReach(weapon);
                 MechPart mounted = mountedParts[socket];
+                runeArea = AttackArea.Around(origin, Math.Min(6f, reach));
                 if (targets == null) targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
                 foreach (var target in targets)
                 {
@@ -1020,6 +1023,7 @@ namespace Crucible.Scripts
                     ConfirmHit(target.Entity, MechHitKind.Melee, mounted, spinSoundAttack[socket], false);
                 }
             }
+            runeArea = null;
         }
 
         // Spin, every frame: the trails of the melee weapons are on for the whole Spin (a weapon picked up
