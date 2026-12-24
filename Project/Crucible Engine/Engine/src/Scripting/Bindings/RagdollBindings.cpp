@@ -21,6 +21,7 @@
 *                model it cannot build while the caller can still topple
 *    -v1.3       limbLaunch (see ECSRagdollSystem::RequestRagdoll)
 *    -v1.4       wreck; Ragdoll.TryGetPosition
+*    -v1.5       spin, bounce
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -49,7 +50,8 @@ namespace Crucible::ScriptBindings
 		         the size is unambiguous across the C#/C++ boundary).
 		 *********************************************************************/
 		int32_t ManagedRagdollSpawn(int32_t index, int32_t generation, const ScriptVec3* velocity,
-		                            int32_t ownerIndex, int32_t ownerGeneration, float limbLaunch, uint32_t wreck) noexcept
+		                            int32_t ownerIndex, int32_t ownerGeneration, float limbLaunch, uint32_t wreck,
+		                            const ScriptVec3* spin, float bounce) noexcept
 		{
 			try
 			{
@@ -57,6 +59,9 @@ namespace Crucible::ScriptBindings
 				const World* world = EntityContext::GetWorld();   // the system checks the model in it now
 				if (!ragdolls || !world || !velocity) return 0;
 				if (!std::isfinite(velocity->x) || !std::isfinite(velocity->y) || !std::isfinite(velocity->z)) return 0;
+				// A broken spin is no reason to leave the mech standing: it just does not spin.
+				Math::vec3 turn(0.0f);
+				if (spin && std::isfinite(spin->x) && std::isfinite(spin->y) && std::isfinite(spin->z)) turn = Math::vec3(spin->x, spin->y, spin->z);
 				Entity entity;
 				if (!EntityContext::ResolveEntity(index, generation, entity)) return 0;
 				// No owner (-1), or one already gone: the model itself is removed with the ragdoll.
@@ -64,7 +69,7 @@ namespace Crucible::ScriptBindings
 				if (ownerIndex >= 0 && !EntityContext::ResolveEntity(ownerIndex, ownerGeneration, owner)) owner = kNullEntity;
 				// limbLaunch is clamped to 0..1 by RequestRagdoll (a NaN becomes 0).
 				return ragdolls->RequestRagdoll(*world, entity, Math::vec3(velocity->x, velocity->y, velocity->z), owner,
-				                                limbLaunch, wreck) ? 1 : 0;
+				                                limbLaunch, wreck, turn, bounce) ? 1 : 0;
 			}
 			catch (...)
 			{

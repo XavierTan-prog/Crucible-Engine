@@ -188,7 +188,7 @@ namespace Crucible.Scripts
             Vector3 flat = new Vector3(offset.X, 0f, offset.Z);
             if (flat.Length > radius + 0.5f || Math.Abs(offset.Y) > 3f) return;
             Vector3 outward = flat.Length > 0.01f ? flat.Normalized : strikeFacing;
-            if (!attackTarget.ApplyDamageFrom(HitDamage, outward)) return;
+            if (!attackTarget.ApplyDamageFrom(HitDamage, outward, HitStyle.Crush)) return;
             IKnockbackReceiver shoved = attackTarget as IKnockbackReceiver;
             if (shoved != null && knockbackSpeed > 0f)
                 shoved.ApplyKnockback(outward, knockbackSpeed, knockbackSeconds);

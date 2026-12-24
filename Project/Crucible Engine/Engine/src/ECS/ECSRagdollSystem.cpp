@@ -224,7 +224,7 @@ namespace Crucible {
     }   // ECSRagdollSystem::CorePosition()
 
     bool ECSRagdollSystem::RequestRagdoll(const World& world, Entity model, const Math::vec3& velocity, Entity owner,
-                                          float limbLaunch, std::uint32_t wreck) {
+                                          float limbLaunch, std::uint32_t wreck, const Math::vec3& spin, float bounce) {
         if (model == kNullEntity || !world.IsAlive(model)) return false;
         for (const Request& request : m_requests) if (request.model == model) return false;
         for (const RagdollInstance& ragdoll : m_ragdolls) if (ragdoll.model == model) return false;
@@ -248,9 +248,26 @@ namespace Crucible {
         // Clamped here so Spawn can trust it: below 0 a limb would be thrown backwards, above 1
         // the core would be slower than its limbs. A NaN (no comparison is true) becomes 0.
         const float share = limbLaunch > 0.0f ? std::min(limbLaunch, 1.0f) : 0.0f;
-        m_requests.push_back(Request{model, velocity, owner == kNullEntity ? model : owner, share, wreck});
+        Request request{model, velocity, owner == kNullEntity ? model : owner, share, wreck};
+        if (wreck != 0) {       // a golem's corpse stays as it always was
+            request.spin   = spin;
+            request.bounce = bounce > 0.0f ? std::min(bounce, 1.0f) : 0.0f;     // a NaN becomes 0
+        }
+        m_requests.push_back(request);
         return true;
     }   // ECSRagdollSystem::RequestRagdoll()
+
+    bool ECSRagdollSystem::StartTwist(Entity body, Math::vec3& outTwist) const {
+        for (const RagdollInstance& ragdoll : m_ragdolls) {
+            if (ragdoll.wreck == 0) continue;
+            for (const RagdollInstance::Part& part : ragdoll.parts) {
+                if (part.body != body) continue;
+                outTwist = part.startTwist;
+                return glm::dot(outTwist, outTwist) > 0.0f;
+            }
+        }
+        return false;
+    }   // ECSRagdollSystem::StartTwist()
 
     std::size_t ECSRagdollSystem::RagdollCount() const noexcept { return m_ragdolls.size(); }
 
@@ -333,6 +350,7 @@ namespace Crucible {
             box.m_wreck     = request.wreck;         // ...except the other parts of the same wreck (0 = none)
             box.m_wreckPart = entity.index;          // this ragdoll's own limbs still pass through each other
             box.m_friction = kFriction;
+            box.m_bounciness = request.bounce;       // 0 for a golem's corpse
             world.AddComponent(body, box);
 
             RigidBody rigidbody;
@@ -376,6 +394,37 @@ namespace Crucible {
             for (std::size_t i = 1; i < ragdoll.parts.size(); ++i)
                 if (RigidBody* limb = world.GetComponent<RigidBody>(ragdoll.parts[i].body))
                     limb->velocity = request.velocity * request.limbLaunch;
+        }
+
+        // --- the spin: the whole ragdoll turns around its own middle -------- //
+        // Two things per piece, as for any turning body. Its middle moves along the circle it is on
+        // (spin x how far it is from the ragdoll's middle), and it turns at the same rate itself.
+        // Both, or the joints would have to make the one out of the other, and a piece that is
+        // alone (or two in the same spot, like a cannon's barrel and mount) would hardly turn.
+        // It adds nothing to the throw: around the middle, the speeds cancel out.
+        if (glm::dot(request.spin, request.spin) > 0.0f && totalMass > 0.0f) {
+            const auto middleOf = [&](const RagdollInstance::Part& part) {
+                const Transform* transform = world.Read<Transform>(part.body);
+                const Collider*  box       = world.Read<Collider>(part.body);
+                return transform && box ? transform->positions + transform->rotation * box->m_center : Math::vec3(0.0f);
+            };
+            Math::vec3 middle(0.0f);
+            for (const RagdollInstance::Part& part : ragdoll.parts)
+                if (const RigidBody* body = world.Read<RigidBody>(part.body)) middle += middleOf(part) * (body->mass / totalMass);
+
+            for (RagdollInstance::Part& part : ragdoll.parts) {
+                RigidBody*       body      = world.GetComponent<RigidBody>(part.body);
+                const Transform* transform = world.Read<Transform>(part.body);
+                const Collider*  box       = world.Read<Collider>(part.body);
+                if (!body || !transform || !box) continue;
+                body->velocity += glm::cross(request.spin, middleOf(part) - middle);
+
+                // The angular impulse that gives a box this spin: its inertia about each of its own
+                // sides (mass / 12 x the other two sides squared) times the spin seen from the box.
+                const Math::vec3 squared = box->m_size * box->m_size;
+                const Math::vec3 inertia = Math::vec3(squared.y + squared.z, squared.x + squared.z, squared.x + squared.y) * (body->mass / 12.0f);
+                part.startTwist = transform->rotation * (inertia * (glm::inverse(transform->rotation) * request.spin));
+            }
         }
 
         // --- the joints: each part holds on to the nearest ancestor that is a part, else the core

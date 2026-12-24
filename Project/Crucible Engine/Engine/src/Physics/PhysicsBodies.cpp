@@ -279,7 +279,7 @@ namespace Crucible {
     */
     void Physics::Impl::CalmWrecks(float fixedDt) {
 
-        constexpr float kCalmAfter   = 2.0f;    // seconds. The last part lands after about 1.8
+        constexpr float kCalmAfter   = 2.5f;    // seconds. Most parts have landed after 2, and hop once more
         constexpr float kCalmDamping = 8.0f;    // spin lost per second. 4 still left one throw in 24 twitching
 
         const JPH::BodyLockInterfaceNoLock& bodies = m_world->GetBodyLockInterfaceNoLock();   // no worker runs after the Step

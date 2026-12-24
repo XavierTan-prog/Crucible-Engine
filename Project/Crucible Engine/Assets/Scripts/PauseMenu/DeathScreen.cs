@@ -54,11 +54,11 @@ namespace Crucible.Scripts
     {
         [Header("Seconds after the killing hit")]
         [Min(0f)] [Tooltip("The word starts to fade in: about when the wreck's parts land")]
-        public float wordDelay = 1.2f;
+        public float wordDelay = 1.9f;
         [Min(0f)] [Tooltip("Seconds the word takes to fade in")]
         public float wordFade = 0.4f;
         [Min(0f)] [Tooltip("The buttons start to fade in")]
-        public float buttonDelay = 2.6f;
+        public float buttonDelay = 3.1f;
         [Min(0f)] [Tooltip("Seconds the buttons take to fade in. They work once they are there")]
         public float buttonFade = 0.4f;
 
