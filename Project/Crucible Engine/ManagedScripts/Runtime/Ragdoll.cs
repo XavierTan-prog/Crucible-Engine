@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 November 2026
-* \version       1.4
+* \version       1.5
 * \brief         C# access to the engine's ragdolls (ECSRagdollSystem).
 *                Part of Crucible.ScriptCore.dll.
 *
@@ -23,6 +23,7 @@
 *    v1.2  Spawn checks the model at once (false = it cannot be built)
 *    v1.3  Spawn's limbLaunch: softens the first-step flail
 *    v1.4  Spawn's wreck: ragdolls that bump into each other; TryGetPosition
+*    v1.5  a wreck's spin and bounce
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -49,14 +50,17 @@ namespace Crucible
         /// each other; parts that overlap at the start do so once they have come apart. The engine never
         /// removes a wreck: destroy the model when it is no longer needed. 0 (default): the ragdoll
         /// touches the level only.
+        /// spin (radians per second, world axes): it starts turning around its own middle. bounce
+        /// (0..1): how much it springs back off what it hits. Both only count for a wreck.
         /// </summary>
-        public static bool Spawn(Entity model, Vector3 velocity, Entity owner = null, float limbLaunch = 0f, uint wreck = 0)
+        public static bool Spawn(Entity model, Vector3 velocity, Entity owner = null, float limbLaunch = 0f, uint wreck = 0,
+                                 Vector3 spin = default(Vector3), float bounce = 0f)
         {
             if (ReferenceEquals(model, null)) return false;
             int ownerIndex = ReferenceEquals(owner, null) ? -1 : unchecked((int)owner.Index);
             int ownerGeneration = ReferenceEquals(owner, null) ? 0 : unchecked((int)owner.Generation);
             return SpawnInternal(unchecked((int)model.Index), unchecked((int)model.Generation), ref velocity,
-                                 ownerIndex, ownerGeneration, limbLaunch, wreck) != 0;
+                                 ownerIndex, ownerGeneration, limbLaunch, wreck, ref spin, bounce) != 0;
         }
 
         /// <summary>A number no other wreck has, for Spawn's wreck.</summary>
@@ -80,7 +84,7 @@ namespace Crucible
 
         // Implemented in C++: Engine/src/Scripting/Bindings/RagdollBindings.cpp.
         [MethodImpl(MethodImplOptions.InternalCall)]
-        private static extern int SpawnInternal(int index, int generation, ref Vector3 velocity, int ownerIndex, int ownerGeneration, float limbLaunch, uint wreck);
+        private static extern int SpawnInternal(int index, int generation, ref Vector3 velocity, int ownerIndex, int ownerGeneration, float limbLaunch, uint wreck, ref Vector3 spin, float bounce);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int PositionInternal(int index, int generation, out Vector3 position);
         [MethodImpl(MethodImplOptions.InternalCall)]

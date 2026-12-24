@@ -89,7 +89,7 @@ namespace Crucible.Scripts
             ResetDashAttacks();                   // MechPlayer.DashAttacks.cs
             ClearWeaponEffects();                 // punches, hook pull, rock sweeps, shield (damage blocking)
             externalVelocity = Vector3.Zero; externalRemaining = externalDuration = 0f;   // knockback
-            recentHits.Clear(); hitDirection = Vector3.Zero;   // MechPlayer.Wreck.cs
+            recentHits.Clear(); hitDirection = Vector3.Zero; hitStyle = HitStyle.Other;   // MechPlayer.Wreck.cs
             planarVelocity = Vector3.Zero;
             quickBoostTimer = quickBoostRecoveryTimer = 0f;
             brakingAfterBoost = false;
