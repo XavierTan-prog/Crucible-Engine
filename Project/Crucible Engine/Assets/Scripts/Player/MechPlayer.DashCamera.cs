@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 December 2026
-* \version       1.4
+* \version       1.5
 * \brief         MechPlayer, part: how a dash looks. The camera trails behind
 *                and tilts, and the mech's model leans into the dash with a
 *                small hop. Every number is in the Dash Look fold-out on the
@@ -15,15 +15,20 @@
 *    MechPlayer.DashAttacks.cs; its numbers are in the same fold-out.
 *
 *    1. Camera trail. The camera follows a point that lags behind the mech
-*       (MechCameraTrail has the maths). For that the Camera Pivot is taken
-*       off the mech when the trail is on, and this script places it every
-*       frame. In Unity the Cinemachine camera is not a child of the player
-*       either. As a child it would move with the mech first and be pushed
-*       back a frame later: the engine draws the mech between two physics
+*       (MechCameraTrail has the maths), and this script places the Camera
+*       Pivot every frame. The engine draws the mech between two physics
 *       steps, after scripts have run, so a script cannot know in time how far
-*       the mech will move this frame. That shows as a jolt when a dash starts.
+*       the mech will move this frame. So the pivot hangs where it hides that:
+*         - walking: under the mech, a little behind it. It moves with the mech
+*           as drawn. Off the mech it would be one frame late, and the mech
+*           would jump on the screen at every frame that takes longer;
+*         - in a dash and just after it: off the mech, as a Cinemachine camera
+*           in Unity. The camera hardly moves then. Under the mech it would
+*           jump along when the dash starts and be pushed back a frame later.
+*       The change over is where the camera follows half of the mech's movement
+*       (MechCameraTrail.Share).
 *
-*       What came with being a child has to be done here instead:
+*       What came with being a child has to be done here while it is off:
 *         - the mech turning to the camera's yaw (PlayerController's Face
 *           Camera, which the engine only does for a pivot under the mech):
 *           PlaceCameraPivot;
@@ -59,6 +64,8 @@
 *    -v1.3 Camera Motion in the options, for players who get motion sick.
 *    -v1.4 The camera stays almost fixed to the mech while walking (Walk Trail);
 *          that drift, not the dash, was what made them sick.
+*    -v1.5 The pivot is off the mech only around a dash: while walking, the mech
+*          slipped against the camera on every long frame.
 *
 **************************************************************************/
 using System;
@@ -76,7 +83,7 @@ namespace Crucible.Scripts
         public float TrailStrength = 1f;
         [ShowIf("CameraTrail")] [Min(0f)] [Tooltip("How fast the camera catches up during a dash, per second. Lower = it stays further behind")]
         public float FollowInDash = 0.4f;
-        [ShowIf("CameraTrail")] [Range(0f, 1f)] [Tooltip("How much of walking and running the camera lags behind. 0 = it stays fixed to the mech, 1 = it lags as in a dash. High values make some players motion sick")]
+        [ShowIf("CameraTrail")] [Range(0f, 1f)] [Tooltip("How much of walking and running the camera lags behind. 0 = it stays fixed to the mech, 1 = it lags as in a dash. High values make some players motion sick. In Hard Lock it is always 0")]
         public float WalkTrail = 0.1f;
         [ShowIf("CameraTrail")] [Min(0f)] [Tooltip("How fast the camera catches up after a dash while walking or running, per second")]
         public float FollowMoving = 2.4f;
@@ -157,15 +164,19 @@ namespace Crucible.Scripts
 
         const float TeleportSpeed = 90f;    // m/s: the mech never moves this fast by itself (a dash is 40)
         const float HipHeight = 1.4f;       // metres above the feet: the lean turns about the hips, so the legs swing back as the body goes forward
+        const float LooseShare = 0.5f;      // of the mech's movement: the pivot is off the mech while the camera lags behind more than this
         const float MaxTurnAngle = 120f;    // degrees: a dash further round than this is backwards, and the model leaps backwards
 
         readonly MechCameraTrail trail = new MechCameraTrail();
-        bool pivotLoose;                    // the Camera Pivot is off the mech and placed by PlaceCameraPivot
+        bool trailOn;                     // PlaceCameraPivot places the Camera Pivot, on the mech or off it
+        bool pivotLoose;                    // the Camera Pivot is off the mech: around a dash, and after death
+        Vector3 handOver;                   // metres still to ease out after the pivot went under the mech or off it (HangCameraPivot)
+        float trailSeconds;                 // last frame's length
         bool trailFromKnown;
         Vector3 trailFrom;                  // where the mech was last frame, only to measure this frame's movement
         Vector3 cameraTrail;                // the trail as shown: strength, Hard Lock and walls applied
         float lockTighten;                  // 1 / the Hard Lock trail limit in metres; 0 = no limit
-        float viewYaw;                      // the yaw this frame is drawn with
+        float viewYaw, viewPitch;           // the angles this frame is drawn with
         PlayerController cameraFacer;       // only for its Face Camera setting (EngineFacesCamera)
         float faceOffset;                   // degrees the mech's facing differs from the view's
 
@@ -211,27 +222,25 @@ namespace Crucible.Scripts
         {
             if (orbit == null || pivot == null || !pivot.IsAlive) return;   // UpdateLockCamera finds them on the first frame
             if (followsWreck) ResetCameraTrail();   // alive again without a respawn (the debug heal key): back to the mech
-            viewYaw = orbit.Yaw;    // now, because Hard Lock changes it below for the NEXT frame
+            ReadViewAngles();
             float strength = dashLook != null && dashLook.CameraTrail ? dashLook.TrailStrength : 0f;
             float motion = CameraMotion;
             if (strength <= 0f || motion <= 0f) { AttachCameraPivot(); return; }
-            if (!pivotLoose)
-            {
-                if (!pivot.Transform.SetParent(null, true)) return;
-                pivotLoose = true;
-                ResetCameraTrail();
-            }
+            if (!trailOn) { trailOn = true; ResetCameraTrail(); }
 
             Vector3 at = Transform.WorldPosition;
-            Vector3 moved = trailFromKnown ? MechMath.Flat(at - trailFrom) : Vector3.Zero;
+            Vector3 step = trailFromKnown ? at - trailFrom : Vector3.Zero;
+            Vector3 moved = MechMath.Flat(step);
             trailFrom = at;
             trailFromKnown = true;
             // Moved by something other than its legs (a level placing it): the camera jumps along, as it always did.
-            if (moved.Length > Math.Max(3f, TeleportSpeed * deltaTime)) { trail.Reset(); moved = Vector3.Zero; }
+            if (moved.Length > Math.Max(3f, TeleportSpeed * deltaTime)) { trail.Reset(); moved = step = handOver = Vector3.Zero; }
 
+            bool locked = Targeting.IsHardLocked && !Health.IsDead;
             trail.DashFollow = dashLook.FollowInDash;     // Inspector changes apply live
             trail.MoveFollow = dashLook.FollowMoving;
-            trail.WalkShare = dashLook.WalkTrail;
+            // Under the mech the engine turns the mech to the view, not to the enemy. Without a trail that is the same.
+            trail.WalkShare = locked ? 0f : dashLook.WalkTrail;
             trail.StandFollow = dashLook.FollowStanding;
             trail.RegainSeconds = dashLook.FollowRegain;
             trail.EdgeStart = dashLook.EdgeStart;
@@ -252,13 +261,17 @@ namespace Crucible.Scripts
             Vector3 right, ahead;
             YawAxes(viewYaw, out right, out ahead);
             bool moving = MechMath.Flat(Velocity).Length > 0.5f;
+            // moved is last frame's. Off the mech the camera is a frame late as a whole, so that fits. Under the mech it needs
+            // this frame's: as far as at the same speed, or the trail would twitch whenever a frame takes longer than the last.
+            if (!pivotLoose && !IsQuickBoosting && trailSeconds > 0f) moved = moved * (deltaTime / trailSeconds);
+            trailSeconds = deltaTime;
             trail.Step(moved, IsQuickBoosting, moving, right, ahead, boom.X, halfWidth, strength, deltaTime);
             Vector3 shown = trail.Gap * strength;
+            HangCameraPivot(step, deltaTime);
 
             // Hard Lock looks from the follow point to the enemy, so a long trail beside a near one would spin
             // the view. The limit bends the length (tanh) instead of cutting it, and eases in and out, because
             // the distance jumps when the lock moves to another enemy.
-            bool locked = Targeting.IsHardLocked && !Health.IsDead;
             float tighten = 0f;
             if (locked)
             {
@@ -273,7 +286,7 @@ namespace Crucible.Scripts
 
             // The options' Camera Motion scales the finished trail, not the strength above: the limits in Step and in
             // Hard Lock are metres on the screen, so they would give a weaker trail more room, and half would not be half.
-            shown = shown * motion;
+            shown = shown * motion + handOver;
 
             // The follow point must not end up inside or behind a wall: the camera's own check starts from it.
             if (avoidObstacles && shown.Length > 0.05f)
@@ -281,11 +294,12 @@ namespace Crucible.Scripts
                 Vector3 root = at + Vector3.Up * ((pivotBaseY + lockHeight) * scale);
                 cameraObstacles.CameraRadius = cameraRadius;
                 float clear = cameraObstacles.ClearShare(root, root - shown, gameplayCamera, Entity);
-                if (clear < 1f) { trail.Shorten(clear); shown = shown * clear; }
+                if (clear < 1f) { trail.Shorten(clear); handOver = handOver * clear; shown = shown * clear; }
             }
             cameraTrail = shown;
 
             // In Hard Lock the mech faces the enemy from where it stands, not from where the camera follows.
+            if (!pivotLoose) { faceOffset = 0f; return; }   // the engine turns it
             float offset = 0f;
             if (locked)
             {
@@ -297,6 +311,43 @@ namespace Crucible.Scripts
             // Eased only when the lock ends or changes; the 0.12 s of UpdateLockCamera is about the same.
             faceOffset += WrapDegrees(offset - faceOffset) * EaseShare(0.2f, deltaTime);
         }
+
+        // Before anything changes them: Hard Lock turns the orbit for the NEXT frame.
+        void ReadViewAngles() { viewYaw = orbit.Yaw; viewPitch = orbit.Pitch; }
+
+        // Under the mech or off it (the file header says why). step: the mech's last movement.
+        void HangCameraPivot(Vector3 step, float deltaTime)
+        {
+            handOver = handOver * (1f - EaseShare(1f, deltaTime));
+            // Under the mech this script counts on the engine turning the mech to the view.
+            bool under = !IsQuickBoosting && trail.Share < LooseShare && EngineFacesCamera();
+            if (under != pivotLoose) return;          // it hangs where it should
+            // Under the mech the camera is one frame of movement further on than off it. handOver takes that back, so that
+            // nothing jumps, and eases it out.
+            if (!under)
+            {
+                if (LoosenCameraPivot()) handOver -= step;
+                return;
+            }
+            // In Hard Lock the mech must face the view already, or it would turn there in one frame.
+            if (Math.Abs(faceOffset) > 0.5f || !pivot.Transform.SetParent(Entity, true)) return;
+            pivotLoose = false;
+            pivot.Transform.Rotation = ViewPitch();   // the engine worked out this frame's for a pivot off the mech
+            handOver += step;
+        }
+
+        // Off the mech, to be placed in the world. The engine worked out this frame's rotation for a pivot under it.
+        bool LoosenCameraPivot()
+        {
+            if (pivotLoose) return true;
+            if (!pivot.Transform.SetParent(null, true)) return false;
+            pivotLoose = true;
+            pivot.Transform.WorldRotation = Quaternion.AngleAxis(viewYaw, Vector3.Up) * ViewPitch();
+            return true;
+        }
+
+        // As the engine does it (LocalPlayerInputSystem): + pitch looks down.
+        Quaternion ViewPitch() { return Quaternion.AngleAxis(-viewPitch, new Vector3(1f, 0f, 0f)); }
 
         // A melee attack is under way, from the click (kept ones too) until the next can start.
         bool MeleeUnderWay
@@ -346,10 +397,12 @@ namespace Crucible.Scripts
         // After UpdateLockCamera, which works out lockHeight.
         void PlaceCameraPivot()
         {
-            if (!pivotLoose || !pivot.IsAlive) return;
+            if ((!trailOn && !pivotLoose) || !pivot.IsAlive) return;
             float scale = Math.Max(0.01f, Math.Abs(Transform.Scale.Y));
-            pivot.Transform.WorldPosition = CameraFollowPoint + Vector3.Up * ((pivotBaseY + lockHeight) * scale);
-            if (EngineFacesCamera()) Transform.WorldRotation = DrawnFacing();
+            if (EngineFacesCamera()) Transform.WorldRotation = DrawnFacing();   // first: under the mech the pivot turns with it
+            Vector3 height = Vector3.Up * (pivotBaseY + lockHeight);
+            if (pivotLoose) pivot.Transform.WorldPosition = CameraFollowPoint + height * scale;
+            else pivot.Transform.Position = height - DrawnFacing().Inverse * cameraTrail * (1f / scale);
         }
 
         // PlayerController's Face Camera. The component is switched off (OnCreate), but the engine turns the
@@ -371,10 +424,10 @@ namespace Crucible.Scripts
         // The trail was switched off (or this script ends): the pivot goes back under the mech, where the scene had it.
         void AttachCameraPivot()
         {
-            if (!pivotLoose) return;
-            if (pivot != null && pivot.IsAlive && pivot.Transform.SetParent(Entity, true))
+            if (!trailOn && !pivotLoose) return;
+            if (pivot != null && pivot.IsAlive && (!pivotLoose || pivot.Transform.SetParent(Entity, true)))
                 pivot.Transform.Position = new Vector3(0f, pivotBaseY + lockHeight, 0f);
-            pivotLoose = false;
+            pivotLoose = trailOn = false;
             ResetCameraTrail();
         }
 
@@ -382,7 +435,7 @@ namespace Crucible.Scripts
         {
             trail.Reset();
             trailFromKnown = false;
-            cameraTrail = Vector3.Zero;
+            cameraTrail = handOver = Vector3.Zero;
             lockTighten = faceOffset = 0f;
             swingCatchUp = 0f;
             followsWreck = false;
@@ -394,7 +447,7 @@ namespace Crucible.Scripts
             ResetCameraTrail();
             StraightenMech();
             LevelCamera();
-            if (orbit != null) viewYaw = orbit.Yaw;
+            if (orbit != null) ReadViewAngles();
             PlaceCameraPivot();
         }
 
