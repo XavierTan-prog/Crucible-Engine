@@ -736,7 +736,7 @@ namespace Crucible.Scripts
 
             amount *= moveDamageScale;
             float before = attackTarget.CurrentHealth;
-            if (!attackTarget.ApplyDamage(amount)) return;
+            if (!attackTarget.ApplyDamageFrom(amount, Flat(offset).Length > 0.01f ? offset : strikeFacing)) return;
             if (weaponMechanics && weaponState != null)   // a lifesteal weapon heals the enemy too
                 foreach (WeaponMechanic mechanic in WeaponMechanic.Of(equippedWeapon))
                     mechanic.OnDamageDealt(this, weaponState, Math.Max(0f, before - Math.Max(0f, attackTarget.CurrentHealth)));

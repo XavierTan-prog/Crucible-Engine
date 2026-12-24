@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          20 November 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                Ragdolls built at death from an animated model's bones.
 *                Port of Gam3333's CombatRagdoll (Unity).
@@ -22,7 +22,8 @@
 *
 *                The pieces are plain entities: a box Collider on the Corpse
 *                layer (it only touches the level, never the mech, enemies or
-*                other corpses), a RigidBody, and on every piece but the core a
+*                other corpses, except the ragdolls of its own wreck: see
+*                RequestRagdoll), a RigidBody, and on every piece but the core a
 *                Character PhysicsJoint to its nearest ancestor piece. The
 *                numbers are Unity's CombatRagdoll's (see the k constants).
 *
@@ -69,6 +70,8 @@
 *                of flying as a statue until the first contact
 *    -v1.1       limbLaunch (0..1, default 0 = v1.0): the share of the launch
 *                each limb starts with, to soften the first-step flail
+*    -v1.2       wreck: ragdolls that came off one thing (the player's
+*                legs, torso, weapons) bump into each other; CorePosition
 *
 **************************************************************************/
 #pragma once
@@ -120,6 +123,7 @@ namespace Crucible {
         Entity            model;                  // the entity with the MeshRenderer and AnimatedModel
         Entity            owner;                  // destroyed with the ragdoll (the enemy's root; else the model)
         std::uint64_t     modelAsset = 0;
+        std::uint32_t     wreck = 0;              // not 0: part of a wreck, which stays until its model is destroyed
         std::vector<Part> parts;                  // parts[0] is the core
         float             life = 0.0f;            // seconds since spawn, real time (paused too, as Unity)
         float             restAge = 0.0f;         // seconds every part has been at rest, Play time only
@@ -179,13 +183,26 @@ namespace Crucible {
                     owner is destroyed together with the ragdoll when it is removed (after
                     resting kRestSeconds, after kMaxLifetime, or replaced at the cap); kNullEntity
                     means the model itself.
+                    wreck: ragdolls asked for with the same number (not 0) are the parts of one
+                    wreck, and bump into each other instead of falling through. Parts that overlap
+                    at the start pass through each other until they have come apart, so nothing is
+                    flung away by the overlap. A wreck is also never removed for resting, for its age
+                    or to make room: the player may look at it for as long as they like. Whoever asked
+                    for it destroys the model (or its owner), and the pieces go with it. 0 (default):
+                    it touches the level only, and is cleared away as above.
                     The model is checked now, not when it is built, so the caller still has time
                     to do something else (Enemy topples instead) - hence the World.
             \return False if the entity is gone, was already asked for, or has no MeshRenderer
                     with a loaded model, no AnimatedModel, or no rigid pieces (logged).
         */
         ENGINE_API bool RequestRagdoll(const World& world, Entity model, const Math::vec3& velocity,
-                                       Entity owner = kNullEntity, float limbLaunch = 0.0f);
+                                       Entity owner = kNullEntity, float limbLaunch = 0.0f, std::uint32_t wreck = 0);
+
+        /*! \brief  Where this model's ragdoll is now: the middle of its core piece, in the world.
+                    What a camera can follow, since the model entity itself stays where it was.
+            \return False if the model has no ragdoll (not built yet, or removed again).
+        */
+        ENGINE_API bool CorePosition(const World& world, Entity model, Math::vec3& outPosition) const;
 
         // How many ragdolls are alive now (C# Ragdoll.Count).
         ENGINE_API std::size_t RagdollCount() const noexcept;
@@ -203,6 +220,7 @@ namespace Crucible {
             Math::vec3 velocity{0.0f};
             Entity     owner;
             float      limbLaunch = 0.0f;   // 0..1, clamped by RequestRagdoll
+            std::uint32_t wreck = 0;        // 0 = not part of one
         };
 
         const RagdollRig& RigFor(std::uint64_t modelAsset, const std::shared_ptr<const ModelResource>& model);

@@ -101,7 +101,7 @@ namespace Crucible.Scripts
 
             Quaternion turn = rig.Transform.WorldRotation;
             Vector3 eye = rig.Transform.WorldPosition + turn * local * RigScale;
-            Vector3 mech = Transform.WorldPosition + Vector3.Up * (FadeAimHeight * RigScale);
+            Vector3 mech = (followsWreck ? wreckFollow : Transform.WorldPosition) + Vector3.Up * (FadeAimHeight * RigScale);   // dead: the wreck
             obstacleFade.Update(eye, mech, turn * new Vector3(0f, 0f, -1f), Entity, deltaTime,
                                 obstacleLook.FadeObstacles && obstacleLook.FadeDistance > 0f);
         }

@@ -5,7 +5,7 @@
 * \par:          Email: low.h@digipen.edu,
 *                Email: chunkwangxavier.tan@digipen.edu
 * \date          27 September 2026
-* \version       1.7
+* \version       1.8
 * \brief
 *                Bodies: create, destroy, teleport, move, set velocity,
 *                and push with impulses and forces.
@@ -25,6 +25,7 @@
 *    -v1.5       sensors (BodyDesc::m_isSensor)
 *    -v1.6       GetCenterOfMass
 *    -v1.7       a HeightField is refused on a moving body (Jean David)
+*    -v1.8       wrecks: pieces that bump into each other once apart
 *
 **************************************************************************/
 #include "PhysicsSystem.h"
@@ -32,6 +33,10 @@
 // Jolt - Jolt.h always comes before any other Jolt header
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/CollisionDispatch.h>
 
 // STL
 #include <algorithm>    // CreateBody()
@@ -131,6 +136,18 @@ namespace Crucible {
         // exactly this. Like Unity's, it does not notice other static things.
         creation.mIsSensor       = desc.m_isSensor;
 
+        // Every corpse carries the filter that decides which other corpse it may
+        // touch: none, unless both are pieces of one wreck.
+        if (desc.m_layer == PhysicsLayer::Corpse)
+            creation.mCollisionGroup = JPH::CollisionGroup(impl.m_wreckFilter.GetPtr(), desc.m_wreck, desc.m_wreckPart);
+
+        // A wreck is thrown hard, and the core of each part starts at several times
+        // the throw's speed (ECSRagdollSystem::Spawn). LinearCast sweeps the body
+        // along its path, so a small fast piece cannot skip through the terrain,
+        // which has no thickness.
+        if (desc.m_wreck != 0 && motion == JPH::EMotionType::Dynamic)
+            creation.mMotionQuality = JPH::EMotionQuality::LinearCast;
+
         // Frozen axes (Unity's Rigidbody constraints). Only a dynamic body is
         // simulated, so only it has axes to lock. Jolt crashes on a dynamic body
         // with no free axis at all - its own advice is a static body instead,
@@ -169,9 +186,117 @@ namespace Crucible {
 
         const std::uint32_t id = body->GetID().GetIndexAndSequenceNumber();
         impl.m_bodies.insert(id);
+        if (desc.m_wreck != 0 && desc.m_layer == PhysicsLayer::Corpse) impl.AddWreckPiece(desc.m_wreck, desc.m_wreckPart, id);
         return BodyHandle{ id };
 
     }   // Physics::CreateBody()
+
+    /*!
+        \brief
+        Puts a new body on its wreck's list. It and every piece of the wreck's
+        other parts pass through each other until ReleaseApartPairs finds a gap
+        between them. Pairs that do not overlap at all are found by the first
+        Step, so nobody has to work out here which ones do.
+    */
+    void Physics::Impl::AddWreckPiece(std::uint32_t wreck, std::uint32_t part, std::uint32_t bodyId) {
+
+        std::vector<WreckPiece>& pieces = m_wrecks[wreck];
+        for (const WreckPiece& other : pieces)
+            if (other.part != part) m_contactFilter->IgnoreUntilApart(bodyId, other.body);
+        pieces.push_back(WreckPiece{ bodyId, part });
+
+    }   // Physics::Impl::AddWreckPiece()
+
+    // A body is going. Its id will be used again, so no list may keep it.
+    void Physics::Impl::RemoveWreckPiece(std::uint32_t bodyId) {
+
+        for (auto wreck = m_wrecks.begin(); wreck != m_wrecks.end(); ++wreck) {
+            std::vector<WreckPiece>& pieces = wreck->second;
+            if (std::erase_if(pieces, [&](const WreckPiece& piece) { return piece.body == bodyId; }) == 0) continue;
+            if (pieces.empty()) m_wrecks.erase(wreck);
+            break;
+        }
+        std::erase_if(m_contactFilter->PairsUntilApart(), [&](const std::uint64_t& pair) {
+            return static_cast<std::uint32_t>(pair) == bodyId || static_cast<std::uint32_t>(pair >> 32) == bodyId;
+        });
+
+    }   // Physics::Impl::RemoveWreckPiece()
+
+    /*!
+        \brief
+        Looks at the wreck pieces that still ignore each other, and lets those
+        with a gap between them collide from the next Step on.
+
+        Asked of the shapes themselves, not guessed from who Jolt called
+        OnContactValidate for: Jolt skips that call for a pair that has hardly
+        moved, so an overlapping pair lying still would look like one that has
+        come apart, and be thrown apart when it moved again.
+    */
+    void Physics::Impl::ReleaseApartPairs() {
+
+        std::unordered_set<std::uint64_t>& pairs = m_contactFilter->PairsUntilApart();
+        if (pairs.empty()) return;      // nearly always
+
+        // After the Step no worker runs, so the bodies can be read without locks.
+        const JPH::BodyLockInterfaceNoLock& bodies = m_world->GetBodyLockInterfaceNoLock();
+        JPH::CollideShapeSettings settings;
+        // Jolt already makes contacts this far apart, so a smaller gap is not a gap yet.
+        settings.mMaxSeparationDistance = m_world->GetPhysicsSettings().mSpeculativeContactDistance;
+
+        std::erase_if(pairs, [&](const std::uint64_t& pair) {
+            const JPH::Body* a = bodies.TryGetBody(JPH::BodyID(static_cast<std::uint32_t>(pair)));
+            const JPH::Body* b = bodies.TryGetBody(JPH::BodyID(static_cast<std::uint32_t>(pair >> 32)));
+            if (a == nullptr || b == nullptr) return true;
+            if (!a->IsActive() && !b->IsActive()) return false;    // both lie still: nothing has changed
+
+            JPH::AABox around = a->GetWorldSpaceBounds();
+            around.ExpandBy(JPH::Vec3::sReplicate(settings.mMaxSeparationDistance));
+            if (!around.Overlaps(b->GetWorldSpaceBounds())) return true;    // the cheap answer first
+
+            JPH::AnyHitCollisionCollector<JPH::CollideShapeCollector> touching;
+            JPH::CollisionDispatch::sCollideShapeVsShape(a->GetShape(), b->GetShape(),
+                JPH::Vec3::sReplicate(1.0f), JPH::Vec3::sReplicate(1.0f),
+                a->GetCenterOfMassTransform(), b->GetCenterOfMassTransform(),
+                JPH::SubShapeIDCreator(), JPH::SubShapeIDCreator(), settings, touching);
+            return !touching.HadHit();
+        });
+
+    }   // Physics::Impl::ReleaseApartPairs()
+
+    /*!
+        \brief
+        Makes a wreck lie still. Limbs that landed folded against their joint
+        limits keep pushing at them, and in about two throws out of three some
+        piece went on twitching at up to 1.2 m/s for as long as we watched.
+        Golem corpses do it too, but they are removed after a while; a wreck
+        stays on screen. So once a piece has had time to land, it loses its
+        spin quickly, and Jolt can put it to sleep.
+
+        Not from the start: the tumbling in the air is the point of the throw.
+        Only the spin: a piece that is still falling falls on as before.
+        Set here and not through RigidBody::angularDrag, because the ECS builds
+        a body again when its drag changes, and its joints with it.
+    */
+    void Physics::Impl::CalmWrecks(float fixedDt) {
+
+        constexpr float kCalmAfter   = 2.0f;    // seconds. The last part lands after about 1.8
+        constexpr float kCalmDamping = 8.0f;    // spin lost per second. 4 still left one throw in 24 twitching
+
+        const JPH::BodyLockInterfaceNoLock& bodies = m_world->GetBodyLockInterfaceNoLock();   // no worker runs after the Step
+        for (auto& [wreck, pieces] : m_wrecks) {
+            for (WreckPiece& piece : pieces) {
+                if (piece.age >= kCalmAfter) continue;      // done already
+                piece.age += fixedDt;
+                if (piece.age < kCalmAfter) continue;
+
+                JPH::Body* body = bodies.TryGetBody(JPH::BodyID(piece.body));
+                if (body == nullptr || !body->IsDynamic()) continue;
+                JPH::MotionProperties* motion = body->GetMotionProperties();
+                motion->SetAngularDamping(std::max(motion->GetAngularDamping(), kCalmDamping));
+            }
+        }
+
+    }   // Physics::Impl::CalmWrecks()
 
     void Physics::DestroyBody(const BodyHandle& body) {
 
@@ -181,6 +306,7 @@ namespace Crucible {
         // Its joints first: each holds a raw pointer to this body, and would be
         // pointing at freed memory the moment the body is destroyed.
         impl.RemoveJointsOn(body.m_id);
+        if (!impl.m_wrecks.empty()) impl.RemoveWreckPiece(body.m_id);
 
         impl.Bodies().RemoveBody(Impl::ToId(body));     // out of the simulation...
         impl.Bodies().DestroyBody(Impl::ToId(body));    // ...then gone

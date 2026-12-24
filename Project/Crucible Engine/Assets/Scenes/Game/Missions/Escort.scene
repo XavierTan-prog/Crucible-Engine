@@ -7551,6 +7551,20 @@
                             "fields": [
                                 {
                                     "declaringType": "Crucible.Scripts.MissionExit",
+                                    "name": "deathScreen",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 8129983532267899799,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MissionExit",
                                     "name": "returnDelay",
                                     "type": "Float",
                                     "boolean": false,

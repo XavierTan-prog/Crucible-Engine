@@ -69,6 +69,12 @@ namespace Crucible.Scripts
             return true;
         }
 
+        // Damage from an attacker that knows which way its hit goes (world axes, any length;
+        // zero if it doesn't). Only the mech uses the direction, to throw its wreck that way
+        // (MechPlayer.Wreck.cs); for everything else this is ApplyDamage. Not a shove: that is
+        // ApplyDamage(amount, knockback) below, or IKnockbackReceiver.
+        public virtual bool ApplyDamageFrom(float amount, Vector3 direction) { return ApplyDamage(amount); }
+
         // Damage plus a shove. knockback is an impulse (mass x metres per second, in world
         // axes) for a dynamic RigidBody - an enemy flies back and its FlowFieldAgent steers
         // back in as the speed fades. Bodies that aren't dynamic (the player's

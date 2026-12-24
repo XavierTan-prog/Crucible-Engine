@@ -149,7 +149,8 @@ namespace {
             && a.m_friction == b.m_friction && a.m_restitution == b.m_restitution
             && a.m_gravityFactor == b.m_gravityFactor
             && a.m_linearDamping == b.m_linearDamping && a.m_angularDamping == b.m_angularDamping
-            && a.m_lockedAxes == b.m_lockedAxes && a.m_isSensor == b.m_isSensor;
+            && a.m_lockedAxes == b.m_lockedAxes && a.m_isSensor == b.m_isSensor
+            && a.m_wreck == b.m_wreck && a.m_wreckPart == b.m_wreckPart;
 
     }   // SameRecipe()
 
@@ -1340,6 +1341,8 @@ namespace Crucible {
         desc.m_friction    = collider.m_friction;
         desc.m_restitution = collider.m_bounciness;
         desc.m_isSensor    = collider.m_isTrigger;
+        desc.m_wreck       = collider.m_wreck;
+        desc.m_wreckPart   = collider.m_wreckPart;
         desc.m_userData    = EntityToUserData(record.entity);
         // Only for dynamic bodies: a kinematic one ignores mass, drag and gravity anyway, and
         // freezing axes on it would make no sense - its Transform decides every axis.

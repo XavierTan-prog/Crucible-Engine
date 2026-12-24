@@ -127,7 +127,8 @@ namespace Crucible {
                     ragdoll.sinceSample = 0.0f;
                 }
             }
-            if (ragdoll.restAge >= kRestSeconds || ragdoll.life >= kMaxLifetime) Remove(world, i);
+            // A wreck stays: the camera is on it, and only its script knows when the player is done looking.
+            if (ragdoll.wreck == 0 && (ragdoll.restAge >= kRestSeconds || ragdoll.life >= kMaxLifetime)) Remove(world, i);
             else ++i;
         }
     }   // ECSRagdollSystem::UpdateLifetimes()
@@ -209,8 +210,21 @@ namespace Crucible {
         return animation->poseValid;
     }   // ECSRagdollSystem::ApplyPose()
 
+    bool ECSRagdollSystem::CorePosition(const World& world, Entity model, Math::vec3& outPosition) const {
+        for (const RagdollInstance& ragdoll : m_ragdolls) {
+            if (ragdoll.model != model || ragdoll.parts.empty()) continue;
+            const Transform* transform = world.Read<Transform>(ragdoll.parts[0].body);
+            const Collider*  box       = world.Read<Collider>(ragdoll.parts[0].body);
+            if (!transform || !box) return false;
+            // The piece's own spot is its bone's pivot, which can be at the edge of the box.
+            outPosition = transform->positions + transform->rotation * box->m_center;
+            return true;
+        }
+        return false;
+    }   // ECSRagdollSystem::CorePosition()
+
     bool ECSRagdollSystem::RequestRagdoll(const World& world, Entity model, const Math::vec3& velocity, Entity owner,
-                                          float limbLaunch) {
+                                          float limbLaunch, std::uint32_t wreck) {
         if (model == kNullEntity || !world.IsAlive(model)) return false;
         for (const Request& request : m_requests) if (request.model == model) return false;
         for (const RagdollInstance& ragdoll : m_ragdolls) if (ragdoll.model == model) return false;
@@ -234,7 +248,7 @@ namespace Crucible {
         // Clamped here so Spawn can trust it: below 0 a limb would be thrown backwards, above 1
         // the core would be slower than its limbs. A NaN (no comparison is true) becomes 0.
         const float share = limbLaunch > 0.0f ? std::min(limbLaunch, 1.0f) : 0.0f;
-        m_requests.push_back(Request{model, velocity, owner == kNullEntity ? model : owner, share});
+        m_requests.push_back(Request{model, velocity, owner == kNullEntity ? model : owner, share, wreck});
         return true;
     }   // ECSRagdollSystem::RequestRagdoll()
 
@@ -284,6 +298,7 @@ namespace Crucible {
         ragdoll.model = entity;
         ragdoll.owner = request.owner;
         ragdoll.modelAsset = renderer->modelAsset;
+        ragdoll.wreck = request.wreck;
         std::unordered_map<std::uint32_t, std::size_t> partOfBone;   // bone node -> index in ragdoll.parts
 
         // --- the bodies ---------------------------------------------------- //
@@ -315,6 +330,8 @@ namespace Crucible {
             box.m_size     = glm::max(piece.size * scale * kBoxScale, Math::vec3(kMinBox));
             box.m_center   = piece.center * scale;
             box.m_layer    = PhysicsLayer::Corpse;   // the level only: not the mech, enemies or other corpses
+            box.m_wreck     = request.wreck;         // ...except the other parts of the same wreck (0 = none)
+            box.m_wreckPart = entity.index;          // this ragdoll's own limbs still pass through each other
             box.m_friction = kFriction;
             world.AddComponent(body, box);
 
@@ -397,11 +414,18 @@ namespace Crucible {
         // The cap (Unity has 12; ours is kMaxRagdolls): make room by removing the oldest corpse,
         // one already at rest if there is one (usually behind the fight), else the oldest of all.
         // Done after building, so a ragdoll that fails to build never costs an old one.
-        if (m_ragdolls.size() >= kMaxRagdolls) {
-            std::size_t victim = 0;
-            for (std::size_t i = 0; i < m_ragdolls.size(); ++i)
-                if (m_ragdolls[i].restAge > 0.0f) { victim = i; break; }   // oldest first: the first at rest
-            Remove(world, victim);
+        // Wrecks are outside it both ways: golems dying around one never take a piece out of
+        // it, and its parts take no room from the golems.
+        if (ragdoll.wreck == 0) {
+            const std::size_t none = m_ragdolls.size();
+            std::size_t corpses = 0, oldest = none, resting = none;
+            for (std::size_t i = 0; i < m_ragdolls.size(); ++i) {   // oldest first
+                if (m_ragdolls[i].wreck != 0) continue;
+                ++corpses;
+                if (oldest == none) oldest = i;
+                if (resting == none && m_ragdolls[i].restAge > 0.0f) resting = i;
+            }
+            if (corpses >= kMaxRagdolls) Remove(world, resting != none ? resting : oldest);
         }
         m_ragdolls.push_back(std::move(ragdoll));
     }   // ECSRagdollSystem::Spawn()

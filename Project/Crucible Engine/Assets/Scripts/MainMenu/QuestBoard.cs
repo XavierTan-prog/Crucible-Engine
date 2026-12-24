@@ -100,11 +100,14 @@ namespace Crucible.Scripts
         /// <summary>The quest the player accepted, or null (none yet, or a new board since).</summary>
         public static QuestInfo Accepted { get; private set; }
 
-        // Set by MissionCompleted, read once by the next menu. A static, so it survives Scene.Load.
+        // Set by MissionCompleted and OpenOnBoard, read once by the next menu. A static, so it survives Scene.Load.
         private static bool openOnBoard;
 
         /// <summary>A mission was completed and the menu is loading: it opens on the quest board, not the title.</summary>
         public static void MissionCompleted() { openOnBoard = true; }
+
+        /// <summary>The same way back for a quest that was lost (DeathScreen). Apart, so that a reward for completing one can't slip in here.</summary>
+        public static void OpenOnBoard() { openOnBoard = true; }
 
         /// <summary>
         /// Should the menu that is starting open on the quest board? Asking clears it: only the menu

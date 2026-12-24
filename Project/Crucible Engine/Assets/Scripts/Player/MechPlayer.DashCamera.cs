@@ -173,7 +173,7 @@ namespace Crucible.Scripts
         float hopAge = float.PositiveInfinity;
 
         /// <summary>The point on the mech's level the camera follows: the mech itself without a trail.</summary>
-        Vector3 CameraFollowPoint { get { return Transform.WorldPosition - cameraTrail; } }
+        Vector3 CameraFollowPoint { get { return followsWreck ? wreckFollow : Transform.WorldPosition - cameraTrail; } }   // dead: MechPlayer.Wreck.cs
 
         // The share of the way to go this frame so that 95% of it is done after "seconds", at any frame rate.
         static float EaseShare(float seconds, float deltaTime) { return MechMath.Damp(3f / Math.Max(0.01f, seconds), deltaTime); }
@@ -197,6 +197,7 @@ namespace Crucible.Scripts
         void UpdateDashCamera(float deltaTime)
         {
             if (orbit == null || pivot == null || !pivot.IsAlive) return;   // UpdateLockCamera finds them on the first frame
+            if (followsWreck) ResetCameraTrail();   // alive again without a respawn (the debug heal key): back to the mech
             viewYaw = orbit.Yaw;    // now, because Hard Lock changes it below for the NEXT frame
             if (dashLook == null || !dashLook.CameraTrail || dashLook.TrailStrength <= 0f) { AttachCameraPivot(); return; }
             if (!pivotLoose)
@@ -364,6 +365,7 @@ namespace Crucible.Scripts
             cameraTrail = Vector3.Zero;
             lockTighten = faceOffset = 0f;
             swingCatchUp = 0f;
+            followsWreck = false;
         }
 
         // Respawn, after it has moved the mech: nothing of the last life's dash is left on screen.

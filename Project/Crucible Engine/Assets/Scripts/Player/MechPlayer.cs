@@ -424,7 +424,8 @@ namespace Crucible.Scripts
                 body.SimpleMove(Vector3.Zero);
                 Velocity = body.Velocity;
                 UpdateLegsAnimation();
-                UpdateDashCamera(deltaTime);   // the camera catches up with the wreck
+                if (!UpdateWreckCamera(deltaTime))   // the camera goes with the wreck (MechPlayer.Wreck.cs)
+                    UpdateDashCamera(deltaTime);
                 PlaceCameraPivot();
                 PlaceCamera(deltaTime);   // the camera still orbits the wreck, so it still avoids walls
                 UpdateFov(deltaTime);
@@ -1878,7 +1879,12 @@ namespace Crucible.Scripts
         {
             // The Debug map is on only inside the editor, so these do nothing in the built game.
             if (debugDamageAction.WasPressedThisFrame()) Health.ApplyDamage(debugDamage);
-            if (debugHealAction.WasPressedThisFrame()) Health.Refill();
+            if (debugHealAction.WasPressedThisFrame())
+            {
+                bool wasDead = Health.IsDead;
+                Health.Refill();
+                if (wasDead && !Health.IsDead) ShowBodyAfterCorpse();   // revived: the mech shows again, and can break again
+            }
         }
     }
 }

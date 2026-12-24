@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 November 2026
-* \version       1.3
+* \version       1.4
 * \brief         C# access to the engine's ragdolls (ECSRagdollSystem).
 *                Part of Crucible.ScriptCore.dll.
 *
@@ -16,11 +16,13 @@
 *
 *    The engine also removes it, with its owner: once every piece has been
 *    at rest for 5 s, after 30 s at most, or when a newer ragdoll needs room
-*    (at most 20; the oldest goes, one at rest first).
+*    (at most 20; the oldest goes, one at rest first). Not a wreck (Spawn's
+*    wreck): that one stays until its model is destroyed.
 *
 *    v1.1  owner, Count
 *    v1.2  Spawn checks the model at once (false = it cannot be built)
 *    v1.3  Spawn's limbLaunch: softens the first-step flail
+*    v1.4  Spawn's wreck: ragdolls that bump into each other; TryGetPosition
 *
 **************************************************************************/
 using System.Runtime.CompilerServices;
@@ -43,14 +45,34 @@ namespace Crucible
         /// rest, so the ragdoll still leaves at velocity. 0 (default): the full goofy flail, the
         /// joints stretch and the legs fold for about 0.3 s. 0.5: half that jolt. 1: every piece
         /// alike, flying stiff until it lands.
+        /// wreck: ragdolls spawned with the same number (NewWreck) are parts of one wreck and bump into
+        /// each other; parts that overlap at the start do so once they have come apart. The engine never
+        /// removes a wreck: destroy the model when it is no longer needed. 0 (default): the ragdoll
+        /// touches the level only.
         /// </summary>
-        public static bool Spawn(Entity model, Vector3 velocity, Entity owner = null, float limbLaunch = 0f)
+        public static bool Spawn(Entity model, Vector3 velocity, Entity owner = null, float limbLaunch = 0f, uint wreck = 0)
         {
             if (ReferenceEquals(model, null)) return false;
             int ownerIndex = ReferenceEquals(owner, null) ? -1 : unchecked((int)owner.Index);
             int ownerGeneration = ReferenceEquals(owner, null) ? 0 : unchecked((int)owner.Generation);
             return SpawnInternal(unchecked((int)model.Index), unchecked((int)model.Generation), ref velocity,
-                                 ownerIndex, ownerGeneration, limbLaunch) != 0;
+                                 ownerIndex, ownerGeneration, limbLaunch, wreck) != 0;
+        }
+
+        /// <summary>A number no other wreck has, for Spawn's wreck.</summary>
+        public static uint NewWreck() { return ++lastWreck; }
+        private static uint lastWreck;
+
+        /// <summary>
+        /// Where a model's ragdoll is now: the middle of its core piece (the model's own entity stays
+        /// where it was). False while it has none: from the Spawn to the end of that frame, and after
+        /// the engine has removed it.
+        /// </summary>
+        public static bool TryGetPosition(Entity model, out Vector3 position)
+        {
+            position = Vector3.Zero;
+            return !ReferenceEquals(model, null)
+                && PositionInternal(unchecked((int)model.Index), unchecked((int)model.Generation), out position) != 0;
         }
 
         /// <summary>How many ragdolls are alive now.</summary>
@@ -58,7 +80,9 @@ namespace Crucible
 
         // Implemented in C++: Engine/src/Scripting/Bindings/RagdollBindings.cpp.
         [MethodImpl(MethodImplOptions.InternalCall)]
-        private static extern int SpawnInternal(int index, int generation, ref Vector3 velocity, int ownerIndex, int ownerGeneration, float limbLaunch);
+        private static extern int SpawnInternal(int index, int generation, ref Vector3 velocity, int ownerIndex, int ownerGeneration, float limbLaunch, uint wreck);
+        [MethodImpl(MethodImplOptions.InternalCall)]
+        private static extern int PositionInternal(int index, int generation, out Vector3 position);
         [MethodImpl(MethodImplOptions.InternalCall)]
         private static extern int CountInternal();
     }

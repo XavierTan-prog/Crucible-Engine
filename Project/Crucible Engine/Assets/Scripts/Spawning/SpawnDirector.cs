@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          27 November 2026
-* \version       1.1
+* \version       1.2
 * \brief         The scene's one spawn manager: runs the roaming wave and the
 *                objective wave another script starts.
 *
@@ -39,6 +39,7 @@
 *    -v1.0       ported from Unity; roaming rotates between players
 *    -v1.1       SpawnedFromWave(wave name, enemy) for every spawn, roaming
 *                included (WaveTargeting picks enemies by wave)
+*    -v1.2       Halted: nothing new once every player is down (Hugo)
 *
 **************************************************************************/
 using System;
@@ -74,6 +75,9 @@ namespace Crucible.@Scripts
         public event Action<object, Entity> Spawned;
         /// <summary>Every spawn, roaming included: (the wave's name, e.g. "Wave Escort", the new enemy).</summary>
         public event Action<string, Entity> SpawnedFromWave;
+
+        /// <summary>True: every wave stands still and nothing new spawns (MissionExit, once the mission is lost). Enemies already out stay.</summary>
+        public bool Halted { get; set; }
 
         public int TotalSpawned { get; private set; }
         public int TotalLeashed { get; private set; }
@@ -169,7 +173,7 @@ namespace Crucible.@Scripts
         public override void OnUpdate(float deltaTime)
         {
             WakePending();
-            if (deltaTime <= 0f) return;
+            if (deltaTime <= 0f || Halted) return;
 
             bool roamingNow = UpdateRoamingActive();
             if (objective != null && objective.Tick(deltaTime)) Spawn(objective);
