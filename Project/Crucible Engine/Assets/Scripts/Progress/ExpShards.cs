@@ -1,0 +1,154 @@
+/*************************************************************************
+* \file:         ExpShards.cs
+* \author:       Hugo Low Ren Hao
+* \par:          Email: low.h@digipen.edu
+* \date          24 December 2026
+* \version       1.0
+* \brief         The EXP lying on the ground: dropped by golems, flying to the
+*                mech when it comes near.
+*
+* \details
+*    One list and one update for all of them (MechPlayer.Progress.cs calls
+*    it), instead of a script on each: sixty scripts would each ask the
+*    engine where the mech is, every frame.
+*
+*    A shard is only the prefab's look. It has no collider and no physics;
+*    this class moves it. Once it flies it keeps coming, faster and faster,
+*    so a dash can't shake it off.
+*
+*    What still lies there when the scene ends is lost with everything else
+*    if levels restart each mission (Level Rules). If they carry over it is
+*    given to the player, so nobody has to sweep the map before leaving.
+*
+*    The numbers are in Level Rules.
+*
+* \history
+*    -v1.0 First version.
+*
+**************************************************************************/
+using System;
+using System.Collections.Generic;
+
+namespace Crucible.Scripts
+{
+    public static class ExpShards
+    {
+        sealed class Shard
+        {
+            public Entity Entity;
+            public Vector3 Position;
+            public int Worth;
+            public float Speed;      // m/s towards the mech; 0 = still lying there
+            public float Turn;       // degrees, so they don't all turn in step
+        }
+
+        const float ArriveDistance = 1.2f;   // collected this close to the mech's middle: inside its body
+        const float TurnSpeed = 120f;        // degrees a second
+        const float GroundSearch = 12f;      // how far under a golem the ground is looked for: one may die in the air
+        const float LargestGrowth = 2.5f;    // merged shards stop growing here
+
+        static readonly List<Shard> shards = new List<Shard>();
+        static readonly Random random = new Random();
+        // The cube stands on a corner, so it reads as a crystal and not as a box.
+        static readonly Quaternion OnCorner = Quaternion.AngleAxis(35.26f, new Vector3(1f, 0f, 0f)) * Quaternion.AngleAxis(45f, new Vector3(0f, 0f, 1f));
+
+        /// <summary>How many lie or fly now (tests and tuning).</summary>
+        public static int Count { get { return shards.Count; } }
+
+        /// <summary>An enemy worth this much EXP died here.</summary>
+        public static void Drop(Vector3 position, int worth)
+        {
+            // Without this mech nobody would collect it (the networked test mech is another script).
+            if (worth <= 0 || MechPlayer.Active == null || PlayerProgress.NothingLeftToEarn) return;
+            LevelRules rules = LevelRules.Current;
+            if (rules.ShardPrefab == null) { PlayerProgress.AddExp(worth); return; }
+
+            // A little to the side: the golem's weapon falls straight down.
+            double angle = random.NextDouble() * Math.PI * 2.0;
+            Vector3 place = Floating(position + new Vector3((float)Math.Cos(angle), 0f, (float)Math.Sin(angle)), position, rules.ShardHeight);
+
+            if (shards.Count >= rules.MostShards)
+            {
+                Shard near = Nearest(place);
+                near.Worth += worth;
+                Resize(near, rules);
+                return;
+            }
+            Entity entity = rules.ShardPrefab.Instantiate(place, OnCorner);
+            if (entity == null) { PlayerProgress.AddExp(worth); return; }   // the prefab is broken: the EXP is not lost
+            var shard = new Shard { Entity = entity, Position = place, Worth = worth, Turn = (float)(random.NextDouble() * 360.0) };
+            shards.Add(shard);
+            Resize(shard, rules);
+        }
+
+        /// <summary>Once a frame. mech is its middle; collecting false (it is destroyed) leaves everything lying.</summary>
+        public static void Update(Vector3 mech, bool collecting, float deltaTime)
+        {
+            if (shards.Count == 0) return;
+            LevelRules rules = LevelRules.Current;
+            float range = MechStats.Apply(MechStat.PickupRange, rules.PickupRange);
+            for (int i = shards.Count - 1; i >= 0; i--)   // backwards, because collected ones are taken out on the way
+            {
+                Shard shard = shards[i];
+                if (!shard.Entity.IsAlive) { shards.RemoveAt(i); PlayerProgress.AddExp(shard.Worth); continue; }
+
+                Vector3 way = mech - shard.Position;
+                // Lying: the flat distance, so the range on the ground is the number in Level Rules.
+                if (shard.Speed <= 0f && collecting && MechMath.Flat(way).Length <= range) shard.Speed = Math.Max(1f, rules.FlySpeed);
+                if (shard.Speed > 0f && collecting)
+                {
+                    float step = shard.Speed * deltaTime, distance = way.Length;
+                    shard.Speed += rules.FlyAcceleration * deltaTime;
+                    if (distance <= ArriveDistance + step)   // this step would reach it, or go past
+                    {
+                        Entity.Destroy(shard.Entity);
+                        shards.RemoveAt(i);
+                        PlayerProgress.AddExp(shard.Worth);
+                        continue;
+                    }
+                    shard.Position += way * (step / distance);
+                    shard.Entity.Transform.Position = shard.Position;
+                }
+                shard.Turn = (shard.Turn + TurnSpeed * deltaTime) % 360f;
+                shard.Entity.Transform.Rotation = Quaternion.AngleAxis(shard.Turn, Vector3.Up) * OnCorner;
+            }
+        }
+
+        /// <summary>The scene ends, and the entities go with it. give: the player gets the EXP that still lies there.</summary>
+        public static void Clear(bool give)
+        {
+            int left = 0;
+            foreach (Shard shard in shards) left += shard.Worth;
+            shards.Clear();   // the list is static: old shards would else be waiting in the next mission
+            if (give) PlayerProgress.AddExp(left);
+        }
+
+        // Over the ground under place; over the ground under the golem if there is none (the edge of a cliff).
+        static Vector3 Floating(Vector3 place, Vector3 golem, float height)
+        {
+            RaycastHit ground;
+            var down = new Vector3(0f, -1f, 0f);
+            place += Vector3.Up; golem += Vector3.Up;   // the crossbow golems' position is at their feet: a ray from there starts in the ground
+            int mask = LayerMask.GetMask(PhysicsLayer.NonMoving);
+            if (Physics.Raycast(place, down, out ground, GroundSearch, mask) || Physics.Raycast(golem, down, out ground, GroundSearch, mask))
+                return ground.Point + Vector3.Up * height;
+            return golem;   // nothing below at all
+        }
+
+        static Shard Nearest(Vector3 place)
+        {
+            Shard best = shards[0];
+            foreach (Shard shard in shards)
+                if ((shard.Position - place).Length < (best.Position - place).Length) best = shard;
+            return best;
+        }
+
+        // Worth 8 times as much = twice as large: the cube root, so the volume shows the worth.
+        static void Resize(Shard shard, LevelRules rules)
+        {
+            if (!shard.Entity.IsAlive) return;
+            float size = rules.ShardSize * Math.Min(LargestGrowth, (float)Math.Pow(Math.Max(1, shard.Worth), 1.0 / 3.0));
+            shard.Entity.Transform.Scale = new Vector3(size, size, size);
+        }
+    }
+}

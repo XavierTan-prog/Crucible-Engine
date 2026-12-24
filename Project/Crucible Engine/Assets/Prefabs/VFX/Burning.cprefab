@@ -1,0 +1,312 @@
+{
+    "version": 3,
+    "name": "Burning",
+    "entities": [
+        {
+            "id": "4255524E494E4701",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Burning"
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "EffectLife",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.EffectLife",
+                                    "name": "longestSeconds",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4255524E494E4702",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": true,
+                    "duration": 1.0,
+                    "rate": 42.0,
+                    "burstCount": 0,
+                    "maxParticles": 60,
+                    "subEmitter": "Off",
+                    "shape": "Box",
+                    "shapeRadius": 0.30000001192092896,
+                    "boxExtents": {
+                        "x": 0.45,
+                        "y": 0.45,
+                        "z": 0.45
+                    },
+                    "spreadDeg": 12.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.35,
+                    "lifetimeMax": 0.65,
+                    "speedMin": 1.2,
+                    "speedMax": 2.6,
+                    "sizeMin": 0.4,
+                    "sizeMax": 0.75,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        0.6,
+                        0.25,
+                        1.0,
+                        1.0,
+                        0.2
+                    ],
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.1,
+                    "turbulence": 0.7,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.3,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.62,
+                        "z": 0.16
+                    },
+                    "colourEnd": {
+                        "x": 0.75,
+                        "y": 0.09,
+                        "z": 0.01
+                    },
+                    "colourOverLife": [
+                        0.0,
+                        1.0,
+                        0.78,
+                        0.3,
+                        0.35,
+                        1.0,
+                        0.4,
+                        0.06,
+                        1.0,
+                        0.6,
+                        0.07,
+                        0.01
+                    ],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [
+                        0.0,
+                        0.0,
+                        0.12,
+                        0.9,
+                        0.6,
+                        0.7,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 2.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.3,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.45,
+                        "z": 0.1
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 11
+                },
+                "EntityName": {
+                    "name": "Flames"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4255524E494E4703",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": true,
+                    "duration": 1.0,
+                    "rate": 9.0,
+                    "burstCount": 0,
+                    "maxParticles": 20,
+                    "subEmitter": "Off",
+                    "shape": "Box",
+                    "shapeRadius": 0.30000001192092896,
+                    "boxExtents": {
+                        "x": 0.45,
+                        "y": 0.5,
+                        "z": 0.45
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 25.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.6,
+                    "lifetimeMax": 1.2,
+                    "speedMin": 1.5,
+                    "speedMax": 3.2,
+                    "sizeMin": 0.05,
+                    "sizeMax": 0.1,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        0.6,
+                        0.25,
+                        1.0,
+                        1.0,
+                        0.2
+                    ],
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 1.4,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.62,
+                        "z": 0.16
+                    },
+                    "colourEnd": {
+                        "x": 0.75,
+                        "y": 0.09,
+                        "z": 0.01
+                    },
+                    "colourOverLife": [
+                        0.0,
+                        1.0,
+                        0.78,
+                        0.3,
+                        0.35,
+                        1.0,
+                        0.4,
+                        0.06,
+                        1.0,
+                        0.6,
+                        0.07,
+                        0.01
+                    ],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [
+                        0.0,
+                        0.0,
+                        0.12,
+                        0.9,
+                        0.6,
+                        0.7,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 4.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.45,
+                        "z": 0.1
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 12
+                },
+                "EntityName": {
+                    "name": "Embers"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

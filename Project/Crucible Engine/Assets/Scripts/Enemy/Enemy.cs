@@ -174,8 +174,7 @@ namespace Crucible.Scripts
             if (flashRemaining > 0f)
             {
                 flashRemaining -= deltaTime;
-                if (flashRemaining <= 0f && body != null && body.HasComponent<MaterialParams>())
-                    body.MaterialParams.ClearTint();
+                if (flashRemaining <= 0f) ShowGlow();
             }
 
             // Every frame, not only when health changes: the camera moves, and the bar
@@ -227,9 +226,36 @@ namespace Crucible.Scripts
             MechCombatTargets.Unregister(Entity);
         }
 
+        // Damage that runs on (a burn, EnemyEffects.cs): the health goes down, but no hit react and no
+        // flash, which several times a second would only look like twitching. It comes from no side, so a raised
+        // shield stops all of it, a front-only one too (ShieldBlocks): those ticks are lost, not kept for later.
+        bool quietDamage;
+        public bool ApplyQuietDamage(float amount)
+        {
+            quietDamage = true;
+            try { return ApplyDamage(amount); }
+            finally { quietDamage = false; }   // never leaks into the next real hit
+        }
+
+        // The colour the body has between hit flashes: a burning golem's, or null for its own.
+        Color? glow;
+        public void SetGlow(Color? colour)
+        {
+            glow = colour;
+            if (flashRemaining <= 0f) ShowGlow();   // else the flash shows it when it ends
+        }
+
+        void ShowGlow()
+        {
+            if (body == null || !body.HasComponent<MaterialParams>()) return;
+            if (glow.HasValue) body.MaterialParams.Tint = glow.Value;
+            else body.MaterialParams.ClearTint();
+        }
+
         protected override void OnDamaged(float amount)
         {
             CheckPhase();                     // EnemyPhases.cs: a boss changes phase as its health falls
+            if (quietDamage) return;          // a burn's: no flinch and no flash
             AnimateHit();                     // EnemyAnimation.cs: the hit-react clip from the side it came from
             if (!hitFlash || body == null || !body.HasComponent<MaterialParams>()) return;
             body.MaterialParams.Tint = HitColor;
@@ -254,6 +280,7 @@ namespace Crucible.Scripts
             if (!(ragdollOnDeath && StartRagdoll()) && toppleOnDeath) Topple();
 
             // Unity's death particles (CombatFeedback) are not ported.
+            ExpShards.Drop(Transform.WorldPosition, spawnCost);   // its EXP, whoever killed it (Progress/ExpShards.cs)
             if (elite) DropEliteExtras();   // EnemyElite.cs
             dropping.Clear();
             DropChance.Roll(drops, rareDrops, dropPrefab, dropChancePercent, random, dropping);

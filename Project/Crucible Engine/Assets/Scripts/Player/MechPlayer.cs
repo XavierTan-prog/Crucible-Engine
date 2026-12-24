@@ -379,6 +379,7 @@ namespace Crucible.Scripts
             StopLowHealthLoop();
             LowerDome();
             EndDashLook();
+            EndProgress();   // burns still running: the list outlives the scene
             if (gameplayCamera != null && baseFov > 0f) gameplayCamera.FieldOfView = baseFov;
             if (active == this) active = null;
         }
@@ -395,6 +396,7 @@ namespace Crucible.Scripts
             bool gameplay = Input.IsMouseLocked && !UI.MenuOpen;
             GameplayInputActive = gameplay;
             float now = Time.ElapsedTime;
+            UpdateProgress(now);   // stat bonuses, weapon runes, burning golems (MechPlayer.Progress.cs)
 
             if (debugKeys) UpdateDebugKeys();
 
@@ -614,11 +616,12 @@ namespace Crucible.Scripts
                 if ((MechSocket)s != MechSocket.Legs) multiplier *= Math.Max(0f, 1f + def.Speed / 100f);
             }
             PartData legs = equipped[(int)MechSocket.Legs];
-            baseSpeed = legs != null && legs.Speed > 0f ? legs.Speed : moveSpeed;
+            baseSpeed = SpeedWithBonuses(legs != null && legs.Speed > 0f ? legs.Speed : moveSpeed);   // MechPlayer.Progress.cs
             speedMultiplier = applyPartSpeedModifiers ? multiplier : 1f;
             // The player's side of the balance (Assets/Data/Game Balance.asset): enemies use their
             // weapons' real numbers, and the mech's health is scaled to match.
-            Health.SetMaximum(health * Math.Max(0.01f, GameBalance.Current.PlayerHealthMultiplier), refill);
+            Health.SetMaximum(MechStats.Apply(MechStat.MaxHealth, health) * Math.Max(0.01f, GameBalance.Current.PlayerHealthMultiplier), refill);
+            statsVersion = MechStats.Version;
             LoadoutVersion++;
         }
 
@@ -1637,6 +1640,7 @@ namespace Crucible.Scripts
                 StartShake(hitShake * SwingShakeScale * (health != null && health.IsDead ? 1.15f : 1f), hitShakeDuration);
                 nextHitShake = now + Math.Max(0f, hitShakeInterval);
             }
+            NoteRuneHit(part, victim);   // the weapon's rune, if it has one (MechPlayer.Progress.cs)
             if (!hitStop || !withHitStop) return;   // withHitStop false: the Spinner's Spin, whose hits come several a second
             float seconds = kind == MechHitKind.Melee ? (hitSwing != null ? hitSwing.Freeze : meleeHitStop)
                           : kind == MechHitKind.Blast ? blastHitStop : projectileHitStop;
@@ -1795,13 +1799,13 @@ namespace Crucible.Scripts
 
         /// <summary>
         /// Weapon damage scale right now: x (1 + Power %) for each running Damage Amp, multiplied
-        /// together (Unity: DamageModifiers.Total). 1 when none is running.
+        /// together (Unity: DamageModifiers.Total), on top of the Attack bonuses (MechStats). 1 with neither.
         /// </summary>
         public float DamageMultiplier
         {
             get
             {
-                float now = Time.ElapsedTime, total = 1f;
+                float now = Time.ElapsedTime, total = MechStats.Apply(MechStat.Attack, 1f);   // the bonuses from levels and the like
                 foreach (var ability in Abilities)
                     if (ability != null && ability.Kind == MechAbilityKind.DamageAmp && ability.IsActive(now))
                         total *= 1f + ability.Power / 100f;

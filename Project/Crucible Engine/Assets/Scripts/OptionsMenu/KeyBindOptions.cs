@@ -52,7 +52,7 @@
 *    v1.6 (Hugo Low Ren Hao, 24 December 2026): the Camera Lock
 *    (Player/CycleAimMode) and Part Pickup (Player/Interact) buttons are
 *    rows too. They were in the scenes, but nothing here used them, so
-*    clicking them did nothing.
+*    clicking them did nothing. A Level Up row (Player/LevelUp) under them.
 *
 **************************************************************************/
 namespace @Crucible.@Scripts
@@ -68,6 +68,7 @@ namespace @Crucible.@Scripts
         public Entity gamepadJumpButton;
         public Entity cameraLockButton;
         public Entity partPickupButton;
+        public Entity levelUpButton;
         public Entity mouseSensitivitySlider;
         public Entity stickSensitivitySlider;
         public Entity invertYButton;
@@ -82,6 +83,10 @@ namespace @Crucible.@Scripts
         public InputActionReference cameraLockInput;
         public InputActionReference partPickupInput;
 
+        // The Level Up row's action, by name instead of an Inspector field: a rename in the Input
+        // Actions window needs a change here too.
+        private const string kLevelUpAction = "Player/LevelUp";
+
         // One rebind button: which action, which column (control scheme) and which part.
         private struct RowDef
         {
@@ -92,7 +97,7 @@ namespace @Crucible.@Scripts
 
         // A row's action, as an index into actions (filled in OnCreate in this order). An index rather
         // than the action itself because kRows is static and the fields belong to this instance.
-        private const int kMove = 0, kJump = 1, kCameraLock = 2, kPartPickup = 3;
+        private const int kMove = 0, kJump = 1, kCameraLock = 2, kPartPickup = 3, kLevelUp = 4;
 
         // In the order of the button fields above.
         private static readonly RowDef[] kRows =
@@ -105,6 +110,7 @@ namespace @Crucible.@Scripts
             new RowDef(kJump, "Gamepad", ""),
             new RowDef(kCameraLock, "Keyboard&Mouse", ""),
             new RowDef(kPartPickup, "Keyboard&Mouse", ""),
+            new RowDef(kLevelUp, "Keyboard&Mouse", ""),
         };
 
         private UICanvas canvas;
@@ -138,14 +144,15 @@ namespace @Crucible.@Scripts
             canvas = Component<UICanvas>(optionsCanvasEntity);
             rowEntities = new Entity[] { forwardButton, backwardButton, leftButton,
                                          rightButton, jumpButton, gamepadJumpButton,
-                                         cameraLockButton, partPickupButton };
+                                         cameraLockButton, partPickupButton, levelUpButton };
             buttons = new UIButton[kRows.Length];
             labels = new UIText[kRows.Length];
             bindings = new InputBinding[kRows.Length];
             actions = new InputAction[] { ActionOf(moveInput, "Move Input"),
                                           ActionOf(jumpInput, "Jump Input"),
                                           ActionOf(cameraLockInput, "Camera Lock Input"),
-                                          ActionOf(partPickupInput, "Part Pickup Input") };
+                                          ActionOf(partPickupInput, "Part Pickup Input"),
+                                          InputActions.FindAction(kLevelUpAction) };
             for (int i = 0; i < kRows.Length; ++i)
             {
                 buttons[i] = Component<UIButton>(rowEntities[i]);

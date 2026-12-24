@@ -1,0 +1,280 @@
+/*************************************************************************
+* \file:         LevelHud.cs
+* \author:       Hugo Low Ren Hao
+* \par:          Email: low.h@digipen.edu
+* \date          24 December 2026
+* \version       1.0
+* \brief         The level, the EXP bar and the three level-up cards. On the
+*                root of Prefabs/UI/Level HUD, which MechPlayer.Progress.cs
+*                puts in the scene.
+*
+* \details
+*    The layout is the prefab's and can be changed in the UI Editor. This
+*    script finds the pieces by name and fills them in; a missing one is
+*    skipped:
+*
+*        Level Box / Level Text, Exp Text, Exp Bar Back / Exp Bar Fill,
+*                    Level Up Prompt
+*        Cards / Cards Title, Cards Later, Card 1, Card 2, Card 3
+*                                each: Stripe, Key, Card Title, Card Detail
+*
+*    Cards never open by themselves, a fight is no time to read them. A full
+*    bar turns gold and names the key; the player presses it (levelUpInput,
+*    Player/LevelUp, C) and then chooses with 1, 2 or 3. The same key puts
+*    the cards away again, and the choice waits. They also hide while a key
+*    would not work: in a menu, or with the mech destroyed.
+*
+*    The fight goes on meanwhile (Level Rules, Pause On Level Up), so the
+*    cards stand at the right edge and not in the middle.
+*
+* \history
+*    -v1.0 First version.
+*    -v1.1 The cards open with a key instead of by themselves; a full bar
+*          plays the animation of LevelReady.cs.
+*
+**************************************************************************/
+using System;
+using System.Collections.Generic;
+
+namespace Crucible.Scripts
+{
+    public sealed class LevelHud : EntityScript
+    {
+        // Player/LevelUp, picked in the Inspector of Level HUD.cprefab. The key is changed in the Input Actions window.
+        public InputActionReference levelUpInput;
+
+        static readonly KeyCode[] Keys = { KeyCode.Num1, KeyCode.Num2, KeyCode.Num3 };
+
+        // The small movements, in seconds. The big animation is LevelReady's.
+        const float PromptPopSeconds = 0.12f, PromptGoneSeconds = 0.12f, LevelPopSeconds = 0.3f, CardsSlideSeconds = 0.2f;
+        const float PulseSeconds = 1.1f;       // the full bar and the "press C" line
+        const float CardsSlideFrom = 80f;      // how far to the right the cards start
+
+        static readonly Color ExpColour = new Color(0.25f, 0.7f, 1f);
+        static readonly Color ReadyColour = new Color(1f, 0.82f, 0.25f);
+        static readonly Color RuneColour = new Color(1f, 0.55f, 0.15f);
+        static readonly Color BoostColour = new Color(0.25f, 0.7f, 1f);
+        static readonly Color RepairColour = new Color(0.3f, 0.95f, 0.45f);
+
+        sealed class CardPieces
+        {
+            public Entity Root;
+            public UIText Title, Detail;
+            public UIImage Stripe;
+        }
+
+        Entity box, cardsRoot;
+        UIText levelText, expText, promptText, laterText;
+        UIRect barFill;
+        UIImage barImage;
+        UIRect cardsRect;
+        Vector2 cardsPlace;
+        float levelFont, promptFont;
+        InputAction levelUp;
+        InputActionMap playerMap;    // the pause menu switches it off (PauseMenu.cs)
+        LevelReady ready;            // the big animation, on this entity
+        float barWidth;
+        readonly CardPieces[] pieces = new CardPieces[PlayerProgress.CardCount];
+
+        bool boxShown = true, cardsShown;
+        bool wantsCards;             // the player opened the cards, and has not chosen or put them away
+        int shownLevel = -1, shownExp = -1;
+        string keyName = "";
+        int knownReady = -1;         // LevelsReady the last time; more now = the bar just filled. -1 = nothing known yet
+        string prompt = "";          // the line above the bar; "" = none
+        float promptAt = -10f, levelPopAt = -10f, cardsAt = -10f;   // when each last changed
+        bool settled;                // none of the small movements runs
+
+        public override void OnCreate()
+        {
+            box = Entity.FindChild("Level Box");
+            levelText = Text(box, "Level Text");
+            expText = Text(box, "Exp Text");
+            promptText = Text(box, "Level Up Prompt");
+            Entity back = Child(box, "Exp Bar Back"), fill = Child(box, "Exp Bar Fill");
+            UIRect backRect = back != null ? back.GetComponent<UIRect>() : null;
+            barFill = fill != null ? fill.GetComponent<UIRect>() : null;
+            barImage = fill != null ? fill.GetComponent<UIImage>() : null;
+            barWidth = backRect != null ? backRect.Size.X : 0f;
+
+            if (levelText != null) levelFont = levelText.FontSize;
+            if (promptText != null) { promptFont = promptText.MaxFontSize; promptText.Text = ""; }   // it fits itself to its box, up to this size
+
+            cardsRoot = Entity.FindChild("Cards");
+            cardsRect = cardsRoot != null ? cardsRoot.GetComponent<UIRect>() : null;
+            if (cardsRect != null) cardsPlace = cardsRect.Position;
+            laterText = Text(cardsRoot, "Cards Later");
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                Entity root = Child(cardsRoot, "Card " + (i + 1)), stripe = Child(root, "Stripe");
+                pieces[i] = new CardPieces
+                {
+                    Root = root, Title = Text(root, "Card Title"), Detail = Text(root, "Card Detail"),
+                    Stripe = stripe != null ? stripe.GetComponent<UIImage>() : null
+                };
+            }
+            if (box == null || cardsRoot == null) Log.Warning("LevelHud: the prefab needs a 'Level Box' and a 'Cards' under its canvas.");
+            if (cardsRoot != null) cardsRoot.SetActive(false);
+
+            if (levelUpInput != null)
+            {
+                levelUp = levelUpInput.Action;
+                playerMap = levelUp.ActionMap;
+                if (!playerMap.IsValid) playerMap = null;   // asked once: it makes a list of all maps each time
+            }
+            else Log.Warning("LevelHud: 'levelUpInput' has no action set on Level HUD.cprefab, so no level can be taken.");
+            ReadKeyName();
+        }
+
+        public override void OnUpdate(float deltaTime)
+        {
+            // This canvas would be drawn over the pause menu, and over the screen after the mech's death, where the
+            // key it names does nothing.
+            MechPlayer mech = MechPlayer.Active;
+            // UI.MenuOpen alone is not enough: the missions' pause menu never sets it, it switches the Player keys off.
+            bool paused = UI.MenuOpen || (playerMap != null && !playerMap.Enabled);
+            bool visible = !paused && mech != null && !mech.IsDead;
+            if (visible != boxShown)
+            {
+                boxShown = visible;
+                if (box != null) box.SetActive(visible);
+                if (visible) ReadKeyName();   // it may have been changed in the options
+            }
+            RefreshCards(mech);
+            RefreshAnimation(visible);
+            if (visible) { RefreshLevel(); Move(); }
+        }
+
+        // Another level is ready: the big words and the burst.
+        void RefreshAnimation(bool visible)
+        {
+            if (ready == null) ready = Entity.GetComponent<LevelReady>();
+            int now = PlayerProgress.LevelsReady;
+            bool more = knownReady >= 0 && now > knownReady;   // not in the first frame, when levels carried over are no news
+            // Not noted while hidden: the fight goes on behind the pause menu, and a bar that fills there gets its
+            // words after it. A smaller number always is, or starting over would swallow the next level's words.
+            if (visible || knownReady < 0 || now < knownReady) knownReady = now;
+            if (ready == null) return;
+            if (!visible) ready.Stop();
+            else if (more) { ReadKeyName(); ready.Play(now, keyName); }
+            else if (cardsShown) ready.Leave();
+        }
+
+        void ReadKeyName()
+        {
+            keyName = levelUp != null ? levelUp.GetBindingDisplayString("Keyboard&Mouse").ToUpperInvariant() : "";
+            if (laterText != null) laterText.Text = keyName + "  LATER";
+        }
+
+        void RefreshLevel()
+        {
+            int level = PlayerProgress.Level, exp = PlayerProgress.Exp, levels = PlayerProgress.LevelsReady;
+            bool pick = PlayerProgress.PickWaiting && !cardsShown;   // taken, but the cards were put away
+            SetPrompt(cardsShown || (ready != null && ready.WordsUp) ? ""
+                      : pick ? "PRESS " + keyName + " TO PICK YOUR CARD" : levels > 0 ? "PRESS " + keyName + " TO LEVEL UP" : "");
+            if (barImage != null && levels > 0) barImage.Color = Pulsing(ReadyColour);
+
+            if (level == shownLevel && exp == shownExp) return;
+            shownLevel = level;
+            shownExp = exp;
+            bool highest = PlayerProgress.AtHighestLevel;
+            int need = LevelRules.Current.ExpToNext(level);
+            if (levelText != null) levelText.Text = "LEVEL " + level;
+            if (expText != null)
+            {
+                expText.Text = highest ? "HIGHEST LEVEL" : levels > 1 ? levels + " LEVELS READY" : levels == 1 ? "LEVEL READY" : exp + " / " + need + " EXP";
+                expText.Color = levels > 0 ? ReadyColour : Color.White;
+            }
+            if (barFill != null) barFill.Size = new Vector2(barWidth * (highest ? 1f : MechMath.Clamp01((float)exp / need)), barFill.Size.Y);
+            if (barImage != null && levels == 0) barImage.Color = ExpColour;
+        }
+
+        void SetPrompt(string text)
+        {
+            if (text == prompt) return;
+            prompt = text;
+            promptAt = Time.ElapsedTime;
+            settled = false;
+            if (promptText != null && text.Length > 0) promptText.Text = text;   // a line that goes is cleared at the end of its flash
+        }
+
+        // The small movements: the prompt pops in, pulses, and flashes white as it goes; the level number pops when a
+        // level is taken; the cards slide in.
+        void Move()
+        {
+            bool shown = prompt.Length > 0;
+            if (promptText != null && shown) promptText.Color = Pulsing(ReadyColour);
+            if (settled) return;
+
+            float popped = Since(promptAt, PromptPopSeconds), gone = Since(promptAt, PromptGoneSeconds);
+            if (promptText != null)
+            {
+                promptText.MaxFontSize = promptFont * (shown ? 1.22f - 0.22f * popped : 1f);
+                if (!shown) promptText.Color = new Color(1f, 1f, 1f, 1f - gone);
+                if (!shown && gone >= 1f) promptText.Text = "";
+            }
+            float level = Since(levelPopAt, LevelPopSeconds);
+            if (levelText != null)
+            {
+                levelText.FontSize = levelFont * (1.3f - 0.3f * level);
+                levelText.Color = Color.Lerp(ReadyColour, Color.White, level);
+            }
+            float slid = Since(cardsAt, CardsSlideSeconds), left = (1f - slid) * (1f - slid);
+            if (cardsRect != null) cardsRect.Position = new Vector2(cardsPlace.X + CardsSlideFrom * left, cardsPlace.Y);
+            settled = popped >= 1f && gone >= 1f && level >= 1f && slid >= 1f;   // everything stands where it belongs
+        }
+
+        static float Since(float start, float seconds) { return MechMath.Clamp01((Time.ElapsedTime - start) / seconds); }
+
+        static Color Pulsing(Color colour)
+        {
+            return new Color(colour.R, colour.G, colour.B, 0.85f + 0.15f * (float)Math.Sin(Time.ElapsedTime * 2.0 * Math.PI / PulseSeconds));
+        }
+
+        void RefreshCards(MechPlayer mech)
+        {
+            bool canPress = mech != null && !mech.IsDead && mech.GameplayInputActive;
+            if (canPress && cardsShown)
+                for (int i = 0; i < Keys.Length; i++)
+                    if (Input.IsPressed(Keys[i]) && PlayerProgress.Choose(i, mech)) break;
+
+            // Opens the cards, taking a level if none is taken yet, or puts them away.
+            if (canPress && levelUp != null && levelUp.WasPressedThisFrame())
+            {
+                bool taken = !wantsCards && PlayerProgress.TakeLevel();
+                if (taken) { levelPopAt = Time.ElapsedTime; settled = false; }
+                wantsCards = !wantsCards && PlayerProgress.PickWaiting;   // also a card that was put away before
+            }
+            // Chosen, or everything started over: closed, also if more levels are ready. The next is another press.
+            if (!PlayerProgress.PickWaiting) wantsCards = false;
+
+            bool show = canPress && wantsCards;
+            if (show == cardsShown) return;
+            cardsShown = show;
+            if (cardsRoot != null) cardsRoot.SetActive(show);
+            if (!show) return;
+            cardsAt = Time.ElapsedTime;
+            settled = false;
+            IList<UpgradeCard> cards = PlayerProgress.CardsFor(mech);
+            for (int i = 0; i < pieces.Length; i++) Fill(pieces[i], i < cards.Count ? cards[i] : null);
+        }
+
+        static void Fill(CardPieces piece, UpgradeCard card)
+        {
+            if (piece.Root != null) piece.Root.SetActive(card != null);
+            if (card == null) return;
+            if (piece.Title != null) piece.Title.Text = card.Title;
+            if (piece.Detail != null) piece.Detail.Text = card.Detail;
+            if (piece.Stripe != null)
+                piece.Stripe.Color = card.Kind == UpgradeKind.Rune ? RuneColour : card.Kind == UpgradeKind.Boost ? BoostColour : RepairColour;
+        }
+
+        static Entity Child(Entity parent, string name) { return parent != null ? parent.FindChild(name) : null; }
+
+        static UIText Text(Entity parent, string name)
+        {
+            Entity child = Child(parent, name);
+            return child != null ? child.GetComponent<UIText>() : null;
+        }
+    }
+}
