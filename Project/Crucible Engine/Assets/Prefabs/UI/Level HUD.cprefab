@@ -80,11 +80,11 @@
                             "fields": [
                                 {
                                     "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "fadeSeconds",
+                                    "name": "glideSeconds",
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 1.8,
+                                    "single": 0.55,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -94,11 +94,39 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "fadeAt",
+                                    "name": "wordsLeaveAt",
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 1.2,
+                                    "single": 1.45,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.LevelReady",
+                                    "name": "holdOnBar",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.4,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.LevelReady",
+                                    "name": "fadeSeconds",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 1.6,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -2036,8 +2064,8 @@
             }
         },
         {
-            "id": "4C4556454C48551E",
-            "parent": 1,
+            "id": "4C4556454C48551A",
+            "parent": 0,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2059,24 +2087,255 @@
                 },
                 "UIRect": {
                     "anchorMin": {
-                        "x": 0.0,
+                        "x": 0.5,
                         "y": 0.0
                     },
                     "anchorMax": {
-                        "x": 0.0,
+                        "x": 0.5,
                         "y": 0.0
                     },
                     "pivot": {
-                        "x": 0.0,
-                        "y": 1.0
+                        "x": 0.5,
+                        "y": 0.0
                     },
                     "position": {
-                        "x": 30.0,
-                        "y": -4.0
+                        "x": 0.0,
+                        "y": 166.0
                     },
                     "size": {
-                        "x": 330.0,
-                        "y": 50.0
+                        "x": 1120.0,
+                        "y": 190.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "EntityName": {
+                    "name": "Ready Banner"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48551B",
+            "parent": 24,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 1120.0,
+                        "y": 190.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.078,
+                        "y": 0.063,
+                        "z": 0.118,
+                        "w": 0.5
+                    },
+                    "textureAsset": 5699959403041226053
+                },
+                "EntityName": {
+                    "name": "Band"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48551C",
+            "parent": 24,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 1120.0,
+                        "y": 2.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.93,
+                        "z": 0.78,
+                        "w": 0.8
+                    },
+                    "textureAsset": 5699959403041226053
+                },
+                "EntityName": {
+                    "name": "Line Top"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48551D",
+            "parent": 24,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 1.0
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 1.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 1120.0,
+                        "y": 2.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.93,
+                        "z": 0.78,
+                        "w": 0.8
+                    },
+                    "textureAsset": 5699959403041226053
+                },
+                "EntityName": {
+                    "name": "Line Bottom"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48551E",
+            "parent": 24,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 66.0
+                    },
+                    "size": {
+                        "x": 1100.0,
+                        "y": 150.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
@@ -2090,8 +2349,8 @@
                         "w": 1.0
                     },
                     "fontAsset": 4682803387673313293,
-                    "fontSize": 40.0,
-                    "horizontalAlign": "Left",
+                    "fontSize": 124.0,
+                    "horizontalAlign": "Center",
                     "verticalAlign": "Middle",
                     "wrap": false,
                     "overflow": "Overflow",
@@ -2102,7 +2361,7 @@
                     "underline": false,
                     "bestFit": false,
                     "minFontSize": 12.0,
-                    "maxFontSize": 40.0,
+                    "maxFontSize": 124.0,
                     "outline": true,
                     "outlineColour": {
                         "x": 0.23,
@@ -2110,7 +2369,7 @@
                         "z": 0.0,
                         "w": 1.0
                     },
-                    "outlineWidth": 2.5,
+                    "outlineWidth": 6.0,
                     "glow": true,
                     "glowColour": {
                         "x": 1.0,
@@ -2118,7 +2377,7 @@
                         "z": 0.4,
                         "w": 0.8
                     },
-                    "glowWidth": 4.0,
+                    "glowWidth": 10.0,
                     "glowSoftness": 1.0,
                     "shadow": true,
                     "shadowColour": {
@@ -2135,6 +2394,109 @@
                 },
                 "EntityName": {
                     "name": "Ready Words"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48551F",
+            "parent": 24,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 153.0
+                    },
+                    "size": {
+                        "x": 1100.0,
+                        "y": 50.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "Press C when you want your upgrade",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 40.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": false,
+                    "bold": false,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 12.0,
+                    "maxFontSize": 40.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.0,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3.0,
+                    "glowSoftness": 0.5,
+                    "shadow": true,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "EntityName": {
+                    "name": "Ready Hint"
                 }
             }
         },
@@ -2363,7 +2725,7 @@
         },
         {
             "id": "4C4556454C485523",
-            "parent": 27,
+            "parent": 32,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2423,7 +2785,7 @@
         },
         {
             "id": "4C4556454C485524",
-            "parent": 27,
+            "parent": 32,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2521,6 +2883,109 @@
                 },
                 "EntityName": {
                     "name": "Key Name"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485525",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 180.0,
+                        "y": -29.0
+                    },
+                    "size": {
+                        "x": 360.0,
+                        "y": 50.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "LEVEL UP!",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.82,
+                        "z": 0.25,
+                        "w": 1.0
+                    },
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 40.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 12.0,
+                    "maxFontSize": 40.0,
+                    "outline": true,
+                    "outlineColour": {
+                        "x": 0.23,
+                        "y": 0.14,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.5,
+                    "glow": true,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 4.0,
+                    "glowSoftness": 1.0,
+                    "shadow": true,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "EntityName": {
+                    "name": "Bar Words"
                 }
             }
         }

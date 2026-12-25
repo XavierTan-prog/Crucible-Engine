@@ -206,7 +206,8 @@ namespace Crucible.Scripts
             if (visible || knownLevel < 0 || now < knownLevel) knownLevel = now;
             if (ready == null) return;
             if (!visible) ready.Stop();
-            else if (gained > 0) { ReadKeyName(); ready.Play(gained); }
+            else if (gained > 0) { ReadKeyName(); ready.Play(gained, keyName, cardsShown); }
+            else if (cardsShown) ready.Leave();
         }
 
         void ReadKeyName()
@@ -239,7 +240,8 @@ namespace Crucible.Scripts
         void RefreshPoints()
         {
             int points = PlayerProgress.Points;
-            if (points != shownPoints)
+            // A new point shows when the big words have come down to the bar. One that is spent goes at once.
+            if (points < shownPoints || (points > shownPoints && (ready == null || !ready.WordsUp)))
             {
                 if (points > shownPoints) { badgeAt = Time.ElapsedTime; badgeNew = shownPoints == 0; settled = false; }
                 shownPoints = points;
