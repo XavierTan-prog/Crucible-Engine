@@ -208,6 +208,88 @@
         "auto": "markers"
       }
     ],
+    "TorsoSpecialist_SwordHeavy_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.52,
+        "duration": 0.3,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.7,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.86,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordHeavy_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.52,
+        "duration": 0.3,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.7,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.86,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordJabs_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.2,
+        "duration": 0.23333333,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.62,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.78,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordJabs_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.2,
+        "duration": 0.23333333,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.62,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.78,
+        "auto": "timing"
+      }
+    ],
     "TorsoSpecialist_SwordSkewer_Attack_L": [
       {
         "name": "Trail",
@@ -363,6 +445,88 @@
       {
         "name": "Cancel",
         "time": 0.93333334,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordTwinSpin_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.26666668,
+        "duration": 0.4,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.47,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.57,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.0,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordTwinSpin_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.26666668,
+        "duration": 0.4,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.47,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.57,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.0,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordWhirl_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.38,
+        "duration": 0.35333332,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.58,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.74,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordWhirl_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.38,
+        "duration": 0.35333332,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.58,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.74,
         "auto": "timing"
       }
     ],

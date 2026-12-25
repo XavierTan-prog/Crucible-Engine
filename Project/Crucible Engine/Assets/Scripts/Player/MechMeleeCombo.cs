@@ -3,13 +3,15 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         What a click does with a melee weapon on both arms: the rules
 *                only (MechPlayer.DualMelee.cs plays what comes out).
 *
 * \details
-*    Two weapons of the same type (Twin): either button carries the combo on
-*    and the arms take turns. The first click picks the first arm.
+*    Two weapons of the same type (Twin): either button carries the combo on.
+*    The first click picks the arm that leads. Two maces: the arms then take
+*    turns. Two swords: the combo has steps (twinSteps), and each step's move
+*    says itself which arm hits, counted from the one that leads.
 *
 *    Two different ones (Mixed): each arm has its own weapon's swings, as with
 *    one weapon. After FinisherAfter swings with one arm, a click with the
@@ -29,6 +31,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 A twin combo with steps leaves the arms to its moves.
 *
 **************************************************************************/
 using System;
@@ -40,7 +43,7 @@ namespace Crucible.Scripts
     /// <summary>What one click does.</summary>
     public struct MeleeStep
     {
-        public int Arm;            // the arm that strikes first: 0 left, 1 right
+        public int Arm;            // the arm that strikes, 0 left, 1 right; for a move of the pair, the one its hits are counted from (Lead)
         public int Count;          // swings of this combo before this one
         public int Swing;          // Mixed: which of the weapon's own swings (1, 2, 3). 0 = a move of the pair
         public bool Finisher;      // it ends the combo with a move of its own
@@ -73,7 +76,7 @@ namespace Crucible.Scripts
             if (pair == MeleePair.Twin)
             {
                 if (going) { step.Count = run.Count; step.First = run.First; }
-                step.Arm = step.Count % 2 == 0 ? step.First : 1 - step.First;
+                step.Arm = twinSteps > 0 || step.Count % 2 == 0 ? step.First : 1 - step.First;
                 step.Last = twinSteps > 0 && step.Count >= twinSteps - 1;
                 step.Finisher = step.Last;
                 return step;

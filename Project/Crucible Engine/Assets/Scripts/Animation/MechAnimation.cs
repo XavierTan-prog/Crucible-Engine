@@ -105,6 +105,7 @@ namespace Crucible.Scripts
             if (combo == FinisherSwing && weapon == Sword) return "SwordSkewer_Attack" + arm;
             if (combo == FinisherSwing && weapon == Mace) return "MaceCrush_Attack" + arm;
             if (combo == BonkSwing && weapon == Mace) return "MaceBonk_Attack" + arm;
+            if (weapon == Sword && combo >= JabsSwing && combo <= TwinSpinSwing) return PairSwings[combo - JabsSwing] + arm;
             switch (weapon)
             {
                 case Sword:
@@ -128,6 +129,16 @@ namespace Crucible.Scripts
 
         /// <summary>The Combo number of the finisher "Big bonk": the mace pulled back, over the top and into the floor. Ask HasSwing first, as above.</summary>
         public const int BonkSwing = 5;
+
+        /// <summary>
+        /// The Combo numbers of two swords' four clicks. They are one movement, so their `side` is the arm that LEADS the
+        /// combo and not the one that hits (LeadsSide). Ask HasSwing first, as above.
+        /// </summary>
+        public const int JabsSwing = 6, HeavySwing = 7, WhirlSwing = 8, TwinSpinSwing = 9;
+        static readonly string[] PairSwings = { "SwordJabs_Attack", "SwordHeavy_Attack", "SwordWhirl_Attack", "SwordTwinSpin_Attack" };
+
+        /// <summary>This Combo number's `side` is the arm that leads the combo, not the arm that hits.</summary>
+        public static bool LeadsSide(int combo) { return combo >= JabsSwing; }
 
         /// <summary>The torso has a state of its own for this swing.</summary>
         public static bool HasSwing(Animator torso, int weapon, int side, int combo)

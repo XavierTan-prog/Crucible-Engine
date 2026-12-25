@@ -84,6 +84,13 @@ TIMINGS = {
         # The finisher "Big bonk": pulled back and over the top, down at 0.86 s. The Cancel is Sword First's Recovery
         # (MechPlayer.DualMelee.cs), which the game uses instead.
         **_sides('TorsoSpecialist_MaceBonk_Attack_{}', 78, [('Hit', 25.8), ('Cancel', 61.8), ('Trail', 18.6, 26.4)]),
+        # Two swords in four clicks (Twin Sword in MechPlayer.DualMelee.cs has the same moments). The first and the last
+        # clip have a hit of each arm, so two Hits: the game gives the first Hit to the first arm. Their Trail is the
+        # first arm's; the second arm's is timed by the script. The Cancels are that list's Recovery, which the game uses.
+        **_sides('TorsoSpecialist_SwordJabs_Attack_{}', 27, [('Hit', 10.2), ('Hit', 18.6), ('Cancel', 23.4), ('Trail', 6, 13)]),
+        **_sides('TorsoSpecialist_SwordHeavy_Attack_{}', 31, [('Hit', 21), ('Cancel', 25.8), ('Trail', 15.6, 24.6)]),
+        **_sides('TorsoSpecialist_SwordWhirl_Attack_{}', 27, [('Hit', 17.4), ('Cancel', 22.2), ('Trail', 11.4, 22)]),
+        **_sides('TorsoSpecialist_SwordTwinSpin_Attack_{}', 30, [('Hit', 14.1), ('Hit', 17.1), ('Cancel', 30), ('Trail', 8, 20)]),
         **_sides('TorsoSpecialist_AxeThrow_{}', 56, [('Release', 25)]),    # MechAxeBoomerang.axeReleaseSeconds
     },
     # The Spinner: sword 21/28, 17/26, and hit 3 on 12 (cancel 40) live until 24 (swordSpinHitSeconds 0.4 s); the mace

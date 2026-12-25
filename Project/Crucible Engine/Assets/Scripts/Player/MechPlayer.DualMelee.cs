@@ -2,8 +2,8 @@
 * \file:         MechPlayer.DualMelee.cs
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
-* \date          24 December 2026
-* \version       1.2
+* \date          26 December 2026
+* \version       1.3
 * \brief         MechPlayer, part: combos with a melee weapon on both arms.
 *                Every number is in the Dual Melee fold-out on the script.
 *
@@ -24,6 +24,10 @@
 *    event at the hit's At. The hits of one move are swings in a row: when one
 *    has landed, UpdateDualMove starts the next, and the body stays busy.
 *
+*    Two swords: four clicks, each with a clip of its own on the Golem Torso. A
+*    clip can have more than one hit in it: a hit with Follows lands in the clip
+*    of the hit before it, so it starts no swing (FollowDualHit).
+*
 *    Two maces. The chain has no end, so it winds up: each step plays at the
 *    next number of Twin Mace Speeds, and stays at the last. A push stops a
 *    golem from walking for meleePushSeconds and every hit starts that again,
@@ -40,6 +44,7 @@
 *    -v1.1 Two maces: the chain speeds up, and a golem braces against it.
 *    -v1.2 Finishers hit sooner and recover for longer; a dash gets out of that.
 *          The big bonk is one hit, by the arm that was clicked.
+*    -v1.3 Two swords: four clicks with their own clips, ending in a double spin.
 *
 **************************************************************************/
 using System;
@@ -58,8 +63,10 @@ namespace Crucible.Scripts
         public ComboArm Arm = ComboArm.Lead;
         [Range(1f, 3f)] [Tooltip("Which of the weapon's own swings plays until the move has its own animation. Sword: 1 and 2 slashes, 3 thrust. Mace: 1 and 2 slams, 3 slam 1 chained")]
         public int StandIn = 1;
-        [Range(0f, 5f)] [Tooltip("The hit's own animation: the Combo number of its state on the Golem Torso (4: MaceCrush_Attack, SwordSkewer_Attack; 5: MaceBonk_Attack). 0, or a torso without that state: the Stand In plays")]
+        [Range(0f, 9f)] [Tooltip("The hit's own animation: the Combo number of its state on the Golem Torso (4: MaceCrush_Attack, SwordSkewer_Attack; 5: MaceBonk_Attack; 6 to 9: SwordJabs, SwordHeavy, SwordWhirl, SwordTwinSpin). 0, or a torso without that state: the Stand In plays")]
         public int OwnSwing = 0;
+        [Tooltip("This hit is in the same animation as the one before it (that one's Own Swing), so it starts no swing of its own. Its At should be where that animation has it")]
+        public bool Follows = false;
         [Min(0.05f)] [Tooltip("Seconds from the click to this hit")]
         public float At = 0.5f;
         [Min(0f)] [Tooltip("Percent of the weapon's damage")]
@@ -117,14 +124,39 @@ namespace Crucible.Scripts
         [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("A golem not hit by the chain for this many seconds can be pushed again")]
         public float BraceSeconds = 1f;
 
-        [ShowIf("UseDualCombos")] [Tooltip("Two swords: these in order, with the arms taking turns. The last one ends the combo")]
+        [ShowIf("UseDualCombos")] [Tooltip("Two swords: one of these for each click, in order. Lead is the arm of the first click in all of them. The last one ends the combo")]
         public ComboMove[] TwinSword =
         {
-            Cut("Cut 1", 1), Cut("Cut 2", 1), Cut("Cut 3", 2), Cut("Cut 4", 2),
+            // The four clips are one movement, made for these moments: a hit moved in time still works, but its swing then
+            // plays faster or slower than it was made. Damage: 900 % in 3.75 s, as much a second as the five cuts before.
             new ComboMove
             {
-                Name = "Cross cut", Recovery = 0.79f, WalkSpeed = 60f,
-                Hits = new[] { new ComboHit { Arm = ComboArm.Both, StandIn = 1, At = 0.56f, Damage = 165f, Freeze = 0.10f, Push = 1.1f, Shake = 2f } },
+                Name = "One-two", Recovery = 0.16f,
+                Hits = new[]
+                {
+                    new ComboHit { StandIn = 1, OwnSwing = MechAnimation.JabsSwing, At = 0.34f, Damage = 80f, Freeze = 0.03f, Push = 0.3f, Shake = 0.4f },
+                    new ComboHit { Arm = ComboArm.Other, StandIn = 1, Follows = true, At = 0.62f, Damage = 80f, Freeze = 0.03f, Push = 0.5f, Shake = 0.5f },
+                },
+            },
+            new ComboMove
+            {
+                Name = "Heavy slash", Recovery = 0.16f,
+                Hits = new[] { new ComboHit { StandIn = 2, OwnSwing = MechAnimation.HeavySwing, At = 0.70f, Damage = 190f, Freeze = 0.06f, Push = 1f, Shake = 1.2f } },
+            },
+            new ComboMove
+            {
+                Name = "Spinning backhand", Recovery = 0.16f,
+                Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 2, OwnSwing = MechAnimation.WhirlSwing, At = 0.58f, Damage = 190f, Freeze = 0.06f, Push = 1f, Shake = 1.2f } },
+            },
+            new ComboMove
+            {
+                // Both swords in one turn, a tenth of a second apart. The first one hardly pushes: the golem has to be there for the second.
+                Name = "Double spin", Recovery = 0.80f, WalkSpeed = 60f,
+                Hits = new[]
+                {
+                    new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.TwinSpinSwing, At = 0.47f, Damage = 180f, Freeze = 0.04f, Push = 0.2f, Shake = 1f, HitWidth = 1.3f },
+                    new ComboHit { StandIn = 2, Follows = true, At = 0.57f, Damage = 180f, Freeze = 0.10f, Push = 2.5f, Shake = 2f, HitWidth = 1.3f },
+                },
             },
         };
 
@@ -161,14 +193,6 @@ namespace Crucible.Scripts
             },
         };
 
-        static ComboMove Cut(string name, int standIn)
-        {
-            return new ComboMove
-            {
-                Name = name, Recovery = 0.14f,
-                Hits = new[] { new ComboHit { StandIn = standIn, At = 0.24f, Damage = 90f, Freeze = 0.03f, Push = 0.5f, Shake = 0.5f } },
-            };
-        }
     }
 
     public sealed partial class MechPlayer
@@ -188,8 +212,10 @@ namespace Crucible.Scripts
         MeleeStep dualMoveStep;
         MechWeapon dualMoveLeft, dualMoveRight;   // the weapons it started with. Not dualLeft and dualRight: the HUD's question about the next click already renews those
         float dualMoveSpeed = 1f;            // how fast it plays: times and recovery are divided by it
-        int dualHit;                         // which of its hits is winding up, or landed last
+        int dualHit;                         // which of its hits is winding up, or landed last; with hits that follow in the same clip, the last of those
+        int dualHeard;                       // the last of its hits whose swing has been heard: one that follows is heard when its own swing starts
         float dualMoveAt;                    // when it started, on the body clock
+        float dualSwingAt;                   // the same for the clip that is playing
         bool dualMoveLanded;                 // one of its hits has landed
 
         // ---- what a click does ---------------------------------------------------------------- //
@@ -307,34 +333,38 @@ namespace Crucible.Scripts
         // One hit of the move: its own animation or its weapon's stand-in swing, at the pace that lands it at the hit's At.
         void StartDualHit(int index, float now)
         {
-            dualHit = index;
             ComboHit hit = dualMove.Hits[index];
-            bool last = index == dualMove.Hits.Length - 1;
-            int arm = hit.Arm == ComboArm.Other ? 1 - dualMoveStep.Arm : dualMoveStep.Arm;
+            int arm = ArmOf(hit);
             MechWeapon weapon = ArmWeapon(arm);
             int kind = MechAnimation.WeaponKind(weapon.Def);
             int swingNumber = Math.Max(1, Math.Min(3, hit.StandIn));
-            if (hit.OwnSwing > 0 && MechAnimation.HasSwing(AnimatorOf(TorsoVisual()), kind, arm, hit.OwnSwing)) swingNumber = hit.OwnSwing;
-            if (index > 0) QueueDualHit(weapon);   // the first is the click's own attack: TryUseWeapon did this
+            int side = MechAnimation.LeadsSide(hit.OwnSwing) ? dualMoveStep.Arm : arm;   // the clips of two swords are named after the arm that leads
+            bool own = hit.OwnSwing > 0 && MechAnimation.HasSwing(AnimatorOf(TorsoVisual()), kind, side, hit.OwnSwing);
+            if (own) swingNumber = hit.OwnSwing;
+            else side = arm;
+            if (index > 0) { QueueMelee(weapon); HearDualSwing(weapon); }   // the first is the click's own attack: TryUseWeapon did this
 
-            MechSwing swing = new MechSwing
-            {
-                Name = dualMove.Hits.Length > 1 ? dualMove.Name + " hit " + (index + 1) : dualMove.Name,
-                // Counted from the start of the move, so a frame lost at the first hit does not move the second.
-                WindUp = Math.Max(0.05f, dualMoveAt + hit.At / dualMoveSpeed - bodyClock),
-                Recovery = last ? Math.Max(0f, dualMove.Recovery) / dualMoveSpeed : DualLinkSeconds,
-                Braces = dualMove == dualMelee.TwinMace,
-                Sticks = hit.Sticks, InAir = hit.InAir, Lance = hit.Lance,
-                Damage = hit.Damage, Freeze = hit.Freeze, Push = hit.Push, Shake = hit.Shake, HitWidth = hit.HitWidth,
-                WalkSpeed = dualMove.WalkSpeed,
-            };
-            PlaySwing(weapon, arm, kind, swingNumber, swing, now);
+            // The hits that come in this same clip. A stand-in has one hit, so without the clip they get swings of their own.
+            int last = index;
+            while (own && last + 1 < dualMove.Hits.Length && dualMove.Hits[last + 1].Follows) last++;
+            dualHit = last;
+            dualHeard = index;
+            dualSwingAt = bodyClock;
+
+            // Counted from the start of the move, so a frame lost at the first hit does not move the second.
+            MechSwing swing = SwingOf(index, dualMoveAt + hit.At / dualMoveSpeed - bodyClock);
+            // The body is free after the last hit of the clip, and EndSwing counts from the first.
+            swing.Recovery = Math.Max(0f, dualMove.Hits[last].At - hit.At) / dualMoveSpeed
+                           + (last == dualMove.Hits.Length - 1 ? Math.Max(0f, dualMove.Recovery) / dualMoveSpeed : DualLinkSeconds);
+            PlaySwing(weapon, side, kind, swingNumber, swing, now);
+            for (int next = index + 1; next <= last; next++) FollowDualHit(next, NewestPending(weapon));
             if (hit.Arm != ComboArm.Both) return;
 
             // The other weapon lands with it. Hardly a push of its own, because a second push adds to the first. Not 0: a
             // golem's front shield goes by the push to know which side a hit comes from (Enemy.ApplyMeleeHit).
             MechWeapon second = ArmWeapon(1 - arm);
-            QueueDualHit(second);
+            QueueMelee(second);
+            HearDualSwing(second);
             PendingMelee first = NewestPending(weapon), with = NewestPending(second);
             if (first == null || with == null) return;
             MechSwing also = swing.Copy();
@@ -344,10 +374,46 @@ namespace Crucible.Scripts
             with.Together = first;
         }
 
-        // What TryUseWeapon does for a click, for a hit the move makes by itself.
-        void QueueDualHit(MechWeapon weapon)
+        int ArmOf(ComboHit hit) { return hit.Arm == ComboArm.Other ? 1 - dualMoveStep.Arm : dualMoveStep.Arm; }
+
+        // One hit's numbers as a swing. windUp: seconds from now to the hit.
+        MechSwing SwingOf(int index, float windUp)
         {
+            ComboHit hit = dualMove.Hits[index];
+            return new MechSwing
+            {
+                Name = dualMove.Hits.Length > 1 ? dualMove.Name + " hit " + (index + 1) : dualMove.Name,
+                WindUp = Math.Max(0.05f, windUp),
+                Braces = dualMove == dualMelee.TwinMace,
+                Sticks = hit.Sticks, InAir = hit.InAir, Lance = hit.Lance,
+                Damage = hit.Damage, Freeze = hit.Freeze, Push = hit.Push, Shake = hit.Shake, HitWidth = hit.HitWidth,
+                WalkSpeed = dualMove.WalkSpeed,
+            };
+        }
+
+        // A hit with Follows: it waits for the next Hit of the clip that `first` waits for (LandWaitingHit gives each Hit to
+        // the oldest hit still waiting). It never becomes activeSwing: the clip's pace belongs to its first hit.
+        void FollowDualHit(int index, PendingMelee first)
+        {
+            ComboHit hit = dualMove.Hits[index];
+            MechWeapon weapon = ArmWeapon(ArmOf(hit));
+            float at = dualMoveAt + hit.At / dualMoveSpeed;
             QueueMelee(weapon);
+            PendingMelee pending = NewestPending(weapon);
+            if (first == null || pending == null) return;
+            pending.State = first.State;
+            pending.At = at;
+            pending.Due = at + (first.State != null ? EventSlack : 0f);
+            pending.Swing = SwingOf(index, at - bodyClock);
+            pending.SwingState = first.SwingState;
+            pending.ClickedAt = first.ClickedAt;
+            // The clip's Trail window is the first hit's, so this one's trail goes by the clock.
+            StartTrail(mountedParts[(int)weapon.Socket], weapon, false, null, at - trailLeadSeconds, at + Math.Max(0f, trailTailSeconds), Math.Max(0.1f, hit.HitWidth));
+        }
+
+        // What TryUseWeapon does for a click, for a hit the move makes by itself: its swing is heard.
+        void HearDualSwing(MechWeapon weapon)
+        {
             MechPart mounted = mountedParts[(int)weapon.Socket];
             if (mounted == null) return;
             mounted.BeginAttack();     // a new attack number: its hit sound plays again
@@ -374,6 +440,17 @@ namespace Crucible.Scripts
             {
                 ForgetDualCombo();
                 return;
+            }
+            // A hit that follows in the same clip is heard as long before it lands as the first one was: tick-tack, not both at the click.
+            if (dualHeard < dualHit)
+            {
+                float behind = dualMove.Hits[dualHeard + 1].At - dualMove.Hits[dualHeard].At;
+                if (bodyClock >= dualSwingAt + behind / dualMoveSpeed)
+                {
+                    dualHeard++;
+                    dualSwingAt = bodyClock;
+                    HearDualSwing(ArmWeapon(ArmOf(dualMove.Hits[dualHeard])));
+                }
             }
             if (activeSwing != null || bodyClock < bodyMoveFreeAt || MechHitStop.IsFrozen(Entity)) return;
             if (DualMoveGoesOn) StartDualHit(dualHit + 1, now);
