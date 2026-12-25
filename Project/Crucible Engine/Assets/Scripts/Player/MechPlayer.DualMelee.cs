@@ -74,6 +74,10 @@ namespace Crucible.Scripts
         public float HitWidth = 1f;
         [Tooltip("The mace stays in the floor where it hit while the mech walks on, then flies back to the arm (Stuck Seconds, Return Seconds)")]
         public bool Sticks = false;
+        [Tooltip("The hit lands in the air: the mace breaks no ground, and the part's Finisher Vfx plays where the weapon is")]
+        public bool InAir = false;
+        [Min(0f)] [Tooltip("Metres of light that shoot out of the weapon, straight ahead. 0 = none. Only a look: the hit area does not grow. Needs In Air")]
+        public float Lance = 0f;
     }
 
     /// <summary>A move only two melee weapons have.</summary>
@@ -150,8 +154,8 @@ namespace Crucible.Scripts
                 // The two clips are one movement cut in two: the mace lands at 0.52 s, the stab at 0.98 s, and the second
                 // clip starts where the first is at 0.6 s, so DualLinkSeconds after the first hit. Other times still
                 // work, but the seam between the clips shows and the stab plays faster or slower than it was made.
-                new ComboHit { StandIn = 1, OwnSwing = MechAnimation.FinisherSwing, At = 0.52f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f },
-                new ComboHit { Arm = ComboArm.Other, StandIn = 3, OwnSwing = MechAnimation.FinisherSwing, At = 0.98f, Damage = 395f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f },
+                new ComboHit { StandIn = 1, OwnSwing = MechAnimation.FinisherSwing, At = 0.52f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f, InAir = true },
+                new ComboHit { Arm = ComboArm.Other, StandIn = 3, OwnSwing = MechAnimation.FinisherSwing, At = 0.98f, Damage = 395f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f, InAir = true, Lance = 7.5f },
             },
         };
 
@@ -315,7 +319,7 @@ namespace Crucible.Scripts
                 WindUp = Math.Max(0.05f, dualMoveAt + hit.At / dualMoveSpeed - bodyClock),
                 Recovery = last ? Math.Max(0f, dualMove.Recovery) / dualMoveSpeed : DualLinkSeconds,
                 Braces = dualMove == dualMelee.TwinMace,
-                Sticks = hit.Sticks,
+                Sticks = hit.Sticks, InAir = hit.InAir, Lance = hit.Lance,
                 Damage = hit.Damage, Freeze = hit.Freeze, Push = hit.Push, Shake = hit.Shake, HitWidth = hit.HitWidth,
                 WalkSpeed = dualMove.WalkSpeed,
             };

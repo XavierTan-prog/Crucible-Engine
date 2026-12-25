@@ -824,6 +824,7 @@ namespace Crucible.Scripts
                                                        pending.ActiveEnded ? null : pending.ActiveState);
                 else StartMelee(pending.Weapon, Transform.WorldPosition, meleeFollowsAnimation);   // on the clip's Hit: no slide after it
                 StickWeapon(pending.Weapon);   // a finisher's mace stays in the floor (MechPlayer.StuckMace.cs)
+                PlayFinisherEffects(pending.Weapon);   // chips and the skewer's light (MechPlayer.FinisherEffects.cs)
                 EndSwingHit();
                 hitSoundPart = null;
             }

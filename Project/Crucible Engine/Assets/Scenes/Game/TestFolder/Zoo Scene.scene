@@ -14908,6 +14908,20 @@
                                     "entityId": 0,
                                     "assetId": 18130199270424111163,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "finisherVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 11922483627698657124,
+                                    "componentType": ""
                                 }
                             ]
                         }
@@ -16284,6 +16298,20 @@
                                     "stringIsNull": false,
                                     "entityId": 0,
                                     "assetId": 7688494881876189325,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "finisherVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 17706253081116403119,
                                     "componentType": ""
                                 },
                                 {
@@ -36682,6 +36710,20 @@
                                     "stringIsNull": false,
                                     "entityId": 0,
                                     "assetId": 18130199270424111163,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.MechPart",
+                                    "name": "finisherVfx",
+                                    "type": "Prefab",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 11922483627698657124,
                                     "componentType": ""
                                 }
                             ]

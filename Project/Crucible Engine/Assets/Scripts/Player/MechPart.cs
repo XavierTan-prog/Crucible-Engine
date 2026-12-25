@@ -87,6 +87,9 @@ namespace Crucible.Scripts
         // The mace: a copy of its head that lies in the floor after a combo finisher, while the arm's own model is
         // hidden (MechPlayer.StuckMace.cs). Its origin is the "Impact" marker's. Empty = the weapon stays on the arm.
         public Prefab stuckCopy;
+        // A burst played where this weapon lands a finisher's hit in the air (MechPlayer.FinisherEffects.cs): the mace's
+        // chips, the sword's splinters. Empty = none.
+        public Prefab finisherVfx;
         // A melee weapon's swing trail (Assets/Prefabs/VFX/* Trail): particle emitters "Trail 1..3" placed
         // along the blade, spawned under this part at its first swing and switched on by MechPlayer
         // for the fast part of each swing (MechBodyAnimation.cs). A ribbon needs nothing here: put an

@@ -76,6 +76,9 @@ namespace Crucible.Scripts
         [NonSerialized] public bool Braces;
         // Set for a hit of a combo move, not in the list: the mace stays in the floor (MechPlayer.StuckMace.cs).
         [NonSerialized] public bool Sticks;
+        // The same: it lands in the air, and a lance of light this long comes out of it (MechPlayer.FinisherEffects.cs).
+        [NonSerialized] public bool InAir;
+        [NonSerialized] public float Lance;
 
         /// <summary>A swing's own copy, so an edit or the Mace Style never changes a swing in progress or the list.</summary>
         public MechSwing Copy() { return (MechSwing)MemberwiseClone(); }
@@ -148,6 +151,7 @@ namespace Crucible.Scripts
         MechSwing hitSwing;
         PendingMelee loggedHit;       // the same hit for Log Swings, which also prints swings without a row
         int loggedVictims;
+        int hitVictims;               // how many enemies it has hit so far, logged or not
         bool wasLoggingSwings;
 
         // What the hit code multiplies by: 1 unless a swing with a row is hitting right now.
@@ -306,6 +310,7 @@ namespace Crucible.Scripts
             hitSwing = hit.Swing;
             loggedHit = motionValues != null && motionValues.LogSwings && hit.SwingState != null ? hit : null;
             loggedVictims = 0;
+            hitVictims = 0;
         }
 
         void EndSwingHit()
@@ -375,6 +380,7 @@ namespace Crucible.Scripts
         // MeleeHit and AllRoundMeleeHit, once per enemy hit, after the damage: what it did and what the enemy has left.
         void LogSwingHit(Entity victim, float damage)
         {
+            hitVictims++;
             if (loggedHit == null) return;
             loggedVictims++;
             CombatHealth health = CombatHealth.Find(victim);

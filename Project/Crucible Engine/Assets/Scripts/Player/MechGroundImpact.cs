@@ -33,6 +33,7 @@ namespace Crucible.Scripts
         void PlayGroundImpact(MechWeapon weapon, Vector3 origin, Vector3 forward, float extension, float centreAhead = -1f)
         {
             if (weapon == null || !(groundImpactSize > 0f)) return;
+            if (hitSwing != null && hitSwing.InAir) return;   // a finisher's blow that never comes down (MechPlayer.FinisherEffects.cs)
             MechPart part = mountedParts[(int)weapon.Socket];
             if (part == null || (part.impactVfx == null && part.impactMark == null)) return;
             // The same point as the hit box's middle (MeleeHit): straight ahead of the mech, never off to the side.
