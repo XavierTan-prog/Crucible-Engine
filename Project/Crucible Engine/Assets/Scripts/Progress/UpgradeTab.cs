@@ -1,0 +1,226 @@
+/*************************************************************************
+* \file:         UpgradeTab.cs
+* \author:       Hugo Low Ren Hao
+* \par:          Email: low.h@digipen.edu
+* \date          25 December 2026
+* \version       1.0
+* \brief         The Upgrade menu's box and the pull tab on it: one piece at
+*                the right edge of the screen that slides out and back.
+*                LevelHud.cs owns it and says what it shows.
+*
+* \details
+*    The layout is Level HUD.cprefab's
+*    "Upgrade Menu", which stands there in its open place:
+*
+*        Halo Tab, Halo Menu       the gold light around it, closed and open
+*        Cards                     the box: Box Fill, four Box Lines, the cards
+*        Tab Fill, Tab Flash, three Tab Lines
+*        Arrows, Arrows Glow       << closed, >> open
+*        Points Badge / Badge Number
+*        Level Up Key / Key Frame, Key Name
+*
+*    Closed, all of it stands further right by the width of the box, so only
+*    the tab is on the screen. It is always there. Without points it is grey
+*    and shows only the arrows. With points it is gold, with their number and
+*    the key that opens the menu.
+*
+*    The lines are drawn one by one, along the outside of tab and box, and
+*    none lies on another: they are see-through while the tab is grey, and a
+*    corner drawn twice would show.
+*
+* \history
+*    -v1.0 First version.
+*
+**************************************************************************/
+using System;
+
+namespace Crucible.Scripts
+{
+    public sealed class UpgradeTab
+    {
+        const float GoldSeconds = 0.2f;        // from grey to gold and back
+        const float PopSeconds = 0.3f, PopSize = 0.75f;   // a new number comes in larger by this
+        const float FlashAlpha = 0.75f;
+        const float PulseSeconds = 1.4f;       // the light around it, while points wait
+        const float PressSeconds = 0.18f, PressSize = 0.14f;   // the key's box gives way when the key is pressed
+        const float ArrowsHigher = 3f;         // the arrows of the grey tab stand in its middle
+        const float WiderPerLetter = 6f, WidestKey = 40f;   // the key's box, for names like SPACE: the tab is no wider
+
+        static readonly Color Grey = new Color(0.588f, 0.612f, 0.667f, 0.55f), GoldLine = new Color(1f, 0.788f, 0.235f);
+        static readonly Color GreyArrows = new Color(0.882f, 0.894f, 0.922f, 0.6f), Gold = new Color(1f, 0.82f, 0.25f);
+        static readonly Color NewDisc = new Color(1f, 0.961f, 0.824f);   // the disc in the moment the number changes
+        static readonly Color DarkText = new Color(0.114f, 0.086f, 0.031f);
+
+        readonly Entity root, badge, key;
+        readonly UIRect rootRect, arrowsRect, arrowsGlowRect, badgeRect, numberRect, keyRect, frameRect, keyNameRect;
+        readonly UIImage haloTab, haloMenu, flash, arrows, arrowsGlow, disc, keyImage, frameImage;
+        readonly UIImage[] lines;
+        readonly UIText number, keyName;
+        readonly Vector2 openPlace, arrowsSize, arrowsPlace, badgeSize, numberSize, keySize;
+        readonly float closedWay, numberFont, keyFont;
+        readonly Color keyColour;
+
+        bool shown;
+        float gold;                    // 0 = grey, 1 = gold
+        int points;
+        bool wasOpen;
+        float sinceNumber = 10f;       // seconds since the number last went up
+        float sincePress = 10f;
+        bool keyShown;
+        Vector2 keyWide;               // the key's box, as wide as the name in it needs
+        bool drawn;                    // grey, closed and at rest: nothing to draw again
+
+        public UpgradeTab(Entity hud)
+        {
+            root = hud.FindChild("Upgrade Menu");
+            if (root == null) Log.Warning("UpgradeTab: the level display needs an 'Upgrade Menu', or there is no pull tab and no cards.");
+            badge = Child("Points Badge");
+            key = Child("Level Up Key");
+            rootRect = Rect(root);
+            haloTab = Image("Halo Tab");
+            haloMenu = Image("Halo Menu");
+            flash = Image("Tab Flash");
+            arrows = Image("Arrows");
+            arrowsGlow = Image("Arrows Glow");
+            arrowsRect = Rect(Child("Arrows"));
+            arrowsGlowRect = Rect(Child("Arrows Glow"));
+            disc = Image("Points Badge");
+            keyImage = Image("Level Up Key");
+            frameImage = Image("Key Frame");
+            badgeRect = Rect(badge);
+            keyRect = Rect(key);
+            frameRect = Rect(Child("Key Frame"));
+            number = Text("Badge Number");
+            numberRect = Rect(Child("Badge Number"));
+            keyName = Text("Key Name");
+            keyNameRect = Rect(Child("Key Name"));
+            string[] names = { "Tab Line Top", "Tab Line Left", "Tab Line Bottom", "Box Line Top", "Box Line Upper", "Box Line Lower", "Box Line Bottom" };
+            lines = new UIImage[names.Length];
+            for (int i = 0; i < names.Length; i++) lines[i] = Image(names[i]);
+
+            if (rootRect != null) openPlace = rootRect.Position;
+            UIRect box = Rect(Child("Cards"));
+            closedWay = box != null ? box.Size.X : 0f;
+            if (arrowsRect != null) { arrowsSize = arrowsRect.Size; arrowsPlace = arrowsRect.Position; }
+            if (badgeRect != null) badgeSize = badgeRect.Size;
+            if (numberRect != null) numberSize = numberRect.Size;
+            if (number != null) numberFont = number.MaxFontSize;   // it fits itself to its box, up to this size
+            if (keyRect != null) keySize = keyWide = keyRect.Size;
+            if (keyName != null) keyFont = keyName.MaxFontSize;
+            if (keyImage != null) keyColour = keyImage.Color;
+            if (badge != null) badge.SetActive(false);
+            if (key != null) key.SetActive(false);
+            if (root != null) root.SetActive(false);               // Show brings it in
+        }
+
+        /// <summary>The name of the key that opens the menu.</summary>
+        public void SetKey(string name)
+        {
+            if (keyName != null) keyName.Text = name;
+            keyWide = new Vector2(Math.Min(WidestKey, keySize.X + WiderPerLetter * Math.Max(0, name.Length - 1)), keySize.Y);
+            drawn = false;
+        }
+
+        public void Show(bool show)
+        {
+            if (show == shown) return;
+            shown = show;
+            if (root != null) root.SetActive(show);
+        }
+
+        /// <summary>
+        /// One frame. waiting: the points to show. open: the player wants the menu. slide: how far out it is, 0 to 1,
+        /// evenly in time.
+        /// </summary>
+        public void Refresh(int waiting, bool open, float slide, float deltaTime)
+        {
+            sinceNumber += deltaTime;
+            sincePress += deltaTime;
+            if (waiting != points)
+            {
+                if (waiting > points) sinceNumber = 0f;
+                points = waiting;
+                if (number != null) number.Text = points.ToString();
+                if (badge != null) badge.SetActive(points > 0);
+                drawn = false;
+            }
+            if (open != wasOpen) { wasOpen = open; sincePress = 0f; drawn = false; }
+
+            bool golden = points > 0 || open;
+            gold = MechMath.Clamp01(gold + (golden ? deltaTime : -deltaTime) / GoldSeconds);
+            bool rests = !golden && gold <= 0f && slide <= 0f && sinceNumber >= PopSeconds;
+            if (rests && drawn) return;
+            drawn = rests;
+            Draw(open, slide);
+        }
+
+        void Draw(bool open, float slide)
+        {
+            // Out: fast, then slowing down. Back: the same way, so it picks up speed.
+            float left = 1f - slide, away = left * left * left, there = 1f - away;
+            if (rootRect != null) rootRect.Position = new Vector2(openPlace.X + closedWay * away, openPlace.Y);
+
+            Color line = Color.Lerp(Grey, GoldLine, gold);
+            foreach (UIImage image in lines) if (image != null) image.Color = line;
+
+            float gone = MechMath.Clamp01(sinceNumber / PopSeconds);   // 0 = the number has just changed
+            if (flash != null) flash.Color = WithAlpha(flash.Color, FlashAlpha * (1f - gone));
+
+            // The light: swells and fades while the menu is closed, bright for a moment after a new point, calm when open.
+            float pulse = 0.5f + 0.5f * (float)Math.Cos(sinceNumber / PulseSeconds * 2.0 * Math.PI);
+            pulse = MechMath.Lerp(pulse, 0.35f, there);
+            float fresh = 1f - MechMath.Clamp01((sinceNumber - 0.1f) / 0.5f);
+            float light = gold * MechMath.Lerp(0.45f, 1f, Math.Max(pulse, fresh));
+            if (haloTab != null) haloTab.Color = new Color(1f, 1f, 1f, light * away);
+            if (haloMenu != null) haloMenu.Color = new Color(1f, 1f, 1f, light * there);
+
+            // The arrows get narrow and come out turned round in the middle of the way.
+            Vector2 size = new Vector2(arrowsSize.X * Math.Max(0.06f, Math.Abs(1f - 2f * slide)), arrowsSize.Y);
+            Vector2 place = new Vector2(arrowsPlace.X, arrowsPlace.Y - ArrowsHigher * (1f - gold));
+            Turn(arrowsRect, size, place, slide >= 0.5f);
+            Turn(arrowsGlowRect, size, place, slide >= 0.5f);
+            if (arrows != null) arrows.Color = Color.Lerp(GreyArrows, Gold, gold);
+            if (arrowsGlow != null) arrowsGlow.Color = WithAlpha(arrowsGlow.Color, gold * pulse);
+
+            if (points > 0)
+            {
+                float still = 1f - gone, larger = 1f + PopSize * still * still * still;
+                if (badgeRect != null) badgeRect.Size = badgeSize * larger;
+                if (disc != null) disc.Color = Color.Lerp(NewDisc, Gold, gone);
+                if (numberRect != null) numberRect.Size = numberSize * larger;
+                if (number != null) number.MaxFontSize = numberFont * larger;
+            }
+
+            if (key != null && gold > 0f != keyShown) { keyShown = gold > 0f; key.SetActive(keyShown); }
+            if (!keyShown) return;
+            // Filled with gold while the menu is open: the same key closes it.
+            float pressed = 1f - PressSize * (float)Math.Sin(MechMath.Clamp01(sincePress / PressSeconds) * Math.PI);
+            Vector2 wide = keyWide * pressed;
+            if (keyRect != null) keyRect.Size = wide;
+            if (frameRect != null) frameRect.Size = wide;
+            if (keyNameRect != null) keyNameRect.Size = new Vector2(Math.Max(1f, wide.X - 4f), Math.Max(1f, wide.Y - 2f));
+            if (keyName != null) { keyName.MaxFontSize = keyFont * pressed; keyName.Color = WithAlpha(open ? DarkText : Gold, gold); }
+            Color fill = open ? Gold : keyColour;
+            if (keyImage != null) keyImage.Color = WithAlpha(fill, fill.A * gold);
+            if (frameImage != null) frameImage.Color = WithAlpha(GoldLine, gold);
+        }
+
+        static void Turn(UIRect rect, Vector2 size, Vector2 place, bool round)
+        {
+            if (rect == null) return;
+            rect.Size = size;
+            rect.Position = place;
+            rect.Rotation = round ? 180f : 0f;
+        }
+
+        static Color WithAlpha(Color colour, float alpha) { return new Color(colour.R, colour.G, colour.B, alpha); }
+
+        Entity Child(string name) { return root != null ? root.FindChild(name) : null; }
+
+        static UIRect Rect(Entity entity) { return entity != null ? entity.GetComponent<UIRect>() : null; }
+
+        UIImage Image(string name) { Entity child = Child(name); return child != null ? child.GetComponent<UIImage>() : null; }
+
+        UIText Text(string name) { Entity child = Child(name); return child != null ? child.GetComponent<UIText>() : null; }
+    }
+}

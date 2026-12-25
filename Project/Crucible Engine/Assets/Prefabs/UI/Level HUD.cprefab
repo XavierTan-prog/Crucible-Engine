@@ -80,11 +80,11 @@
                             "fields": [
                                 {
                                     "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "glideSeconds",
+                                    "name": "flightSeconds",
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 0.55,
+                                    "single": 0.45,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -99,34 +99,6 @@
                                     "boolean": false,
                                     "integer": 0,
                                     "single": 1.45,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "holdOnBar",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 0.6,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "fadeSeconds",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 1.5,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -563,67 +535,7 @@
             }
         },
         {
-            "id": "4C4556454C485507",
-            "parent": 1,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "anchorMax": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 4.0
-                    },
-                    "size": {
-                        "x": 46.0,
-                        "y": 46.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIImage": {
-                    "colour": {
-                        "x": 0.1,
-                        "y": 0.1,
-                        "z": 0.12,
-                        "w": 1.0
-                    },
-                    "textureAsset": 5699959403041226082
-                },
-                "EntityName": {
-                    "name": "Points Badge"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C485508",
+            "id": "4C4556454C485540",
             "parent": 0,
             "components": {
                 "Transform": {
@@ -658,12 +570,183 @@
                         "y": 0.0
                     },
                     "position": {
-                        "x": -24.0,
-                        "y": 230.0
+                        "x": 0.0,
+                        "y": 222.0
                     },
                     "size": {
-                        "x": 420.0,
-                        "y": 380.0
+                        "x": 498.0,
+                        "y": 376.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "EntityName": {
+                    "name": "Upgrade Menu"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485541",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": -64.0,
+                        "y": 48.0
+                    },
+                    "size": {
+                        "x": 110.0,
+                        "y": 280.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.0
+                    },
+                    "textureAsset": 5699959403041226091
+                },
+                "EntityName": {
+                    "name": "Halo Tab"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485542",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": -64.0,
+                        "y": -64.0
+                    },
+                    "size": {
+                        "x": 562.0,
+                        "y": 504.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.64
+                    },
+                    "textureAsset": 5699959403041226092
+                },
+                "EntityName": {
+                    "name": "Halo Menu"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485508",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 46.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 452.0,
+                        "y": 376.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
@@ -674,8 +757,8 @@
             }
         },
         {
-            "id": "4C4556454C485509",
-            "parent": 7,
+            "id": "4C4556454C485543",
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -713,6 +796,306 @@
                         "y": 0.0
                     },
                     "size": {
+                        "x": 452.0,
+                        "y": 376.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.047,
+                        "y": 0.055,
+                        "z": 0.086,
+                        "w": 0.6
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Box Fill"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485544",
+            "parent": 9,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 452.0,
+                        "y": 4.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Box Line Top"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485545",
+            "parent": 9,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 4.0
+                    },
+                    "size": {
+                        "x": 4.0,
+                        "y": 112.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Box Line Upper"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485546",
+            "parent": 9,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 260.0
+                    },
+                    "size": {
+                        "x": 4.0,
+                        "y": 112.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Box Line Lower"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485547",
+            "parent": 9,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 372.0
+                    },
+                    "size": {
+                        "x": 452.0,
+                        "y": 4.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Box Line Bottom"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485509",
+            "parent": 9,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 17.0,
+                        "y": 9.0
+                    },
+                    "size": {
                         "x": 300.0,
                         "y": 36.0
                     },
@@ -728,7 +1111,7 @@
                         "w": 1.0
                     },
                     "fontAsset": 4682803387673313293,
-                    "fontSize": 24.0,
+                    "fontSize": 26.0,
                     "horizontalAlign": "Left",
                     "verticalAlign": "Middle",
                     "wrap": false,
@@ -740,7 +1123,7 @@
                     "underline": false,
                     "bestFit": false,
                     "minFontSize": 12.0,
-                    "maxFontSize": 24.0,
+                    "maxFontSize": 26.0,
                     "outline": false,
                     "outlineColour": {
                         "x": 0.0,
@@ -778,7 +1161,7 @@
         },
         {
             "id": "4C4556454C48550B",
-            "parent": 7,
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -812,8 +1195,8 @@
                         "y": 0.0
                     },
                     "position": {
-                        "x": 0.0,
-                        "y": 44.0
+                        "x": 16.0,
+                        "y": 52.0
                     },
                     "size": {
                         "x": 420.0,
@@ -824,10 +1207,10 @@
                 },
                 "UIImage": {
                     "colour": {
-                        "x": 0.05,
-                        "y": 0.05,
-                        "z": 0.07,
-                        "w": 0.75
+                        "x": 0.047,
+                        "y": 0.055,
+                        "z": 0.086,
+                        "w": 0.4
                     },
                     "textureAsset": 0
                 },
@@ -838,7 +1221,7 @@
         },
         {
             "id": "4C4556454C48550C",
-            "parent": 9,
+            "parent": 16,
             "components": {
                 "Transform": {
                     "positions": {
@@ -898,7 +1281,7 @@
         },
         {
             "id": "4C4556454C48550D",
-            "parent": 9,
+            "parent": 16,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1001,7 +1384,7 @@
         },
         {
             "id": "4C4556454C48550E",
-            "parent": 9,
+            "parent": 16,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1104,7 +1487,7 @@
         },
         {
             "id": "4C4556454C48550F",
-            "parent": 9,
+            "parent": 16,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1207,7 +1590,7 @@
         },
         {
             "id": "4C4556454C485510",
-            "parent": 7,
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1241,8 +1624,8 @@
                         "y": 0.0
                     },
                     "position": {
-                        "x": 0.0,
-                        "y": 150.0
+                        "x": 16.0,
+                        "y": 158.0
                     },
                     "size": {
                         "x": 420.0,
@@ -1253,10 +1636,10 @@
                 },
                 "UIImage": {
                     "colour": {
-                        "x": 0.05,
-                        "y": 0.05,
-                        "z": 0.07,
-                        "w": 0.75
+                        "x": 0.047,
+                        "y": 0.055,
+                        "z": 0.086,
+                        "w": 0.4
                     },
                     "textureAsset": 0
                 },
@@ -1267,7 +1650,7 @@
         },
         {
             "id": "4C4556454C485511",
-            "parent": 14,
+            "parent": 21,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1327,7 +1710,7 @@
         },
         {
             "id": "4C4556454C485512",
-            "parent": 14,
+            "parent": 21,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1430,7 +1813,7 @@
         },
         {
             "id": "4C4556454C485513",
-            "parent": 14,
+            "parent": 21,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1533,7 +1916,7 @@
         },
         {
             "id": "4C4556454C485514",
-            "parent": 14,
+            "parent": 21,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1636,7 +2019,7 @@
         },
         {
             "id": "4C4556454C485515",
-            "parent": 7,
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1670,8 +2053,8 @@
                         "y": 0.0
                     },
                     "position": {
-                        "x": 0.0,
-                        "y": 256.0
+                        "x": 16.0,
+                        "y": 264.0
                     },
                     "size": {
                         "x": 420.0,
@@ -1682,10 +2065,10 @@
                 },
                 "UIImage": {
                     "colour": {
-                        "x": 0.05,
-                        "y": 0.05,
-                        "z": 0.07,
-                        "w": 0.75
+                        "x": 0.047,
+                        "y": 0.055,
+                        "z": 0.086,
+                        "w": 0.4
                     },
                     "textureAsset": 0
                 },
@@ -1696,7 +2079,7 @@
         },
         {
             "id": "4C4556454C485516",
-            "parent": 19,
+            "parent": 26,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1756,7 +2139,7 @@
         },
         {
             "id": "4C4556454C485517",
-            "parent": 19,
+            "parent": 26,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1859,7 +2242,7 @@
         },
         {
             "id": "4C4556454C485518",
-            "parent": 19,
+            "parent": 26,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1962,7 +2345,7 @@
         },
         {
             "id": "4C4556454C485519",
-            "parent": 19,
+            "parent": 26,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2064,6 +2447,812 @@
             }
         },
         {
+            "id": "4C4556454C485548",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 112.0
+                    },
+                    "size": {
+                        "x": 46.0,
+                        "y": 152.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.047,
+                        "y": 0.055,
+                        "z": 0.086,
+                        "w": 0.6
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Tab Fill"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485549",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 112.0
+                    },
+                    "size": {
+                        "x": 46.0,
+                        "y": 152.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.878,
+                        "z": 0.541,
+                        "w": 0.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Tab Flash"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48554A",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 112.0
+                    },
+                    "size": {
+                        "x": 46.0,
+                        "y": 4.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Tab Line Top"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48554B",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 116.0
+                    },
+                    "size": {
+                        "x": 4.0,
+                        "y": 144.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Tab Line Left"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48554C",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 260.0
+                    },
+                    "size": {
+                        "x": 46.0,
+                        "y": 4.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Tab Line Bottom"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48554D",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 25.0,
+                        "y": 191.0
+                    },
+                    "size": {
+                        "x": 60.0,
+                        "y": 40.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.706,
+                        "z": 0.0,
+                        "w": 0.35
+                    },
+                    "textureAsset": 5699959403041226094
+                },
+                "EntityName": {
+                    "name": "Arrows Glow"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48554E",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 25.0,
+                        "y": 191.0
+                    },
+                    "size": {
+                        "x": 60.0,
+                        "y": 40.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.82,
+                        "z": 0.25,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226093
+                },
+                "EntityName": {
+                    "name": "Arrows"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48554F",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 25.0,
+                        "y": 143.0
+                    },
+                    "size": {
+                        "x": 33.0,
+                        "y": 33.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.82,
+                        "z": 0.25,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226082
+                },
+                "EntityName": {
+                    "name": "Points Badge"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485550",
+            "parent": 38,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 31.0,
+                        "y": 33.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "2",
+                    "colour": {
+                        "x": 0.114,
+                        "y": 0.086,
+                        "z": 0.031,
+                        "w": 1.0
+                    },
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 27.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": true,
+                    "minFontSize": 8.0,
+                    "maxFontSize": 27.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.0,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3.0,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "EntityName": {
+                    "name": "Badge Number"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485551",
+            "parent": 6,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 25.0,
+                        "y": 234.0
+                    },
+                    "size": {
+                        "x": 27.0,
+                        "y": 27.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.1,
+                        "y": 0.1,
+                        "z": 0.12,
+                        "w": 0.9
+                    },
+                    "textureAsset": 5699959403041226084
+                },
+                "EntityName": {
+                    "name": "Level Up Key"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485552",
+            "parent": 40,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 27.0,
+                        "y": 27.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.788,
+                        "z": 0.235,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226085
+                },
+                "EntityName": {
+                    "name": "Key Frame"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485553",
+            "parent": 40,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 23.0,
+                        "y": 25.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "C",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.82,
+                        "z": 0.25,
+                        "w": 1.0
+                    },
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 21.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": true,
+                    "minFontSize": 8.0,
+                    "maxFontSize": 21.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.0,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3.0,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "EntityName": {
+                    "name": "Key Name"
+                }
+            }
+        },
+        {
             "id": "4C4556454C48551A",
             "parent": 0,
             "components": {
@@ -2116,7 +3305,7 @@
         },
         {
             "id": "4C4556454C48551B",
-            "parent": 24,
+            "parent": 43,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2176,7 +3365,7 @@
         },
         {
             "id": "4C4556454C48551C",
-            "parent": 24,
+            "parent": 43,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2236,7 +3425,7 @@
         },
         {
             "id": "4C4556454C48551D",
-            "parent": 24,
+            "parent": 43,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2296,7 +3485,7 @@
         },
         {
             "id": "4C4556454C48551E",
-            "parent": 24,
+            "parent": 43,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2399,7 +3588,7 @@
         },
         {
             "id": "4C4556454C48551F",
-            "parent": 24,
+            "parent": 43,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2501,8 +3690,8 @@
             }
         },
         {
-            "id": "4C4556454C485520",
-            "parent": 6,
+            "id": "4C4556454C485554",
+            "parent": 0,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2524,24 +3713,75 @@
                 },
                 "UIRect": {
                     "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.5
+                        "x": 0.0,
+                        "y": 0.0
                     },
                     "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.5
+                        "x": 0.0,
+                        "y": 0.0
                     },
                     "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
+                        "x": 0.0,
+                        "y": 0.0
                     },
                     "position": {
                         "x": 0.0,
                         "y": 0.0
                     },
                     "size": {
-                        "x": 46.0,
-                        "y": 46.0
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "EntityName": {
+                    "name": "Orb"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485555",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
@@ -2549,123 +3789,20 @@
                 "UIImage": {
                     "colour": {
                         "x": 1.0,
-                        "y": 0.82,
-                        "z": 0.25,
-                        "w": 1.0
-                    },
-                    "textureAsset": 5699959403041226083
-                },
-                "EntityName": {
-                    "name": "Badge Ring"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C485521",
-            "parent": 6,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
                         "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.5
+                        "z": 1.0,
+                        "w": 0.34
                     },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "size": {
-                        "x": 40.0,
-                        "y": 40.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIText": {
-                    "text": "2",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 0.82,
-                        "z": 0.25,
-                        "w": 1.0
-                    },
-                    "fontAsset": 4682803387673313293,
-                    "fontSize": 28.0,
-                    "horizontalAlign": "Center",
-                    "verticalAlign": "Middle",
-                    "wrap": false,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": false,
-                    "bold": true,
-                    "underline": false,
-                    "bestFit": true,
-                    "minFontSize": 8.0,
-                    "maxFontSize": 28.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 2.0,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.85,
-                        "z": 0.4,
-                        "w": 0.8
-                    },
-                    "glowWidth": 3.0,
-                    "glowSoftness": 0.5,
-                    "shadow": true,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6
-                    },
-                    "shadowOffset": {
-                        "x": 2.0,
-                        "y": 2.0
-                    },
-                    "shadowSoftness": 0.0
+                    "textureAsset": 5699959403041226089
                 },
                 "EntityName": {
-                    "name": "Badge Number"
+                    "name": "Orb Tail 16"
                 }
             }
         },
         {
-            "id": "4C4556454C485522",
-            "parent": 1,
+            "id": "4C4556454C485556",
+            "parent": 49,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2695,76 +3832,16 @@
                         "y": 0.0
                     },
                     "pivot": {
-                        "x": 0.0,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 374.0,
-                        "y": 7.0
-                    },
-                    "size": {
-                        "x": 34.0,
-                        "y": 34.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIImage": {
-                    "colour": {
-                        "x": 0.1,
-                        "y": 0.1,
-                        "z": 0.12,
-                        "w": 0.9
-                    },
-                    "textureAsset": 5699959403041226084
-                },
-                "EntityName": {
-                    "name": "Level Up Key"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C485523",
-            "parent": 32,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "pivot": {
                         "x": 0.5,
                         "y": 0.5
                     },
                     "position": {
-                        "x": 0.0,
-                        "y": 0.0
+                        "x": 960.0,
+                        "y": 232.0
                     },
                     "size": {
-                        "x": 34.0,
-                        "y": 34.0
+                        "x": 160.0,
+                        "y": 160.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
@@ -2772,123 +3849,20 @@
                 "UIImage": {
                     "colour": {
                         "x": 1.0,
-                        "y": 0.82,
-                        "z": 0.25,
-                        "w": 1.0
-                    },
-                    "textureAsset": 5699959403041226085
-                },
-                "EntityName": {
-                    "name": "Key Frame"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C485524",
-            "parent": 32,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
                         "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.5
+                        "z": 1.0,
+                        "w": 0.34
                     },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "size": {
-                        "x": 28.0,
-                        "y": 30.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIText": {
-                    "text": "C",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 0.82,
-                        "z": 0.25,
-                        "w": 1.0
-                    },
-                    "fontAsset": 4682803387673313293,
-                    "fontSize": 22.0,
-                    "horizontalAlign": "Center",
-                    "verticalAlign": "Middle",
-                    "wrap": false,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": false,
-                    "bold": true,
-                    "underline": false,
-                    "bestFit": true,
-                    "minFontSize": 8.0,
-                    "maxFontSize": 22.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 2.0,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.85,
-                        "z": 0.4,
-                        "w": 0.8
-                    },
-                    "glowWidth": 3.0,
-                    "glowSoftness": 0.5,
-                    "shadow": true,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6
-                    },
-                    "shadowOffset": {
-                        "x": 2.0,
-                        "y": 2.0
-                    },
-                    "shadowSoftness": 0.0
+                    "textureAsset": 5699959403041226089
                 },
                 "EntityName": {
-                    "name": "Key Name"
+                    "name": "Orb Tail 15"
                 }
             }
         },
         {
-            "id": "4C4556454C485525",
-            "parent": 1,
+            "id": "4C4556454C485557",
+            "parent": 49,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2922,70 +3896,927 @@
                         "y": 0.5
                     },
                     "position": {
-                        "x": 180.0,
-                        "y": -33.0
+                        "x": 960.0,
+                        "y": 232.0
                     },
                     "size": {
-                        "x": 360.0,
-                        "y": 56.0
+                        "x": 160.0,
+                        "y": 160.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
                 },
-                "UIText": {
-                    "text": "LEVEL UP!",
+                "UIImage": {
                     "colour": {
                         "x": 1.0,
-                        "y": 0.82,
-                        "z": 0.25,
-                        "w": 1.0
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
                     },
-                    "fontAsset": 4682803387673313293,
-                    "fontSize": 47.0,
-                    "horizontalAlign": "Center",
-                    "verticalAlign": "Middle",
-                    "wrap": false,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": false,
-                    "bold": true,
-                    "underline": false,
-                    "bestFit": false,
-                    "minFontSize": 12.0,
-                    "maxFontSize": 47.0,
-                    "outline": true,
-                    "outlineColour": {
-                        "x": 0.23,
-                        "y": 0.14,
-                        "z": 0.0,
-                        "w": 1.0
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 14"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485558",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
                     },
-                    "outlineWidth": 2.5,
-                    "glow": true,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.85,
-                        "z": 0.4,
-                        "w": 0.8
-                    },
-                    "glowWidth": 4.0,
-                    "glowSoftness": 1.0,
-                    "shadow": true,
-                    "shadowColour": {
+                    "rotation": {
                         "x": 0.0,
                         "y": 0.0,
                         "z": 0.0,
-                        "w": 0.6
+                        "w": 1.0
                     },
-                    "shadowOffset": {
-                        "x": 2.0,
-                        "y": 2.0
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
                     },
-                    "shadowSoftness": 0.0
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
                 },
                 "EntityName": {
-                    "name": "Bar Words"
+                    "name": "Orb Tail 13"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485559",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 12"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48555A",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 11"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48555B",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 10"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48555C",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 9"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48555D",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 8"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48555E",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 7"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C48555F",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 6"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485560",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 5"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485561",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 4"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485562",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 3"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485563",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 2"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485564",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.34
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Tail 1"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485565",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 960.0,
+                        "y": 232.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226089
+                },
+                "EntityName": {
+                    "name": "Orb Core"
+                }
+            }
+        },
+        {
+            "id": "4C4556454C485566",
+            "parent": 49,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 1899.0,
+                        "y": 365.0
+                    },
+                    "size": {
+                        "x": 160.0,
+                        "y": 160.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226090
+                },
+                "EntityName": {
+                    "name": "Orb Ring"
                 }
             }
         }

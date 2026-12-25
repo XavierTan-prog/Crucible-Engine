@@ -2,12 +2,13 @@
 * \file:         LevelReady.cs
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
-* \date          24 December 2026
-* \version       1.3
+* \date          25 December 2026
+* \version       1.4
 * \brief         The short animation of a level up: big words over the fight
-*                that move down onto the EXP bar, and a gold burst around the
-*                mech. On the root of Prefabs/UI/Level HUD, next to
-*                LevelHud.cs, which plays it.
+*                that turn into a golden orb, which flies to the pull tab and
+*                brings the point there, and a gold burst around the mech. On
+*                the root of Prefabs/UI/Level HUD, next to LevelHud.cs, which
+*                plays it.
 *
 * \details
 *    The timing, in seconds after the level:
@@ -15,30 +16,33 @@
 *        0.00   the mech flashes gold, the burst starts (the Burst prefab)
 *        0.05   LEVEL UP! drops in large, lands at 0.20, bounces a little
 *        0.46   under it, which key to press
-*        1.45   the words glide down to the EXP bar and shrink (Words Leave At)
-*        1.95   the badge with the point and the key's box pop in (LevelHud.cs)
-*        2.00   the words stand on the bar and bounce a little (Glide Seconds)
-*        2.60   they fade away slowly, gone at 4.10 (Hold On Bar, Fade Seconds)
+*        1.45   the words shrink (Words Leave At), and the orb grows there
+*        1.80   the words are gone; the orb pulls back a little
+*        2.00   it flies to the tab, slow at first (Flight Seconds)
+*        2.45   it lands: a ring, and the tab counts the point (UpgradeTab.cs)
 *
 *    The places, sizes and colours are the prefab's: "Ready Banner" (Band,
-*    Line Top, Line Bottom, Ready Words, Ready Hint) for the middle of the
-*    screen, "Bar Words" for the bar. The words are two texts because the
-*    outline and the glow do not shrink with the letters. On the way both are
-*    in the same place at the same size, and the small one takes over.
+*    Line Top, Line Bottom, Ready Words, Ready Hint) and "Orb" (Orb Core, 16
+*    Orb Tails, Orb Ring). The way is measured on the screen, from the words
+*    to "Tab Fill", so it ends on the tab with any shape of screen, and also
+*    while the menu slides out.
 *
 *    Nothing pauses and no control is taken. The burst follows the mech.
 *
-*    Another level while the words are in the middle or on their way: they
-*    count it (x2, x3) with a bounce and go on from where they are. Once they
-*    stand on the bar, a new level gets new words in the middle.
-*    The cards open: the words go down at once, and a level that comes while
-*    they are open shows on the bar only, so nothing lies over the cards.
+*    Another level while the words stand in the middle: they count it (x2, x3)
+*    with a bounce and stay a little longer, and one orb brings all the
+*    points. While they shrink: new words right after. While the orb flies:
+*    new words at once, the orb goes on.
+*    The menu is opened: the words turn into the orb at once, so nothing lies
+*    over the cards. A level that comes while it is open has no words and no
+*    orb, its point is on the tab at once.
 *
 * \history
 *    -v1.0 First version.
 *    -v1.1 LEVEL UP! instead of LEVEL READY!: the level comes by itself now.
 *    -v1.2 The words stand on the EXP bar and fade there.
 *    -v1.3 They come in large in the middle again, and then go to the bar.
+*    -v1.4 They turn into an orb that flies to the pull tab.
 *
 **************************************************************************/
 using System;
@@ -47,126 +51,151 @@ namespace Crucible.Scripts
 {
     public sealed class LevelReady : EntityScript
     {
-        [Min(0.5f)] [Tooltip("When the words leave the middle, seconds after the level")] public float wordsLeaveAt = 1.45f;
-        [Min(0.1f)] [Tooltip("How long they take from there to the EXP bar, in seconds")] public float glideSeconds = 0.55f;
-        [Min(0f)] [Tooltip("How long they stand on the bar before they fade, in seconds")] public float holdOnBar = 0.6f;
-        [Min(0.1f)] [Tooltip("How long they take to fade away, in seconds")] public float fadeSeconds = 1.5f;
+        [Min(0.5f)] [Tooltip("When the words turn into the orb, seconds after the level")] public float wordsLeaveAt = 1.45f;
+        [Min(0.1f)] [Tooltip("How long the orb flies to the pull tab, in seconds")] public float flightSeconds = 0.45f;
         [Tooltip("The effect around the mech (Prefabs/VFX/Level Ready). Empty = none")] public Prefab burst;
         [Min(0.1f)] [Tooltip("1 = made for the player's mech, rings 3.8 m wide each way")] public float burstSize = 1f;
         [Min(0f)] [Tooltip("How strongly the mech lights up gold for a moment. 0 = not at all")] public float mechFlash = 0.9f;
 
         const string Words = "LEVEL UP!";     // several levels at once add x2, x3
         const float Landed = 0.20f;            // from here on the words may leave
-        const float BounceSeconds = 0.22f, BounceSize = 0.07f, BarBounceSize = 0.10f;
+        const float BounceSeconds = 0.22f, BounceSize = 0.07f;
         const float FlashEnds = 0.42f;         // the mech's gold light, seconds after the level
-        const float BadgeEarly = 0.05f;        // the badge comes this long before the words are there
-        const float FadeInSeconds = 0.1f;      // on the bar, for words that come there directly
-        const float HurrySeconds = 0.15f;      // the old words' fade when new ones are about to come down
 
-        Entity banner, burstEntity;
-        UIText words, hint, barWords;
+        // The orb, in seconds after the words begin to leave.
+        const float WordsGoneAt = 0.35f, OrbFrom = 0.18f, OrbFull = 0.37f, FliesAt = 0.55f;
+        const float RingSeconds = 0.4f;
+        const float SmallestWords = 0.08f;     // what they shrink to
+        const float BackX = -34f, BackY = 12f; // how far it pulls back
+        const float BendAlong = 0.575f, BendUp = -136f;   // the bend of its way: this part of the way across, and this much higher
+        const float TailStep = 0.007f, TailShrinks = 0.045f, TailAlpha = 0.34f;   // each copy is later and smaller than the one before
+        const int TailCount = 16;
+
+        Entity banner, orb, burstEntity;
+        UIText words, hint;
         UIImage band, lineTop, lineBottom;
-        UIRect wordsRect, topRect, bottomRect, barRect;
-        Vector2 wordsPlace, barPlace, lineSize;
-        float wordsFont, barFont, bandAlpha, lineAlpha;
-        Color wordsColour, barColour;
+        UIRect wordsRect, topRect, bottomRect, tabRect;
+        Vector2 lineSize;
+        float wordsFont, bandAlpha, lineAlpha;
+        Color wordsColour;
+        readonly UIRect[] orbRects = new UIRect[TailCount + 1];     // 0 = the orb, then its tail
+        readonly UIImage[] orbImages = new UIImage[TailCount + 1];
+        UIRect ringRect;
+        UIImage ringImage;
+        Vector2 orbSize, ringSize;
 
-        // From the words' place in the middle to the one on the bar, in reference pixels. Measured when they leave,
-        // because the bar hangs on a corner of the screen; this is it on a 16:9 screen.
-        Vector2 way = new Vector2(-737f, 639f);
+        // Where the words and the tab's number are, in reference pixels from the screen's top left corner. These are
+        // the places on a 16:9 screen.
+        Vector2 from = new Vector2(960f, 232f), to = new Vector2(1899f, 365f);
+        static readonly Vector2 NumberOnTab = new Vector2(25f, 31f);   // from the tab's top left corner
 
-        bool playing;            // the words are in the middle or on their way
+        bool playing;            // the words are up
+        bool shrinking;          // they are turning into the orb
         float time;              // since they came
         float leaveWhen;         // the time they leave at; another level moves it back
-        bool leaveNow;           // the cards are open: as soon as they have landed
-        float glide;             // how far on their way, 0 to 1
+        bool leaveNow;           // the menu is open: as soon as they have landed
         int counted;             // levels the words stand for
+        int queued;              // levels that came while they shrank: the next words are for these
+        string keyName = "";
 
-        float barHold, barSeen;  // the words on the bar: seconds until they fade, and how visible they are
-        int barCounted;
+        bool flying;             // the orb is there, or about to grow
+        float orbTime;           // since the words began to leave
+        int carried;             // levels it brings
+        float ringTime = 10f;    // since it landed
         float sinceLevel = 10f;  // seconds since the newest level, for the mech's flash
-        float sinceBounce = 10f, bounceSize;   // the bounce of a counted level, and of the words landing on the bar
+        float sinceBounce = 10f; // the bounce of a counted level
 
-        /// <summary>The words are not at the EXP bar yet, so the badge there waits.</summary>
-        public bool WordsUp { get { return playing && (1f - glide) * glideSeconds > BadgeEarly; } }
+        /// <summary>Points that are still on their way to the tab, as words or as the orb.</summary>
+        public int OnTheWay { get { return counted + queued + carried; } }
 
         // Nothing left to draw, and the mech's light is out again.
-        bool Over { get { return !playing && barSeen <= 0f && barHold <= 0f && sinceLevel >= FlashEnds; } }
+        bool Over { get { return !playing && !flying && ringTime >= RingSeconds && sinceLevel >= FlashEnds; } }
 
         public override void OnCreate()
         {
             banner = Entity.FindChild("Ready Banner");
-            Entity small = Entity.FindChild("Bar Words");
-            if (banner == null || small == null) Log.Warning("LevelReady: the level display needs a 'Ready Banner' and 'Bar Words', or some of the words are missing.");
-            words = Piece<UIText>("Ready Words");
-            hint = Piece<UIText>("Ready Hint");
-            band = Piece<UIImage>("Band");
-            lineTop = Piece<UIImage>("Line Top");
-            lineBottom = Piece<UIImage>("Line Bottom");
-            wordsRect = Piece<UIRect>("Ready Words");
-            topRect = Piece<UIRect>("Line Top");
-            bottomRect = Piece<UIRect>("Line Bottom");
-            barWords = small != null ? small.GetComponent<UIText>() : null;
-            barRect = small != null ? small.GetComponent<UIRect>() : null;
+            orb = Entity.FindChild("Orb");
+            if (banner == null || orb == null) Log.Warning("LevelReady: the level display needs a 'Ready Banner' and an 'Orb', or a part of the level up is missing.");
+            words = Piece<UIText>(banner, "Ready Words");
+            hint = Piece<UIText>(banner, "Ready Hint");
+            band = Piece<UIImage>(banner, "Band");
+            lineTop = Piece<UIImage>(banner, "Line Top");
+            lineBottom = Piece<UIImage>(banner, "Line Bottom");
+            wordsRect = Piece<UIRect>(banner, "Ready Words");
+            topRect = Piece<UIRect>(banner, "Line Top");
+            bottomRect = Piece<UIRect>(banner, "Line Bottom");
+            tabRect = Piece<UIRect>(Entity, "Tab Fill");
+            for (int i = 0; i <= TailCount; i++)
+            {
+                string name = i == 0 ? "Orb Core" : "Orb Tail " + i;
+                orbRects[i] = Piece<UIRect>(orb, name);
+                orbImages[i] = Piece<UIImage>(orb, name);
+            }
+            ringRect = Piece<UIRect>(orb, "Orb Ring");
+            ringImage = Piece<UIImage>(orb, "Orb Ring");
             // What the prefab says is what the animation comes to rest at.
             if (words != null) { wordsFont = words.FontSize; wordsColour = words.Color; }
-            if (wordsRect != null) wordsPlace = wordsRect.Position;
-            if (barWords != null) { barFont = barWords.FontSize; barColour = barWords.Color; }
-            if (barRect != null) barPlace = barRect.Position;
             if (band != null) bandAlpha = band.Color.A;
             if (lineTop != null) lineAlpha = lineTop.Color.A;
             if (topRect != null) lineSize = topRect.Size;
+            if (orbRects[0] != null) orbSize = orbRects[0].Size;
+            if (ringRect != null) ringSize = ringRect.Size;
             Show(false, false);
         }
 
-        /// <summary>A level up, for this many new levels. onBar: the cards are open, so the words come on the EXP bar only.</summary>
-        public void Play(int levels, string keyName, bool onBar)
+        /// <summary>A level up, for this many new levels. menuOpen: no words and no orb, only the burst.</summary>
+        public void Play(int levels, string key, bool menuOpen)
         {
             sinceLevel = 0f;
-            if (playing || onBar) Bounce(BounceSize);
-            if (playing)
+            keyName = key;
+            if (!menuOpen)
             {
-                counted += levels;
-                if (glide <= 0f) leaveWhen = Math.Max(leaveWhen, time + wordsLeaveAt - Landed);   // time to read the new number
+                if (shrinking) queued += levels;
+                else if (playing)
+                {
+                    counted += levels;
+                    sinceBounce = 0f;
+                    leaveWhen = Math.Max(leaveWhen, time + wordsLeaveAt - Landed);   // time to read the new number
+                    if (words != null) words.Text = Say(counted);
+                }
+                else StartWords(levels);
+                Draw();
+                Show(playing, flying || ringTime < RingSeconds);
             }
-            else if (onBar)
-            {
-                barCounted = barHold > 0f ? barCounted + levels : levels;
-                barHold = FadeInSeconds + holdOnBar;
-                if (barWords != null) barWords.Text = Say(barCounted);
-            }
-            else
-            {
-                playing = true;
-                leaveNow = false;
-                time = glide = 0f;
-                counted = levels;
-                leaveWhen = wordsLeaveAt;
-                barHold = 0f;   // words that still stand on the bar make room
-                if (hint != null) hint.Text = "Press " + keyName + " to open the Upgrade menu";
-            }
-            if (playing && words != null) words.Text = Say(counted);
-            if (playing && glide > 0f && barWords != null) barWords.Text = Say(counted);
-            Draw();
-            Show(playing, true);
 
             MechPlayer mech = MechPlayer.Active;
             StopBurst();   // the one before: only the newest is moved along with the mech
             if (mech != null && burst != null) burstEntity = Effect.Play(burst, mech.Feet, Quaternion.Identity, burstSize);
         }
 
-        /// <summary>The cards are open: the words go down to the bar now.</summary>
-        public void Leave() { if (playing) leaveNow = true; }
+        void StartWords(int levels)
+        {
+            playing = true;
+            shrinking = leaveNow = false;
+            time = 0f;
+            sinceBounce = 10f;
+            counted = levels;
+            leaveWhen = wordsLeaveAt;
+            if (words != null) words.Text = Say(counted);
+            if (hint != null) hint.Text = "Press " + keyName + " to open the Upgrade menu";
+        }
 
-        /// <summary>Everything off at once: a menu, or the mech is gone.</summary>
+        /// <summary>The menu is open: the words turn into the orb now, and no new ones come.</summary>
+        public void Leave()
+        {
+            leaveNow = playing;
+            queued = 0;   // on the tab at once
+        }
+
+        /// <summary>Everything off at once: a menu, or the mech is gone. The tab then has all the points.</summary>
         public void Stop()
         {
             if (Over) return;
-            MechPlayer mech = MechPlayer.Active;
-            playing = false;
-            glide = barHold = barSeen = 0f;
-            sinceLevel = sinceBounce = 10f;
+            playing = shrinking = flying = false;
+            counted = queued = carried = 0;
+            sinceLevel = sinceBounce = ringTime = 10f;
             Show(false, false);
+            MechPlayer mech = MechPlayer.Active;
             if (mech != null) mech.ReadyFlash = 0f;
         }
 
@@ -184,34 +213,46 @@ namespace Crucible.Scripts
 
             sinceLevel += deltaTime;
             sinceBounce += deltaTime;
-            bool leaving = playing && (leaveNow || time + deltaTime >= leaveWhen) && time >= Landed;
-            if (glide <= 0f) MoveBarWords(deltaTime, leaving);
+            ringTime += deltaTime;
+            if (flying)
+            {
+                orbTime += deltaTime;
+                MeasureEnd();   // the tab moves with the menu
+                if (orbTime >= FliesAt + flightSeconds)
+                {
+                    flying = false;
+                    carried = 0;
+                    ringTime = 0f;
+                }
+            }
             if (playing)
             {
                 time += deltaTime;
-                if (glide > 0f) glide += deltaTime / Math.Max(0.01f, glideSeconds);
-                else if (leaving && barSeen <= 0f)
+                if (shrinking)
                 {
-                    MeasureWay();
-                    glide = Math.Max(0.001f, deltaTime / Math.Max(0.01f, glideSeconds));
-                    if (barWords != null) barWords.Text = Say(counted);
+                    if (orbTime >= WordsGoneAt)
+                    {
+                        playing = shrinking = false;
+                        int next = queued;
+                        queued = 0;
+                        if (next > 0) StartWords(next);
+                    }
                 }
-                if (glide >= 1f)   // on the bar: the small words stay, the rest is over
+                // One orb at a time: words that have to hurry wait for the one before.
+                else if (!flying && time >= Landed && (leaveNow || time >= leaveWhen))
                 {
-                    playing = false;
-                    glide = 0f;
-                    barSeen = 1f;
-                    barHold = holdOnBar;
-                    barCounted = counted;
-                    if (sinceBounce >= BounceSeconds) Bounce(BarBounceSize);
+                    MeasureStart();
+                    MeasureEnd();
+                    shrinking = flying = true;
+                    orbTime = 0f;
+                    carried = counted;
+                    counted = 0;
                 }
             }
             Draw();
-            Show(playing, playing || barSeen > 0f || barHold > 0f);
+            Show(playing, flying || ringTime < RingSeconds);
             if (mech != null) mech.ReadyFlash = mechFlash * (sinceLevel < 0.05f ? sinceLevel / 0.05f : 1f - Between(sinceLevel, 0.05f, FlashEnds));
         }
-
-        void Bounce(float size) { sinceBounce = 0f; bounceSize = size; }
 
         // Not part of Stop: after a pause the burst may finish.
         void StopBurst()
@@ -220,55 +261,67 @@ namespace Crucible.Scripts
             burstEntity = null;
         }
 
-        // The words that stand on the bar, not those on their way: visible, then fading.
-        void MoveBarWords(float deltaTime, bool hurry)
+        // Both read where a piece was drawn last frame, and keep the place they had if it was not.
+        void MeasureStart()
         {
-            if (barHold > 0f)
-            {
-                barHold -= deltaTime;
-                barSeen = Math.Min(1f, barSeen + deltaTime / FadeInSeconds);
-            }
-            else barSeen = Math.Max(0f, barSeen - deltaTime / Math.Max(0.01f, hurry ? HurrySeconds : fadeSeconds));
+            Vector2 min, max;
+            float scale;
+            if (Measure(wordsRect, out min, out max, out scale)) from = (min + max) * (0.5f / scale);
         }
 
-        // Both texts still stand in their own places here, and were drawn there last frame.
-        void MeasureWay()
+        void MeasureEnd()
         {
-            Vector2 min, max, barMin, barMax;
-            if (wordsRect == null || barRect == null || !wordsRect.GetScreenRect(out min, out max) || !barRect.GetScreenRect(out barMin, out barMax)) return;
-            float scale = (max.X - min.X) / Math.Max(1f, wordsRect.Size.X);   // screen pixels in a reference pixel
-            if (scale <= 0f || barMax.X <= barMin.X) return;                  // never laid out
-            way = (barMin + barMax - min - max) * (0.5f / scale);             // from middle to middle
+            Vector2 min, max;
+            float scale;
+            if (Measure(tabRect, out min, out max, out scale)) to = min * (1f / scale) + NumberOnTab;
+        }
+
+        // scale: screen pixels in a reference pixel.
+        static bool Measure(UIRect rect, out Vector2 min, out Vector2 max, out float scale)
+        {
+            min = max = Vector2.Zero;
+            scale = 1f;
+            if (rect == null || !rect.GetScreenRect(out min, out max)) return false;
+            scale = (max.X - min.X) / Math.Max(1f, rect.Size.X);
+            return scale > 0f;
         }
 
         void Draw()
         {
-            float left = MechMath.Clamp01(glide), gone = left * left * (3f - 2f * left);   // starts and ends softly
-            float bump = bounceSize * (float)Math.Sin(MechMath.Clamp01(sinceBounce / BounceSeconds) * Math.PI);
+            if (playing) DrawWords();
+            DrawOrb();
+            if (ringImage != null)
+            {
+                float grown = MechMath.Clamp01(ringTime / RingSeconds), left = 1f - grown;
+                ringImage.Color = new Color(1f, 1f, 1f, flying ? 0f : (float)Math.Pow(left, 1.3));
+                if (ringRect != null)
+                {
+                    ringRect.Position = to;
+                    ringRect.Size = ringSize * MechMath.Lerp(0.25f, 1.7f, 1f - left * left * left);
+                }
+            }
+        }
+
+        void DrawWords()
+        {
+            float leaving = shrinking ? orbTime : 0f;
+            float small = MechMath.Clamp01(leaving / WordsGoneAt);
+            small = small * small * small;   // slow at first
 
             float landing = Part(0.05f, Landed);
-            float size = wordsFont * (Mix(1.75f, 1f, landing * landing * landing) + BounceSize * (float)Math.Sin(Part(Landed, Landed + BounceSeconds) * Math.PI));
-            size = Mix(size, barFont, gone) * (1f + bump);
+            float size = MechMath.Lerp(1.75f, 1f, landing * landing * landing) + BounceSize * (float)Math.Sin(Part(Landed, Landed + BounceSeconds) * Math.PI);
+            size *= 1f + BounceSize * (float)Math.Sin(MechMath.Clamp01(sinceBounce / BounceSeconds) * Math.PI);
+            size *= MechMath.Lerp(1f, SmallestWords, small);
             if (words != null)
             {
-                // They only go once the small words in the same place are solid, so the letters never look thin.
-                float seen = Part(0.05f, 0.12f) * (1f - Between(left, 0.6f, 1f));
-                Color colour = Color.Lerp(Color.White, wordsColour, Part(0.05f, 0.5f));
-                words.FontSize = Math.Max(1f, size);
-                words.Color = new Color(colour.R, colour.G, colour.B, wordsColour.A * seen);
+                float seen = Part(0.05f, 0.12f) * (1f - Between(leaving, WordsGoneAt * 0.7f, WordsGoneAt));
+                Color colour = Color.Lerp(Color.White, wordsColour, Math.Min(Part(0.05f, 0.5f), 1f - 0.8f * small));   // white as they come and go
+                words.FontSize = Math.Max(1f, wordsFont * size);
+                words.Color = WithAlpha(colour, wordsColour.A * seen);
             }
-            if (wordsRect != null) wordsRect.Position = wordsPlace + way * gone;
-            if (barWords != null)
-            {
-                bool moving = glide > 0f;
-                barWords.FontSize = Math.Max(1f, moving ? size : barFont * (playing ? 1f : 1f + bump));
-                barWords.Color = new Color(barColour.R, barColour.G, barColour.B, barColour.A * (moving ? Between(left, 0.3f, 0.6f) : barSeen));
-                if (barRect != null) barRect.Position = moving ? barPlace - way * (1f - gone) : barPlace;
-            }
-            if (!playing) return;
 
-            // The band, the lines and the key stay in the middle and are gone soon after the words leave.
-            float out25 = 1f - MechMath.Clamp01(left * glideSeconds / 0.25f), out07 = 1f - MechMath.Clamp01(left * glideSeconds / 0.07f);
+            // The band, the lines and the key are gone soon after the words begin to leave.
+            float out25 = 1f - MechMath.Clamp01(leaving / 0.25f), out07 = 1f - MechMath.Clamp01(leaving / 0.07f);
             if (hint != null) hint.Color = new Color(1f, 1f, 1f, Part(0.36f, 0.46f) * out07);
             float back = Part(0f, 0.15f) * out25;
             Fade(band, bandAlpha * back);
@@ -280,35 +333,58 @@ namespace Crucible.Scripts
             if (bottomRect != null) bottomRect.Size = line;
         }
 
-        bool bannerShown = true, barShown = true;   // as in the prefab
+        void DrawOrb()
+        {
+            float there = flying ? 1f : 0f;   // when only the ring is left, it is gone
+            float grown = Between(orbTime, OrbFrom, OrbFull);
+            float size = grown * (1f + 0.35f * (float)Math.Sin(grown * Math.PI));   // a little too large on the way
+            size *= MechMath.Lerp(1.4f, 0.8f, (orbTime - FliesAt) / flightSeconds);
+            size *= 1f - 0.12f * (float)Math.Sin(Between(orbTime, WordsGoneAt, FliesAt) * Math.PI);
+            for (int i = 0; i <= TailCount; i++)
+            {
+                if (orbRects[i] == null || orbImages[i] == null) continue;
+                float alpha = i == 0 ? there : orbTime > FliesAt ? there * TailAlpha * (1f - i / (TailCount + 1f)) : 0f;
+                orbImages[i].Color = new Color(1f, 1f, 1f, alpha);
+                orbRects[i].Size = orbSize * (size * (1f - i * TailShrinks));
+                orbRects[i].Position = OrbPlace(i == 0 ? orbTime : Math.Max(FliesAt, orbTime - i * TailStep));
+            }
+        }
 
-        void Show(bool middle, bool bar)
+        // Where the orb is at a time: it pulls back softly, then flies along a curve, slow at first and fast at the end.
+        Vector2 OrbPlace(float at)
+        {
+            float back = Between(at, WordsGoneAt, FliesAt), rest = 2f - 2f * back;
+            back = back < 0.5f ? 4f * back * back * back : 1f - rest * rest * rest * 0.5f;
+            Vector2 start = from + new Vector2(BackX, BackY) * back;
+            Vector2 bend = new Vector2(from.X + (to.X - from.X) * BendAlong, from.Y + BendUp);
+            float way = (float)Math.Pow(MechMath.Clamp01((at - FliesAt) / flightSeconds), 2.1), left = 1f - way;
+            return start * (left * left) + bend * (2f * way * left) + to * (way * way);
+        }
+
+        bool bannerShown = true, orbShown = true;   // as in the prefab
+
+        void Show(bool middle, bool flight)
         {
             if (banner != null && middle != bannerShown) banner.SetActive(middle);
-            if (barWords != null && bar != barShown) barWords.Entity.SetActive(bar);
+            if (orb != null && flight != orbShown) orb.SetActive(flight);
             bannerShown = middle;
-            barShown = bar;
+            orbShown = flight;
         }
 
         static string Say(int levels) { return levels > 1 ? Words + " x" + levels : Words; }
 
         // How far the words' time is between two moments, 0 to 1.
-        float Part(float from, float to) { return Between(time, from, to); }
+        float Part(float start, float end) { return Between(time, start, end); }
 
-        static float Between(float now, float from, float to) { return MechMath.Clamp01((now - from) / (to - from)); }
+        static float Between(float now, float start, float end) { return MechMath.Clamp01((now - start) / (end - start)); }
 
-        static float Mix(float from, float to, float t) { return from + (to - from) * t; }
+        static Color WithAlpha(Color colour, float alpha) { return new Color(colour.R, colour.G, colour.B, alpha); }
 
-        static void Fade(UIImage image, float alpha)
+        static void Fade(UIImage image, float alpha) { if (image != null) image.Color = WithAlpha(image.Color, alpha); }
+
+        static T Piece<T>(Entity parent, string name) where T : class
         {
-            if (image == null) return;
-            Color colour = image.Color;
-            image.Color = new Color(colour.R, colour.G, colour.B, alpha);
-        }
-
-        T Piece<T>(string name) where T : class
-        {
-            Entity child = banner != null ? banner.FindChild(name) : null;
+            Entity child = parent != null ? parent.FindChild(name) : null;
             return child != null ? child.GetComponent<T>() : null;
         }
     }
