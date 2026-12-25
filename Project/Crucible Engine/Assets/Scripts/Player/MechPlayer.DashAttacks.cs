@@ -50,8 +50,9 @@ namespace Crucible.Scripts
         // Tick, on the frame a dash starts.
         void CancelMeleeForDash()
         {
-            // The combo as AnimateBodyAttack counts it, asked before StopMelee forgets the swing.
-            bool combo = ClipTimed(lastBodyKind)
+            // The combo as AnimateBodyAttack counts it, asked before StopMelee forgets the swing. Not a pair's: that one is
+            // kept by DashDualCombo, and its finishers have step numbers that one weapon alone must never play.
+            bool combo = !lastAttackDual && ClipTimed(lastBodyKind)
                       && Time.ElapsedTime - lastBodyAttackAt <= lastBodyInterval + Math.Max(0f, comboResetSeconds);
             bool landed = dualMove != null && dualMoveLanded;   // asked before StopMelee ends the move
             bool cutBeforeHit = StopMelee(SwingCutSeconds);

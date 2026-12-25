@@ -459,10 +459,11 @@ namespace Crucible.Scripts
                 dualCombo.Take(dualStep, now + lastBodyInterval + EventSlack + Math.Max(0f, comboResetSeconds));
                 return;
             }
+            bool afterPair = lastAttackDual;             // the other arm has lost its sword or mace since: this weapon starts anew
             lastAttackDual = false;
 
             int combo = 1;
-            bool continues = kind != 3 && side == lastBodySide && kind == lastBodyKind
+            bool continues = !afterPair && kind != 3 && side == lastBodySide && kind == lastBodyKind
                              && now - lastBodyAttackAt <= lastBodyInterval + Math.Max(0f, comboResetSeconds);
             if (continues) combo = NextComboStep(kind, lastBodyCombo);
             int kept = TakeKeptComboStep(side, kind, now);           // a dash came in between (MechPlayer.DashAttacks.cs)

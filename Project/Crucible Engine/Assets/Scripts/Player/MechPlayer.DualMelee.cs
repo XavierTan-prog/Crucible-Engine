@@ -184,6 +184,7 @@ namespace Crucible.Scripts
 
         ComboMove dualMove;                  // the move that is playing, from the click until the body is free; null = none
         MeleeStep dualMoveStep;
+        MechWeapon dualMoveLeft, dualMoveRight;   // the weapons it started with. Not dualLeft and dualRight: the HUD's question about the next click already renews those
         float dualMoveSpeed = 1f;            // how fast it plays: times and recovery are divided by it
         int dualHit;                         // which of its hits is winding up, or landed last
         float dualMoveAt;                    // when it started, on the body clock
@@ -278,6 +279,8 @@ namespace Crucible.Scripts
         {
             dualMove = move;
             dualMoveStep = step;
+            dualMoveLeft = ArmWeapon(0);
+            dualMoveRight = ArmWeapon(1);
             dualMoveAt = bodyClock;
             dualMoveLanded = false;
             dualMoveSpeed = move == dualMelee.TwinMace ? TwinMaceSpeed(step.Count) : 1f;
@@ -326,13 +329,14 @@ namespace Crucible.Scripts
             PlaySwing(weapon, arm, kind, swingNumber, swing, now);
             if (hit.Arm != ComboArm.Both) return;
 
-            // The other weapon lands with it. No push of its own: a second push would add to the first.
+            // The other weapon lands with it. Hardly a push of its own, because a second push adds to the first. Not 0: a
+            // golem's front shield goes by the push to know which side a hit comes from (Enemy.ApplyMeleeHit).
             MechWeapon second = ArmWeapon(1 - arm);
             QueueDualHit(second);
             PendingMelee first = NewestPending(weapon), with = NewestPending(second);
             if (first == null || with == null) return;
             MechSwing also = swing.Copy();
-            also.Push = 0f;
+            also.Push = 0.02f;
             with.State = first.State; with.At = first.At; with.Due = first.Due;
             with.Swing = also; with.SwingState = first.SwingState; with.ClickedAt = first.ClickedAt;
             with.Together = first;
@@ -364,7 +368,7 @@ namespace Crucible.Scripts
             if (dualMove == null) return;
             MechWeapon left, right;
             // Swapped off, or Spin took over: what is left of the move is lost.
-            if (PairInArms(out left, out right) == MeleePair.None || left != dualLeft || right != dualRight)
+            if (PairInArms(out left, out right) == MeleePair.None || left != dualMoveLeft || right != dualMoveRight)
             {
                 ForgetDualCombo();
                 return;

@@ -63,13 +63,22 @@ namespace Crucible.Scripts
             stuckCopy = part.stuckCopy.Instantiate(stuckAt, stuckTurn);
             if (stuckCopy == null) return;
             stuckCopy.Transform.Scale = stuckCopy.Transform.Scale * RigScale;     // the tutorial's mech is half size
-            ShowAxeOnArm(part, false);                                            // hides any arm's model, not only the axe's
+            ShowStuckModel(part, false);
 
             stuckWeapon = weapon;
             stuckPart = part;
             stuckPullAt = bodyClock + Math.Max(0f, dualMelee.StuckSeconds);
             stuckFlying = false;
             KeepWaitingFor(weapon, Math.Max(0f, dualMelee.StuckSeconds) + ReturnSeconds);
+        }
+
+        // Only not drawn, unlike the thrown axe (ShowAxeOnArm): a renderer that is switched off is not animated either. The
+        // arm's clip has to play on, because the copy flies to where its head is, and the mace has to be home when it shows again.
+        static void ShowStuckModel(MechPart part, bool show)
+        {
+            if (part == null || !part.Entity.IsAlive) return;
+            Entity model = part.Entity.FindChild("Model");
+            if (model != null && model.HasComponent<MeshRenderer>()) model.GetComponent<MeshRenderer>().Visible = show;
         }
 
         float ReturnSeconds { get { return Math.Max(0.05f, dualMelee.ReturnSeconds); } }
@@ -141,7 +150,7 @@ namespace Crucible.Scripts
         {
             if (stuckWeapon == null) return;
             if (stuckCopy != null && stuckCopy.IsAlive) Entity.Destroy(stuckCopy);
-            ShowAxeOnArm(stuckPart, true);
+            ShowStuckModel(stuckPart, true);
             stuckWeapon = null;
             stuckPart = null;
             stuckCopy = null;
