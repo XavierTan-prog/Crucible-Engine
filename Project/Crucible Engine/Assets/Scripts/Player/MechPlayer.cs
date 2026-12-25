@@ -426,6 +426,7 @@ namespace Crucible.Scripts
                 body.SimpleMove(Vector3.Zero);
                 Velocity = body.Velocity;
                 UpdateLegsAnimation();
+                ReleaseLockOrbit(deltaTime);         // died in Hard Lock: the player can look around again (MechAimModes.cs)
                 if (!UpdateWreckCamera(deltaTime))   // the camera goes with the wreck (MechPlayer.Wreck.cs)
                     UpdateDashCamera(deltaTime);
                 PlaceCameraPivot();

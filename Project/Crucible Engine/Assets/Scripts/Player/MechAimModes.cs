@@ -122,6 +122,15 @@ namespace Crucible.Scripts
             if (orbit.Pitch > orbit.MaxPitch) orbit.Pitch = orbit.MaxPitch;   // here, not by the engine's clamp: that would swallow a slow look up
         }
 
+        // Every frame without a lock, and while dead (UpdateLockCamera does not run then): the mouse and stick
+        // turn the view again.
+        void ReleaseLockOrbit(float deltaTime)
+        {
+            if (orbit == null) return;
+            if (orbitSensitivity >= 0f) { orbit.Sensitivity = orbitSensitivity; orbit.StickSpeed = orbitStick; orbitSensitivity = -1f; pitchLimitEasing = true; }
+            EasePitchLimit(deltaTime);
+        }
+
         void UpdateLockCamera(float deltaTime)
         {
             if (orbit == null)
@@ -202,8 +211,7 @@ namespace Crucible.Scripts
             }
             else
             {
-                if (orbitSensitivity >= 0f) { orbit.Sensitivity = orbitSensitivity; orbit.StickSpeed = orbitStick; orbitSensitivity = -1f; pitchLimitEasing = true; }
-                EasePitchLimit(deltaTime);
+                ReleaseLockOrbit(deltaTime);
                 ResetHardLook();
                 lockHeight = MechMath.Lerp(lockHeight, 0f, response);
             }
