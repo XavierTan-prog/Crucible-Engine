@@ -112,7 +112,7 @@
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 0.4,
+                                    "single": 0.6,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -126,7 +126,21 @@
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 1.6,
+                                    "single": 2.4,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.LevelReady",
+                                    "name": "keepUntilOpened",
+                                    "type": "Bool",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -2923,11 +2937,11 @@
                     },
                     "position": {
                         "x": 180.0,
-                        "y": -29.0
+                        "y": -33.0
                     },
                     "size": {
                         "x": 360.0,
-                        "y": 50.0
+                        "y": 56.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
@@ -2941,7 +2955,7 @@
                         "w": 1.0
                     },
                     "fontAsset": 4682803387673313293,
-                    "fontSize": 40.0,
+                    "fontSize": 47.0,
                     "horizontalAlign": "Center",
                     "verticalAlign": "Middle",
                     "wrap": false,
@@ -2953,7 +2967,7 @@
                     "underline": false,
                     "bestFit": false,
                     "minFontSize": 12.0,
-                    "maxFontSize": 40.0,
+                    "maxFontSize": 47.0,
                     "outline": true,
                     "outlineColour": {
                         "x": 0.23,

@@ -16,8 +16,13 @@
 *        0.05   LEVEL UP! drops in large, lands at 0.20, bounces a little
 *        0.46   under it, which key to press
 *        1.45   the words glide down to the EXP bar and shrink (Words Leave At)
-*        2.00   they stand on the bar, and the badge shows the point (Glide Seconds)
-*        2.40   they fade away slowly (Hold On Bar, Fade Seconds)
+*        1.95   the badge with the point and the key's box pop in (LevelHud.cs)
+*        2.00   the words stand on the bar and bounce a little (Glide Seconds)
+*        2.60   they fade away slowly, gone at 5.00 (Hold On Bar, Fade Seconds)
+*
+*    Keep Until Opened is the other ending: they stay on the bar until the
+*    player opens the cards, and fade then. Levels that come meanwhile are
+*    counted there. With Test Keys on (Level Rules), O switches between the two.
 *
 *    The places, sizes and colours are the prefab's: "Ready Banner" (Band,
 *    Line Top, Line Bottom, Ready Words, Ready Hint) for the middle of the
@@ -48,16 +53,18 @@ namespace Crucible.Scripts
     {
         [Min(0.5f)] [Tooltip("When the words leave the middle, seconds after the level")] public float wordsLeaveAt = 1.45f;
         [Min(0.1f)] [Tooltip("How long they take from there to the EXP bar, in seconds")] public float glideSeconds = 0.55f;
-        [Min(0f)] [Tooltip("How long they stand on the bar before they fade, in seconds")] public float holdOnBar = 0.4f;
-        [Min(0.1f)] [Tooltip("How long they take to fade away, in seconds")] public float fadeSeconds = 1.6f;
+        [Min(0f)] [Tooltip("How long they stand on the bar before they fade, in seconds")] public float holdOnBar = 0.6f;
+        [Min(0.1f)] [Tooltip("How long they take to fade away, in seconds")] public float fadeSeconds = 2.4f;
+        [Tooltip("On: the words stay on the bar until the player opens the cards, and only then fade")] public bool keepUntilOpened = false;
         [Tooltip("The effect around the mech (Prefabs/VFX/Level Ready). Empty = none")] public Prefab burst;
         [Min(0.1f)] [Tooltip("1 = made for the player's mech, rings 3.8 m wide each way")] public float burstSize = 1f;
         [Min(0f)] [Tooltip("How strongly the mech lights up gold for a moment. 0 = not at all")] public float mechFlash = 0.9f;
 
         const string Words = "LEVEL UP!";     // several levels at once add x2, x3
         const float Landed = 0.20f;            // from here on the words may leave
-        const float BounceSeconds = 0.22f, BounceSize = 0.07f;
+        const float BounceSeconds = 0.22f, BounceSize = 0.07f, BarBounceSize = 0.10f;
         const float FlashEnds = 0.42f;         // the mech's gold light, seconds after the level
+        const float BadgeEarly = 0.05f;        // the badge comes this long before the words are there
         const float FadeInSeconds = 0.1f;      // on the bar, for words that come there directly
         const float HurrySeconds = 0.15f;      // the old words' fade when new ones are about to come down
 
@@ -82,14 +89,15 @@ namespace Crucible.Scripts
 
         float barHold, barSeen;  // the words on the bar: seconds until they fade, and how visible they are
         int barCounted;
-        float sinceLevel = 10f;  // seconds since the newest level: the mech's flash and the bounce of a counted one
-        bool bounce;
+        bool kept;               // they stay until the cards open (Keep Until Opened)
+        float sinceLevel = 10f;  // seconds since the newest level, for the mech's flash
+        float sinceBounce = 10f, bounceSize;   // the bounce of a counted level, and of the words landing on the bar
 
-        /// <summary>The words have not reached the EXP bar yet, so the badge there waits.</summary>
-        public bool WordsUp { get { return playing; } }
+        /// <summary>The words are not at the EXP bar yet, so the badge there waits.</summary>
+        public bool WordsUp { get { return playing && (1f - glide) * glideSeconds > BadgeEarly; } }
 
         // Nothing left to draw, and the mech's light is out again.
-        bool Over { get { return !playing && barSeen <= 0f && barHold <= 0f && sinceLevel >= FlashEnds; } }
+        bool Over { get { return !playing && !kept && barSeen <= 0f && barHold <= 0f && sinceLevel >= FlashEnds; } }
 
         public override void OnCreate()
         {
@@ -121,16 +129,16 @@ namespace Crucible.Scripts
         public void Play(int levels, string keyName, bool onBar)
         {
             sinceLevel = 0f;
-            bounce = playing || onBar;
+            if (playing || kept || onBar) Bounce(BounceSize);
             if (playing)
             {
                 counted += levels;
                 if (glide <= 0f) leaveWhen = Math.Max(leaveWhen, time + wordsLeaveAt - Landed);   // time to read the new number
             }
-            else if (onBar)
+            else if (kept || onBar)
             {
-                barCounted = barHold > 0f ? barCounted + levels : levels;
-                barHold = FadeInSeconds + holdOnBar;
+                barCounted = kept || barHold > 0f ? barCounted + levels : levels;
+                if (!kept) barHold = FadeInSeconds + holdOnBar;
                 if (barWords != null) barWords.Text = Say(barCounted);
             }
             else
@@ -153,18 +161,51 @@ namespace Crucible.Scripts
             if (mech != null && burst != null) burstEntity = Effect.Play(burst, mech.Feet, Quaternion.Identity, burstSize);
         }
 
-        /// <summary>The cards are open: the words go down to the bar now.</summary>
-        public void Leave() { if (playing) leaveNow = true; }
+        /// <summary>The cards are open: the words go down to the bar now, and those kept there fade.</summary>
+        public void Leave()
+        {
+            if (playing) leaveNow = true;
+            kept = false;
+        }
 
-        /// <summary>Everything off at once: a menu, or the mech is gone.</summary>
+        /// <summary>For trying both endings (LevelHud.cs, a test key). Says on the bar which one is on now.</summary>
+        public void SwitchEnding(string keyName)
+        {
+            keepUntilOpened = !keepUntilOpened;
+            Log.Info("LevelReady: keepUntilOpened is now " + keepUntilOpened + ".");
+            if (playing) return;   // the words on their way show it soon enough
+            kept = false;
+            barCounted = 0;
+            barHold = 1f;
+            if (barWords != null) barWords.Text = keepUntilOpened ? "STAYS UNTIL " + keyName : "FADES BY ITSELF";
+        }
+
+        /// <summary>Everything off at once: a menu, or the mech is gone. Words that are kept wait on the bar for the end of the menu.</summary>
         public void Stop()
         {
             if (Over) return;
-            playing = false;
+            MechPlayer mech = MechPlayer.Active;
+            bool wait = kept || (playing && keepUntilOpened && !leaveNow);
+            if (wait && mech != null && !mech.IsDead)
+            {
+                if (!playing) return;   // on the bar already, and that is hidden in a menu
+                barCounted = counted;
+                if (barWords != null) barWords.Text = Say(barCounted);
+                playing = false;
+                glide = barHold = 0f;
+                kept = true;
+                barSeen = 1f;
+                sinceLevel = sinceBounce = 10f;
+                Draw();
+                Show(false, true);
+                mech.ReadyFlash = 0f;
+                return;
+            }
+            playing = kept = false;
             glide = barHold = barSeen = 0f;
-            sinceLevel = 10f;
+            sinceLevel = sinceBounce = 10f;
             Show(false, false);
-            if (MechPlayer.Active != null) MechPlayer.Active.ReadyFlash = 0f;
+            if (mech != null) mech.ReadyFlash = 0f;
         }
 
         public override void OnUpdate(float deltaTime)
@@ -180,6 +221,7 @@ namespace Crucible.Scripts
             if (Over) return;
 
             sinceLevel += deltaTime;
+            sinceBounce += deltaTime;
             bool leaving = playing && (leaveNow || time + deltaTime >= leaveWhen) && time >= Landed;
             if (glide <= 0f) MoveBarWords(deltaTime, leaving);
             if (playing)
@@ -199,12 +241,16 @@ namespace Crucible.Scripts
                     barSeen = 1f;
                     barHold = holdOnBar;
                     barCounted = counted;
+                    kept = keepUntilOpened && !leaveNow;
+                    if (sinceBounce >= BounceSeconds) Bounce(BarBounceSize);
                 }
             }
             Draw();
-            Show(playing, playing || barSeen > 0f || barHold > 0f);
+            Show(playing, playing || kept || barSeen > 0f || barHold > 0f);
             if (mech != null) mech.ReadyFlash = mechFlash * (sinceLevel < 0.05f ? sinceLevel / 0.05f : 1f - Between(sinceLevel, 0.05f, FlashEnds));
         }
+
+        void Bounce(float size) { sinceBounce = 0f; bounceSize = size; }
 
         // Not part of Stop: after a pause the burst may finish.
         void StopBurst()
@@ -216,9 +262,9 @@ namespace Crucible.Scripts
         // The words that stand on the bar, not those on their way: visible, then fading.
         void MoveBarWords(float deltaTime, bool hurry)
         {
-            if (barHold > 0f)
+            if (kept || barHold > 0f)
             {
-                barHold -= deltaTime;
+                if (!kept) barHold -= deltaTime;
                 barSeen = Math.Min(1f, barSeen + deltaTime / FadeInSeconds);
             }
             else barSeen = Math.Max(0f, barSeen - deltaTime / Math.Max(0.01f, hurry ? HurrySeconds : fadeSeconds));
@@ -237,7 +283,7 @@ namespace Crucible.Scripts
         void Draw()
         {
             float left = MechMath.Clamp01(glide), gone = left * left * (3f - 2f * left);   // starts and ends softly
-            float bump = bounce ? BounceSize * (float)Math.Sin(MechMath.Clamp01(sinceLevel / BounceSeconds) * Math.PI) : 0f;
+            float bump = bounceSize * (float)Math.Sin(MechMath.Clamp01(sinceBounce / BounceSeconds) * Math.PI);
 
             float landing = Part(0.05f, Landed);
             float size = wordsFont * (Mix(1.75f, 1f, landing * landing * landing) + BounceSize * (float)Math.Sin(Part(Landed, Landed + BounceSeconds) * Math.PI));

@@ -58,7 +58,7 @@ namespace Crucible.Scripts
         static readonly KeyCode[] Keys = { KeyCode.Num1, KeyCode.Num2, KeyCode.Num3 };
 
         // The small movements, in seconds. The big animation is LevelReady's.
-        const float BadgePopSeconds = 0.35f, LevelPopSeconds = 0.3f;
+        const float BadgePopSeconds = 0.25f, LevelPopSeconds = 0.3f;
         const float CardsSlideSeconds = 0.35f;   // the whole way, in or out
         const float PulseSeconds = 1.1f;       // the key's box
         const float BadgeBounce = 0.28f;       // how much larger the badge gets when the number goes up
@@ -86,7 +86,10 @@ namespace Crucible.Scripts
         Entity badge, key;
         UIRect badgeRect, ringRect, keyRect, frameRect;
         UIImage keyImage, frameImage;
-        Vector2 badgeSize, ringSize, keySize;
+        Vector2 badgeSize, ringSize, keySize, keyPlace;
+        Vector2 keyWide;             // the key's box, as wide as the name in it needs
+        UIRect keyNameRect;
+        float keyFont;
         Color keyColour;
         UIRect cardsRect;
         Vector2 cardsPlace;          // where they stand when open
@@ -169,7 +172,8 @@ namespace Crucible.Scripts
             frameImage = frame != null ? frame.GetComponent<UIImage>() : null;
             if (badgeRect != null) badgeSize = badgeRect.Size;
             if (ringRect != null) ringSize = ringRect.Size;
-            if (keyRect != null) keySize = keyRect.Size;
+            if (keyRect != null) { keySize = keyWide = keyRect.Size; keyPlace = keyRect.Position; }
+            if (keyText != null) { keyNameRect = keyText.Entity.GetComponent<UIRect>(); keyFont = keyText.MaxFontSize; }   // fits itself like the badge's number
             if (keyImage != null) keyColour = keyImage.Color;
             if (badgeNumber != null) badgeFont = badgeNumber.MaxFontSize;   // it fits itself to its box, up to this size
             if (badge != null) badge.SetActive(false);
@@ -192,6 +196,7 @@ namespace Crucible.Scripts
             }
             RefreshCards(mech, visible, deltaTime);
             RefreshAnimation(visible);
+            if (visible && ready != null && mech.GameplayInputActive && LevelRules.Current.TestKeys && Input.IsPressed(KeyCode.O)) ready.SwitchEnding(keyName);
             if (visible) { RefreshLevel(); RefreshPoints(); Move(); }
         }
 
@@ -215,11 +220,22 @@ namespace Crucible.Scripts
             keyName = levelUp != null ? levelUp.GetBindingDisplayString("Keyboard&Mouse").ToUpperInvariant() : "";
             if (keyText != null) keyText.Text = keyName;
             // The box grows to the right with a longer name.
-            Vector2 size = new Vector2(Math.Min(WidestKey, keySize.X + WiderPerLetter * Math.Max(0, keyName.Length - 1)), keySize.Y);
-            if (keyRect != null) keyRect.Size = size;
+            keyWide = new Vector2(Math.Min(WidestKey, keySize.X + WiderPerLetter * Math.Max(0, keyName.Length - 1)), keySize.Y);
+            settled = false;   // Move draws it
+        }
+
+        // The key's box at a part of its full size, around its own middle.
+        void SizeKey(float part)
+        {
+            Vector2 size = keyWide * part;
+            if (keyRect != null)
+            {
+                keyRect.Size = size;
+                keyRect.Position = new Vector2(keyPlace.X + (keyWide.X - size.X) * 0.5f, keyPlace.Y);   // its place is its left end
+            }
             if (frameRect != null) frameRect.Size = size;
-            UIRect name = keyText != null ? keyText.Entity.GetComponent<UIRect>() : null;
-            if (name != null) name.Size = new Vector2(size.X - 6f, size.Y - 4f);
+            if (keyNameRect != null) keyNameRect.Size = new Vector2(Math.Max(1f, size.X - 6f * part), Math.Max(1f, size.Y - 4f * part));
+            if (keyText != null) keyText.MaxFontSize = Math.Max(keyText.MinFontSize, keyFont * part);
         }
 
         void RefreshLevel()
@@ -269,6 +285,7 @@ namespace Crucible.Scripts
             if (badgeRect != null) badgeRect.Size = badgeSize * larger;
             if (ringRect != null) ringRect.Size = ringSize * larger;
             if (badgeNumber != null) badgeNumber.MaxFontSize = Math.Max(badgeNumber.MinFontSize, badgeFont * larger);
+            SizeKey(badgeNew ? larger : 1f);   // pops in with the badge, and stays calm when only the number goes up
             float level = Since(levelPopAt, LevelPopSeconds);
             if (levelText != null)
             {
@@ -314,8 +331,9 @@ namespace Crucible.Scripts
 
             if (cardsRect != null)
             {
-                float eased = cardsIn * cardsIn * (3f - 2f * cardsIn);   // starts and ends softly
-                cardsRect.Position = new Vector2(cardsPlace.X + cardsWay * (1f - eased), cardsPlace.Y);
+                // In: fast, then slowing down. Out: the same way back, so it picks up speed.
+                float left = 1f - cardsIn;
+                cardsRect.Position = new Vector2(cardsPlace.X + cardsWay * left * left * left, cardsPlace.Y);
             }
             bool show = cardsIn > 0f;
             if (show == cardsShown) return;
