@@ -20,10 +20,6 @@
 *        2.00   the words stand on the bar and bounce a little (Glide Seconds)
 *        2.60   they fade away slowly, gone at 4.10 (Hold On Bar, Fade Seconds)
 *
-*    Keep Until Opened is the other ending: they stay on the bar until the
-*    player opens the cards, and fade then. Levels that come meanwhile are
-*    counted there. With Test Keys on (Level Rules), O switches between the two.
-*
 *    The places, sizes and colours are the prefab's: "Ready Banner" (Band,
 *    Line Top, Line Bottom, Ready Words, Ready Hint) for the middle of the
 *    screen, "Bar Words" for the bar. The words are two texts because the
@@ -55,7 +51,6 @@ namespace Crucible.Scripts
         [Min(0.1f)] [Tooltip("How long they take from there to the EXP bar, in seconds")] public float glideSeconds = 0.55f;
         [Min(0f)] [Tooltip("How long they stand on the bar before they fade, in seconds")] public float holdOnBar = 0.6f;
         [Min(0.1f)] [Tooltip("How long they take to fade away, in seconds")] public float fadeSeconds = 1.5f;
-        [Tooltip("On: the words stay on the bar until the player opens the cards, and only then fade")] public bool keepUntilOpened = false;
         [Tooltip("The effect around the mech (Prefabs/VFX/Level Ready). Empty = none")] public Prefab burst;
         [Min(0.1f)] [Tooltip("1 = made for the player's mech, rings 3.8 m wide each way")] public float burstSize = 1f;
         [Min(0f)] [Tooltip("How strongly the mech lights up gold for a moment. 0 = not at all")] public float mechFlash = 0.9f;
@@ -89,7 +84,6 @@ namespace Crucible.Scripts
 
         float barHold, barSeen;  // the words on the bar: seconds until they fade, and how visible they are
         int barCounted;
-        bool kept;               // they stay until the cards open (Keep Until Opened)
         float sinceLevel = 10f;  // seconds since the newest level, for the mech's flash
         float sinceBounce = 10f, bounceSize;   // the bounce of a counted level, and of the words landing on the bar
 
@@ -97,7 +91,7 @@ namespace Crucible.Scripts
         public bool WordsUp { get { return playing && (1f - glide) * glideSeconds > BadgeEarly; } }
 
         // Nothing left to draw, and the mech's light is out again.
-        bool Over { get { return !playing && !kept && barSeen <= 0f && barHold <= 0f && sinceLevel >= FlashEnds; } }
+        bool Over { get { return !playing && barSeen <= 0f && barHold <= 0f && sinceLevel >= FlashEnds; } }
 
         public override void OnCreate()
         {
@@ -129,16 +123,16 @@ namespace Crucible.Scripts
         public void Play(int levels, string keyName, bool onBar)
         {
             sinceLevel = 0f;
-            if (playing || kept || onBar) Bounce(BounceSize);
+            if (playing || onBar) Bounce(BounceSize);
             if (playing)
             {
                 counted += levels;
                 if (glide <= 0f) leaveWhen = Math.Max(leaveWhen, time + wordsLeaveAt - Landed);   // time to read the new number
             }
-            else if (kept || onBar)
+            else if (onBar)
             {
-                barCounted = kept || barHold > 0f ? barCounted + levels : levels;
-                if (!kept) barHold = FadeInSeconds + holdOnBar;
+                barCounted = barHold > 0f ? barCounted + levels : levels;
+                barHold = FadeInSeconds + holdOnBar;
                 if (barWords != null) barWords.Text = Say(barCounted);
             }
             else
@@ -149,7 +143,7 @@ namespace Crucible.Scripts
                 counted = levels;
                 leaveWhen = wordsLeaveAt;
                 barHold = 0f;   // words that still stand on the bar make room
-                if (hint != null) hint.Text = "Press " + keyName + " when you want your upgrade";
+                if (hint != null) hint.Text = "Press " + keyName + " to open the Upgrade menu";
             }
             if (playing && words != null) words.Text = Say(counted);
             if (playing && glide > 0f && barWords != null) barWords.Text = Say(counted);
@@ -161,47 +155,15 @@ namespace Crucible.Scripts
             if (mech != null && burst != null) burstEntity = Effect.Play(burst, mech.Feet, Quaternion.Identity, burstSize);
         }
 
-        /// <summary>The cards are open: the words go down to the bar now, and those kept there fade.</summary>
-        public void Leave()
-        {
-            if (playing) leaveNow = true;
-            kept = false;
-        }
+        /// <summary>The cards are open: the words go down to the bar now.</summary>
+        public void Leave() { if (playing) leaveNow = true; }
 
-        /// <summary>For trying both endings (LevelHud.cs, a test key). Says on the bar which one is on now.</summary>
-        public void SwitchEnding(string keyName)
-        {
-            keepUntilOpened = !keepUntilOpened;
-            Log.Info("LevelReady: keepUntilOpened is now " + keepUntilOpened + ".");
-            if (playing) return;   // the words on their way show it soon enough
-            kept = false;
-            barCounted = 0;
-            barHold = 1f;
-            if (barWords != null) barWords.Text = keepUntilOpened ? "STAYS UNTIL " + keyName : "FADES BY ITSELF";
-        }
-
-        /// <summary>Everything off at once: a menu, or the mech is gone. Words that are kept wait on the bar for the end of the menu.</summary>
+        /// <summary>Everything off at once: a menu, or the mech is gone.</summary>
         public void Stop()
         {
             if (Over) return;
             MechPlayer mech = MechPlayer.Active;
-            bool wait = kept || (playing && keepUntilOpened && !leaveNow);
-            if (wait && mech != null && !mech.IsDead)
-            {
-                if (!playing) return;   // on the bar already, and that is hidden in a menu
-                barCounted = counted;
-                if (barWords != null) barWords.Text = Say(barCounted);
-                playing = false;
-                glide = barHold = 0f;
-                kept = true;
-                barSeen = 1f;
-                sinceLevel = sinceBounce = 10f;
-                Draw();
-                Show(false, true);
-                mech.ReadyFlash = 0f;
-                return;
-            }
-            playing = kept = false;
+            playing = false;
             glide = barHold = barSeen = 0f;
             sinceLevel = sinceBounce = 10f;
             Show(false, false);
@@ -241,12 +203,11 @@ namespace Crucible.Scripts
                     barSeen = 1f;
                     barHold = holdOnBar;
                     barCounted = counted;
-                    kept = keepUntilOpened && !leaveNow;
                     if (sinceBounce >= BounceSeconds) Bounce(BarBounceSize);
                 }
             }
             Draw();
-            Show(playing, playing || kept || barSeen > 0f || barHold > 0f);
+            Show(playing, playing || barSeen > 0f || barHold > 0f);
             if (mech != null) mech.ReadyFlash = mechFlash * (sinceLevel < 0.05f ? sinceLevel / 0.05f : 1f - Between(sinceLevel, 0.05f, FlashEnds));
         }
 
@@ -262,9 +223,9 @@ namespace Crucible.Scripts
         // The words that stand on the bar, not those on their way: visible, then fading.
         void MoveBarWords(float deltaTime, bool hurry)
         {
-            if (kept || barHold > 0f)
+            if (barHold > 0f)
             {
-                if (!kept) barHold -= deltaTime;
+                barHold -= deltaTime;
                 barSeen = Math.Min(1f, barSeen + deltaTime / FadeInSeconds);
             }
             else barSeen = Math.Max(0f, barSeen - deltaTime / Math.Max(0.01f, hurry ? HurrySeconds : fadeSeconds));

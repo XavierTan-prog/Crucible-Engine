@@ -196,7 +196,6 @@ namespace Crucible.Scripts
             }
             RefreshCards(mech, visible, deltaTime);
             RefreshAnimation(visible);
-            if (visible && ready != null && mech.GameplayInputActive && LevelRules.Current.TestKeys && Input.IsPressed(KeyCode.O)) ready.SwitchEnding(keyName);
             if (visible) { RefreshLevel(); RefreshPoints(); Move(); }
         }
 
