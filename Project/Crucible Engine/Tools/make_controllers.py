@@ -193,11 +193,12 @@ SWORD_SPEED = 1.2
 WEAPON = {'Sword': 1, 'Mace': 2, 'Axe': 3}
 # Combo numbers above 3 are the hits of a finisher (MechPlayer.DualMelee.cs, Own Swing): one weapon alone never plays them.
 CRUSH = SKEWER = 4
+BONK = 5
 
 def melee_params(c):
     c.param('Attack', 'Trigger', note='start the melee move chosen by Weapon / Combo / Side')
     c.param('Weapon', 'Integer', 0, '1 = sword, 2 = mace, 3 = throwing axe')
-    c.param('Combo', 'Integer', 1, 'which hit of the combo: 1, 2 or 3; 4 = the hit of a finisher (sword and mace)')
+    c.param('Combo', 'Integer', 1, 'which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace)')
     c.param('Side', 'Integer', 0, 'which arm holds the weapon: 0 = left, 1 = right')
 
 # Attack speed (22 Dec 2026): every melee state (the swings, their recovers, the Spinner's mace combo, the mace's own
@@ -245,6 +246,8 @@ def specialist_melee(c, prefix, base):
         # hits, so a mace on the left arm plays MaceCrush_Attack_L and then SwordSkewer_Attack_R.
         strike(c, prefix, base, 'Mace', CRUSH, 'MaceCrush_Attack', None, side, v)
         strike(c, prefix, base, 'Sword', SKEWER, 'SwordSkewer_Attack', None, side, v)
+        # The finisher "Big bonk" (25 Dec 2026): one clip from the first step of the turn to the mace back at rest.
+        strike(c, prefix, base, 'Mace', BONK, 'MaceBonk_Attack', None, side, v)
 
 def finish(c):
     for src, dst, fade in c.exits:           # "when the clip ends" links go last: lowest priority
@@ -473,8 +476,8 @@ def blaster(out):
 def mace(out):
     c = weapon_base(out, 'ARM_CrystalMace', 'Crystal mace. Fire alone plays slam 1, so it works with MechPart as it is.')
     c.param('Attack', 'Trigger', note='start the move chosen by Style / Combo')
-    c.param('Combo', 'Integer', 1, 'Style 0 only: 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2, 4 = the crush of the finisher with a sword')
-    c.param('Side', 'Integer', 0, 'which arm holds it: 0 = left, 1 = right. Only the crush asks: its head swings out to the side')
+    c.param('Combo', 'Integer', 1, 'Style 0 only: 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2, 4 = the crush and 5 = the big bonk of the finishers with a sword')
+    c.param('Side', 'Integer', 0, 'which arm holds it: 0 = left, 1 = right. Only 4 and 5 ask: the head swings out to the side')
     c.param('Style', 'Integer', 0, '0 = Specialist slams, 1 = Spinner spin combo')
     c.param('AttackHeld', 'Bool', False, 'Style 1: keep true while the button is held')
     for combo, attack, recover in ((1, 'Slam1_Attack', 'Slam1_Recover'), (2, 'Slam2_Attack', 'Slam2_Recover'), (3, 'Slam1_AttackChain', 'Slam1_Recover')):
@@ -484,9 +487,10 @@ def mace(out):
             c.state(recover, 'Mace_' + recover, loop=False, speed_by=attack_speed(c)); c.exits.append((recover, 'Hold', 0.15))
         c.exits.append((a, recover, 0.03))
     for side, v in SIDES:   # its head flies out on its shards here, so it is another clip on each arm
-        a = c.state(f'SlamCrush_Attack_{side}', f'Mace_SlamCrush_Attack_{side}', loop=False, speed_by=attack_speed(c))
-        c.go(ANY, a, [('Attack',), ('Style', '==', 0), ('Combo', '==', CRUSH), ('Side', '==', v)], fade=ATTACK_FADE, again=True, cut=True)
-        c.exits.append((a, 'Hold', 0.15))
+        for name, combo in (('SlamCrush', CRUSH), ('SlamBonk', BONK)):
+            a = c.state(f'{name}_Attack_{side}', f'Mace_{name}_Attack_{side}', loop=False, speed_by=attack_speed(c))
+            c.go(ANY, a, [('Attack',), ('Style', '==', 0), ('Combo', '==', combo), ('Side', '==', v)], fade=ATTACK_FADE, again=True, cut=True)
+            c.exits.append((a, 'Hold', 0.15))
     c.go(ANY, 'Slam1_Attack', [('Fire',)], fade=0.05, again=True)
     held_combo(c, 'Hold', 'Spin_Start', 'Spin_Hit', 'Spin_End', [('Attack',), ('Style', '==', 1)], clip=lambda n: 'Mace_' + n)
     finish(c); return c

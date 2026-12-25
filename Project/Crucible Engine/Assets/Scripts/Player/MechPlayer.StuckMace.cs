@@ -96,6 +96,7 @@ namespace Crucible.Scripts
             if (stuckWeapon == null || stuckFlying) return;
             stuckFlying = true;
             stuckPullAt = bodyClock;
+            Effect.Play(stuckPart.finisherVfx, stuckAt, Quaternion.Identity, RigScale * 0.6f);   // it tears some of the floor out
         }
 
         // CancelMeleeForDash, after StopMelee, which has made both arms ready.

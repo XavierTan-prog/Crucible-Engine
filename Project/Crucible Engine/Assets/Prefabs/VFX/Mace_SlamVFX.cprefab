@@ -1,0 +1,401 @@
+{
+    "version": 3,
+    "name": "Mace_SlamVFX",
+    "entities": [
+        {
+            "id": "5350494E00000C01",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "EffectLife",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.EffectLife",
+                                    "name": "seconds",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 2.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "EntityName": {
+                    "name": "Mace_SlamVFX"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "5350494E00000C02",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": -0.4067366430758002,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.9135454576426009
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 26,
+                    "maxParticles": 48,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.45,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 34.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.55,
+                    "lifetimeMax": 0.95,
+                    "speedMin": 4.0,
+                    "speedMax": 9.5,
+                    "sizeMin": 0.12,
+                    "sizeMax": 0.36,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        1.0,
+                        0.699999988079071,
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "gravityScale": 1.8,
+                    "drag": 0.20000000298023224,
+                    "spinDeg": 420.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 0.3400000035762787,
+                        "y": 0.30000001192092896,
+                        "z": 0.25999999046325684
+                    },
+                    "colourEnd": {
+                        "x": 0.3400000035762787,
+                        "y": 0.30000001192092896,
+                        "z": 0.25999999046325684
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [],
+                    "brightness": 1.0,
+                    "blend": "Alpha",
+                    "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 3578055278504480029,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.800000011920929
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 41
+                },
+                "EntityName": {
+                    "name": "Stones"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "5350494E00000C03",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": -0.3420201433256687,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.9396926207859084
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 34,
+                    "maxParticles": 64,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.3,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 75.0,
+                    "coneAngleDeg": 50.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.25,
+                    "lifetimeMax": 0.55,
+                    "speedMin": 5.0,
+                    "speedMax": 14.0,
+                    "sizeMin": 0.06,
+                    "sizeMax": 0.15,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [],
+                    "gravityScale": 1.0,
+                    "drag": 0.8999999761581421,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.04500000178813934,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 0.72,
+                        "z": 0.3
+                    },
+                    "colourEnd": {
+                        "x": 1.0,
+                        "y": 0.35,
+                        "z": 0.08
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "alphaOverLife": [
+                        0.0,
+                        1.0,
+                        0.699999988079071,
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 5.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.800000011920929
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 42
+                },
+                "EntityName": {
+                    "name": "Sparks"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "5350494E00000C04",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": -0.5150380749100542,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.8571673007021123
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 14,
+                    "maxParticles": 32,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 0.7,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 55.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.6,
+                    "lifetimeMax": 1.1,
+                    "speedMin": 1.2,
+                    "speedMax": 4.5,
+                    "sizeMin": 1.0,
+                    "sizeMax": 2.1,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        0.44999998807907104,
+                        0.25,
+                        0.8500000238418579,
+                        1.0,
+                        1.2999999523162842
+                    ],
+                    "gravityScale": -0.05000000074505806,
+                    "drag": 3.0,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.5,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 0.6200000047683716,
+                        "y": 0.550000011920929,
+                        "z": 0.44999998807907104
+                    },
+                    "colourEnd": {
+                        "x": 0.5,
+                        "y": 0.44999998807907104,
+                        "z": 0.3799999952316284
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [
+                        0.0,
+                        0.0,
+                        0.07999999821186066,
+                        0.5,
+                        0.44999998807907104,
+                        0.30000001192092896,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 1.0,
+                    "blend": "Alpha",
+                    "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.6,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 43
+                },
+                "EntityName": {
+                    "name": "Dust"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

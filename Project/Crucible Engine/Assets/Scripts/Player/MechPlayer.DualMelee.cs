@@ -58,7 +58,7 @@ namespace Crucible.Scripts
         public ComboArm Arm = ComboArm.Lead;
         [Range(1f, 3f)] [Tooltip("Which of the weapon's own swings plays until the move has its own animation. Sword: 1 and 2 slashes, 3 thrust. Mace: 1 and 2 slams, 3 slam 1 chained")]
         public int StandIn = 1;
-        [Range(0f, 4f)] [Tooltip("The hit's own animation: the Combo number of its state on the Golem Torso (4: MaceCrush_Attack, SwordSkewer_Attack). 0, or a torso without that state: the Stand In plays")]
+        [Range(0f, 5f)] [Tooltip("The hit's own animation: the Combo number of its state on the Golem Torso (4: MaceCrush_Attack, SwordSkewer_Attack; 5: MaceBonk_Attack). 0, or a torso without that state: the Stand In plays")]
         public int OwnSwing = 0;
         [Min(0.05f)] [Tooltip("Seconds from the click to this hit")]
         public float At = 0.5f;
@@ -131,9 +131,11 @@ namespace Crucible.Scripts
         [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the SWORD started the combo, whichever arm holds it")]
         public ComboMove SwordFirst = new ComboMove
         {
-            // Quick to hit, slow to recover: the mace sticks in the floor. No sword cut in it, the cuts came before it.
+            // The mace is swung up from beside the leg, round and over in one high arc, and down into the floor. Then the slow
+            // part: it sticks. Its clip was made for the hit at 1.18 s, and the arm's tug for the mace coming home
+            // Stuck Seconds + Return Seconds after it.
             Name = "Big bonk", Recovery = 1.20f, WalkSpeed = 60f,
-            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, At = 0.86f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
+            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.BonkSwing, At = 1.18f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
         };
 
         [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("A hit with Sticks: this long the mace stays in the floor. A dash pulls it out at once")]

@@ -104,6 +104,7 @@ namespace Crucible.Scripts
             string arm = side == 1 ? "_R" : "_L";
             if (combo == FinisherSwing && weapon == Sword) return "SwordSkewer_Attack" + arm;
             if (combo == FinisherSwing && weapon == Mace) return "MaceCrush_Attack" + arm;
+            if (combo == BonkSwing && weapon == Mace) return "MaceBonk_Attack" + arm;
             switch (weapon)
             {
                 case Sword:
@@ -124,6 +125,9 @@ namespace Crucible.Scripts
         /// the sword's stab. Only the Specialist's torso and head have it; ask HasSwing first.
         /// </summary>
         public const int FinisherSwing = 4;
+
+        /// <summary>The Combo number of the finisher "Big bonk": the mace's long turn that ends in the floor. Ask HasSwing first, as above.</summary>
+        public const int BonkSwing = 5;
 
         /// <summary>The torso has a state of its own for this swing.</summary>
         public static bool HasSwing(Animator torso, int weapon, int side, int combo)
@@ -333,8 +337,8 @@ namespace Crucible.Scripts
         }
 
         /// <summary>
-        /// The mace plays the same slam as the body (combo 1, 2, or 3 = slam 1 chained, 4 = the finisher's crush), not always
-        /// slam 1. side: the arm that holds it; only the crush is another clip on each arm.
+        /// The mace plays the same slam as the body (combo 1, 2, or 3 = slam 1 chained, 4 and 5 = the finishers' crush and big bonk), not always
+        /// slam 1. side: the arm that holds it; only 4 and 5 are other clips on each arm.
         /// </summary>
         public static void MaceSlam(Animator mace, int combo, int side)
         {

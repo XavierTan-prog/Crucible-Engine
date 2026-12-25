@@ -99,9 +99,25 @@
       "speedParameter": 7
     },
     {
+      "name": "SlamBonk_Attack_L",
+      "clip": 10,
+      "clipName": "Mace_SlamBonk_Attack_L",
+      "speed": 1.0,
+      "loop": false,
+      "speedParameter": 7
+    },
+    {
       "name": "SlamCrush_Attack_R",
       "clip": 9,
       "clipName": "Mace_SlamCrush_Attack_R",
+      "speed": 1.0,
+      "loop": false,
+      "speedParameter": 7
+    },
+    {
+      "name": "SlamBonk_Attack_R",
+      "clip": 11,
+      "clipName": "Mace_SlamBonk_Attack_R",
       "speed": 1.0,
       "loop": false,
       "speedParameter": 7
@@ -263,7 +279,69 @@
         {
           "parameter": 3,
           "mode": "Equals",
+          "value": 5
+        },
+        {
+          "parameter": 4,
+          "mode": "Equals",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 8,
+      "duration": 0.1,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": true,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 2,
+          "mode": "If"
+        },
+        {
+          "parameter": 5,
+          "mode": "Equals",
+          "value": 0
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
           "value": 4
+        },
+        {
+          "parameter": 4,
+          "mode": "Equals",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 9,
+      "duration": 0.1,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": true,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 2,
+          "mode": "If"
+        },
+        {
+          "parameter": 5,
+          "mode": "Equals",
+          "value": 0
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 5
         },
         {
           "parameter": 4,
@@ -289,7 +367,7 @@
     },
     {
       "from": "Any",
-      "to": 8,
+      "to": 10,
       "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
@@ -309,8 +387,8 @@
       ]
     },
     {
-      "from": 8,
-      "to": 10,
+      "from": 10,
+      "to": 12,
       "duration": 0.05,
       "offset": 0.0,
       "hasExitTime": true,
@@ -324,8 +402,8 @@
       ]
     },
     {
-      "from": 8,
-      "to": 9,
+      "from": 10,
+      "to": 11,
       "duration": 0.0,
       "offset": 0.0,
       "hasExitTime": true,
@@ -334,8 +412,8 @@
       "conditions": []
     },
     {
-      "from": 9,
-      "to": 10,
+      "from": 11,
+      "to": 12,
       "duration": 0.05,
       "offset": 0.0,
       "hasExitTime": true,
@@ -419,7 +497,27 @@
       "conditions": []
     },
     {
-      "from": 10,
+      "from": 8,
+      "to": 0,
+      "duration": 0.15,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 9,
+      "to": 0,
+      "duration": 0.15,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 12,
       "to": 0,
       "duration": 0.15,
       "offset": 0.0,

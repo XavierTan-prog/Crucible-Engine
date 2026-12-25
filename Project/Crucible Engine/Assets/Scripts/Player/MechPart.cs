@@ -90,6 +90,8 @@ namespace Crucible.Scripts
         // A burst played where this weapon lands a finisher's hit in the air (MechPlayer.FinisherEffects.cs): the mace's
         // chips, the sword's splinters. Empty = none.
         public Prefab finisherVfx;
+        // What a finisher that ends in the floor throws up, on top of impactVfx (the mace's big bonk). Empty = nothing more.
+        public Prefab slamVfx;
         // A melee weapon's swing trail (Assets/Prefabs/VFX/* Trail): particle emitters "Trail 1..3" placed
         // along the blade, spawned under this part at its first swing and switched on by MechPlayer
         // for the fast part of each swing (MechBodyAnimation.cs). A ribbon needs nothing here: put an
