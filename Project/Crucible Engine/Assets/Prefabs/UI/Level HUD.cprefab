@@ -80,11 +80,11 @@
                             "fields": [
                                 {
                                     "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "speed",
+                                    "name": "fadeSeconds",
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 1.0,
+                                    "single": 1.8,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -94,25 +94,11 @@
                                 },
                                 {
                                     "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "wordsLeaveAt",
+                                    "name": "fadeAt",
                                     "type": "Float",
                                     "boolean": false,
                                     "integer": 0,
-                                    "single": 1.45,
-                                    "real": 0.0,
-                                    "text": "",
-                                    "stringIsNull": false,
-                                    "entityId": 0,
-                                    "assetId": 0,
-                                    "componentType": ""
-                                },
-                                {
-                                    "declaringType": "Crucible.Scripts.LevelReady",
-                                    "name": "wordsSize",
-                                    "type": "Float",
-                                    "boolean": false,
-                                    "integer": 0,
-                                    "single": 1.0,
+                                    "single": 1.2,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,
@@ -763,109 +749,6 @@
             }
         },
         {
-            "id": "4C4556454C48550A",
-            "parent": 7,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 1.0,
-                        "y": 0.0
-                    },
-                    "anchorMax": {
-                        "x": 1.0,
-                        "y": 0.0
-                    },
-                    "pivot": {
-                        "x": 1.0,
-                        "y": 0.0
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "size": {
-                        "x": 140.0,
-                        "y": 36.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIText": {
-                    "text": "C  LATER",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0,
-                        "w": 1.0
-                    },
-                    "fontAsset": 0,
-                    "fontSize": 18.0,
-                    "horizontalAlign": "Right",
-                    "verticalAlign": "Middle",
-                    "wrap": false,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": false,
-                    "bold": false,
-                    "underline": false,
-                    "bestFit": false,
-                    "minFontSize": 12.0,
-                    "maxFontSize": 18.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 2.0,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.85,
-                        "z": 0.4,
-                        "w": 0.8
-                    },
-                    "glowWidth": 3.0,
-                    "glowSoftness": 0.5,
-                    "shadow": true,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6
-                    },
-                    "shadowOffset": {
-                        "x": 2.0,
-                        "y": 2.0
-                    },
-                    "shadowSoftness": 0.0
-                },
-                "EntityName": {
-                    "name": "Cards Later"
-                }
-            }
-        },
-        {
             "id": "4C4556454C48550B",
             "parent": 7,
             "components": {
@@ -927,7 +810,7 @@
         },
         {
             "id": "4C4556454C48550C",
-            "parent": 10,
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -987,7 +870,7 @@
         },
         {
             "id": "4C4556454C48550D",
-            "parent": 10,
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1090,7 +973,7 @@
         },
         {
             "id": "4C4556454C48550E",
-            "parent": 10,
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1193,7 +1076,7 @@
         },
         {
             "id": "4C4556454C48550F",
-            "parent": 10,
+            "parent": 9,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1356,7 +1239,7 @@
         },
         {
             "id": "4C4556454C485511",
-            "parent": 15,
+            "parent": 14,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1416,7 +1299,7 @@
         },
         {
             "id": "4C4556454C485512",
-            "parent": 15,
+            "parent": 14,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1519,7 +1402,7 @@
         },
         {
             "id": "4C4556454C485513",
-            "parent": 15,
+            "parent": 14,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1622,7 +1505,7 @@
         },
         {
             "id": "4C4556454C485514",
-            "parent": 15,
+            "parent": 14,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1785,7 +1668,7 @@
         },
         {
             "id": "4C4556454C485516",
-            "parent": 20,
+            "parent": 19,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1845,7 +1728,7 @@
         },
         {
             "id": "4C4556454C485517",
-            "parent": 20,
+            "parent": 19,
             "components": {
                 "Transform": {
                     "positions": {
@@ -1948,7 +1831,7 @@
         },
         {
             "id": "4C4556454C485518",
-            "parent": 20,
+            "parent": 19,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2051,7 +1934,7 @@
         },
         {
             "id": "4C4556454C485519",
-            "parent": 20,
+            "parent": 19,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2153,239 +2036,8 @@
             }
         },
         {
-            "id": "4C4556454C48551A",
-            "parent": 0,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 166.0
-                    },
-                    "size": {
-                        "x": 1120.0,
-                        "y": 190.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "EntityName": {
-                    "name": "Ready Banner"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C48551B",
-            "parent": 25,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "size": {
-                        "x": 1120.0,
-                        "y": 190.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIImage": {
-                    "colour": {
-                        "x": 0.078,
-                        "y": 0.063,
-                        "z": 0.118,
-                        "w": 0.5
-                    },
-                    "textureAsset": 5699959403041226053
-                },
-                "EntityName": {
-                    "name": "Band"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C48551C",
-            "parent": 25,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "size": {
-                        "x": 1120.0,
-                        "y": 2.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIImage": {
-                    "colour": {
-                        "x": 1.0,
-                        "y": 0.93,
-                        "z": 0.78,
-                        "w": 0.8
-                    },
-                    "textureAsset": 5699959403041226053
-                },
-                "EntityName": {
-                    "name": "Line Top"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C48551D",
-            "parent": 25,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 1.0
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 1.0
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 0.0
-                    },
-                    "size": {
-                        "x": 1120.0,
-                        "y": 2.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIImage": {
-                    "colour": {
-                        "x": 1.0,
-                        "y": 0.93,
-                        "z": 0.78,
-                        "w": 0.8
-                    },
-                    "textureAsset": 5699959403041226053
-                },
-                "EntityName": {
-                    "name": "Line Bottom"
-                }
-            }
-        },
-        {
             "id": "4C4556454C48551E",
-            "parent": 25,
+            "parent": 1,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2407,24 +2059,24 @@
                 },
                 "UIRect": {
                     "anchorMin": {
-                        "x": 0.5,
+                        "x": 0.0,
                         "y": 0.0
                     },
                     "anchorMax": {
-                        "x": 0.5,
+                        "x": 0.0,
                         "y": 0.0
                     },
                     "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
+                        "x": 0.0,
+                        "y": 1.0
                     },
                     "position": {
-                        "x": 0.0,
-                        "y": 66.0
+                        "x": 30.0,
+                        "y": -4.0
                     },
                     "size": {
-                        "x": 1100.0,
-                        "y": 150.0
+                        "x": 330.0,
+                        "y": 50.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
@@ -2438,8 +2090,8 @@
                         "w": 1.0
                     },
                     "fontAsset": 4682803387673313293,
-                    "fontSize": 124.0,
-                    "horizontalAlign": "Center",
+                    "fontSize": 40.0,
+                    "horizontalAlign": "Left",
                     "verticalAlign": "Middle",
                     "wrap": false,
                     "overflow": "Overflow",
@@ -2450,7 +2102,7 @@
                     "underline": false,
                     "bestFit": false,
                     "minFontSize": 12.0,
-                    "maxFontSize": 124.0,
+                    "maxFontSize": 40.0,
                     "outline": true,
                     "outlineColour": {
                         "x": 0.23,
@@ -2458,7 +2110,7 @@
                         "z": 0.0,
                         "w": 1.0
                     },
-                    "outlineWidth": 6.0,
+                    "outlineWidth": 2.5,
                     "glow": true,
                     "glowColour": {
                         "x": 1.0,
@@ -2466,7 +2118,7 @@
                         "z": 0.4,
                         "w": 0.8
                     },
-                    "glowWidth": 10.0,
+                    "glowWidth": 4.0,
                     "glowSoftness": 1.0,
                     "shadow": true,
                     "shadowColour": {
@@ -2483,109 +2135,6 @@
                 },
                 "EntityName": {
                     "name": "Ready Words"
-                }
-            }
-        },
-        {
-            "id": "4C4556454C48551F",
-            "parent": 25,
-            "components": {
-                "Transform": {
-                    "positions": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0
-                    },
-                    "rotation": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "scale": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0
-                    }
-                },
-                "UIRect": {
-                    "anchorMin": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "anchorMax": {
-                        "x": 0.5,
-                        "y": 0.0
-                    },
-                    "pivot": {
-                        "x": 0.5,
-                        "y": 0.5
-                    },
-                    "position": {
-                        "x": 0.0,
-                        "y": 153.0
-                    },
-                    "size": {
-                        "x": 1100.0,
-                        "y": 50.0
-                    },
-                    "rotation": 0.0,
-                    "raycastTarget": false
-                },
-                "UIText": {
-                    "text": "Press C when you want your upgrade",
-                    "colour": {
-                        "x": 1.0,
-                        "y": 1.0,
-                        "z": 1.0,
-                        "w": 1.0
-                    },
-                    "fontAsset": 4682803387673313293,
-                    "fontSize": 40.0,
-                    "horizontalAlign": "Center",
-                    "verticalAlign": "Middle",
-                    "wrap": false,
-                    "overflow": "Overflow",
-                    "lineSpacing": 1.0,
-                    "characterSpacing": 0.0,
-                    "richText": false,
-                    "bold": false,
-                    "underline": false,
-                    "bestFit": false,
-                    "minFontSize": 12.0,
-                    "maxFontSize": 40.0,
-                    "outline": false,
-                    "outlineColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 1.0
-                    },
-                    "outlineWidth": 2.0,
-                    "glow": false,
-                    "glowColour": {
-                        "x": 1.0,
-                        "y": 0.85,
-                        "z": 0.4,
-                        "w": 0.8
-                    },
-                    "glowWidth": 3.0,
-                    "glowSoftness": 0.5,
-                    "shadow": true,
-                    "shadowColour": {
-                        "x": 0.0,
-                        "y": 0.0,
-                        "z": 0.0,
-                        "w": 0.6
-                    },
-                    "shadowOffset": {
-                        "x": 2.0,
-                        "y": 2.0
-                    },
-                    "shadowSoftness": 0.0
-                },
-                "EntityName": {
-                    "name": "Ready Hint"
                 }
             }
         },
@@ -2814,7 +2363,7 @@
         },
         {
             "id": "4C4556454C485523",
-            "parent": 33,
+            "parent": 27,
             "components": {
                 "Transform": {
                     "positions": {
@@ -2874,7 +2423,7 @@
         },
         {
             "id": "4C4556454C485524",
-            "parent": 33,
+            "parent": 27,
             "components": {
                 "Transform": {
                     "positions": {

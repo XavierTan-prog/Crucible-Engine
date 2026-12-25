@@ -16,7 +16,7 @@
 *        Level Box / Level Text, Exp Text, Exp Bar Back / Exp Bar Fill
 *                  / Points Badge / Badge Ring, Badge Number
 *                  / Level Up Key / Key Frame, Key Name
-*        Cards / Cards Title, Cards Later, Card 1, Card 2, Card 3
+*        Cards / Cards Title, Card 1, Card 2, Card 3
 *                                each: Stripe, Key, Card Title, Card Detail
 *
 *    Cards never open by themselves, a fight is no time to read them. Each
@@ -26,8 +26,11 @@
 *    (levelUpInput, Player/LevelUp, C) and then spends one with 1, 2 or 3.
 *    That closes the cards, also with points left: the next card is another
 *    press. The same key puts them away without choosing, and the point stays.
-*    They also hide while a key would not work: in a menu, or with the mech
-*    destroyed.
+*
+*    The cards are parked just past the right edge of the screen and slide in
+*    and all the way out again; pressing the key on the way turns them round.
+*    In a menu they are gone at once, as this canvas would be drawn over it,
+*    and slide in again after it. Death closes them.
 *
 *    The fight goes on meanwhile (Level Rules, Pause On Level Up), so the
 *    cards stand at the right edge and not in the middle.
@@ -38,6 +41,8 @@
 *          plays the animation of LevelReady.cs.
 *    -v1.2 The bar no longer waits for the key: it shows the way to the next
 *          level all the time, and the badge on it the points to spend.
+*    -v1.3 The cards slide in from past the screen's edge and back out, and
+*          the line under them that named the key is gone: the box shows it.
 *
 **************************************************************************/
 using System;
@@ -53,11 +58,13 @@ namespace Crucible.Scripts
         static readonly KeyCode[] Keys = { KeyCode.Num1, KeyCode.Num2, KeyCode.Num3 };
 
         // The small movements, in seconds. The big animation is LevelReady's.
-        const float BadgePopSeconds = 0.35f, LevelPopSeconds = 0.3f, CardsSlideSeconds = 0.2f;
+        const float BadgePopSeconds = 0.35f, LevelPopSeconds = 0.3f;
+        const float CardsSlideSeconds = 0.35f;   // the whole way, in or out
         const float PulseSeconds = 1.1f;       // the key's box
         const float BadgeBounce = 0.28f;       // how much larger the badge gets when the number goes up
         const float WiderPerLetter = 11f, WidestKey = 120f;   // the key's box, for names like SPACE
-        const float CardsSlideFrom = 80f;      // how far to the right the cards start
+        const float CardsReadyAt = 0.5f;       // how far in they have to be before one can be picked: nobody has read them earlier
+        const float PastTheEdge = 20f;         // between the screen's edge and the parked cards
 
         static readonly Color ExpColour = new Color(0.25f, 0.7f, 1f);
         static readonly Color ReadyColour = new Color(1f, 0.82f, 0.25f);
@@ -73,7 +80,7 @@ namespace Crucible.Scripts
         }
 
         Entity box, cardsRoot;
-        UIText levelText, expText, badgeNumber, keyText, titleText, laterText;
+        UIText levelText, expText, badgeNumber, keyText, titleText;
         UIRect barFill;
         UIImage barImage;
         Entity badge, key;
@@ -82,7 +89,8 @@ namespace Crucible.Scripts
         Vector2 badgeSize, ringSize, keySize;
         Color keyColour;
         UIRect cardsRect;
-        Vector2 cardsPlace;
+        Vector2 cardsPlace;          // where they stand when open
+        float cardsWay;              // from there to past the edge
         float levelFont, badgeFont;
         InputAction levelUp;
         InputActionMap playerMap;    // the pause menu switches it off (PauseMenu.cs)
@@ -92,12 +100,14 @@ namespace Crucible.Scripts
 
         bool boxShown = true, cardsShown;
         bool wantsCards;             // the player opened the cards, and has not chosen or put them away
+        float cardsIn;               // 0 = parked past the edge, 1 = open
+        bool cardsSpent;             // one was chosen: these go all the way out before new ones come in
         int shownLevel = -1, shownExp = -1;
         string keyName = "";
         int knownLevel = -1;         // Level the last time; more now = a level up. -1 = nothing known yet
         int shownPoints;             // the number on the badge; 0 = no badge
         bool badgeNew;               // it was not there before: it pops in instead of bouncing
-        float badgeAt = -10f, levelPopAt = -10f, cardsAt = -10f;   // when each last changed
+        float badgeAt = -10f, levelPopAt = -10f;   // when each last changed
         bool settled;                // none of the small movements runs
 
         public override void OnCreate()
@@ -116,9 +126,12 @@ namespace Crucible.Scripts
 
             cardsRoot = Entity.FindChild("Cards");
             cardsRect = cardsRoot != null ? cardsRoot.GetComponent<UIRect>() : null;
-            if (cardsRect != null) cardsPlace = cardsRect.Position;
+            if (cardsRect != null)
+            {
+                cardsPlace = cardsRect.Position;               // from the right edge, so a negative X is the gap to it
+                cardsWay = cardsRect.Size.X - cardsPlace.X + PastTheEdge;
+            }
             titleText = Text(cardsRoot, "Cards Title");
-            laterText = Text(cardsRoot, "Cards Later");
             for (int i = 0; i < pieces.Length; i++)
             {
                 Entity root = Child(cardsRoot, "Card " + (i + 1)), stripe = Child(root, "Stripe");
@@ -177,7 +190,7 @@ namespace Crucible.Scripts
                 if (box != null) box.SetActive(visible);
                 if (visible) ReadKeyName();   // it may have been changed in the options
             }
-            RefreshCards(mech);
+            RefreshCards(mech, visible, deltaTime);
             RefreshAnimation(visible);
             if (visible) { RefreshLevel(); RefreshPoints(); Move(); }
         }
@@ -193,14 +206,12 @@ namespace Crucible.Scripts
             if (visible || knownLevel < 0 || now < knownLevel) knownLevel = now;
             if (ready == null) return;
             if (!visible) ready.Stop();
-            else if (gained > 0) { ReadKeyName(); ready.Play(gained, keyName); }
-            else if (cardsShown) ready.Leave();
+            else if (gained > 0) { ReadKeyName(); ready.Play(gained); }
         }
 
         void ReadKeyName()
         {
             keyName = levelUp != null ? levelUp.GetBindingDisplayString("Keyboard&Mouse").ToUpperInvariant() : "";
-            if (laterText != null) laterText.Text = keyName + "  LATER";
             if (keyText != null) keyText.Text = keyName;
             // The box grows to the right with a longer name.
             Vector2 size = new Vector2(Math.Min(WidestKey, keySize.X + WiderPerLetter * Math.Max(0, keyName.Length - 1)), keySize.Y);
@@ -228,8 +239,7 @@ namespace Crucible.Scripts
         void RefreshPoints()
         {
             int points = PlayerProgress.Points;
-            // A new point shows when the big words have shrunk into the badge. One that is spent goes at once.
-            if (points < shownPoints || (points > shownPoints && (ready == null || !ready.WordsUp)))
+            if (points != shownPoints)
             {
                 if (points > shownPoints) { badgeAt = Time.ElapsedTime; badgeNew = shownPoints == 0; settled = false; }
                 shownPoints = points;
@@ -238,15 +248,15 @@ namespace Crucible.Scripts
                 if (badgeNumber != null) badgeNumber.Text = points.ToString();
             }
             if (points == 0) return;
-            // Filled with gold while the cards are open.
+            // Filled with gold while the cards are open: the same key closes them.
             Color gold = Pulsing(ReadyColour);
-            if (keyImage != null) keyImage.Color = cardsShown ? ReadyColour : keyColour;
+            if (keyImage != null) keyImage.Color = wantsCards ? ReadyColour : keyColour;
             if (frameImage != null) frameImage.Color = gold;
-            if (keyText != null) keyText.Color = cardsShown ? new Color(keyColour.R, keyColour.G, keyColour.B) : gold;
+            if (keyText != null) keyText.Color = wantsCards ? new Color(keyColour.R, keyColour.G, keyColour.B) : gold;
         }
 
         // The small movements: the badge pops in, or bounces when its number goes up; with a new level its number pops
-        // and the bar, which starts again there, is gold for a moment; the cards slide in.
+        // and the bar, which starts again there, is gold for a moment.
         void Move()
         {
             if (settled) return;
@@ -264,9 +274,7 @@ namespace Crucible.Scripts
                 levelText.Color = Color.Lerp(ReadyColour, Color.White, level);
             }
             if (barImage != null) barImage.Color = Color.Lerp(ReadyColour, ExpColour, level);
-            float slid = Since(cardsAt, CardsSlideSeconds), left = (1f - slid) * (1f - slid);
-            if (cardsRect != null) cardsRect.Position = new Vector2(cardsPlace.X + CardsSlideFrom * left, cardsPlace.Y);
-            settled = popped >= 1f && level >= 1f && slid >= 1f;   // everything stands where it belongs
+            settled = popped >= 1f && level >= 1f;   // everything stands where it belongs
         }
 
         static float Since(float start, float seconds) { return MechMath.Clamp01((Time.ElapsedTime - start) / seconds); }
@@ -276,27 +284,46 @@ namespace Crucible.Scripts
             return new Color(colour.R, colour.G, colour.B, 0.85f + 0.15f * (float)Math.Sin(Time.ElapsedTime * 2.0 * Math.PI / PulseSeconds));
         }
 
-        void RefreshCards(MechPlayer mech)
+        void RefreshCards(MechPlayer mech, bool visible, float deltaTime)
         {
-            bool canPress = mech != null && !mech.IsDead && mech.GameplayInputActive;
+            bool canPress = visible && mech.GameplayInputActive;
             bool chosen = false;
-            if (canPress && cardsShown)
+            if (canPress && wantsCards && !cardsSpent && cardsIn >= CardsReadyAt)   // cards that slide out are no longer on offer
                 for (int i = 0; i < Keys.Length && !chosen; i++)
                     chosen = Input.IsPressed(Keys[i]) && PlayerProgress.Choose(i, mech);
 
-            // Opens the cards or puts them away.
-            if (canPress && levelUp != null && levelUp.WasPressedThisFrame()) wantsCards = !wantsCards;
-            // Chosen: closed, also with points left. (With the key pressed in the same frame too: these cards are spent.)
+            // A choice closes them, also with points left, and with the key pressed in the same frame too.
+            if (chosen) { wantsCards = false; cardsSpent = true; }
+            else if (canPress && levelUp != null && levelUp.WasPressedThisFrame()) wantsCards = !wantsCards;
+            if (mech == null || mech.IsDead) wantsCards = false;
             // Without a point, as after everything started over, the key does nothing.
-            if (chosen || PlayerProgress.Points == 0) wantsCards = false;
+            if (PlayerProgress.Points == 0) { wantsCards = false; cardsSpent = true; }
 
-            bool show = canPress && wantsCards;
+            SlideCards(mech, visible, canPress && wantsCards && !cardsSpent, deltaTime);
+        }
+
+        // Moves them one frame in or out from wherever they are, so turning round halfway needs nothing extra.
+        void SlideCards(MechPlayer mech, bool visible, bool open, float deltaTime)
+        {
+            float before = cardsIn;
+            cardsIn = visible ? MechMath.Clamp01(cardsIn + (open ? deltaTime : -deltaTime) / CardsSlideSeconds) : 0f;
+            if (cardsIn <= 0f) cardsSpent = false;   // out of sight: new ones may come in
+            if (cardsIn == before) return;
+
+            if (cardsRect != null)
+            {
+                float eased = cardsIn * cardsIn * (3f - 2f * cardsIn);   // starts and ends softly
+                cardsRect.Position = new Vector2(cardsPlace.X + cardsWay * (1f - eased), cardsPlace.Y);
+            }
+            bool show = cardsIn > 0f;
             if (show == cardsShown) return;
             cardsShown = show;
-            if (cardsRoot != null) cardsRoot.SetActive(show);
-            if (!show) return;
-            cardsAt = Time.ElapsedTime;
-            settled = false;
+            if (show) FillCards(mech);
+            if (cardsRoot != null) cardsRoot.SetActive(show);   // parked: nothing to draw
+        }
+
+        void FillCards(MechPlayer mech)
+        {
             if (titleText != null) titleText.Text = "LEVEL " + PlayerProgress.CardLevel + ", PICK ONE";
             IList<UpgradeCard> cards = PlayerProgress.CardsFor(mech);
             for (int i = 0; i < pieces.Length; i++) Fill(pieces[i], i < cards.Count ? cards[i] : null);

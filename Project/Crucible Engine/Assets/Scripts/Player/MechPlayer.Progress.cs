@@ -85,8 +85,8 @@ namespace Crucible.Scripts
             if (rules.RestartEachMission) PlayerProgress.StartOver();
             Entity hud = rules.Hud != null ? rules.Hud.Instantiate() : null;
             if (hud == null) { Log.Warning("MechPlayer: no level display (Hud in Assets/Data/Level Rules.asset), so no card can be chosen."); return; }
-            // Its own script only runs from the next frame on, and would show the empty cards, the big words and the badge for one frame.
-            foreach (string part in new[] { "Cards", "Ready Banner", "Points Badge", "Level Up Key" })
+            // Its own script only runs from the next frame on, and would show the empty cards, the words and the badge for one frame.
+            foreach (string part in new[] { "Cards", "Ready Words", "Points Badge", "Level Up Key" })
             {
                 Entity hidden = hud.FindChild(part);
                 if (hidden != null) hidden.SetActive(false);
