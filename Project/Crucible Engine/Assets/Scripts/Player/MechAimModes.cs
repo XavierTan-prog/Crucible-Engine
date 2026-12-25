@@ -23,6 +23,10 @@
 *    hardLookReturnDelay it eases back to zero over hardLookReturnTime, so
 *    the camera settles on the new target.
 *
+*    The lock may look down much steeper than the player can (an enemy at the
+*    feet). When it ends the pitch limit eases back over lockEndPitchTime; at
+*    once, the engine would snap the view up in a single frame.
+*
 **************************************************************************/
 using System;
 
@@ -52,10 +56,12 @@ namespace Crucible.Scripts
         public float hardLookPitchLimit = 15f;
         public float hardLookReturnDelay = 0.35f;  // seconds without look input before the offset eases back
         public float hardLookReturnTime = 0.3f;    // time constant of that return, seconds
+        public float lockEndPitchTime = 0.25f;     // time constant for a view steeper than the normal limit to rise after the lock, seconds
 
         CameraOrbit orbit;
         Entity pivot;
         float orbitSensitivity = -1f, orbitStick, orbitMaxPitch, pivotBaseY, lockHeight;
+        bool pitchLimitEasing;                     // the lock is over, orbit.MaxPitch still on its way back to orbitMaxPitch
         float lookYaw, lookPitch, lookIdle;
         float lookHold;                            // seconds the view has been held for a waiting switch since the last look input
         const float MaxSwitchHold = 0.5f;          // at most this long per mouse movement
@@ -104,6 +110,18 @@ namespace Crucible.Scripts
 
         static float WrapDegrees(float angle) { return ((angle % 360f) + 540f) % 360f - 180f; }
 
+        // After a lock: lowers the pitch limit from where the view is now to the normal one. The mouse keeps
+        // turning the view meanwhile; looking up brings the limit down with it.
+        void EasePitchLimit(float deltaTime)
+        {
+            if (!pitchLimitEasing) return;
+            float above = Math.Min(orbit.Pitch, orbit.MaxPitch) - orbitMaxPitch;
+            above *= (float)Math.Exp(-deltaTime / Math.Max(0.01f, lockEndPitchTime));
+            pitchLimitEasing = above > 0.05f;
+            orbit.MaxPitch = pitchLimitEasing ? orbitMaxPitch + above : orbitMaxPitch;
+            if (orbit.Pitch > orbit.MaxPitch) orbit.Pitch = orbit.MaxPitch;   // here, not by the engine's clamp: that would swallow a slow look up
+        }
+
         void UpdateLockCamera(float deltaTime)
         {
             if (orbit == null)
@@ -118,7 +136,12 @@ namespace Crucible.Scripts
             if (locked)
             {
                 // The mouse no longer orbits freely (restored when the lock ends); it looks around the target.
-                if (orbitSensitivity < 0f) { orbitSensitivity = orbit.Sensitivity; orbitStick = orbit.StickSpeed; orbitMaxPitch = orbit.MaxPitch; }
+                if (orbitSensitivity < 0f)
+                {
+                    orbitSensitivity = orbit.Sensitivity; orbitStick = orbit.StickSpeed;
+                    if (!pitchLimitEasing) orbitMaxPitch = orbit.MaxPitch;   // else it is still the last lock's, and orbitMaxPitch is right
+                    pitchLimitEasing = false;
+                }
                 orbit.Sensitivity = 0f; orbit.StickSpeed = 0f; orbit.MaxPitch = 80f;
 
                 Vector3 d = Targeting.CurrentTarget.AimPosition - CameraFollowPoint;   // from where the camera follows, so the enemy stays centred while it trails
@@ -179,7 +202,8 @@ namespace Crucible.Scripts
             }
             else
             {
-                if (orbitSensitivity >= 0f) { orbit.Sensitivity = orbitSensitivity; orbit.StickSpeed = orbitStick; orbit.MaxPitch = orbitMaxPitch; orbitSensitivity = -1f; }
+                if (orbitSensitivity >= 0f) { orbit.Sensitivity = orbitSensitivity; orbit.StickSpeed = orbitStick; orbitSensitivity = -1f; pitchLimitEasing = true; }
+                EasePitchLimit(deltaTime);
                 ResetHardLook();
                 lockHeight = MechMath.Lerp(lockHeight, 0f, response);
             }
