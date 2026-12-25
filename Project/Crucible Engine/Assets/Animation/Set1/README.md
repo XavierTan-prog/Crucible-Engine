@@ -14,6 +14,44 @@ Scripts only set parameters (`SetTrigger`, `SetBool`, `SetInteger`, `SetFloat`).
 
 Mace on the Specialist: Combo 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2 (so loop 2, 3, 2, 3...). Mace on the Spinner: fire `Attack` once and hold `AttackHeld` true; it hits once a second until `AttackHeld` goes false.
 
+## AC_LEGS_Biped
+
+Model: `LEGS_Biped.glb`. Legs. Pose and Speed are what MechPlayer sends, as with the old "Mech Legs" controller, but the cycle plays slower for the same speed (see the tiers in make_controllers.py); the rest is new.
+
+| Parameter | Type | Default | What it does |
+|---|---|---|---|
+| `Pose` | Integer | 0 | 0 stand, 1 move, 2 boost, 3 boost stop, 4 in the air (MechPlayer.LegPose) |
+| `Speed` | Float | 0.0 | ground speed in m/s; picks how fast the jog plays |
+| `Strafe` | Float | 0.0 | above 0.6 = moving left, below -0.6 = moving right, else forward |
+| `Attack` | Trigger |  | start the melee move chosen by Weapon / Combo / Side |
+| `Weapon` | Integer | 0 | 1 = sword, 2 = mace, 3 = throwing axe |
+| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3 |
+| `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
+| `PowerUp` | Trigger |  | play the power-up clip once |
+| `Forward` | Float | 1.0 | +1 moving straight ahead, -1 straight back, 0 sideways (MechAnimation.Ahead); 1 when standing |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
+
+States: Neutral, Locomotion, Strafe Left, Strafe Right, Backward, Back Left, Back Right, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
+
+## AC_LEGS_Ball
+
+Model: `LEGS_Ball.glb`. Legs (ball). As AC_LEGS_Biped, but the lean goes by Forward: ahead (Forward above 0.3) leans forward, sideways (between -0.3 and 0.3) strafes, backwards (below -0.3) leans back. The ball rolls by RollingBall.cs.
+
+| Parameter | Type | Default | What it does |
+|---|---|---|---|
+| `Pose` | Integer | 0 | 0 stand, 1 move, 2 boost, 3 boost stop, 4 in the air (MechPlayer.LegPose) |
+| `Speed` | Float | 0.0 | ground speed in m/s; picks how fast the jog plays |
+| `Strafe` | Float | 0.0 | above 0.6 = moving left, below -0.6 = moving right, else forward |
+| `Attack` | Trigger |  | start the melee move chosen by Weapon / Combo / Side |
+| `Weapon` | Integer | 0 | 1 = sword, 2 = mace, 3 = throwing axe |
+| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3 |
+| `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
+| `PowerUp` | Trigger |  | play the power-up clip once |
+| `Forward` | Float | 1.0 | +1 moving straight ahead, -1 straight back, 0 sideways (MechAnimation.Ahead); 1 when standing |
+| `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
+
+States: Neutral, Locomotion, Strafe Left, Strafe Right, Backward, Boost, BoostStop, Jump, PowerUp, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordThrust3_Attack_L, SwordThrust3_Recover_L, MaceSlam1_Attack_L, MaceSlam1_Recover_L, MaceSlam2_Attack_L, MaceSlam2_Recover_L, MaceSlam1_AttackChain_L, AxeThrow_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordThrust3_Attack_R, SwordThrust3_Recover_R, MaceSlam1_Attack_R, MaceSlam1_Recover_R, MaceSlam2_Attack_R, MaceSlam2_Recover_R, MaceSlam1_AttackChain_R, AxeThrow_R.
+
 ## AC_TORSO_Specialist
 
 Model: `TORSO_Specialist.glb`. Specialist torso.
