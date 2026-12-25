@@ -131,11 +131,11 @@ namespace Crucible.Scripts
         [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the SWORD started the combo, whichever arm holds it")]
         public ComboMove SwordFirst = new ComboMove
         {
-            // The mace is swung up from beside the leg, round and over in one high arc, and down into the floor. Then the slow
-            // part: it sticks. Its clip was made for the hit at 1.18 s, and the arm's tug for the mace coming home
+            // A haymaker: the mace is pulled far back, goes over the top and down into the floor. Then the slow part: it
+            // sticks. Its clip was made for the hit at 0.86 s, and the arm's tug for the mace coming home
             // Stuck Seconds + Return Seconds after it.
             Name = "Big bonk", Recovery = 1.20f, WalkSpeed = 60f,
-            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.BonkSwing, At = 1.18f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
+            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.BonkSwing, At = 0.86f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
         };
 
         [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("A hit with Sticks: this long the mace stays in the floor. A dash pulls it out at once")]

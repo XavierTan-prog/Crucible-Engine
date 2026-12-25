@@ -81,9 +81,9 @@ TIMINGS = {
         # is free, so these Cancels only matter to who plays the clips on their own.
         **_sides('TorsoSpecialist_MaceCrush_Attack_{}', 27, strike(15.6, 18)),
         **_sides('TorsoSpecialist_SwordSkewer_Attack_{}', 57, strike(11.4, 37)),
-        # The finisher "Big bonk": the mace is carried round and over for 1.18 s, so its trail starts earlier than a slam's. The
-        # Cancel is Sword First's Recovery (MechPlayer.DualMelee.cs), which the game uses instead.
-        **_sides('TorsoSpecialist_MaceBonk_Attack_{}', 88, [('Hit', 35.4), ('Cancel', 71.4), ('Trail', 15.6, 36)]),
+        # The finisher "Big bonk": pulled back and over the top, down at 0.86 s. The Cancel is Sword First's Recovery
+        # (MechPlayer.DualMelee.cs), which the game uses instead.
+        **_sides('TorsoSpecialist_MaceBonk_Attack_{}', 78, [('Hit', 25.8), ('Cancel', 61.8), ('Trail', 18.6, 26.4)]),
         **_sides('TorsoSpecialist_AxeThrow_{}', 56, [('Release', 25)]),    # MechAxeBoomerang.axeReleaseSeconds
     },
     # The Spinner: sword 21/28, 17/26, and hit 3 on 12 (cancel 40) live until 24 (swordSpinHitSeconds 0.4 s); the mace

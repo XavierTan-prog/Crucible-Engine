@@ -22,8 +22,8 @@
 *    For a hit with Sticks ticked (Big bonk):
 *
 *      the ground    cracks as under any slam, as wide as the hit's Hit Width.
-*      the spray     the weapon part's Slam Vfx: the mace comes down at a slant
-*                    from the other side, so the stones fly on to its own side.
+*      the spray     the weapon part's Slam Vfx: the mace comes over the top, so
+*                    the stones fly on ahead of the mech.
 *      the pull      the part's Finisher Vfx, smaller, when the mace is torn out
 *                    (MechPlayer.StuckMace.cs).
 *
@@ -48,7 +48,7 @@ namespace Crucible.Scripts
             if (hitSwing == null || !(hitSwing.InAir || hitSwing.Sticks)) return;
             MechPart part = mountedParts[(int)weapon.Socket];
             if (part == null) return;
-            if (!hitSwing.InAir) { SpraySlam(part, weapon.Socket == MechSocket.ArmR); return; }
+            if (!hitSwing.InAir) { SpraySlam(part); return; }
             Entity marker = part.Entity.FindChild(groundImpactMarker) ?? part.Entity.FindChild(BladeTipMarker);
             Vector3 point = marker != null ? marker.Transform.WorldPosition : part.Entity.Transform.WorldPosition;
             Vector3 ahead = MechMath.Flat(Transform.Forward).Normalized;
@@ -64,14 +64,13 @@ namespace Crucible.Scripts
         }
 
         // The stones a sticking slam throws up. Not in the air: there is no floor to break (StickWeapon asks the same).
-        void SpraySlam(MechPart part, bool rightArm)
+        void SpraySlam(MechPart part)
         {
             Entity marker = part.Entity.FindChild(groundImpactMarker);
             if (marker == null || !IsGrounded) return;
             Vector3 point = marker.Transform.WorldPosition;
             point.Y = FeetPosition().Y + SprayHeight * RigScale;   // the legs' clip can push the head under the floor, and the stones with it
-            Vector3 side = MechMath.Flat(Transform.Right).Normalized * (rightArm ? 1f : -1f);
-            Effect.Play(part.slamVfx, point, Quaternion.LookRotation(side), RigScale);
+            Effect.Play(part.slamVfx, point, Quaternion.LookRotation(MechMath.Flat(Transform.Forward).Normalized), RigScale);
         }
         const float SprayHeight = 0.25f;
     }

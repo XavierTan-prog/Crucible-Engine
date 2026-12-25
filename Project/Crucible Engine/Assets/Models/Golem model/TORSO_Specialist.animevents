@@ -19,36 +19,36 @@
     "TorsoSpecialist_MaceBonk_Attack_L": [
       {
         "name": "Trail",
-        "time": 0.52,
-        "duration": 0.68,
+        "time": 0.62,
+        "duration": 0.26,
         "auto": "timing"
       },
       {
         "name": "Hit",
-        "time": 1.18,
+        "time": 0.86,
         "auto": "timing"
       },
       {
         "name": "Cancel",
-        "time": 2.38,
+        "time": 2.06,
         "auto": "timing"
       }
     ],
     "TorsoSpecialist_MaceBonk_Attack_R": [
       {
         "name": "Trail",
-        "time": 0.52,
-        "duration": 0.68,
+        "time": 0.62,
+        "duration": 0.26,
         "auto": "timing"
       },
       {
         "name": "Hit",
-        "time": 1.18,
+        "time": 0.86,
         "auto": "timing"
       },
       {
         "name": "Cancel",
-        "time": 2.38,
+        "time": 2.06,
         "auto": "timing"
       }
     ],

@@ -246,7 +246,7 @@ def specialist_melee(c, prefix, base):
         # hits, so a mace on the left arm plays MaceCrush_Attack_L and then SwordSkewer_Attack_R.
         strike(c, prefix, base, 'Mace', CRUSH, 'MaceCrush_Attack', None, side, v)
         strike(c, prefix, base, 'Sword', SKEWER, 'SwordSkewer_Attack', None, side, v)
-        # The finisher "Big bonk" (25 Dec 2026): one clip from the first step of the turn to the mace back at rest.
+        # The finisher "Big bonk" (25 Dec 2026): one clip from pulling the mace back to having it at rest again.
         strike(c, prefix, base, 'Mace', BONK, 'MaceBonk_Attack', None, side, v)
 
 def finish(c):

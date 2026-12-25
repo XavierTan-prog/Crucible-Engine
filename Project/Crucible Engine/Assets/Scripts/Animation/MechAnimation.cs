@@ -126,7 +126,7 @@ namespace Crucible.Scripts
         /// </summary>
         public const int FinisherSwing = 4;
 
-        /// <summary>The Combo number of the finisher "Big bonk": the mace's long turn that ends in the floor. Ask HasSwing first, as above.</summary>
+        /// <summary>The Combo number of the finisher "Big bonk": the mace pulled back, over the top and into the floor. Ask HasSwing first, as above.</summary>
         public const int BonkSwing = 5;
 
         /// <summary>The torso has a state of its own for this swing.</summary>
