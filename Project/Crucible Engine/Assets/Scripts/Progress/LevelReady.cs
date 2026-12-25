@@ -65,6 +65,7 @@ namespace Crucible.Scripts
         // The orb, in seconds after the words begin to leave.
         const float WordsGoneAt = 0.35f, OrbFrom = 0.18f, OrbFull = 0.37f, FliesAt = 0.55f;
         const float RingSeconds = 0.4f;
+        const float SpentSeconds = 0.15f;      // how fast an orb fades that has nothing to bring
         const float SmallestWords = 0.08f;     // what they shrink to
         const float BackX = -34f, BackY = 12f; // how far it pulls back
         const float BendAlong = 0.575f, BendUp = -136f;   // the bend of its way: this part of the way across, and this much higher
@@ -100,6 +101,7 @@ namespace Crucible.Scripts
 
         bool flying;             // the orb is there, or about to grow
         float orbTime;           // since the words began to leave
+        float orbSeen;           // 1, or less when it has nothing to bring any more
         int carried;             // levels it brings
         float ringTime = 10f;    // since it landed
         float sinceLevel = 10f;  // seconds since the newest level, for the mech's flash
@@ -107,6 +109,9 @@ namespace Crucible.Scripts
 
         /// <summary>Points that are still on their way to the tab, as words or as the orb.</summary>
         public int OnTheWay { get { return counted + queued + carried; } }
+
+        /// <summary>The player has already spent the last point, so the orb fades on its way and does not land.</summary>
+        public bool Spent { get; set; }
 
         // Nothing left to draw, and the mech's light is out again.
         bool Over { get { return !playing && !flying && ringTime >= RingSeconds && sinceLevel >= FlashEnds; } }
@@ -217,12 +222,13 @@ namespace Crucible.Scripts
             if (flying)
             {
                 orbTime += deltaTime;
+                orbSeen = MechMath.Clamp01(orbSeen + (Spent ? -deltaTime : deltaTime) / SpentSeconds);
                 MeasureEnd();   // the tab moves with the menu
                 if (orbTime >= FliesAt + flightSeconds)
                 {
                     flying = false;
                     carried = 0;
-                    ringTime = 0f;
+                    ringTime = Spent ? 10f : 0f;
                 }
             }
             if (playing)
@@ -245,6 +251,7 @@ namespace Crucible.Scripts
                     MeasureEnd();
                     shrinking = flying = true;
                     orbTime = 0f;
+                    orbSeen = 1f;
                     carried = counted;
                     counted = 0;
                 }
@@ -335,7 +342,7 @@ namespace Crucible.Scripts
 
         void DrawOrb()
         {
-            float there = flying ? 1f : 0f;   // when only the ring is left, it is gone
+            float there = flying ? orbSeen : 0f;   // when only the ring is left, it is gone
             float grown = Between(orbTime, OrbFrom, OrbFull);
             float size = grown * (1f + 0.35f * (float)Math.Sin(grown * Math.PI));   // a little too large on the way
             size *= MechMath.Lerp(1.4f, 0.8f, (orbTime - FliesAt) / flightSeconds);

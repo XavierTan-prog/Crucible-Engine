@@ -127,7 +127,6 @@ namespace Crucible.Scripts
                 };
             }
             if (box == null || cardsRoot == null) Log.Warning("LevelHud: the prefab needs a 'Level Box' and an 'Upgrade Menu' with 'Cards'.");
-            if (cardsRoot != null) cardsRoot.SetActive(false);
 
             if (levelUpInput != null)
             {
@@ -177,6 +176,8 @@ namespace Crucible.Scripts
             if (!visible) ready.Stop();
             else if (gained > 0) { ReadKeyName(); ready.Play(gained, keyName, wantsCards); }
             else if (wantsCards) ready.Leave();
+            // Its point can be spent before the orb is there.
+            ready.Spent = PlayerProgress.Points == 0;
         }
 
         void ReadKeyName()
@@ -243,8 +244,8 @@ namespace Crucible.Scripts
             bool show = cardsIn > 0f;
             if (show == cardsShown) return;
             cardsShown = show;
-            if (show) FillCards(mech);
-            if (cardsRoot != null) cardsRoot.SetActive(show);   // parked: nothing to draw
+            tab.ShowCards(show);
+            if (show) FillCards(mech);   // after it, or a card place that stays empty would be switched on with the rest
         }
 
         void FillCards(MechPlayer mech)

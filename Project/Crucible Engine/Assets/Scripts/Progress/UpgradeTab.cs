@@ -44,23 +44,26 @@ namespace Crucible.Scripts
         const float PulseSeconds = 1.4f;       // the light around it, while points wait
         const float PressSeconds = 0.18f, PressSize = 0.14f;   // the key's box gives way when the key is pressed
         const float ArrowsHigher = 3f;         // the arrows of the grey tab stand in its middle
-        const float WiderPerLetter = 6f, WidestKey = 40f;   // the key's box, for names like SPACE: the tab is no wider
+        // The key's box gets wider with the key's name. Names like SPACE fit the tab. Longer ones, like BACKSPACE, could
+        // not be read there: their box keeps its right end and reaches out of the tab to the left.
+        const int LettersOnTab = 5;
+        const float WiderPerLetter = 6f, WidestOnTab = 40f, WiderPerLetterOutside = 8f, WidestKey = 130f;
 
         static readonly Color Grey = new Color(0.588f, 0.612f, 0.667f, 0.55f), GoldLine = new Color(1f, 0.788f, 0.235f);
         static readonly Color GreyArrows = new Color(0.882f, 0.894f, 0.922f, 0.6f), Gold = new Color(1f, 0.82f, 0.25f);
         static readonly Color NewDisc = new Color(1f, 0.961f, 0.824f);   // the disc in the moment the number changes
         static readonly Color DarkText = new Color(0.114f, 0.086f, 0.031f);
 
-        readonly Entity root, badge, key;
+        readonly Entity root, badge, key, cards;
         readonly UIRect rootRect, arrowsRect, arrowsGlowRect, badgeRect, numberRect, keyRect, frameRect, keyNameRect;
         readonly UIImage haloTab, haloMenu, flash, arrows, arrowsGlow, disc, keyImage, frameImage;
         readonly UIImage[] lines;
         readonly UIText number, keyName;
-        readonly Vector2 openPlace, arrowsSize, arrowsPlace, badgeSize, numberSize, keySize;
+        readonly Vector2 openPlace, arrowsSize, arrowsPlace, badgeSize, numberSize, keySize, keyPlace;
         readonly float closedWay, numberFont, keyFont;
         readonly Color keyColour;
 
-        bool shown;
+        bool shown, cardsShown;
         float gold;                    // 0 = grey, 1 = gold
         int points;
         bool wasOpen;
@@ -76,6 +79,7 @@ namespace Crucible.Scripts
             if (root == null) Log.Warning("UpgradeTab: the level display needs an 'Upgrade Menu', or there is no pull tab and no cards.");
             badge = Child("Points Badge");
             key = Child("Level Up Key");
+            cards = Child("Cards");
             rootRect = Rect(root);
             haloTab = Image("Halo Tab");
             haloMenu = Image("Halo Menu");
@@ -99,25 +103,27 @@ namespace Crucible.Scripts
             for (int i = 0; i < names.Length; i++) lines[i] = Image(names[i]);
 
             if (rootRect != null) openPlace = rootRect.Position;
-            UIRect box = Rect(Child("Cards"));
+            UIRect box = Rect(cards);
             closedWay = box != null ? box.Size.X : 0f;
             if (arrowsRect != null) { arrowsSize = arrowsRect.Size; arrowsPlace = arrowsRect.Position; }
             if (badgeRect != null) badgeSize = badgeRect.Size;
             if (numberRect != null) numberSize = numberRect.Size;
             if (number != null) numberFont = number.MaxFontSize;   // it fits itself to its box, up to this size
-            if (keyRect != null) keySize = keyWide = keyRect.Size;
+            if (keyRect != null) { keySize = keyWide = keyRect.Size; keyPlace = keyRect.Position; }
             if (keyName != null) keyFont = keyName.MaxFontSize;
             if (keyImage != null) keyColour = keyImage.Color;
-            if (badge != null) badge.SetActive(false);
-            if (key != null) key.SetActive(false);
-            if (root != null) root.SetActive(false);               // Show brings it in
+            if (root != null) root.SetActive(false);   // Show brings it in
         }
 
         /// <summary>The name of the key that opens the menu.</summary>
         public void SetKey(string name)
         {
             if (keyName != null) keyName.Text = name;
-            keyWide = new Vector2(Math.Min(WidestKey, keySize.X + WiderPerLetter * Math.Max(0, name.Length - 1)), keySize.Y);
+            int more = Math.Max(0, name.Length - 1);
+            float wide = name.Length <= LettersOnTab ? Math.Min(WidestOnTab, keySize.X + WiderPerLetter * more)
+                                                     : Math.Min(WidestKey, keySize.X + WiderPerLetterOutside * more);
+            keyWide = new Vector2(wide, keySize.Y);
+            if (keyRect != null) keyRect.Position = new Vector2(keyPlace.X - Math.Max(0f, wide - WidestOnTab) * 0.5f, keyPlace.Y);
             drawn = false;
         }
 
@@ -126,6 +132,20 @@ namespace Crucible.Scripts
             if (show == shown) return;
             shown = show;
             if (root != null) root.SetActive(show);
+            if (!show) return;
+            // Switching the whole on brings back every part that was on when it went off. The parts are never switched
+            // while it is off: the engine would note them as off without a thing to switch off, and then they come
+            // back with the whole and cannot be switched off any more. So what changed meanwhile is done here.
+            Switch(badge, points > 0);
+            Switch(key, keyShown);
+            Switch(cards, cardsShown);
+        }
+
+        /// <summary>The box with the cards. Off while the menu is closed: it is past the edge, so there is nothing to draw.</summary>
+        public void ShowCards(bool show)
+        {
+            cardsShown = show;
+            if (shown) Switch(cards, show);
         }
 
         /// <summary>
@@ -141,7 +161,7 @@ namespace Crucible.Scripts
                 if (waiting > points) sinceNumber = 0f;
                 points = waiting;
                 if (number != null) number.Text = points.ToString();
-                if (badge != null) badge.SetActive(points > 0);
+                Switch(badge, points > 0);
                 drawn = false;
             }
             if (open != wasOpen) { wasOpen = open; sincePress = 0f; drawn = false; }
@@ -191,7 +211,7 @@ namespace Crucible.Scripts
                 if (number != null) number.MaxFontSize = numberFont * larger;
             }
 
-            if (key != null && gold > 0f != keyShown) { keyShown = gold > 0f; key.SetActive(keyShown); }
+            if (gold > 0f != keyShown) { keyShown = gold > 0f; Switch(key, keyShown); }
             if (!keyShown) return;
             // Filled with gold while the menu is open: the same key closes it.
             float pressed = 1f - PressSize * (float)Math.Sin(MechMath.Clamp01(sincePress / PressSeconds) * Math.PI);
@@ -204,6 +224,8 @@ namespace Crucible.Scripts
             if (keyImage != null) keyImage.Color = WithAlpha(fill, fill.A * gold);
             if (frameImage != null) frameImage.Color = WithAlpha(GoldLine, gold);
         }
+
+        static void Switch(Entity part, bool on) { if (part != null) part.SetActive(on); }
 
         static void Turn(UIRect rect, Vector2 size, Vector2 place, bool round)
         {
