@@ -18,7 +18,7 @@
 *        1.45   the words glide down to the EXP bar and shrink (Words Leave At)
 *        1.95   the badge with the point and the key's box pop in (LevelHud.cs)
 *        2.00   the words stand on the bar and bounce a little (Glide Seconds)
-*        2.60   they fade away slowly, gone at 5.00 (Hold On Bar, Fade Seconds)
+*        2.60   they fade away slowly, gone at 4.10 (Hold On Bar, Fade Seconds)
 *
 *    Keep Until Opened is the other ending: they stay on the bar until the
 *    player opens the cards, and fade then. Levels that come meanwhile are
@@ -54,7 +54,7 @@ namespace Crucible.Scripts
         [Min(0.5f)] [Tooltip("When the words leave the middle, seconds after the level")] public float wordsLeaveAt = 1.45f;
         [Min(0.1f)] [Tooltip("How long they take from there to the EXP bar, in seconds")] public float glideSeconds = 0.55f;
         [Min(0f)] [Tooltip("How long they stand on the bar before they fade, in seconds")] public float holdOnBar = 0.6f;
-        [Min(0.1f)] [Tooltip("How long they take to fade away, in seconds")] public float fadeSeconds = 2.4f;
+        [Min(0.1f)] [Tooltip("How long they take to fade away, in seconds")] public float fadeSeconds = 1.5f;
         [Tooltip("On: the words stay on the bar until the player opens the cards, and only then fade")] public bool keepUntilOpened = false;
         [Tooltip("The effect around the mech (Prefabs/VFX/Level Ready). Empty = none")] public Prefab burst;
         [Min(0.1f)] [Tooltip("1 = made for the player's mech, rings 3.8 m wide each way")] public float burstSize = 1f;
