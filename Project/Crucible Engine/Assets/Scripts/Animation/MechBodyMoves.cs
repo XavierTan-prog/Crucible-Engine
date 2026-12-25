@@ -95,7 +95,7 @@ namespace Crucible.Scripts
             // The Set 1 mace plays the body's slam (MaceSlam takes back the Fire its part just asked for); an older
             // mace model has only that Fire, which must stay.
             if (kind == MechAnimation.Mace && weaponModel != null && weaponModel.HasParameter("Combo"))
-                MechAnimation.MaceSlam(weaponModel, hit);
+                MechAnimation.MaceSlam(weaponModel, hit, side);
         }
 
         /// <summary>The power-up clip (Damage Amp) on the torso and the head.</summary>

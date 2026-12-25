@@ -58,6 +58,8 @@ namespace Crucible.Scripts
         public ComboArm Arm = ComboArm.Lead;
         [Range(1f, 3f)] [Tooltip("Which of the weapon's own swings plays until the move has its own animation. Sword: 1 and 2 slashes, 3 thrust. Mace: 1 and 2 slams, 3 slam 1 chained")]
         public int StandIn = 1;
+        [Range(0f, 4f)] [Tooltip("The hit's own animation: the Combo number of its state on the Golem Torso (4: MaceCrush_Attack, SwordSkewer_Attack). 0, or a torso without that state: the Stand In plays")]
+        public int OwnSwing = 0;
         [Min(0.05f)] [Tooltip("Seconds from the click to this hit")]
         public float At = 0.5f;
         [Min(0f)] [Tooltip("Percent of the weapon's damage")]
@@ -145,8 +147,11 @@ namespace Crucible.Scripts
             Name = "Crush and skewer", Recovery = 0.85f, WalkSpeed = 60f,
             Hits = new[]
             {
-                new ComboHit { StandIn = 1, At = 0.52f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f },
-                new ComboHit { Arm = ComboArm.Other, StandIn = 3, At = 1.18f, Damage = 395f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f },
+                // The two clips are one movement cut in two: the mace lands at 0.52 s, the stab at 0.98 s, and the second
+                // clip starts where the first is at 0.6 s, so DualLinkSeconds after the first hit. Other times still
+                // work, but the seam between the clips shows and the stab plays faster or slower than it was made.
+                new ComboHit { StandIn = 1, OwnSwing = MechAnimation.FinisherSwing, At = 0.52f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f },
+                new ComboHit { Arm = ComboArm.Other, StandIn = 3, OwnSwing = MechAnimation.FinisherSwing, At = 0.98f, Damage = 395f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f },
             },
         };
 
@@ -290,7 +295,7 @@ namespace Crucible.Scripts
             return MechMath.Clamp(speeds[Math.Min(count, speeds.Length - 1)], 0.25f, 4f);
         }
 
-        // One hit of the move: its weapon's stand-in swing, at the pace that lands it at the hit's At.
+        // One hit of the move: its own animation or its weapon's stand-in swing, at the pace that lands it at the hit's At.
         void StartDualHit(int index, float now)
         {
             dualHit = index;
@@ -300,6 +305,7 @@ namespace Crucible.Scripts
             MechWeapon weapon = ArmWeapon(arm);
             int kind = MechAnimation.WeaponKind(weapon.Def);
             int swingNumber = Math.Max(1, Math.Min(3, hit.StandIn));
+            if (hit.OwnSwing > 0 && MechAnimation.HasSwing(AnimatorOf(TorsoVisual()), kind, arm, hit.OwnSwing)) swingNumber = hit.OwnSwing;
             if (index > 0) QueueDualHit(weapon);   // the first is the click's own attack: TryUseWeapon did this
 
             MechSwing swing = new MechSwing

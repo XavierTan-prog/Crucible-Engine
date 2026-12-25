@@ -163,6 +163,22 @@
       "speedParameter": 7
     },
     {
+      "name": "MaceCrush_Attack_L",
+      "clip": 32,
+      "clipName": "TorsoSpecialist_MaceCrush_Attack_L",
+      "speed": 1.0,
+      "loop": false,
+      "speedParameter": 7
+    },
+    {
+      "name": "SwordSkewer_Attack_L",
+      "clip": 35,
+      "clipName": "TorsoSpecialist_SwordSkewer_Attack_L",
+      "speed": 1.0,
+      "loop": false,
+      "speedParameter": 7
+    },
+    {
       "name": "SwordSlash1_Attack_R",
       "clip": 21,
       "clipName": "TorsoSpecialist_SwordSlash1_Attack_R",
@@ -254,6 +270,22 @@
       "name": "AxeThrow_R",
       "clip": 3,
       "clipName": "TorsoSpecialist_AxeThrow_R",
+      "speed": 1.0,
+      "loop": false,
+      "speedParameter": 7
+    },
+    {
+      "name": "MaceCrush_Attack_R",
+      "clip": 34,
+      "clipName": "TorsoSpecialist_MaceCrush_Attack_R",
+      "speed": 1.0,
+      "loop": false,
+      "speedParameter": 7
+    },
+    {
+      "name": "SwordSkewer_Attack_R",
+      "clip": 33,
+      "clipName": "TorsoSpecialist_SwordSkewer_Attack_R",
       "speed": 1.0,
       "loop": false,
       "speedParameter": 7
@@ -496,17 +528,48 @@
         {
           "parameter": 1,
           "mode": "Equals",
+          "value": 2
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 0
+        },
+        {
+          "parameter": 2,
+          "mode": "Equals",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 14,
+      "duration": 0.1,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": true,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 0,
+          "mode": "If"
+        },
+        {
+          "parameter": 1,
+          "mode": "Equals",
           "value": 1
         },
         {
           "parameter": 3,
           "mode": "Equals",
-          "value": 1
+          "value": 0
         },
         {
           "parameter": 2,
           "mode": "Equals",
-          "value": 1
+          "value": 4
         }
       ]
     },
@@ -537,7 +600,7 @@
         {
           "parameter": 2,
           "mode": "Equals",
-          "value": 2
+          "value": 1
         }
       ]
     },
@@ -568,7 +631,7 @@
         {
           "parameter": 2,
           "mode": "Equals",
-          "value": 3
+          "value": 2
         }
       ]
     },
@@ -589,7 +652,7 @@
         {
           "parameter": 1,
           "mode": "Equals",
-          "value": 2
+          "value": 1
         },
         {
           "parameter": 3,
@@ -599,7 +662,7 @@
         {
           "parameter": 2,
           "mode": "Equals",
-          "value": 1
+          "value": 3
         }
       ]
     },
@@ -630,7 +693,7 @@
         {
           "parameter": 2,
           "mode": "Equals",
-          "value": 2
+          "value": 1
         }
       ]
     },
@@ -661,13 +724,44 @@
         {
           "parameter": 2,
           "mode": "Equals",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 25,
+      "duration": 0.1,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": true,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 0,
+          "mode": "If"
+        },
+        {
+          "parameter": 1,
+          "mode": "Equals",
+          "value": 2
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 1
+        },
+        {
+          "parameter": 2,
+          "mode": "Equals",
           "value": 3
         }
       ]
     },
     {
       "from": "Any",
-      "to": 24,
+      "to": 26,
       "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
@@ -693,7 +787,69 @@
     },
     {
       "from": "Any",
-      "to": 25,
+      "to": 27,
+      "duration": 0.1,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": true,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 0,
+          "mode": "If"
+        },
+        {
+          "parameter": 1,
+          "mode": "Equals",
+          "value": 2
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 1
+        },
+        {
+          "parameter": 2,
+          "mode": "Equals",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 28,
+      "duration": 0.1,
+      "offset": 0.0,
+      "hasExitTime": false,
+      "exitTime": 1.0,
+      "canTransitionToSelf": true,
+      "interruptible": true,
+      "conditions": [
+        {
+          "parameter": 0,
+          "mode": "If"
+        },
+        {
+          "parameter": 1,
+          "mode": "Equals",
+          "value": 1
+        },
+        {
+          "parameter": 3,
+          "mode": "Equals",
+          "value": 1
+        },
+        {
+          "parameter": 2,
+          "mode": "Equals",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "from": "Any",
+      "to": 29,
       "duration": 0.1,
       "offset": 0.0,
       "hasExitTime": false,
@@ -827,7 +983,7 @@
       "conditions": []
     },
     {
-      "from": 14,
+      "from": 13,
       "to": 0,
       "duration": 0.15,
       "offset": 0.0,
@@ -837,9 +993,9 @@
       "conditions": []
     },
     {
-      "from": 13,
-      "to": 14,
-      "duration": 0.03,
+      "from": 14,
+      "to": 0,
+      "duration": 0.15,
       "offset": 0.0,
       "hasExitTime": true,
       "exitTime": 1.0,
@@ -927,16 +1083,6 @@
       "conditions": []
     },
     {
-      "from": 23,
-      "to": 20,
-      "duration": 0.03,
-      "offset": 0.0,
-      "hasExitTime": true,
-      "exitTime": 1.0,
-      "canTransitionToSelf": false,
-      "conditions": []
-    },
-    {
       "from": 24,
       "to": 0,
       "duration": 0.15,
@@ -947,7 +1093,57 @@
       "conditions": []
     },
     {
+      "from": 23,
+      "to": 24,
+      "duration": 0.03,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
       "from": 25,
+      "to": 22,
+      "duration": 0.03,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 26,
+      "to": 0,
+      "duration": 0.15,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 27,
+      "to": 0,
+      "duration": 0.15,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 28,
+      "to": 0,
+      "duration": 0.15,
+      "offset": 0.0,
+      "hasExitTime": true,
+      "exitTime": 1.0,
+      "canTransitionToSelf": false,
+      "conditions": []
+    },
+    {
+      "from": 29,
       "to": 0,
       "duration": 0.2,
       "offset": 0.0,

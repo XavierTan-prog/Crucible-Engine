@@ -16,6 +16,42 @@
         "auto": "timing"
       }
     ],
+    "TorsoSpecialist_MaceCrush_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.3,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.52,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.6,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_MaceCrush_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.3,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.52,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.6,
+        "auto": "timing"
+      }
+    ],
     "TorsoSpecialist_MaceSlam1_AttackChain_L": [
       {
         "name": "Trail",
@@ -134,6 +170,42 @@
         "name": "Cancel",
         "time": 1.4666667,
         "auto": "markers"
+      }
+    ],
+    "TorsoSpecialist_SwordSkewer_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.16,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.38,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.2333333,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpecialist_SwordSkewer_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.16,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.38,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.2333333,
+        "auto": "timing"
       }
     ],
     "TorsoSpecialist_SwordSlash1_Attack_L": [

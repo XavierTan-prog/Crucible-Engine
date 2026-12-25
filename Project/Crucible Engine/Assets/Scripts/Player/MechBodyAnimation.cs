@@ -513,7 +513,7 @@ namespace Crucible.Scripts
             Animator head = torsoRig == null ? PartModelAnimator(MechSocket.Head) : null;
             MechAnimation.BodyAttack(torso, kind, side, combo);
             MechAnimation.BodyAttack(head, kind, side, combo);
-            if (kind == MechAnimation.Mace) MechAnimation.MaceSlam(model, combo);   // the mace plays the same slam as the torso, not always slam 1
+            if (kind == MechAnimation.Mace) MechAnimation.MaceSlam(model, combo, side);   // the mace plays the same slam as the torso, not always slam 1
             if (torsoRig != null && kind == 1 && combo == 3)
             {
                 // The Spinner's sword hit 3 is the triple spin: a blaster on the other arm points outward for it.

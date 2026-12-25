@@ -13,7 +13,7 @@
                 MechAnimation.Legs(legs, pose, speed, strafe, ahead);     // every frame: stand / move / boost / brake / air, how sideways, how far ahead
                 MechAnimation.BodyAttack(torsoOrHead, weapon, side, combo);   // a sword, mace or axe move starts
                 MechAnimation.WeaponSide(weaponModel, side);              // which arm holds it (the axe throws left / right)
-                MechAnimation.MaceSlam(maceModel, combo);                 // the mace plays the body's slam
+                MechAnimation.MaceSlam(maceModel, combo, side);           // the mace plays the body's slam
                 MechAnimation.MaceSpinCombo(torso, maceModel, side, starting);   // the Spinner's mace combo: start / keep going
                 MechAnimation.MaceSpinHeld(animator, false);             // ... and let go
                 MechAnimation.SwordSpinOutward(otherArmModel);            // the Spinner's sword hit 3: the other arm's blaster
@@ -102,6 +102,8 @@ namespace Crucible.Scripts
         public static string AttackState(Animator torso, int weapon, int side, int combo)
         {
             string arm = side == 1 ? "_R" : "_L";
+            if (combo == FinisherSwing && weapon == Sword) return "SwordSkewer_Attack" + arm;
+            if (combo == FinisherSwing && weapon == Mace) return "MaceCrush_Attack" + arm;
             switch (weapon)
             {
                 case Sword:
@@ -115,6 +117,18 @@ namespace Crucible.Scripts
                 default:
                     return "";
             }
+        }
+
+        /// <summary>
+        /// The Combo number of a weapon's hit in the finisher "Crush and skewer" (MechPlayer.DualMelee.cs): the mace's crush,
+        /// the sword's stab. Only the Specialist's torso and head have it; ask HasSwing first.
+        /// </summary>
+        public const int FinisherSwing = 4;
+
+        /// <summary>The torso has a state of its own for this swing.</summary>
+        public static bool HasSwing(Animator torso, int weapon, int side, int combo)
+        {
+            return torso != null && torso.HasState(AttackState(torso, weapon, side, combo));
         }
 
         /// <summary>The Spinner's mace combo on an arm (0 left, 1 right): its start, its looping hit and its wind-down state.</summary>
@@ -318,13 +332,17 @@ namespace Crucible.Scripts
             if (model != null) model.SetInteger("Side", side);
         }
 
-        /// <summary>The mace plays the same slam as the body (combo 1, 2, or 3 = slam 1 chained), not always slam 1.</summary>
-        public static void MaceSlam(Animator mace, int combo)
+        /// <summary>
+        /// The mace plays the same slam as the body (combo 1, 2, or 3 = slam 1 chained, 4 = the finisher's crush), not always
+        /// slam 1. side: the arm that holds it; only the crush is another clip on each arm.
+        /// </summary>
+        public static void MaceSlam(Animator mace, int combo, int side)
         {
             if (mace == null) return;
             mace.ResetTrigger("Fire");   // WeaponFire asked for slam 1
             mace.SetInteger("Style", 0);
             mace.SetInteger("Combo", combo);
+            mace.SetInteger("Side", side);
             mace.SetTrigger("Attack");
         }
 

@@ -76,6 +76,11 @@ TIMINGS = {
         **_sides('TorsoSpecialist_MaceSlam1_Attack_{}', 34, strike(25, 31)),
         **_sides('TorsoSpecialist_MaceSlam2_Attack_{}', 34, strike(25, 31, MACE_CHAIN)),
         **_sides('TorsoSpecialist_MaceSlam1_AttackChain_{}', 34, strike(25, 31, MACE_CHAIN)),
+        # The finisher "Crush and skewer": the mace lands at 0.52 s, the sword at 0.98 s of a movement whose second clip
+        # starts at 0.6 s. MechPlayer.DualMelee.cs has the same two moments (Mace First) and decides when the next attack
+        # is free, so these Cancels only matter to who plays the clips on their own.
+        **_sides('TorsoSpecialist_MaceCrush_Attack_{}', 27, strike(15.6, 18)),
+        **_sides('TorsoSpecialist_SwordSkewer_Attack_{}', 57, strike(11.4, 37)),
         **_sides('TorsoSpecialist_AxeThrow_{}', 56, [('Release', 25)]),    # MechAxeBoomerang.axeReleaseSeconds
     },
     # The Spinner: sword 21/28, 17/26, and hit 3 on 12 (cancel 40) live until 24 (swordSpinHitSeconds 0.4 s); the mace

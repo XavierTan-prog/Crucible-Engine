@@ -45,8 +45,14 @@ def check_events(root):
                 clips = json.load(open(events, encoding='utf-8')).get('clips', {})
             except (OSError, ValueError):
                 out.append(f'{os.path.relpath(events, root)}: could not be read'); continue
+            try:
+                with open(events[:-len('.animevents')] + '.glb', 'rb') as f: head = f.read(20); text = f.read(int.from_bytes(head[12:16], 'little'))
+                owns = {a.get('name') for a in json.loads(text).get('animations', [])}
+            except (OSError, ValueError):
+                owns = None
             for s in doc.get('states', []):
                 if not re.search(states, s.get('name', '')): continue
+                if owns is not None and s.get('clipName') not in owns: continue   # an older copy of the model without this clip: nothing to time
                 have = {e.get('name') for e in clips.get(s.get('clipName', ''), [])}
                 lacks = [n for n in needs if n not in have]
                 if lacks:
