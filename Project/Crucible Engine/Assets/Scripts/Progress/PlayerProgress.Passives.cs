@@ -13,7 +13,8 @@
 *    picks the one that goes (PlayerProgress.Cards.cs). It is lost, but its
 *    card can come up again.
 *
-*    Their fixed stat changes go to MechStats under the name "passives". What
+*    Their fixed stat changes go to MechStats under the name "passives", where
+*    they multiply: no passive cancels out the downside of another. What
 *    changes from moment to moment is worked out in MechPlayer.Passives.cs.
 *
 * \history
@@ -88,7 +89,7 @@ namespace Crucible.Scripts
             wornVersion++;
             var changes = new List<StatChange>();
             foreach (WornPassive one in worn) if (one.Passive.Changes != null) changes.AddRange(one.Passive.Changes);
-            MechStats.Set(PassiveSource, changes);
+            MechStats.Set(PassiveSource, changes, true);
         }
 
         static bool IsWorn(Passive passive)

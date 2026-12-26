@@ -23,6 +23,11 @@
 *    many small bonuses stay easy to predict. With no source set the answer
 *    is exactly the base.
 *
+*    A source set with multiply is the exception: each of its percents is a
+*    factor of its own on top of that sum. The passives use it, so that the
+*    good side of one never cancels the bad side of another: +100% and -35%
+*    make x 2 x 0.65 = x 1.3, not +65%.
+*
 *    Setting a source replaces its old list instead of adding to it. That
 *    way a source can never count twice, whatever order things happen in.
 *
@@ -36,9 +41,9 @@
 *    MechPlayer.Passives.cs. New stats go at the END of the list: assets save
 *    them by number.
 *
-*    A percentage that changes from frame to frame goes in with SetLive. It
-*    is added up with the others but leaves Version alone, since a new Version
-*    works out the whole loadout again.
+*    A factor that changes from frame to frame goes in with SetLive. It
+*    leaves Version alone, since a new Version works out the whole loadout
+*    again.
 *
 *    It is static, so the bonuses survive a scene change; a source that
 *    should end with the mission clears itself (PlayerProgress.StartOver).
@@ -78,6 +83,7 @@ namespace Crucible.Scripts
         sealed class Source
         {
             public string Name;
+            public bool Multiply;    // each percent is a factor of its own
             public readonly List<StatChange> Changes = new List<StatChange>();
         }
 
@@ -85,7 +91,7 @@ namespace Crucible.Scripts
         {
             public string Source;
             public MechStat Stat;
-            public float Percent;
+            public float Factor;
         }
 
         static readonly List<Source> sources = new List<Source>();   // a handful at most, so a plain list is quick enough
@@ -96,12 +102,13 @@ namespace Crucible.Scripts
         /// <summary>Changes with every Set and Clear, so whoever keeps a result knows when to ask again.</summary>
         public static int Version { get { DropOldPlay(); return version; } }
 
-        /// <summary>Replaces everything this source gave with these changes. The other sources are untouched.</summary>
-        public static void Set(string source, IList<StatChange> changes)
+        /// <summary>Replaces everything this source gave with these changes. The other sources are untouched. multiply: its percents are factors and are not added up.</summary>
+        public static void Set(string source, IList<StatChange> changes, bool multiply = false)
         {
             DropOldPlay();
             Source entry = Find(source);
             if (entry == null) { entry = new Source { Name = source }; sources.Add(entry); }
+            entry.Multiply = multiply;
             entry.Changes.Clear();
             if (changes != null)
                 foreach (StatChange change in changes)
@@ -128,30 +135,31 @@ namespace Crucible.Scripts
             version++;
         }
 
-        /// <summary>A bonus that is set again every frame, in percent; 0 = none. For stats that are read when they are needed: attack.</summary>
-        public static void SetLive(string source, MechStat stat, float percent)
+        /// <summary>A factor that is set again every frame; 1 = no change. For stats that are read when they are needed: attack.</summary>
+        public static void SetLive(string source, MechStat stat, float factor)
         {
             DropOldPlay();
-            if (!MechMath.Finite(percent)) percent = 0f;
+            if (!MechMath.Finite(factor)) factor = 1f;
             foreach (LiveBonus bonus in live)
-                if (bonus.Stat == stat && bonus.Source == source) { bonus.Percent = percent; return; }
-            live.Add(new LiveBonus { Source = source, Stat = stat, Percent = percent });
+                if (bonus.Stat == stat && bonus.Source == source) { bonus.Factor = factor; return; }
+            live.Add(new LiveBonus { Source = source, Stat = stat, Factor = factor });
         }
 
-        /// <summary>The value with every source's bonuses: (baseValue + flat) x (1 + percent / 100), never below 0.</summary>
+        /// <summary>The value with every source's bonuses: (baseValue + flat) x (1 + percent / 100) x the factors, never below 0.</summary>
         public static float Apply(MechStat stat, float baseValue)
         {
             DropOldPlay();
-            float flat = 0f, percent = 0f;
+            float flat = 0f, percent = 0f, factor = 1f;
             foreach (Source source in sources)
                 foreach (StatChange change in source.Changes)
                 {
                     if (change.Stat != stat) continue;
-                    if (change.Percent) percent += change.Amount;
-                    else flat += change.Amount;
+                    if (!change.Percent) flat += change.Amount;
+                    else if (source.Multiply) factor *= Math.Max(0f, 1f + change.Amount / 100f);
+                    else percent += change.Amount;
                 }
-            foreach (LiveBonus bonus in live) if (bonus.Stat == stat) percent += bonus.Percent;
-            return Math.Max(0f, (baseValue + flat) * (1f + percent / 100f));
+            foreach (LiveBonus bonus in live) if (bonus.Stat == stat) factor *= Math.Max(0f, bonus.Factor);
+            return Math.Max(0f, (baseValue + flat) * (1f + percent / 100f) * factor);
         }
 
         static Source Find(string name)

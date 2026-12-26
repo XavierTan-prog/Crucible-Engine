@@ -50,20 +50,20 @@ namespace Crucible.Scripts
         {
             // The steering and not the speed: in a hit stop the mech stands although the player is walking.
             if (lastMoveInput || IsQuickBoosting) movedAt = now;
-            float attack = 0f, speed = 0f;
+            float attack = 1f, speed = 1f;   // they multiply, as their Changes do (MechStats.cs)
             if (!Health.IsDead)
                 foreach (WornPassive one in PlayerProgress.Worn)
                 {
                     one.Attack = one.Speed = 0f;
                     one.Active = false;
                     one.Passive.Update(this, one, now);
-                    attack += one.Attack;
-                    speed += one.Speed;
+                    attack *= Math.Max(0f, 1f + one.Attack / 100f);
+                    speed *= Math.Max(0f, 1f + one.Speed / 100f);
                 }
             MechStats.SetLive(LiveSource, MechStat.Attack, attack);
             // Together with the speed bonuses of the cards it stops at the same limit.
             float bonus = Math.Max(0.01f, Math.Min(MostSpeedBonus, MechStats.Apply(MechStat.MoveSpeed, 1f)));
-            passiveWalk = Math.Max(0f, Math.Min(1f + speed / 100f, MostSpeedBonus / bonus));
+            passiveWalk = Math.Max(0f, Math.Min(speed, MostSpeedBonus / bonus));
             UpdateAttackPace();
         }
 
