@@ -333,7 +333,8 @@ namespace Crucible.Scripts
         }
         bool brakingAfterBoost;
         float uninterruptedMoveTime;
-        float autoRunStoppedTime;   // seconds since the mech last steered and moved
+        float autoRunStoppedTime;   // seconds since the mech last steered and got somewhere
+        Vector3 autoRunFrom;        // where that was, to measure the next 5 cm from
         Vector3 quickBoostDirection;
         float quickBoostTimer;
         float quickBoostRecoveryTimer;
@@ -949,13 +950,16 @@ namespace Crucible.Scripts
             // Automatic running: actually-moving ground walking for autoRunDelay seconds. A dash and, with autoRunInAir,
             // time in the air neither count nor interrupt it. Standing still ends it, and so does combat (NotifyCombatAction).
             // Turning round lets go of one key before the next and passes a standstill: autoRunStopGrace bridges both.
+            // Standing still is measured from the position: at a wall body.Velocity still reports the speed asked for.
             bool dashing = IsQuickBoosting || quickBoostPressed, walking = hasMove && IsGrounded && !dashing;
-            bool stopped = !hasMove || (walking && MechMath.SqrLength(MechMath.Flat(body.Velocity)) < 0.01f);
-            autoRunStoppedTime = stopped ? autoRunStoppedTime + deltaTime : 0f;
+            Vector3 place = MechMath.Flat(Transform.WorldPosition);
+            if (hasMove && (!walking || MechMath.SqrLength(place - autoRunFrom) > 0.05f * 0.05f))
+            { autoRunStoppedTime = 0f; autoRunFrom = place; }
+            else autoRunStoppedTime += deltaTime;
             bool wasRunning = IsAutoRunning;
             if (autoRunStoppedTime > autoRunStopGrace || (!IsGrounded && !dashing && !autoRunInAir))
             { uninterruptedMoveTime = 0f; IsAutoRunning = false; }
-            else if (walking && !stopped)
+            else if (walking)
             { uninterruptedMoveTime += deltaTime; IsAutoRunning = uninterruptedMoveTime >= autoRunDelay; }
             if (!wasRunning && IsAutoRunning) PlaySound2D(autoRunSound, autoRunVolume);   // the speed-up kicks in
             if (wasRunning && (!IsAutoRunning || !hasMove) && !IsQuickBoosting)   // letting go brakes from walking speed at once
