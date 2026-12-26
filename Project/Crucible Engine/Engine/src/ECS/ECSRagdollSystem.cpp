@@ -75,7 +75,7 @@ namespace Crucible {
         requests.swap(m_requests);
         // No per-frame limit (step 7): 24 kills in one frame cost about +10 ms here and +19 ms
         // in the next frame's physics (Debug build), and the deaths themselves cost more. If
-        // playtests stutter, build only the first few here and leave the rest in m_requests.
+        // that ever shows as a stutter, build only the first few here and leave the rest in m_requests.
         for (const Request& request : requests) Spawn(world, request);
 
         // Corpses that have rested long enough, or lived too long, go first: no point posing them.
@@ -377,7 +377,7 @@ namespace Crucible {
         // and so how far it flies as a whole, is still what the caller asked for: the joints
         // share it out in that first step.
         // That first step is violent on purpose (the joints stretch and the legs bend past their
-        // limits for about 0.3 s: the goofy flail). limbLaunch softens it: every limb starts at
+        // limits for about 0.3 s: the flail). limbLaunch softens it: every limb starts at
         // that share of the velocity, and the core takes what momentum is left, so the whole
         // still leaves at velocity. The core then outruns its limbs by velocity * (1 - share) *
         // total / core mass, so the jolt shrinks in step with (1 - share): 0 is the full flail,

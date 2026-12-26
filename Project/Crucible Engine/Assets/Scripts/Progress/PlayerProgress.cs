@@ -31,7 +31,7 @@
 * \history
 *    -v1.0 First version.
 *    -v1.1 Levels go up by themselves and give points; before, a full bar
-*          waited for the key (Hugo, 24 Dec 2026).
+*          waited for the key.
 *
 **************************************************************************/
 namespace Crucible.Scripts

@@ -31,7 +31,7 @@
 *
 * \history
 *    -v1.0 First version, with an explosion around the target.
-*    -v1.1 The rolling cloud and the column (Hugo, 24 Dec 2026); nobody is
+*    -v1.1 The rolling cloud and the column; nobody is
 *          burned any more that the attack did not hit.
 *
 **************************************************************************/

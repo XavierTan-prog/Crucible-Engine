@@ -22,7 +22,7 @@
 *
 *                TEMPORARY until perception exists: before ticking, each
 *                enemy's "Target" variable is set to the nearest player -
-*                Jean David's "find the object tagged Player". So a script
+*                the prototype's "find the object tagged Player". So a script
 *                that sets Target is overwritten the next frame, for now.
 *                Except: an enemy given a target override
 *                (SetTargetOverride, C# StateGraphAgent.SetTargetOverride)

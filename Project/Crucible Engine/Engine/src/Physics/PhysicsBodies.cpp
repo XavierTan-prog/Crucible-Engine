@@ -18,7 +18,7 @@
 * \history
 *    -v1.0       first version
 *    -v1.1       maths types moved to glm
-*    -v1.2       per-body gravity, damping, axis locks and mass (Xavier)
+*    -v1.2       per-body gravity, damping, axis locks and mass
 *    -v1.3       forces: AddForce, AddForceAtPosition, AddTorque,
 *                ApplyImpulseAtPosition
 *    -v1.4       DestroyBody removes the body's joints first

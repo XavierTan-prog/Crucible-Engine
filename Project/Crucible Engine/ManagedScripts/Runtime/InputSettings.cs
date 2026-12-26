@@ -25,10 +25,10 @@
 *    Game.inputactions). Rebind one with InputBinding.ApplyOverride or
 *    InputRebind, as the options menu (KeyBindOptions.cs) does.
 *
-*    v1.1 (Hugo Low Ren Hao): the six key properties became [Obsolete]
+*    v1.1 (Hugo): the six key properties became [Obsolete]
 *    shims over Input Actions bindings.
 *
-*    v1.2 (Hugo Low Ren Hao): those shims and ResetKeys removed; use
+*    v1.2 (Hugo): those shims and ResetKeys removed; use
 *    InputActions.RemoveAllBindingOverrides to put every key back.
 *
 *    C++ side: Engine/src/Scripting/Bindings/InputSettingsBindings.cpp.

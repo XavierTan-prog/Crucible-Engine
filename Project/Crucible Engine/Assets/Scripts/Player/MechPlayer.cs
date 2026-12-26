@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (M3: sync with Unity main)
 * \par:          Email: low.h@digipen.edu
 * \date          8 November 2026
-* \version       1.4 (Hugo Low Ren Hao: keys read through Input Actions, MechPlayerInput.cs)
+* \version       1.4 (Hugo: keys read through Input Actions, MechPlayerInput.cs)
 * \brief         The player mech. Port of the Unity player behaviour:
 *                MechPlayerInput (devices -> actions), MechMovementController
 *                (camera-relative walking, automatic running, Quick Boost

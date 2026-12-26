@@ -148,7 +148,7 @@ namespace Crucible {
         static constexpr float kTwistLimit        = 35.0f;   // degrees either way around the piece's X
         static constexpr float kSwingLimit        = 30.0f;   // degrees around Y, and around Z
         static constexpr std::uint32_t kJointIterations = 8; // solverIterations
-        // --- Lifetime (Unity's CombatDeathRagdoll; the cap is Hugo's: Unity has 12) --- //
+        // --- Lifetime (Unity's CombatDeathRagdoll; but its cap is 12) --- //
         static constexpr std::size_t kMaxRagdolls = 20;      // over it, the oldest goes (one at rest first)
         static constexpr float kRestSeconds       = 5.0f;    // removed after every part rested this long...
         static constexpr float kMaxLifetime       = 30.0f;   // ...or after this long at most

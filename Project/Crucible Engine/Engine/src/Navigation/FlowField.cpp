@@ -10,8 +10,8 @@
 *                FlowField's cost field, Dijkstra flood and direction pass.
 *
 * \details
-*                Follows Jean David's porting reference, plus the three
-*                changes agreed for the port: the corner check (no diagonal
+*                Follows the prototype, with three
+*                changes: the corner check (no diagonal
 *                step between two blocked cells), a goal inside a blocked
 *                cell moves to the nearest open one, and several goals can
 *                share one flood. Since 6d-1 it runs on the grid's nodes and

@@ -35,7 +35,7 @@
 *
 * \history
 *    -v1.0 First version: the dash camera trial.
-*    -v1.1 WalkShare: trailing while walking made players motion sick.
+*    -v1.1 WalkShare: less trailing while walking, against motion sickness.
 *
 **************************************************************************/
 using System;

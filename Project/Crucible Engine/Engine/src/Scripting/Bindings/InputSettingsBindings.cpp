@@ -18,13 +18,13 @@
 *    Sensitivities are clamped to the range UserSettingsLoader accepts, so
 *    a script can't save a value the loader would change.
 *
-*    v1.1 (Hugo Low Ren Hao): the six keybinds are now Input Actions
+*    v1.1 (Hugo): the six keybinds are now Input Actions
 *    bindings. The key getters and setters are shims over
 *    InputActions::GetBindingKey / SetBindingOverride, one per entry of
 *    kLegacyKeyBinds (UserSettings.h), kept until the C# InputSettings key
 *    properties are deleted.
 *
-*    v1.2 (Hugo Low Ren Hao): those key shims removed with the C#
+*    v1.2 (Hugo): those key shims removed with the C#
 *    properties. Keys are rebound through Input Actions (InputBinding,
 *    InputRebind), as the options menu does.
 *

@@ -45,8 +45,9 @@
 *    -v1.2       Halted: nothing new once every player is down (Hugo)
 *    -v1.3       spawns start with their feet above the ground (elites
 *                started 1.2 m inside it and could drop through); members
-*                that fell through the ground are removed and refunded
-*                (one held up Liberation for good) (Hugo)
+*                that fell through the ground are removed and refunded,
+*                or a wave could wait for them for ever
+*                (Hugo)
 *
 **************************************************************************/
 using System;

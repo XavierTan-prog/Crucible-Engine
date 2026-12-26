@@ -3,7 +3,7 @@
 * \author:       <your name>
 * \par:          Email: <your email>
 * \date          28 November 2026
-* \version       1.1 (Hugo Low Ren Hao: ShowSelection, the "1/3" counter and the
+* \version       1.1 (Hugo: ShowSelection, the "1/3" counter and the
 *                one-line key prompts; long names shrink to one line, stats never
 *                wrap: FitLongText)
 * \brief         One part card of the part swap UI. Goes on the root entity of

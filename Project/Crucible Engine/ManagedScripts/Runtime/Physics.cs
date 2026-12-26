@@ -97,7 +97,7 @@ namespace Crucible
         }
 
         // --- Added by Hugo (7 Nov 2026): layer masks, SphereCast, CheckSphere ---------- //
-        // Unity's signatures, plus `ignore` last as in Xavier's Raycast. layerMask is a
+        // Unity's signatures, plus `ignore` last as in Raycast above. layerMask is a
         // LayerMask.GetMask(...) value; only bodies on those layers are hit, so e.g. a
         // walls-only ray looks straight past enemies standing in front of a wall.
 

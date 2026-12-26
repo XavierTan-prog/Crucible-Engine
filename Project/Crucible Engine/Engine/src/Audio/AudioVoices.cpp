@@ -17,7 +17,7 @@
 *
 * \history
 *    -v1.0       first version
-*    -v1.1       SetPaused (Abhishek)
+*    -v1.1       SetPaused
 *    -v1.2       linear rolloff
 *    -v1.3       fix: min/max distance, negative pitch and a zero-length
 *                listener axis are made safe before they reach FMOD
