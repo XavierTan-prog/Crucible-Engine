@@ -24,12 +24,16 @@
 *    The cards of a point are drawn once and stay until one is chosen, or
 *    closing the menu would be a free way to draw again.
 *
+*    The cards of the last choice are kept (LastCards) with the one that was
+*    taken, so the menu has something to show without a point.
+*
 *    Boosts reach the mech through MechStats, under the name "levels".
 *
 * \history
 *    -v1.0 First version.
 *    -v1.1 Unique passives, and the step that picks which one to replace.
 *    -v1.2 No runes and no ranks on the cards.
+*    -v1.3 The cards of the last choice stay readable.
 *
 **************************************************************************/
 using System;
@@ -60,6 +64,13 @@ namespace Crucible.Scripts
 
         static readonly List<UpgradeCard> wornCards = new List<UpgradeCard>();   // on offer instead while replacing
         static UpgradeCard replacing;
+        static readonly List<UpgradeCard> lastCards = new List<UpgradeCard>();
+
+        /// <summary>The cards of the last choice, to look at; empty before the first one.</summary>
+        public static IList<UpgradeCard> LastCards { get { DropOldPlay(); return lastCards; } }
+        /// <summary>Which of LastCards was taken, and the level it was for.</summary>
+        public static int LastTaken { get; private set; }
+        public static int LastLevel { get; private set; }
 
         /// <summary>The passive that waits for the player to pick which worn one it replaces, or null.</summary>
         public static UpgradeCard Replacing { get { DropOldPlay(); return replacing; } }
@@ -92,6 +103,10 @@ namespace Crucible.Scripts
             }
             int slot = replacing != null ? option : worn.Count;
             StopReplacing();
+            lastCards.Clear();
+            lastCards.AddRange(cards);
+            LastTaken = cards.IndexOf(card);
+            LastLevel = CardLevel;
             cards.Clear();
             points--;
             Log.Info("PlayerProgress: chose " + card.Title + ".");
@@ -190,6 +205,7 @@ namespace Crucible.Scripts
         static void ForgetCards()
         {
             cards.Clear();
+            lastCards.Clear();
             StopReplacing();
             boostsTaken.Clear();
             MechStats.Clear(StatSource);

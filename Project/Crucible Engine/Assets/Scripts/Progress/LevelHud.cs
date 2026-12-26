@@ -17,7 +17,9 @@
 *                  / Passive Text: the worn passives, one lit up while its
 *                                  special moment lasts
 *        Upgrade Menu / Cards / Cards Title, Card 1, Card 2, Card 3
-*                                each: Stripe, Key, Card Title, Card Detail
+*                                each: Stripe, Key, Card Title, Card Detail,
+*                                Overlay, Purchased
+*                     / No Cards: the line before the first choice
 *                     / the pull tab and the box: UpgradeTab.cs
 *
 *    Cards never open by themselves, a fight is no time to read them. Each
@@ -26,7 +28,12 @@
 *    player presses it (levelUpInput, Player/LevelUp, C) and then spends a
 *    point with 1, 2 or 3. That closes the menu, also with points left: the
 *    next card is another press. The same key puts it away without choosing,
-*    and the point stays. Without points the key does nothing.
+*    and the point stays.
+*
+*    Without points the same key shows the cards of the last choice, to look
+*    at: no numbers, the taken one lit up and marked PURCHASED, the others
+*    dark. Before the first choice there is one line of text. A level that
+*    comes while this is open changes it to the new cards.
 *
 *    The menu slides out and all the way back; pressing the key on the way
 *    turns it round. In another menu all of this is gone at once, as this
@@ -55,6 +62,7 @@
 *          the cards stand in one box that slides out with it.
 *    -v1.5 Unique passives: their cards, which one to replace, and their names
 *          over the EXP bar.
+*    -v1.6 The menu also opens without points and shows the last choice.
 *
 **************************************************************************/
 using System;
@@ -79,15 +87,17 @@ namespace Crucible.Scripts
         static readonly Color BoostColour = new Color(0.25f, 0.7f, 1f);
         static readonly Color PassiveColour = new Color(1f, 0.3f, 0.35f);
         static readonly Color RepairColour = new Color(0.3f, 0.95f, 0.45f);
+        static readonly Color TakenOverlay = new Color(1f, 0.82f, 0.25f, 0.16f);        // over the last choice's cards
+        static readonly Color NotTakenOverlay = new Color(0.03f, 0.035f, 0.05f, 0.65f);
 
         sealed class CardPieces
         {
-            public Entity Root;
-            public UIText Title, Detail;
-            public UIImage Stripe;
+            public Entity Root, Purchased;
+            public UIText Title, Detail, Key;
+            public UIImage Stripe, Overlay;
         }
 
-        Entity box, cardsRoot;
+        Entity box, cardsRoot, noCards;
         UIText levelText, expText, titleText, passiveText;
         UIRect barFill;
         UIImage barImage;
@@ -106,6 +116,7 @@ namespace Crucible.Scripts
         int shownLevel = -1, shownExp = -1;
         int shownWorn = -1, shownActive;    // PlayerProgress.WornVersion, and a bit for each lit name
         UpgradeCard shownReplacing;
+        bool shownToPick;                   // the cards in the menu are on offer, not the last choice
         string keyName = "";
         int knownLevel = -1;         // Level the last time; more now = a level up. -1 = nothing known yet
         float levelPopAt = -10f;     // when the level last changed
@@ -128,13 +139,15 @@ namespace Crucible.Scripts
 
             cardsRoot = Entity.FindChild("Cards");
             titleText = Text(cardsRoot, "Cards Title");
+            noCards = Child(cardsRoot, "No Cards");
             for (int i = 0; i < pieces.Length; i++)
             {
-                Entity root = Child(cardsRoot, "Card " + (i + 1)), stripe = Child(root, "Stripe");
+                Entity root = Child(cardsRoot, "Card " + (i + 1)), stripe = Child(root, "Stripe"), overlay = Child(root, "Overlay");
                 pieces[i] = new CardPieces
                 {
-                    Root = root, Title = Text(root, "Card Title"), Detail = Text(root, "Card Detail"),
-                    Stripe = stripe != null ? stripe.GetComponent<UIImage>() : null
+                    Root = root, Title = Text(root, "Card Title"), Detail = Text(root, "Card Detail"), Key = Text(root, "Key"),
+                    Stripe = stripe != null ? stripe.GetComponent<UIImage>() : null,
+                    Overlay = overlay != null ? overlay.GetComponent<UIImage>() : null, Purchased = Child(root, "Purchased")
                 };
             }
             if (box == null || cardsRoot == null) Log.Warning("LevelHud: the prefab needs a 'Level Box' and an 'Upgrade Menu' with 'Cards'.");
@@ -260,11 +273,11 @@ namespace Crucible.Scripts
                 else wantsCards = !wantsCards;
             }
             if (mech == null || mech.IsDead) wantsCards = false;
-            // Without a point, as after everything started over, the key does nothing.
-            if (PlayerProgress.Points == 0) { wantsCards = false; cardsSpent = true; }
             if (!wantsCards) PlayerProgress.StopReplacing();
-            // The step between the cards and the worn passives, either way. Cards on their way out stay as they are.
-            else if (cardsShown && PlayerProgress.Replacing != shownReplacing) FillCards(mech);
+            // The step between the cards and the worn passives, either way, or the first point while the last choice is
+            // on the screen. Cards on their way out stay as they are.
+            else if (visible && cardsShown && !cardsSpent
+                     && (PlayerProgress.Replacing != shownReplacing || PlayerProgress.Points > 0 != shownToPick)) FillCards(mech);
 
             SlideCards(mech, visible, canPress && wantsCards && !cardsSpent, deltaTime);
         }
@@ -288,11 +301,31 @@ namespace Crucible.Scripts
         void FillCards(MechPlayer mech)
         {
             shownReplacing = PlayerProgress.Replacing;
+            shownToPick = PlayerProgress.Points > 0;
+            IList<UpgradeCard> cards = shownToPick ? PlayerProgress.CardsFor(mech) : PlayerProgress.LastCards;
             if (titleText != null)
-                titleText.Text = shownReplacing == null ? "LEVEL " + PlayerProgress.CardLevel + ", PICK ONE"
+                titleText.Text = !shownToPick ? (cards.Count > 0 ? "LEVEL " + PlayerProgress.LastLevel + " UPGRADE" : "NO UPGRADE YET")
+                               : shownReplacing == null ? "LEVEL " + PlayerProgress.CardLevel + ", PICK ONE"
                                : "REPLACE ONE" + (keyName.Length > 0 && keyName.Length <= 5 ? "  (" + keyName + ": BACK)" : "");
-            IList<UpgradeCard> cards = PlayerProgress.CardsFor(mech);
-            for (int i = 0; i < pieces.Length; i++) Fill(pieces[i], i < cards.Count ? cards[i] : null);
+            if (noCards != null) noCards.SetActive(cards.Count == 0);
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                Fill(pieces[i], i < cards.Count ? cards[i] : null);
+                if (i < cards.Count) Mark(pieces[i], shownToPick ? (i + 1).ToString() : "", i == PlayerProgress.LastTaken);
+            }
+        }
+
+        // key: the number that picks this card, or "" on a card of the last choice, which shows whether it was the taken one.
+        static void Mark(CardPieces piece, string key, bool taken)
+        {
+            bool last = key.Length == 0;
+            if (piece.Key != null) piece.Key.Text = key;
+            if (piece.Overlay != null)
+            {
+                piece.Overlay.Entity.SetActive(last);
+                piece.Overlay.Color = taken ? TakenOverlay : NotTakenOverlay;
+            }
+            if (piece.Purchased != null) piece.Purchased.SetActive(last && taken);
         }
 
         static void Fill(CardPieces piece, UpgradeCard card)
