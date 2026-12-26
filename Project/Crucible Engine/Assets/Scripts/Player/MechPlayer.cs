@@ -749,11 +749,12 @@ namespace Crucible.Scripts
                 selectedPart = (selectedPart + step + nearbyParts.Count) % nearbyParts.Count;
             }
             MechPart selected = nearbyParts[selectedPart];
+            ShowScrapPrompt(selected);   // "[Hold F] Scrap" on that card (MechPlayer.Scrap.cs)
             UpdateWorldCard(selected);   // the highlighted part's card, over it (no WorldText prompt any more)
 
             // F starts the swap (Unity's 1 / 2 are gone): it needs a highlighted part. Without the swap
             // cards in the scene it does nothing here. Z is the camera lock (MechAimModes.cs).
-            if (gameplay && selected.Def != null && interactAction.WasPressedThisFrame() && OpenSwap(selected)) swapKeyUsed = true;
+            if (UseInteractKey(selected, gameplay)) swapKeyUsed = true;   // a tap; holding it scraps the part (MechPlayer.Scrap.cs)
         }
 
         static bool SocketsFor(MechPartKind kind, out MechSocket first, out MechSocket second)

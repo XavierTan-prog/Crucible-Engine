@@ -21,6 +21,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 Loose parts can be scrapped for EXP.
 *
 **************************************************************************/
 using System;
@@ -45,6 +46,14 @@ namespace Crucible.Scripts
         }
     }
 
+    /// <summary>A part that is worth something else than the usual when it is scrapped.</summary>
+    [Serializable]
+    public struct ScrapValue
+    {
+        public PartData Part;
+        [Min(0)] public int Exp;
+    }
+
     public sealed class LevelRules : ScriptableObject
     {
         [Header("Levels")]
@@ -63,6 +72,12 @@ namespace Crucible.Scripts
         [Min(1f)] [Tooltip("How fast it sets off towards the mech, m/s. It gets faster on the way, so it always arrives")] public float FlySpeed = 10f;
         [Min(0f)] [Tooltip("How much faster it gets each second, m/s")] public float FlyAcceleration = 60f;
 
+        [Header("Scrapping parts")]
+        [Min(0)] [Tooltip("EXP for a loose part, whichever it is. 0 = parts can't be scrapped")] public int ScrapExp = 2;
+        [Tooltip("Parts that are worth something else")] public ScrapValue[] ScrapValues;
+        [Min(0.05f)] [Tooltip("How long the pickup key is held for it, seconds. Shorter is a tap, which opens the swap")] public float ScrapHoldSeconds = 0.5f;
+        [Tooltip("The bar that fills meanwhile (Prefabs/UI/Scrap Bar). Empty = none")] public Prefab ScrapBar;
+
         [Header("Cards")]
         [Tooltip("The level, the EXP bar and the three cards. Empty = none of them")] public Prefab Hud;
         [Tooltip("What the boost cards can be")] public Boost[] Boosts =
@@ -78,6 +93,15 @@ namespace Crucible.Scripts
 
         [Header("Testing")]
         [Tooltip("On: the L key gives the EXP for one more level")] public bool TestKeys = false;
+
+        /// <summary>The EXP for scrapping this part. A part with rolled numbers counts as its type.</summary>
+        public int ScrapWorth(PartData part)
+        {
+            if (ScrapValues != null)
+                foreach (ScrapValue value in ScrapValues)
+                    if (value.Part != null && string.Equals(value.Part.Id, part.Id, StringComparison.OrdinalIgnoreCase)) return Math.Max(0, value.Exp);
+            return Math.Max(0, ScrapExp);
+        }
 
         /// <summary>The EXP it takes to get from this level to the next.</summary>
         public int ExpToNext(int level) { return Math.Max(1, FirstLevelExp + MoreEachLevel * (Math.Max(1, level) - 1)); }
