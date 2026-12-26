@@ -128,6 +128,7 @@ namespace Crucible.Scripts
         // A multiplier, not a speed, so heavy parts slow running exactly as much as walking.
         public float autoRunSpeedMultiplier = 2f;
         public float autoRunDelay = 3f;         // seconds of uninterrupted walking
+        public float autoRunStopGrace = 0.2f;   // seconds without steering or at a standstill until the run ends
         public bool autoRunInAir = true;        // off: a jump or a drop ends the run, a dash still does not
         public float acceleration = 20f;
         public float deceleration = 32f;
@@ -332,6 +333,7 @@ namespace Crucible.Scripts
         }
         bool brakingAfterBoost;
         float uninterruptedMoveTime;
+        float autoRunStoppedTime;   // seconds since the mech last steered and moved
         Vector3 quickBoostDirection;
         float quickBoostTimer;
         float quickBoostRecoveryTimer;
@@ -946,15 +948,17 @@ namespace Crucible.Scripts
 
             // Automatic running: actually-moving ground walking for autoRunDelay seconds. A dash and, with autoRunInAir,
             // time in the air neither count nor interrupt it. Standing still ends it, and so does combat (NotifyCombatAction).
-            bool dashing = IsQuickBoosting || quickBoostPressed, walking = IsGrounded && !dashing;
+            // Turning round lets go of one key before the next and passes a standstill: autoRunStopGrace bridges both.
+            bool dashing = IsQuickBoosting || quickBoostPressed, walking = hasMove && IsGrounded && !dashing;
+            bool stopped = !hasMove || (walking && MechMath.SqrLength(MechMath.Flat(body.Velocity)) < 0.01f);
+            autoRunStoppedTime = stopped ? autoRunStoppedTime + deltaTime : 0f;
             bool wasRunning = IsAutoRunning;
-            if (!hasMove || (!IsGrounded && !dashing && !autoRunInAir)
-                || (walking && MechMath.SqrLength(MechMath.Flat(body.Velocity)) < 0.01f))
+            if (autoRunStoppedTime > autoRunStopGrace || (!IsGrounded && !dashing && !autoRunInAir))
             { uninterruptedMoveTime = 0f; IsAutoRunning = false; }
-            else if (walking)
+            else if (walking && !stopped)
             { uninterruptedMoveTime += deltaTime; IsAutoRunning = uninterruptedMoveTime >= autoRunDelay; }
             if (!wasRunning && IsAutoRunning) PlaySound2D(autoRunSound, autoRunVolume);   // the speed-up kicks in
-            if (wasRunning && !IsAutoRunning && !IsQuickBoosting)
+            if (wasRunning && (!IsAutoRunning || !hasMove) && !IsQuickBoosting)   // letting go brakes from walking speed at once
                 planarVelocity = MechMath.ClampLength(planarVelocity, WalkSpeed);
             bool sprint = IsAutoRunning;
 
