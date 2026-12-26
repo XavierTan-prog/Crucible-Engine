@@ -188,7 +188,7 @@
     },
     {
       "name": "SwordJabs_Attack_L",
-      "clip": 40,
+      "clip": 38,
       "clipName": "TorsoSpecialist_SwordJabs_Attack_L",
       "speed": 1.0,
       "loop": false,
@@ -196,7 +196,7 @@
     },
     {
       "name": "SwordHeavy_Attack_L",
-      "clip": 38,
+      "clip": 39,
       "clipName": "TorsoSpecialist_SwordHeavy_Attack_L",
       "speed": 1.0,
       "loop": false,
@@ -204,7 +204,7 @@
     },
     {
       "name": "SwordWhirl_Attack_L",
-      "clip": 44,
+      "clip": 40,
       "clipName": "TorsoSpecialist_SwordWhirl_Attack_L",
       "speed": 1.0,
       "loop": false,
@@ -212,7 +212,7 @@
     },
     {
       "name": "SwordTwinSpin_Attack_L",
-      "clip": 42,
+      "clip": 41,
       "clipName": "TorsoSpecialist_SwordTwinSpin_Attack_L",
       "speed": 1.0,
       "loop": false,
@@ -340,7 +340,7 @@
     },
     {
       "name": "SwordJabs_Attack_R",
-      "clip": 41,
+      "clip": 42,
       "clipName": "TorsoSpecialist_SwordJabs_Attack_R",
       "speed": 1.0,
       "loop": false,
@@ -348,7 +348,7 @@
     },
     {
       "name": "SwordHeavy_Attack_R",
-      "clip": 39,
+      "clip": 43,
       "clipName": "TorsoSpecialist_SwordHeavy_Attack_R",
       "speed": 1.0,
       "loop": false,
@@ -356,7 +356,7 @@
     },
     {
       "name": "SwordWhirl_Attack_R",
-      "clip": 45,
+      "clip": 44,
       "clipName": "TorsoSpecialist_SwordWhirl_Attack_R",
       "speed": 1.0,
       "loop": false,
@@ -364,7 +364,7 @@
     },
     {
       "name": "SwordTwinSpin_Attack_R",
-      "clip": 43,
+      "clip": 45,
       "clipName": "TorsoSpecialist_SwordTwinSpin_Attack_R",
       "speed": 1.0,
       "loop": false,
@@ -1594,7 +1594,7 @@
       "duration": 0.75,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.41,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },
@@ -1604,7 +1604,7 @@
       "duration": 0.75,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.365,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },
@@ -1614,7 +1614,7 @@
       "duration": 0.75,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.433,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },
@@ -1624,7 +1624,7 @@
       "duration": 0.95,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.42,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },
@@ -1784,7 +1784,7 @@
       "duration": 0.75,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.41,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },
@@ -1794,7 +1794,7 @@
       "duration": 0.75,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.365,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },
@@ -1804,7 +1804,7 @@
       "duration": 0.75,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.433,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },
@@ -1814,7 +1814,7 @@
       "duration": 0.95,
       "offset": 0.0,
       "hasExitTime": true,
-      "exitTime": 1.42,
+      "exitTime": 1.0,
       "canTransitionToSelf": false,
       "conditions": []
     },

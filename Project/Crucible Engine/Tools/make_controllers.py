@@ -198,11 +198,13 @@ BONK = 5
 # The four clicks of two swords (26 Dec 2026). Here Side is the arm that LEADS the combo, not the one that hits: the
 # first click's clip has a hit of each arm in it, and all four are one movement.
 JABS, HEAVY, WHIRL, TWIN_SPIN = 6, 7, 8, 9
+# One hit of the Spinner's chain with two maces. Side is the arm that hits, as with one weapon.
+TWIN_MACE = 10
 
 def melee_params(c):
     c.param('Attack', 'Trigger', note='start the melee move chosen by Weapon / Combo / Side')
     c.param('Weapon', 'Integer', 0, '1 = sword, 2 = mace, 3 = throwing axe')
-    c.param('Combo', 'Integer', 1, 'which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads')
+    c.param('Combo', 'Integer', 1, 'which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads; 10 = two maces on the Spinner')
     c.param('Side', 'Integer', 0, 'which arm holds the weapon: 0 = left, 1 = right')
 
 # Attack speed (22 Dec 2026): every melee state (the swings, their recovers, the Spinner's mace combo, the mace's own
@@ -235,16 +237,17 @@ def strike(c, prefix, base, weapon, combo, attack, recover, side, side_value, sp
     else:
         c.exits.append((a, base, 0.15))
 
-def pair_strike(c, prefix, base, combo, attack, side, side_value, hold, back, rested=0.31):
-    """One click of the two swords: Any -> attack, which holds its last pose until `hold` (x the clip's length) and then
-    takes `back` seconds to go to rest. rested: the blend from rest, longer than the one from the click before, because
-    clicks 2 to 4 start in the pose of that click's end. None: the first click, which starts at rest anyway."""
+def pair_strike(c, prefix, base, combo, attack, side, side_value, back, rested=0.31, weapon='Sword', fade=PAIR_FADE):
+    """One click of the two swords: Any -> attack, which plays to its end (the clip itself holds the last pose for a while: a
+    clip that does not loop stops there, so an exit time above 1 would never come) and then takes `back` seconds to go to rest. rested: the blend from rest, longer than the one from the click before, because
+    clicks 2 to 4 start in the pose of that click's end. None: the first click, which starts at rest anyway.
+    fade: the blend from everything else."""
     a = c.state(f'{attack}_{side}', f'{prefix}{attack}_{side}', loop=False, speed_by=attack_speed(c))
-    when = [('Attack',), ('Weapon', '==', WEAPON['Sword']), ('Side', '==', side_value), ('Combo', '==', combo)]
+    when = [('Attack',), ('Weapon', '==', WEAPON[weapon]), ('Side', '==', side_value), ('Combo', '==', combo)]
     if rested is not None:
         c.go(base, a, when, fade=rested, cut=True)      # before the one from Any: the first that fits is taken
-    c.go(ANY, a, when, fade=PAIR_FADE, again=True, cut=True)
-    c.exits.append((a, base, back, hold))
+    c.go(ANY, a, when, fade=fade, again=True, cut=True)
+    c.exits.append((a, base, back))
 
 def specialist_melee(c, prefix, base):
     for side, v in SIDES:
@@ -264,16 +267,35 @@ def specialist_melee(c, prefix, base):
         # The finisher "Big bonk" (25 Dec 2026): one clip from pulling the mace back to having it at rest again.
         strike(c, prefix, base, 'Mace', BONK, 'MaceBonk_Attack', None, side, v)
         # Two swords in four clicks (26 Dec 2026): the pose of a click is held for a
-        # while and then goes back slowly. So each clip ends in the pose of its follow-through, which an exit time above
-        # 1 holds on: about 0.45 s after the swing has run out. A click in that time blends out of that very pose.
-        pair_strike(c, prefix, base, JABS, 'SwordJabs_Attack', side, v, hold=1.41, back=0.75, rested=None)
-        pair_strike(c, prefix, base, HEAVY, 'SwordHeavy_Attack', side, v, hold=1.365, back=0.75)
-        pair_strike(c, prefix, base, WHIRL, 'SwordWhirl_Attack', side, v, hold=1.433, back=0.75)
-        pair_strike(c, prefix, base, TWIN_SPIN, 'SwordTwinSpin_Attack', side, v, hold=1.42, back=0.95)
+        # while and then goes back slowly. So each clip holds the pose of its follow-through at its end, for about 0.45 s
+        # after the next click could have come. A click in that time blends out of that very pose.
+        pair_strike(c, prefix, base, JABS, 'SwordJabs_Attack', side, v, back=0.75, rested=None)
+        pair_strike(c, prefix, base, HEAVY, 'SwordHeavy_Attack', side, v, back=0.75)
+        pair_strike(c, prefix, base, WHIRL, 'SwordWhirl_Attack', side, v, back=0.75)
+        pair_strike(c, prefix, base, TWIN_SPIN, 'SwordTwinSpin_Attack', side, v, back=0.95)
+
+def spinner_pairs(c, prefix, base):
+    """The Spinner with a melee weapon on both arms (26 Dec 2026). The states are named as on the Specialist, so the
+    scripts ask both torsos for the same ones. Every clip was made out of the Spinner's own swings with one weapon:
+    the disc goes on turning from one click to the next, and never back in between."""
+    for side, v in SIDES:
+        # Two swords. All three hold their last pose until about 0.45 s after the next click could have come. The blends
+        # are short, because each clip starts where the one before is at that moment; the last one's arms have further to go.
+        # The first click's clip starts with the arms out, as the spin at the end leaves them, so from rest it blends too.
+        pair_strike(c, prefix, base, JABS, 'SwordJabs_Attack', side, v, back=0.75, fade=0.10)
+        pair_strike(c, prefix, base, HEAVY, 'SwordHeavy_Attack', side, v, back=0.75, fade=0.06)
+        pair_strike(c, prefix, base, WHIRL, 'SwordWhirl_Attack', side, v, back=0.75, fade=0.06)
+        pair_strike(c, prefix, base, TWIN_SPIN, 'SwordTwinSpin_Attack', side, v, back=0.15)   # it ends at rest
+        # Sword, sword, mace: the disc goes on the way the second slash turned it.
+        pair_strike(c, prefix, base, BONK, 'MaceBonk_Attack', side, v, back=0.2, rested=None, weapon='Mace', fade=0.1)
+        # Mace, mace, sword: one clip with both hits, the crush and the sweep. It starts where a turn of the mace combo ends.
+        pair_strike(c, prefix, base, CRUSH, 'MaceCrush_Attack', side, v, back=0.2, weapon='Mace', fade=0.1)
+        # Two maces: the swing of the mace combo from where the other mace's hit has turned the disc to.
+        pair_strike(c, prefix, base, TWIN_MACE, 'MaceTwin_Attack', side, v, back=0.15, weapon='Mace')
 
 def finish(c):
-    for src, dst, fade, *hold in c.exits:    # "when the clip ends" links go last: lowest priority
-        c.go(src, dst, fade=fade, exit=hold[0] if hold else 1.0)      # hold: later than its end, in the pose it ends in
+    for src, dst, fade in c.exits:    # "when the clip ends" links go last: lowest priority
+        c.go(src, dst, fade=fade, exit=1.0)
 
 # ------------------------------------------------------------------------------------------------ legs
 def legs(out, model, prefix, by_heading=False):
@@ -459,7 +481,8 @@ def torso_spinner(out):
         strike(c, P, idle, 'Sword', 3, 'SwordSpin3_Attack', 'SwordSpin3_Recover', side, v)
         strike(c, P, idle, 'Axe', None, 'AxeThrow', None, side, v)
         held_combo(c, idle, f'MaceSpin_Start_{side}', f'MaceSpin_Hit_{side}', f'MaceSpin_End_{side}',
-                   [('Attack',), ('Weapon', '==', WEAPON['Mace']), ('Side', '==', v)], clip=lambda n: P + n)
+                   [('Attack',), ('Weapon', '==', WEAPON['Mace']), ('Side', '==', v), ('Combo', '<', CRUSH)], clip=lambda n: P + n)
+    spinner_pairs(c, P, idle)
     a = c.state('SpinStart', P + 'SpinStart', loop=False); l = c.state('SpinLoop', P + 'SpinLoop', speed=SPIN_LOOP_SPEED); e = c.state('SpinEnd', P + 'SpinEnd', loop=False)
     c.go(idle, a, [('Spin',)], fade=0.08)
     c.go(a, l, fade=0.0, exit=1.0)
@@ -500,7 +523,7 @@ def mace(out):
     c.param('Attack', 'Trigger', note='start the move chosen by Style / Combo')
     c.param('Combo', 'Integer', 1, 'Style 0 only: 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2, 4 = the crush and 5 = the big bonk of the finishers with a sword')
     c.param('Side', 'Integer', 0, 'which arm holds it: 0 = left, 1 = right. Only 4 and 5 ask: the head swings out to the side')
-    c.param('Style', 'Integer', 0, '0 = Specialist slams, 1 = Spinner spin combo')
+    c.param('Style', 'Integer', 0, '0 = Specialist slams, 1 = Spinner spin combo, 2 = Spinner with a weapon on both arms (Combo 4, 5 and 10)')
     c.param('AttackHeld', 'Bool', False, 'Style 1: keep true while the button is held')
     for combo, attack, recover in ((1, 'Slam1_Attack', 'Slam1_Recover'), (2, 'Slam2_Attack', 'Slam2_Recover'), (3, 'Slam1_AttackChain', 'Slam1_Recover')):
         a = c.state(attack, 'Mace_' + attack, speed=1.0 if combo == 1 else MACE_CHAIN_SPEED, loop=False, speed_by=attack_speed(c))
@@ -512,6 +535,10 @@ def mace(out):
         for name, combo in (('SlamCrush', CRUSH), ('SlamBonk', BONK)):
             a = c.state(f'{name}_Attack_{side}', f'Mace_{name}_Attack_{side}', loop=False, speed_by=attack_speed(c))
             c.go(ANY, a, [('Attack',), ('Style', '==', 0), ('Combo', '==', combo), ('Side', '==', v)], fade=ATTACK_FADE, again=True, cut=True)
+            c.exits.append((a, 'Hold', 0.15))
+        for name, combo, fade in (('Crush', CRUSH, 0.1), ('Bonk', BONK, 0.1), ('Twin', TWIN_MACE, PAIR_FADE)):   # the Spinner's, in step with its torso (spinner_pairs)
+            a = c.state(f'Spin_{name}_Attack_{side}', f'Mace_Spin{name}_Attack_{side}', loop=False, speed_by=attack_speed(c))
+            c.go(ANY, a, [('Attack',), ('Style', '==', 2), ('Combo', '==', combo), ('Side', '==', v)], fade=fade, again=True, cut=True)
             c.exits.append((a, 'Hold', 0.15))
     c.go(ANY, 'Slam1_Attack', [('Fire',)], fade=0.05, again=True)
     held_combo(c, 'Hold', 'Spin_Start', 'Spin_Hit', 'Spin_End', [('Attack',), ('Style', '==', 1)], clip=lambda n: 'Mace_' + n)

@@ -87,10 +87,10 @@ TIMINGS = {
         # Two swords in four clicks (Twin Sword in MechPlayer.DualMelee.cs has the same moments). The first and the last
         # clip have a hit of each arm, so two Hits: the game gives the first Hit to the first arm. Their Trail is the
         # first arm's; the second arm's is timed by the script. The Cancels are that list's Recovery, which the game uses.
-        **_sides('TorsoSpecialist_SwordJabs_Attack_{}', 27, [('Hit', 10.2), ('Hit', 18.6), ('Cancel', 23.4), ('Trail', 6, 13)]),
-        **_sides('TorsoSpecialist_SwordHeavy_Attack_{}', 31, [('Hit', 21), ('Cancel', 25.8), ('Trail', 15.6, 24.6)]),
-        **_sides('TorsoSpecialist_SwordWhirl_Attack_{}', 27, [('Hit', 17.4), ('Cancel', 22.2), ('Trail', 11.4, 22)]),
-        **_sides('TorsoSpecialist_SwordTwinSpin_Attack_{}', 30, [('Hit', 14.1), ('Hit', 17.1), ('Cancel', 30), ('Trail', 8, 20)]),
+        **_sides('TorsoSpecialist_SwordJabs_Attack_{}', 38, [('Hit', 10.2), ('Hit', 18.6), ('Cancel', 23.4), ('Trail', 6, 13)]),
+        **_sides('TorsoSpecialist_SwordHeavy_Attack_{}', 42, [('Hit', 21), ('Cancel', 25.8), ('Trail', 15.6, 24.6)]),
+        **_sides('TorsoSpecialist_SwordWhirl_Attack_{}', 39, [('Hit', 17.4), ('Cancel', 22.2), ('Trail', 11.4, 22)]),
+        **_sides('TorsoSpecialist_SwordTwinSpin_Attack_{}', 43, [('Hit', 14.1), ('Hit', 17.1), ('Cancel', 30), ('Trail', 8, 20)]),
         **_sides('TorsoSpecialist_AxeThrow_{}', 56, [('Release', 25)]),    # MechAxeBoomerang.axeReleaseSeconds
     },
     # The Spinner: sword 21/28, 17/26, and hit 3 on 12 (cancel 40) live until 24 (swordSpinHitSeconds 0.4 s); the mace
@@ -100,6 +100,16 @@ TIMINGS = {
         **_sides('TorsoSpinner_SwordSlash2_Attack_{}', 32, strike(17, 26)),
         **_sides('TorsoSpinner_SwordSpin3_Attack_{}', 44, strike(12, 40, active_until=24)),
         **_sides('TorsoSpinner_AxeThrow_{}', 56, [('Release', 25)]),
+        # A melee weapon on both arms (Spinner in MechPlayer.DualMelee.cs has the same moments, and its Recovery is where
+        # the Cancels are). As on the Specialist: a clip with several hits has a Hit for each, in the order they land, and
+        # its Trail is that of the arm that hits first. Two maces: one hit a clip, the arms taking turns.
+        **_sides('TorsoSpinner_SwordJabs_Attack_{}', 45, [('Hit', 20.4), ('Hit', 25.8), ('Cancel', 31.5), ('Trail', 14.4, 24.6)]),
+        **_sides('TorsoSpinner_SwordHeavy_Attack_{}', 40, [('Hit', 16.8), ('Cancel', 26.1), ('Trail', 10.5, 20.7)]),
+        **_sides('TorsoSpinner_SwordWhirl_Attack_{}', 42, [('Hit', 10.8), ('Hit', 18), ('Cancel', 28.5), ('Trail', 7.8, 21)]),
+        **_sides('TorsoSpinner_SwordTwinSpin_Attack_{}', 74, [('Hit', 12), ('Hit', 16.8), ('Hit', 21), ('Hit', 27.6), ('Cancel', 44.1), ('Trail', 5.4, 31.2)]),
+        **_sides('TorsoSpinner_MaceBonk_Attack_{}', 89, [('Hit', 28.2), ('Cancel', 64.2), ('Trail', 13.2, 28.8)]),
+        **_sides('TorsoSpinner_MaceCrush_Attack_{}', 67, [('Hit', 18), ('Hit', 25.2), ('Cancel', 50.7), ('Trail', 10.2, 21)]),
+        **_sides('TorsoSpinner_MaceTwin_Attack_{}', 57, [('Hit', 17.4), ('Cancel', 22.8), ('Trail', 8.4, 18.6)]),
         **_sides('TorsoSpinner_MaceSpin_Start_{}', 42, [('Hit', 30)]),
         **_sides('TorsoSpinner_MaceSpin_Hit_{}', 30, [('Hit', 20)]),
         'TorsoSpinner_SpinStart': (30, [('Active', 14, 30)]),

@@ -22,6 +22,12 @@
                 {"<clip>": {"times": [s, ...], "bones": {"<bone>": {"translation": [[x, y, z], ...], "rotation": [[x, y, z, w], ...]}}}}
             Bones that are not listed stay at rest for the length of the clip.
 
+                python append_clips.py <model.glb> --json <clips.json> --replace [clip ...]
+
+            also takes clips the model has already: the new version goes in the old one's place, so every clip keeps its
+            number. The old one's keys stay in the file, unused (a few dozen KB a clip; the game's own copy of the model,
+            the .cmodel, does not have them). Works with --from too. None named: every clip of the list.
+
             Run Tools/refresh_animation.bat afterwards: the controllers and the events learn of the new clips there.
             Plain Python 3, nothing to install.
 """
@@ -100,7 +106,7 @@ def clips_from_json(path, doc):
 
 
 def append(doc, binary, name, rows):
-    """Puts one clip behind the others. Returns the longer binary."""
+    """Puts one clip behind the others, or in the place of the one with its name. Returns the longer binary."""
     nodes = {}
     for i, n in enumerate(doc['nodes']):
         nodes.setdefault(n['name'], i)
@@ -130,16 +136,23 @@ def append(doc, binary, name, rows):
         samplers.append({'input': accessor([[t] for t in times], 'SCALAR'), 'interpolation': interpolation,
                          'output': accessor(data, 'VEC4' if path == 'rotation' else 'VEC3')})
         channels.append({'sampler': len(samplers) - 1, 'target': {'node': nodes[bone], 'path': path}})
-    doc.setdefault('animations', []).append({'channels': channels, 'name': name, 'samplers': samplers})
+    clip, clips = {'channels': channels, 'name': name, 'samplers': samplers}, doc.setdefault('animations', [])
+    at = [i for i, a in enumerate(clips) if a['name'] == name]
+    if at:
+        clips[at[0]] = clip     # --replace: main has asked
+    else:
+        clips.append(clip)
     doc['buffers'][0]['byteLength'] = len(binary)
     return binary
 
 
-def untouched(old, old_binary, new, new_binary):
-    """Everything the model had is still there, in the same place."""
+def untouched(old, old_binary, new, new_binary, replaced=()):
+    """Everything the model had is still there, in the same place (but for the clips that were to be replaced)."""
     same = new_binary[:len(old_binary)] == old_binary
     for key, value in old.items():
-        if key in ('accessors', 'bufferViews', 'animations'):
+        if key == 'animations':
+            same = same and len(new[key]) >= len(value) and all(a == b or a['name'] in replaced for a, b in zip(value, new[key]))
+        elif key in ('accessors', 'bufferViews'):
             same = same and new[key][:len(value)] == value
         elif key != 'buffers':
             same = same and new[key] == value
@@ -147,7 +160,8 @@ def untouched(old, old_binary, new, new_binary):
 
 
 def main():
-    args = sys.argv[1:]
+    replace = '--replace' in sys.argv
+    args = [a for a in sys.argv[1:] if a != '--replace']
     if len(args) < 3 or args[1] not in ('--from', '--json'):
         print(__doc__)
         return 1
@@ -156,24 +170,27 @@ def main():
     old, old_binary = json.loads(json.dumps(doc)), binary
     have = {a['name'] for a in doc.get('animations', [])}
     clips = clips_from_json(source, doc) if how == '--json' else clips_of(*load(source))
-    names = wanted or [n for n in clips if n not in have]
+    names = wanted or [n for n in clips if replace or n not in have]
+    replaced = [n for n in names if n in have]
     for n in names:
         if n not in clips:
             raise SystemExit(f'{source} has no clip named {n}')
-        if n in have:       # its old data would stay in the file as dead weight
-            raise SystemExit(f'{model} already has {n}: put the model back as it was first')
+        if n in have and not replace:
+            raise SystemExit(f'{model} already has {n}: --replace puts the new one in its place')
     if not names:
         print('nothing to add')
         return 0
     for n in names:
         binary = append(doc, binary, n, clips[n])
-    if not untouched(old, old_binary, doc, binary):
+    if not untouched(old, old_binary, doc, binary, replaced):
         raise SystemExit('the old data would change: nothing was written')
     save(model, doc, binary)
     again, again_binary = load(model)       # what is on the disk now, not what we meant to write
-    if not untouched(old, old_binary, again, again_binary):
+    if not untouched(old, old_binary, again, again_binary, replaced):
         raise SystemExit(f'{model} did not come out right: put it back as it was')
-    print(f'{model}: {len(old["animations"])} clips untouched, added ' + ', '.join(names))
+    added = [n for n in names if n not in have]
+    print(f'{model}: {len(old.get("animations", [])) - len(replaced)} clips untouched' + (', added ' + ', '.join(added) if added else '')
+          + (', replaced ' + ', '.join(replaced) if replaced else ''))
     return 0
 
 

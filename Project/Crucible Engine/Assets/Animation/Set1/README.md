@@ -60,7 +60,7 @@ Model: `TORSO_Specialist.glb`. Specialist torso.
 |---|---|---|---|
 | `Attack` | Trigger |  | start the melee move chosen by Weapon / Combo / Side |
 | `Weapon` | Integer | 0 | 1 = sword, 2 = mace, 3 = throwing axe |
-| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads |
+| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads; 10 = two maces on the Spinner |
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `ShoulderFire` | Trigger |  | recoil when the shoulder weapon fires |
 | `ShoulderSide` | Integer | 0 | which shoulder fired: 0 = left, 1 = right |
@@ -84,7 +84,7 @@ Model: `HEAD_Specialist.glb`. Specialist head: follows the torso through every m
 |---|---|---|---|
 | `Attack` | Trigger |  | start the melee move chosen by Weapon / Combo / Side |
 | `Weapon` | Integer | 0 | 1 = sword, 2 = mace, 3 = throwing axe |
-| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads |
+| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads; 10 = two maces on the Spinner |
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `PowerUp` | Trigger |  | play the power-up clip once |
 | `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
@@ -99,7 +99,7 @@ Model: `TORSO_Spinner.glb`. Spinner torso.
 |---|---|---|---|
 | `Attack` | Trigger |  | start the melee move chosen by Weapon / Combo / Side |
 | `Weapon` | Integer | 0 | 1 = sword, 2 = mace, 3 = throwing axe |
-| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads |
+| `Combo` | Integer | 1 | which hit of the combo: 1, 2 or 3; 4 and 5 = the hits of the finishers (sword and mace); 6 to 9 = the four clicks of two swords, Side is the arm that leads; 10 = two maces on the Spinner |
 | `Side` | Integer | 0 | which arm holds the weapon: 0 = left, 1 = right |
 | `AttackHeld` | Bool | False | mace only: keep true while the attack button is held; the hits repeat until it goes false |
 | `Spin` | Bool | False | special ability: true = spin up and keep spinning, false = wind down |
@@ -109,7 +109,7 @@ Model: `TORSO_Spinner.glb`. Spinner torso.
 | `Strafe` | Float | 0.0 | run swing: +1 = moving to the left, -1 = to the right (as the legs get it) |
 | `Forward` | Float | 1.0 | run swing: +1 = moving ahead, -1 = backwards (as the legs get it) |
 
-States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordSpin3_Attack_L, SwordSpin3_Recover_L, AxeThrow_L, MaceSpin_Start_L, MaceSpin_Hit_L, MaceSpin_End_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordSpin3_Attack_R, SwordSpin3_Recover_R, AxeThrow_R, MaceSpin_Start_R, MaceSpin_Hit_R, MaceSpin_End_R, SpinStart, SpinLoop, SpinEnd.
+States: Idle, SwordSlash1_Attack_L, SwordSlash1_Recover_L, SwordSlash2_Attack_L, SwordSlash2_Recover_L, SwordSpin3_Attack_L, SwordSpin3_Recover_L, AxeThrow_L, MaceSpin_Start_L, MaceSpin_Hit_L, MaceSpin_End_L, SwordSlash1_Attack_R, SwordSlash1_Recover_R, SwordSlash2_Attack_R, SwordSlash2_Recover_R, SwordSpin3_Attack_R, SwordSpin3_Recover_R, AxeThrow_R, MaceSpin_Start_R, MaceSpin_Hit_R, MaceSpin_End_R, SwordJabs_Attack_L, SwordHeavy_Attack_L, SwordWhirl_Attack_L, SwordTwinSpin_Attack_L, MaceBonk_Attack_L, MaceCrush_Attack_L, MaceTwin_Attack_L, SwordJabs_Attack_R, SwordHeavy_Attack_R, SwordWhirl_Attack_R, SwordTwinSpin_Attack_R, MaceBonk_Attack_R, MaceCrush_Attack_R, MaceTwin_Attack_R, SpinStart, SpinLoop, SpinEnd.
 
 Layer `RunSwing` (Override, weight 0, bones Disc_Spin, ArmUpper.L, ArmUpper.R): Forward, Back, Left, Right.
 
@@ -150,11 +150,11 @@ Model: `ARM_CrystalMace.glb`. Crystal mace. Fire alone plays slam 1, so it works
 | `Attack` | Trigger |  | start the move chosen by Style / Combo |
 | `Combo` | Integer | 1 | Style 0 only: 1 = slam 1, 2 = slam 2, 3 = slam 1 again straight after slam 2, 4 = the crush and 5 = the big bonk of the finishers with a sword |
 | `Side` | Integer | 0 | which arm holds it: 0 = left, 1 = right. Only 4 and 5 ask: the head swings out to the side |
-| `Style` | Integer | 0 | 0 = Specialist slams, 1 = Spinner spin combo |
+| `Style` | Integer | 0 | 0 = Specialist slams, 1 = Spinner spin combo, 2 = Spinner with a weapon on both arms (Combo 4, 5 and 10) |
 | `AttackHeld` | Bool | False | Style 1: keep true while the button is held |
 | `AttackSpeed` | Float | 1.0 | x the speed of every melee state (1 = as authored): an attack-speed buff |
 
-States: Hold, Slam1_Attack, Slam1_Recover, Slam2_Attack, Slam2_Recover, Slam1_AttackChain, SlamCrush_Attack_L, SlamBonk_Attack_L, SlamCrush_Attack_R, SlamBonk_Attack_R, Spin_Start, Spin_Hit, Spin_End.
+States: Hold, Slam1_Attack, Slam1_Recover, Slam2_Attack, Slam2_Recover, Slam1_AttackChain, SlamCrush_Attack_L, SlamBonk_Attack_L, Spin_Crush_Attack_L, Spin_Bonk_Attack_L, Spin_Twin_Attack_L, SlamCrush_Attack_R, SlamBonk_Attack_R, Spin_Crush_Attack_R, Spin_Bonk_Attack_R, Spin_Twin_Attack_R, Spin_Start, Spin_Hit, Spin_End.
 
 ## AC_ARM_ThrowingAxe
 

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 December 2026
-* \version       1.3
+* \version       1.4
 * \brief         MechPlayer, part: combos with a melee weapon on both arms.
 *                Every number is in the Dual Melee fold-out on the script.
 *
@@ -30,14 +30,21 @@
 *
 *    Two maces. The chain has no end, so it winds up: each step plays at the
 *    next number of Twin Mace Speeds, and stays at the last. A push stops a
-*    golem from walking for meleePushSeconds and every hit starts that again,
-*    so a chain faster than that would hold a golem for good. So it braces:
-*    from Brace From bonks in a row on it, they still hurt but no longer push,
-*    until none has hit it for Brace Seconds. The mech counts (it knows which
-*    hit is a bonk); a golem only gets a push of no length.
+*    golem from walking for a moment and every hit starts that again,
+*    so long pushes would hold it for good. That is why Small Push Seconds is
+*    short. Brace From is there if it is still too much: from that many bonks
+*    in a row on a golem they still hurt but no longer push it, until none has
+*    hit it for Brace Seconds. 0 = off.
 *
-*    Not for the Spinner Torso (its mace combo is one long spin), nor with a
-*    gun, an axe or nothing on one arm: then everything is as it was.
+*    The Spinner Torso has its own list (Spinner): the same rules, but its moves
+*    are made out of its own swings, and the wide ones hit all round it. One mace
+*    of a mixed pair still plays its mace combo there (MechMaceCombo), each turn
+*    a step. The finisher waits for the end of a turn (CutsMaceCombo).
+*
+*    Only the last hit of a combo knocks a golem away (Last Push of its move).
+*    All the others nudge it (Early Push and Mace Push in Motion Values).
+*
+*    Not with a gun, an axe or nothing on one arm: then everything is as it was.
 *
 * \history
 *    -v1.0 First version.
@@ -45,6 +52,8 @@
 *    -v1.2 Finishers hit sooner and recover for longer; a dash gets out of that.
 *          The big bonk is one hit, by the arm that was clicked.
 *    -v1.3 Two swords: four clicks with their own clips, ending in a double spin.
+*    -v1.4 The Spinner Torso has these combos too. A hit can be All Round.
+*          Only the last hit of a combo knocks back.
 *
 **************************************************************************/
 using System;
@@ -63,7 +72,7 @@ namespace Crucible.Scripts
         public ComboArm Arm = ComboArm.Lead;
         [Range(1f, 3f)] [Tooltip("Which of the weapon's own swings plays until the move has its own animation. Sword: 1 and 2 slashes, 3 thrust. Mace: 1 and 2 slams, 3 slam 1 chained")]
         public int StandIn = 1;
-        [Range(0f, 9f)] [Tooltip("The hit's own animation: the Combo number of its state on the Golem Torso (4: MaceCrush_Attack, SwordSkewer_Attack; 5: MaceBonk_Attack; 6 to 9: SwordJabs, SwordHeavy, SwordWhirl, SwordTwinSpin). 0, or a torso without that state: the Stand In plays")]
+        [Range(0f, 10f)] [Tooltip("The hit's own animation: the Combo number of its state on the torso (4: MaceCrush_Attack, SwordSkewer_Attack; 5: MaceBonk_Attack; 6 to 9: SwordJabs, SwordHeavy, SwordWhirl, SwordTwinSpin; 10: MaceTwin_Attack, Spinner only). 0, or a torso without that state: the Stand In plays")]
         public int OwnSwing = 0;
         [Tooltip("This hit is in the same animation as the one before it (that one's Own Swing), so it starts no swing of its own. Its At should be where that animation has it")]
         public bool Follows = false;
@@ -73,12 +82,12 @@ namespace Crucible.Scripts
         public float Damage = 100f;
         [Range(0f, 0.1f)] [Tooltip("Hit stop in seconds. MechHitStop never holds longer than 0.1")]
         public float Freeze = 0.05f;
-        [Min(0f)] [Tooltip("Metres a golem that survives the hit slides back")]
-        public float Push = 1f;
         [Min(0f)] [Tooltip("Times the usual camera shake of a hit (Hit Shake)")]
         public float Shake = 1f;
         [Min(0.1f)] [Tooltip("Times the usual width of the hit area. The mace's ground crack grows with it")]
         public float HitWidth = 1f;
+        [Tooltip("It hits everything around the mech, as far as the weapon reaches, and not only what is in front. Hit Width then makes that circle bigger")]
+        public bool AllRound = false;
         [Tooltip("The mace stays in the floor where it hit while the mech walks on, then flies back to the arm (Stuck Seconds, Return Seconds)")]
         public bool Sticks = false;
         [Tooltip("The hit lands in the air: the mace breaks no ground, and the part's Finisher Vfx plays where the weapon is")]
@@ -99,6 +108,22 @@ namespace Crucible.Scripts
         public float Recovery = 0.2f;
         [Range(0f, 100f)] [Tooltip("Percent of the walking speed for the whole move. Needs Slow Walking (Motion Values)")]
         public float WalkSpeed = 100f;
+        [Min(0f)] [Tooltip("Metres a golem that survives slides back from the last hit of the combo. Only counts in a finisher and in the last click of two swords: every hit before that pushes by Early Push (Motion Values), and two maces by Mace Push")]
+        public float LastPush = 2.5f;
+    }
+
+    /// <summary>The moves of a torso that does not play the Golem Torso's. The same four, with the same meaning.</summary>
+    [Serializable]
+    public sealed class PairMoves
+    {
+        [Tooltip("Two maces: every hit is this one, with the arms taking turns. The chain has no end")]
+        public ComboMove TwinMace = new ComboMove();
+        [Tooltip("Two swords: one of these for each click, in order. Lead is the arm of the first click in all of them. The last one ends the combo")]
+        public ComboMove[] TwinSword = { new ComboMove() };
+        [Tooltip("The finisher of a sword and a mace when the SWORD started the combo, whichever arm holds it")]
+        public ComboMove SwordFirst = new ComboMove();
+        [Tooltip("The finisher of a sword and a mace when the MACE started the combo, whichever arm holds it")]
+        public ComboMove MaceFirst = new ComboMove();
     }
 
     /// <summary>The switch and the moves, as one fold-out on the MechPlayer script.</summary>
@@ -114,13 +139,13 @@ namespace Crucible.Scripts
         public ComboMove TwinMace = new ComboMove
         {
             Name = "Bonk", Recovery = 0.18f,
-            Hits = new[] { new ComboHit { StandIn = 1, At = 0.60f, Damage = 100f, Freeze = 0.06f, Push = 1f, Shake = 1.3f } },
+            Hits = new[] { new ComboHit { StandIn = 1, At = 0.60f, Damage = 100f, Freeze = 0.06f, Shake = 1.3f } },
         };
 
         [ShowIf("UseDualCombos")] [Tooltip("Two maces: how fast the first, second, third ... hit of the chain plays. The last number goes on for as long as the chain does")]
         public float[] TwinMaceSpeeds = { 1f, 1.1f, 1.2f };
         [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("Two maces: from this many hits in a row on the same golem, they no longer push it, so it can walk again. 0 = they always push")]
-        public int BraceFrom = 3;
+        public int BraceFrom = 0;      // it was 3 while every hit pushed for 0.9 s. The small pushes are short, so a golem walks between them
         [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("A golem not hit by the chain for this many seconds can be pushed again")]
         public float BraceSeconds = 1f;
 
@@ -134,28 +159,28 @@ namespace Crucible.Scripts
                 Name = "One-two", Recovery = 0.16f,
                 Hits = new[]
                 {
-                    new ComboHit { StandIn = 1, OwnSwing = MechAnimation.JabsSwing, At = 0.34f, Damage = 80f, Freeze = 0.03f, Push = 0.3f, Shake = 0.4f },
-                    new ComboHit { Arm = ComboArm.Other, StandIn = 1, Follows = true, At = 0.62f, Damage = 80f, Freeze = 0.03f, Push = 0.5f, Shake = 0.5f },
+                    new ComboHit { StandIn = 1, OwnSwing = MechAnimation.JabsSwing, At = 0.34f, Damage = 80f, Freeze = 0.03f, Shake = 0.4f },
+                    new ComboHit { Arm = ComboArm.Other, StandIn = 1, Follows = true, At = 0.62f, Damage = 80f, Freeze = 0.03f, Shake = 0.5f },
                 },
             },
             new ComboMove
             {
                 Name = "Heavy slash", Recovery = 0.16f,
-                Hits = new[] { new ComboHit { StandIn = 2, OwnSwing = MechAnimation.HeavySwing, At = 0.70f, Damage = 190f, Freeze = 0.06f, Push = 1f, Shake = 1.2f } },
+                Hits = new[] { new ComboHit { StandIn = 2, OwnSwing = MechAnimation.HeavySwing, At = 0.70f, Damage = 190f, Freeze = 0.06f, Shake = 1.2f } },
             },
             new ComboMove
             {
                 Name = "Spinning backhand", Recovery = 0.16f,
-                Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 2, OwnSwing = MechAnimation.WhirlSwing, At = 0.58f, Damage = 190f, Freeze = 0.06f, Push = 1f, Shake = 1.2f } },
+                Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 2, OwnSwing = MechAnimation.WhirlSwing, At = 0.58f, Damage = 190f, Freeze = 0.06f, Shake = 1.2f } },
             },
             new ComboMove
             {
-                // Both swords in one turn, a tenth of a second apart. The first one hardly pushes: the golem has to be there for the second.
+                // Both swords in one turn, a tenth of a second apart.
                 Name = "Double spin", Recovery = 0.80f, WalkSpeed = 60f,
                 Hits = new[]
                 {
-                    new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.TwinSpinSwing, At = 0.47f, Damage = 180f, Freeze = 0.04f, Push = 0.2f, Shake = 1f, HitWidth = 1.3f },
-                    new ComboHit { StandIn = 2, Follows = true, At = 0.57f, Damage = 180f, Freeze = 0.10f, Push = 2.5f, Shake = 2f, HitWidth = 1.3f },
+                    new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.TwinSpinSwing, At = 0.47f, Damage = 180f, Freeze = 0.04f, Shake = 1f, HitWidth = 1.3f },
+                    new ComboHit { StandIn = 2, Follows = true, At = 0.57f, Damage = 180f, Freeze = 0.10f, Shake = 2f, HitWidth = 1.3f },
                 },
             },
         };
@@ -167,7 +192,7 @@ namespace Crucible.Scripts
             // sticks. Its clip was made for the hit at 0.86 s, and the arm's tug for the mace coming home
             // Stuck Seconds + Return Seconds after it.
             Name = "Big bonk", Recovery = 1.20f, WalkSpeed = 60f,
-            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.BonkSwing, At = 0.86f, Damage = 415f, Freeze = 0.10f, Push = 1f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
+            Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.BonkSwing, At = 0.86f, Damage = 415f, Freeze = 0.10f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
         };
 
         [ShowIf("UseDualCombos")] [Min(0f)] [Tooltip("A hit with Sticks: this long the mace stays in the floor. A dash pulls it out at once")]
@@ -182,17 +207,84 @@ namespace Crucible.Scripts
         [ShowIf("UseDualCombos")] [Tooltip("The finisher of a sword and a mace when the MACE started the combo, whichever arm holds it")]
         public ComboMove MaceFirst = new ComboMove
         {
-            Name = "Crush and skewer", Recovery = 0.85f, WalkSpeed = 60f,
+            Name = "Crush and skewer", Recovery = 0.85f, WalkSpeed = 60f, LastPush = 5f,
             Hits = new[]
             {
                 // The two clips are one movement cut in two: the mace lands at 0.52 s, the stab at 0.98 s, and the second
                 // clip starts where the first is at 0.6 s, so DualLinkSeconds after the first hit. Other times still
                 // work, but the seam between the clips shows and the stab plays faster or slower than it was made.
-                new ComboHit { StandIn = 1, OwnSwing = MechAnimation.FinisherSwing, At = 0.52f, Damage = 130f, Freeze = 0.05f, Push = 0.4f, Shake = 1.3f, InAir = true },
-                new ComboHit { Arm = ComboArm.Other, StandIn = 3, OwnSwing = MechAnimation.FinisherSwing, At = 0.98f, Damage = 395f, Freeze = 0.10f, Push = 5f, Shake = 2f, HitWidth = 0.6f, InAir = true, Lance = 7.5f },
+                new ComboHit { StandIn = 1, OwnSwing = MechAnimation.FinisherSwing, At = 0.52f, Damage = 130f, Freeze = 0.05f, Shake = 1.3f, InAir = true },
+                new ComboHit { Arm = ComboArm.Other, StandIn = 3, OwnSwing = MechAnimation.FinisherSwing, At = 0.98f, Damage = 395f, Freeze = 0.10f, Shake = 2f, HitWidth = 0.6f, InAir = true, Lance = 7.5f },
             },
         };
 
+        // Test values (26 Dec 2026): on one golem about 210 % a second, where the Golem Torso's pairs do about 240 %. The
+        // Spinner makes up for it by hitting all round. As above, the moments are the clips' own: move a hit in time and
+        // its swing plays faster or slower than it was made.
+        [ShowIf("UseDualCombos")] [Tooltip("The same four combos on the Spinner Torso. The settings above that are not a move (Finisher After, Twin Mace Speeds, Brace From, Stuck Seconds ...) count for both torsos")]
+        public PairMoves Spinner = new PairMoves
+        {
+            TwinMace = new ComboMove
+            {
+                Name = "Spinner bonk", Recovery = 0.18f,
+                Hits = new[] { new ComboHit { StandIn = 1, OwnSwing = MechAnimation.TwinMaceSwing, At = 0.58f, Damage = 90f, Freeze = 0.06f, Shake = 1.3f } },
+            },
+            TwinSword = new[]
+            {
+                // 910 % in 4.34 s: the disc never stops, so the four take longer than on the Golem Torso.
+                new ComboMove
+                {
+                    Name = "Spinner one-two", Recovery = 0.19f,
+                    Hits = new[]
+                    {
+                        new ComboHit { StandIn = 1, OwnSwing = MechAnimation.JabsSwing, At = 0.68f, Damage = 80f, Freeze = 0.03f, Shake = 0.4f },
+                        new ComboHit { Arm = ComboArm.Other, StandIn = 1, Follows = true, At = 0.86f, Damage = 80f, Freeze = 0.03f, Shake = 0.5f },
+                    },
+                },
+                new ComboMove
+                {
+                    Name = "Spinner heavy slash", Recovery = 0.31f,
+                    Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 2, OwnSwing = MechAnimation.HeavySwing, At = 0.56f, Damage = 190f, Freeze = 0.06f, Shake = 1.2f } },
+                },
+                new ComboMove
+                {
+                    Name = "Spinner backhand", Recovery = 0.35f,
+                    Hits = new[]
+                    {
+                        new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.WhirlSwing, At = 0.36f, Damage = 60f, Freeze = 0.03f, Shake = 0.5f, AllRound = true },
+                        new ComboHit { StandIn = 2, Follows = true, At = 0.60f, Damage = 140f, Freeze = 0.06f, Shake = 1.2f, AllRound = true },
+                    },
+                },
+                new ComboMove
+                {
+                    // Four turns, a hit in each.
+                    Name = "Spinner four turns", Recovery = 0.55f, WalkSpeed = 60f,
+                    Hits = new[]
+                    {
+                        new ComboHit { StandIn = 1, OwnSwing = MechAnimation.TwinSpinSwing, At = 0.40f, Damage = 60f, Freeze = 0.03f, Shake = 0.5f, AllRound = true },
+                        new ComboHit { StandIn = 1, Follows = true, At = 0.56f, Damage = 60f, Freeze = 0.03f, Shake = 0.5f, AllRound = true },
+                        new ComboHit { StandIn = 1, Follows = true, At = 0.70f, Damage = 60f, Freeze = 0.03f, Shake = 0.5f, AllRound = true },
+                        new ComboHit { Arm = ComboArm.Other, StandIn = 2, Follows = true, At = 0.92f, Damage = 180f, Freeze = 0.10f, Shake = 2f, AllRound = true },
+                    },
+                },
+            },
+            SwordFirst = new ComboMove
+            {
+                // One movement: the disc goes on the way the second slash turned it, and its turn brings the mace down in front.
+                Name = "Spinner big bonk", Recovery = 1.20f, WalkSpeed = 60f,
+                Hits = new[] { new ComboHit { Arm = ComboArm.Other, StandIn = 1, OwnSwing = MechAnimation.BonkSwing, At = 0.94f, Damage = 415f, Freeze = 0.10f, Shake = 2.5f, HitWidth = 1.3f, Sticks = true } },
+            },
+            MaceFirst = new ComboMove
+            {
+                // One spin: the crush in the middle of it, the sword's sweep at its end. One clip, so the sweep follows.
+                Name = "Spinner crush and sweep", Recovery = 0.85f, WalkSpeed = 60f, LastPush = 4f,
+                Hits = new[]
+                {
+                    new ComboHit { StandIn = 1, OwnSwing = MechAnimation.FinisherSwing, At = 0.60f, Damage = 130f, Freeze = 0.05f, Shake = 1.3f, InAir = true, AllRound = true },
+                    new ComboHit { Arm = ComboArm.Other, StandIn = 3, Follows = true, At = 0.84f, Damage = 330f, Freeze = 0.10f, Shake = 2f, InAir = true, AllRound = true },
+                },
+            },
+        };
     }
 
     public sealed partial class MechPlayer
@@ -218,15 +310,25 @@ namespace Crucible.Scripts
         float dualSwingAt;                   // the same for the clip that is playing
         bool dualMoveLanded;                 // one of its hits has landed
 
+        bool finisherWaits;                  // UpdateBufferedMelee: a finisher's click waits for the end of a turn of the Spinner's mace combo
+
+        // ---- which torso's moves --------------------------------------------------------------- //
+
+        bool SpinnerMoves { get { return torsoRig != null && dualMelee.Spinner != null; } }
+        ComboMove TwinMaceMove { get { return SpinnerMoves ? dualMelee.Spinner.TwinMace : dualMelee.TwinMace; } }
+        ComboMove[] TwinSwordMoves { get { return SpinnerMoves ? dualMelee.Spinner.TwinSword : dualMelee.TwinSword; } }
+        ComboMove SwordFirstMove { get { return SpinnerMoves ? dualMelee.Spinner.SwordFirst : dualMelee.SwordFirst; } }
+        ComboMove MaceFirstMove { get { return SpinnerMoves ? dualMelee.Spinner.MaceFirst : dualMelee.MaceFirst; } }
+
         // ---- what a click does ---------------------------------------------------------------- //
 
         MeleePair PairInArms(out MechWeapon left, out MechWeapon right)
         {
             left = socketWeapons[(int)MechSocket.ArmL];
             right = socketWeapons[(int)MechSocket.ArmR];
-            // The moves are timed by the clips, on the Golem Torso's; Spin has the arms for itself.
+            // The moves are timed by the clips; Spin has the arms for itself.
             if (dualMelee == null || !dualMelee.UseDualCombos || motionValues == null || !meleeFollowsAnimation
-                || torsoRig != null || spinning || left == null || right == null) return MeleePair.None;
+                || spinning || left == null || right == null) return MeleePair.None;
             int a = MechAnimation.WeaponKind(left.Def), b = MechAnimation.WeaponKind(right.Def);
             if (!ClipTimed(a) || !ClipTimed(b)) return MeleePair.None;
             return a == b ? MeleePair.Twin : MeleePair.Mixed;
@@ -241,7 +343,7 @@ namespace Crucible.Scripts
             if (pair == MeleePair.None || (weapon != left && weapon != right)) return false;
             if (left != dualLeft || right != dualRight) { dualCombo.Reset(); dualLeft = left; dualRight = right; }
             int kind = MechAnimation.WeaponKind(weapon.Def);
-            int steps = kind == MechAnimation.Sword && dualMelee.TwinSword != null ? Math.Max(1, dualMelee.TwinSword.Length) : 0;
+            int steps = kind == MechAnimation.Sword && TwinSwordMoves != null ? Math.Max(1, TwinSwordMoves.Length) : 0;
             step = dualCombo.Peek(pair, weapon == right ? 1 : 0, kind, steps, dualMelee.FinisherAfter, now);
             return true;
         }
@@ -287,9 +389,9 @@ namespace Crucible.Scripts
             int kind = MechAnimation.WeaponKind(starter.Def);
             ComboMove move;
             MechWeapon left, right;
-            if (PairInArms(out left, out right) == MeleePair.Mixed) move = kind == MechAnimation.Sword ? dualMelee.SwordFirst : dualMelee.MaceFirst;
-            else if (kind == MechAnimation.Mace) move = dualMelee.TwinMace;
-            else move = dualMelee.TwinSword != null && step.Count < dualMelee.TwinSword.Length ? dualMelee.TwinSword[step.Count] : null;
+            if (PairInArms(out left, out right) == MeleePair.Mixed) move = kind == MechAnimation.Sword ? SwordFirstMove : MaceFirstMove;
+            else if (kind == MechAnimation.Mace) move = TwinMaceMove;
+            else move = TwinSwordMoves != null && step.Count < TwinSwordMoves.Length ? TwinSwordMoves[step.Count] : null;
             return move != null && move.Hits != null && move.Hits.Length > 0 ? move : null;
         }
 
@@ -311,7 +413,7 @@ namespace Crucible.Scripts
             dualMoveRight = ArmWeapon(1);
             dualMoveAt = bodyClock;
             dualMoveLanded = false;
-            dualMoveSpeed = move == dualMelee.TwinMace ? TwinMaceSpeed(step.Count) : 1f;
+            dualMoveSpeed = move == TwinMaceMove ? TwinMaceSpeed(step.Count) : 1f;
             StartDualHit(0, now);
 
             // How long the whole move takes, for the HUD's countdown and for how long the combo waits after it.
@@ -357,6 +459,7 @@ namespace Crucible.Scripts
             swing.Recovery = Math.Max(0f, dualMove.Hits[last].At - hit.At) / dualMoveSpeed
                            + (last == dualMove.Hits.Length - 1 ? Math.Max(0f, dualMove.Recovery) / dualMoveSpeed : DualLinkSeconds);
             PlaySwing(weapon, side, kind, swingNumber, swing, now);
+            if (!EndsCombo(index)) Nudge(NewestPending(weapon), swing.Push);
             for (int next = index + 1; next <= last; next++) FollowDualHit(next, NewestPending(weapon));
             if (hit.Arm != ComboArm.Both) return;
 
@@ -369,9 +472,22 @@ namespace Crucible.Scripts
             if (first == null || with == null) return;
             MechSwing also = swing.Copy();
             also.Push = 0.02f;
+            with.Nudge = first.Nudge.HasValue ? also.Push : (float?)null;
             with.State = first.State; with.At = first.At; with.Due = first.Due;
             with.Swing = also; with.SwingState = first.SwingState; with.ClickedAt = first.ClickedAt;
             with.Together = first;
+            with.AllRound = hit.AllRound;
+        }
+
+        // The one hit of the whole combo that knocks a golem away. A chain without an end (two maces) has none.
+        bool EndsCombo(int index) { return dualMoveStep.Last && index == dualMove.Hits.Length - 1; }
+
+        // AnimateBodyAttack: one of the weapon's own swings was started as a step of a mixed pair. All of them lead up to
+        // something, but for the sword's third swing: it ends the sword's own combo, so it pushes as it always does.
+        void NudgeBeforeFinisher(MechWeapon weapon)
+        {
+            if (dualStep.Swing == 3 && MechAnimation.WeaponKind(weapon.Def) == MechAnimation.Sword) return;
+            Nudge(NewestPending(weapon), motionValues.EarlyPush);
         }
 
         int ArmOf(ComboHit hit) { return hit.Arm == ComboArm.Other ? 1 - dualMoveStep.Arm : dualMoveStep.Arm; }
@@ -384,9 +500,11 @@ namespace Crucible.Scripts
             {
                 Name = dualMove.Hits.Length > 1 ? dualMove.Name + " hit " + (index + 1) : dualMove.Name,
                 WindUp = Math.Max(0.05f, windUp),
-                Braces = dualMove == dualMelee.TwinMace,
-                Sticks = hit.Sticks, InAir = hit.InAir, Lance = hit.Lance,
-                Damage = hit.Damage, Freeze = hit.Freeze, Push = hit.Push, Shake = hit.Shake, HitWidth = hit.HitWidth,
+                Braces = dualMove == TwinMaceMove,
+                AllRound = hit.AllRound, Sticks = hit.Sticks, InAir = hit.InAir, Lance = hit.Lance,
+                Damage = hit.Damage, Freeze = hit.Freeze,
+                Push = EndsCombo(index) ? dualMove.LastPush : dualMove == TwinMaceMove ? motionValues.MacePush : motionValues.EarlyPush,
+                Shake = hit.Shake, HitWidth = hit.HitWidth,
                 WalkSpeed = dualMove.WalkSpeed,
             };
         }
@@ -405,10 +523,14 @@ namespace Crucible.Scripts
             pending.At = at;
             pending.Due = at + (first.State != null ? EventSlack : 0f);
             pending.Swing = SwingOf(index, at - bodyClock);
+            if (!EndsCombo(index)) pending.Nudge = pending.Swing.Push;
+            pending.AllRound = hit.AllRound;
             pending.SwingState = first.SwingState;
             pending.ClickedAt = first.ClickedAt;
-            // The clip's Trail window is the first hit's, so this one's trail goes by the clock.
-            StartTrail(mountedParts[(int)weapon.Socket], weapon, false, null, at - trailLeadSeconds, at + Math.Max(0f, trailTailSeconds), Math.Max(0.1f, hit.HitWidth));
+            // The clip's Trail window is the first arm's, for all of its hits in the clip. The other arm's trail goes by the clock.
+            MechPart part = mountedParts[(int)weapon.Socket];
+            foreach (TrailRun run in trailRuns) if (run.Part == part && run.State != null && run.State == first.State) return;
+            StartTrail(part, weapon, hit.AllRound, null, at - trailLeadSeconds, at + Math.Max(0f, trailTailSeconds), Math.Max(0.1f, hit.HitWidth));
         }
 
         // What TryUseWeapon does for a click, for a hit the move makes by itself: its swing is heard.
@@ -474,6 +596,46 @@ namespace Crucible.Scripts
             }
         }
 
+        // ---- the Spinner's mace combo as steps of a mixed pair ---------------------------------- //
+
+        // AnimateBodyAttack: a turn of the mace combo was asked for. Its hit is still to come, so this only has to last until
+        // then. From the hit on, KeepMaceTurns counts.
+        void TakeMaceTurn(float now)
+        {
+            keptComboStep = 0;
+            dualCombo.Take(dualStep, now + MaceTurnSeconds + EventSlack + Math.Max(0f, comboResetSeconds));
+        }
+
+        // OnMaceHit: the combo waits from when the turn is over, as it does after any other swing (EndSwing).
+        void KeepMaceTurns(float now)
+        {
+            if (dualCombo.IsGoing(now)) dualCombo.KeepUntil(now + MaceTurnEnds + Math.Max(0f, comboResetSeconds));
+        }
+        const float MaceTurnSeconds = 1.4f, MaceTurnEnds = 0.4f;   // the longest turn (MaceSpin_Start), and what is left of it after its hit
+
+        // The finisher's click ends the mace combo, but not in the middle of a turn: the disc would jump. Its clip starts
+        // where a turn ends, so it waits for that. A combo that is already winding down is cut at once.
+        bool CutsMaceCombo(MechWeapon weapon, MeleeStep step, MeleePair pair)
+        {
+            if (!maceCombo.Running || pair != MeleePair.Mixed || !step.Finisher || weapon == maceHeldWeapon || maceCombo.Owed > 0) return false;
+            if (!maceCombo.Held) return true;
+            MechMaceCombo.Reading torso = ReadMaceCombo(AnimatorOf(TorsoVisual()));
+            // A little before MechMaceCombo lets go by itself.
+            return torso.Settled && MechMaceCombo.PassLeft(torso) <= MechMaceCombo.DecideBefore + 0.035f;
+        }
+
+        // TryUseWeapon, with CutsMaceCombo: the mace is free again, and the finisher takes the torso from here.
+        void CutMaceCombo(float now)
+        {
+            maceCombo.Stop();
+            if (maceHeld) LetGoMace(AnimatorOf(TorsoVisual()));
+            if (maceHeldWeapon != null) maceHeldWeapon.SetReadyIn(now, 0f);
+            maceHeldWeapon = null;
+            finisherWaits = false;
+            bodyMoveFreeAt = bodyClock;
+            torsoBusyUntil = now;
+        }
+
         // ---- the golems' brace against two maces ------------------------------------------------ //
 
         // One golem the chain has hit: how many times in a row, and when last.
@@ -483,7 +645,8 @@ namespace Crucible.Scripts
         // ApplyMeleeDamage, once for each golem a swing hits: how long this hit pushes it. 0 = it braces.
         float PushSecondsFor(Entity golem)
         {
-            if (hitSwing == null || !hitSwing.Braces || dualMelee.BraceFrom <= 0) return meleePushSeconds;
+            float seconds = PushSeconds;
+            if (hitSwing == null || !hitSwing.Braces || dualMelee.BraceFrom <= 0) return seconds;
             float now = Time.ElapsedTime;
             Braced row = null;
             for (int i = braced.Count - 1; i >= 0; i--)
@@ -495,7 +658,7 @@ namespace Crucible.Scripts
             if (row == null) { row = new Braced { Golem = golem }; braced.Add(row); }
             row.Hits++;
             row.At = now;
-            return row.Hits >= dualMelee.BraceFrom ? 0f : meleePushSeconds;
+            return row.Hits >= dualMelee.BraceFrom ? 0f : seconds;
         }
 
         // ---- a dash (MechPlayer.DashAttacks.cs) ------------------------------------------------ //

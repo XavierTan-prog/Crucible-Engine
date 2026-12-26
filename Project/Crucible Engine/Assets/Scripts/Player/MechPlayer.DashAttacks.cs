@@ -97,7 +97,8 @@ namespace Crucible.Scripts
                 PendingMelee pending = pendingMelee[i];
                 if (pending.HitCame) continue;      // its moment has played: UpdatePendingMelee deals it
                 // Not the Spinner's mace combo: it has no steps, and would mark the other arm's last sword swing as cut.
-                if (IsBodyMoveWeapon(pending.Weapon) && !pending.Combo) hitWaiting = true;
+                // With a sword on the other arm its turns are steps (MechPlayer.DualMelee.cs), so there it counts.
+                if (IsBodyMoveWeapon(pending.Weapon) && (!pending.Combo || lastAttackDual)) hitWaiting = true;
                 if (motionValues != null && motionValues.LogSwings && pending.SwingState != null)
                     Log.Info((pending.Swing != null ? pending.Swing.Name : pending.SwingState) + ": cancelled before its hit");
                 pendingMelee.RemoveAt(i);

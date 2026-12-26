@@ -1303,13 +1303,15 @@ namespace Crucible.Scripts
             MeleeStep step; MeleePair pair;
             bool dual = DualStep(weapon, now, out step, out pair);
             MechWeapon striking = dual ? StrikingWeapon(step) : weapon;
-            if (IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || striking.CooldownRemaining(now) > 0f))
+            bool cuts = dual && !held && CutsMaceCombo(weapon, step, pair);   // the Spinner's mace combo gives way to the finisher
+            if (!cuts && IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || striking.CooldownRemaining(now) > 0f))
             {
                 if (buffer) BufferMelee(weapon, held);
                 return false;
             }
             if (held && pair == MeleePair.Mixed && step.Finisher) return false;   // the finisher takes a click, not a button still held
             weapon = striking;
+            if (cuts) CutMaceCombo(now);
 
             // The weapon's mechanics (Weapons/Mechanics.cs) decide the shots per attack, the rounds
             // it costs and whether it needs a target in range (the tentacles, the Tesla coil).

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          22 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         MechPlayer, part: motion values. Every sword and mace swing
 *                of the Golem Torso has its own damage, timing, freeze, push,
 *                shake and movement, tuned in one list in the Inspector.
@@ -33,8 +33,14 @@
 *    A swing works on a copy of its row (FindSwing): the Mace Style changes
 *    the copy, and an edit in the middle of a swing waits for the next one.
 *
+*    Knockback: only the last hit of a combo knocks a golem away, every other
+*    hit nudges it (PendingMelee.Nudge). The sword's third swing is a last hit;
+*    a mace's combo has none, so its slams nudge a bit more (Mace Push). Small
+*    Pushes off: one weapon alone uses the Push of its rows again.
+*
 * \history
 *    -v1.0 First version: sword and mace on the Golem Torso.
+*    -v1.1 Only the last hit of a combo knocks back.
 *
 **************************************************************************/
 using System;
@@ -62,7 +68,7 @@ namespace Crucible.Scripts
         public float Recovery = 0.15f;
         [Range(0f, 0.1f)] [Tooltip("Hit stop in seconds. MechHitStop never holds longer than 0.1")]
         public float Freeze = 0.07f;
-        [Min(0f)] [Tooltip("Metres a golem that survives the hit slides back")]
+        [Min(0f)] [Tooltip("Metres a golem that survives the hit slides back. With Small Pushes on, only the sword's third swing uses it")]
         public float Push = 3f;
         [Min(0f)] [Tooltip("Times the usual camera shake of a hit (Hit Shake)")]
         public float Shake = 1f;
@@ -76,6 +82,8 @@ namespace Crucible.Scripts
         [NonSerialized] public bool Braces;
         // Set for a hit of a combo move, not in the list: the mace stays in the floor (MechPlayer.StuckMace.cs).
         [NonSerialized] public bool Sticks;
+        // The same: it hits everything around the mech, not only what is in front (AllRoundMeleeHit).
+        [NonSerialized] public bool AllRound;
         // The same: it lands in the air, and a lance of light this long comes out of it (MechPlayer.FinisherEffects.cs).
         [NonSerialized] public bool InAir;
         [NonSerialized] public float Lance;
@@ -116,6 +124,16 @@ namespace Crucible.Scripts
         public float WideHitWidth = 1.5f;
         [ShowIf("SwingsLeap")] [Min(0.02f)] [Tooltip("A leap takes this long, just before the hit")]
         public float LeapSeconds = 0.15f;
+        // Only the last hit of a combo knocks a golem away, or the next swing would miss it. The seconds are short because a
+        // golem cannot walk while it is pushed: with the usual 0.9 a row of small pushes would hold it in place.
+        [ShowIf("UseSwingValues")] [Tooltip("On: with one sword or mace, only the sword's third swing knocks a golem away, and every other swing just nudges it. Off: each swing has its own Push. Combos of two weapons always nudge (Dual Melee)")]
+        public bool SmallPushes = true;
+        [Min(0f)] [Tooltip("Metres a golem slides back from a hit that has more of its combo to come")]
+        public float EarlyPush = 0.15f;
+        [Min(0f)] [Tooltip("The same for the maces' slams, one mace alone or two: their combo has no last hit")]
+        public float MacePush = 0.3f;
+        [Min(0.05f)] [Tooltip("Such a small push takes this long, and the golem cannot walk meanwhile")]
+        public float SmallPushSeconds = 0.2f;
         [Tooltip("Prints every sword and mace swing that lands to the Console (not Spin's blades). Ticking it also prints the whole list")]
         public bool LogSwings = false;
 
@@ -149,6 +167,7 @@ namespace Crucible.Scripts
 
         // The swing whose hit is being dealt this moment, null otherwise (like hitSoundPart).
         MechSwing hitSwing;
+        float? hitNudge;              // the same moment: a hit that only nudges, by this many metres; null for one that knocks back
         PendingMelee loggedHit;       // the same hit for Log Swings, which also prints swings without a row
         int loggedVictims;
         int hitVictims;               // how many enemies it has hit so far, logged or not
@@ -165,9 +184,30 @@ namespace Crucible.Scripts
         {
             get
             {
+                // Never quite 0: a front shield goes by the push to know which side a hit comes from (Enemy.ApplyMeleeHit).
+                if (hitNudge.HasValue) return Math.Max(0.02f, 2f * Math.Max(0f, hitNudge.Value) / PushSeconds);
                 if (hitSwing == null || !(meleePushSeconds > 0f)) return meleeImpulseSpeed;
                 return 2f * Math.Max(0f, hitSwing.Push) / meleePushSeconds;
             }
+        }
+
+        // How long the hit being dealt pushes a golem.
+        float PushSeconds { get { return hitNudge.HasValue ? Math.Max(0.05f, motionValues.SmallPushSeconds) : meleePushSeconds; } }
+
+        // This hit only nudges, because the combo goes on after it.
+        void Nudge(PendingMelee hit, float metres)
+        {
+            if (hit == null) return;
+            hit.Nudge = metres;
+            if (hit.Swing != null) hit.Swing.Push = metres;   // its own copy of the row: for Log Swings
+        }
+
+        // AnimateBodyAttack: a swing of one sword or mace by itself was started. combo: which of the weapon's own swings.
+        void NudgeSingle(MechWeapon weapon, int kind, int combo)
+        {
+            if (motionValues == null || !motionValues.UseSwingValues || !motionValues.SmallPushes) return;
+            if (kind == MechAnimation.Mace) Nudge(NewestPending(weapon), motionValues.MacePush);
+            else if (kind == MechAnimation.Sword && combo < 3) Nudge(NewestPending(weapon), motionValues.EarlyPush);
         }
 
         /// <summary>
@@ -308,6 +348,7 @@ namespace Crucible.Scripts
         void BeginSwingHit(PendingMelee hit)
         {
             hitSwing = hit.Swing;
+            hitNudge = hit.Nudge;
             loggedHit = motionValues != null && motionValues.LogSwings && hit.SwingState != null ? hit : null;
             loggedVictims = 0;
             hitVictims = 0;
@@ -316,8 +357,10 @@ namespace Crucible.Scripts
         void EndSwingHit()
         {
             // An all-round hit (the Spinner's sword hit 3) stays live for a while, so it cannot say this yet.
-            if (loggedHit != null && loggedVictims == 0 && !loggedHit.AllRound) Log.Info(SwingLogStart() + "hit nothing");
+            if (loggedHit != null && loggedVictims == 0 && (!loggedHit.AllRound || hitSwing != null))   // a pair's all-round hit is one moment
+                Log.Info(SwingLogStart() + "hit nothing");
             hitSwing = null;
+            hitNudge = null;
             loggedHit = null;
         }
 

@@ -105,6 +105,7 @@ namespace Crucible.Scripts
             if (combo == FinisherSwing && weapon == Sword) return "SwordSkewer_Attack" + arm;
             if (combo == FinisherSwing && weapon == Mace) return "MaceCrush_Attack" + arm;
             if (combo == BonkSwing && weapon == Mace) return "MaceBonk_Attack" + arm;
+            if (combo == TwinMaceSwing && weapon == Mace) return "MaceTwin_Attack" + arm;
             if (weapon == Sword && combo >= JabsSwing && combo <= TwinSpinSwing) return PairSwings[combo - JabsSwing] + arm;
             switch (weapon)
             {
@@ -123,7 +124,7 @@ namespace Crucible.Scripts
 
         /// <summary>
         /// The Combo number of a weapon's hit in the finisher "Crush and skewer" (MechPlayer.DualMelee.cs): the mace's crush,
-        /// the sword's stab. Only the Specialist's torso and head have it; ask HasSwing first.
+        /// the sword's stab. On the Spinner's torso the mace's state has the sword's hit in it too. Ask HasSwing first.
         /// </summary>
         public const int FinisherSwing = 4;
 
@@ -137,8 +138,11 @@ namespace Crucible.Scripts
         public const int JabsSwing = 6, HeavySwing = 7, WhirlSwing = 8, TwinSpinSwing = 9;
         static readonly string[] PairSwings = { "SwordJabs_Attack", "SwordHeavy_Attack", "SwordWhirl_Attack", "SwordTwinSpin_Attack" };
 
+        /// <summary>The Combo number of one hit of the Spinner's chain with two maces. Only its torso has it: ask HasSwing first.</summary>
+        public const int TwinMaceSwing = 10;
+
         /// <summary>This Combo number's `side` is the arm that leads the combo, not the arm that hits.</summary>
-        public static bool LeadsSide(int combo) { return combo >= JabsSwing; }
+        public static bool LeadsSide(int combo) { return combo >= JabsSwing && combo <= TwinSpinSwing; }
 
         /// <summary>The torso has a state of its own for this swing.</summary>
         public static bool HasSwing(Animator torso, int weapon, int side, int combo)
@@ -281,7 +285,7 @@ namespace Crucible.Scripts
             if (torso != null)
             {
                 torso.SetBool("AttackHeld", true);
-                if (starting) { torso.SetInteger("Weapon", Mace); torso.SetInteger("Side", side); torso.SetTrigger("Attack"); }
+                if (starting) { torso.SetInteger("Weapon", Mace); torso.SetInteger("Side", side); torso.SetInteger("Combo", 1); torso.SetTrigger("Attack"); }   // Combo: a pair's last move may have left its number there
             }
             if (mace != null)
             {
@@ -349,13 +353,14 @@ namespace Crucible.Scripts
 
         /// <summary>
         /// The mace plays the same slam as the body (combo 1, 2, or 3 = slam 1 chained, 4 and 5 = the finishers' crush and big bonk), not always
-        /// slam 1. side: the arm that holds it; only 4 and 5 are other clips on each arm.
+        /// slam 1. side: the arm that holds it; only the moves of a pair (4 and up) are other clips on each arm.
+        /// spinner: it hangs on the Spinner's torso, whose pair moves swing it differently.
         /// </summary>
-        public static void MaceSlam(Animator mace, int combo, int side)
+        public static void MaceSlam(Animator mace, int combo, int side, bool spinner = false)
         {
             if (mace == null) return;
             mace.ResetTrigger("Fire");   // WeaponFire asked for slam 1
-            mace.SetInteger("Style", 0);
+            mace.SetInteger("Style", spinner && combo >= FinisherSwing ? 2 : 0);
             mace.SetInteger("Combo", combo);
             mace.SetInteger("Side", side);
             mace.SetTrigger("Attack");

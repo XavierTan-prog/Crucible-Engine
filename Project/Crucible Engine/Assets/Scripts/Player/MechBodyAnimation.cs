@@ -175,6 +175,7 @@ namespace Crucible.Scripts
             public bool HitCame;   // the clip's Hit has played: a dash no longer cancels it (MechPlayer.DashAttacks.cs)
             public float ActiveFor; public string ActiveState; public bool ActiveEnded;
             public MechSwing Swing; public string SwingState; public float ClickedAt;   // its motion values, null for none (MechPlayer.Swings.cs)
+            public float? Nudge;           // it pushes only this many metres, because its combo goes on; null = it knocks back (MechPlayer.Swings.cs)
             public PendingMelee Together;   // lands with this one: the other arm's half of a hit of both weapons (MechPlayer.DualMelee.cs)
         }
         readonly List<PendingMelee> pendingMelee = new List<PendingMelee>();
@@ -414,7 +415,8 @@ namespace Crucible.Scripts
             MechAnimation.WeaponSide(model, side);   // the axe's own throw is left- or right-handed
             if (kind == 0) return;
 
-            if (torsoRig != null && kind == 2)
+            ComboMove pairMove = dualStepSet ? MoveOf(dualStep) : null;   // a move only two melee weapons have
+            if (torsoRig != null && kind == 2 && pairMove == null)
             {
                 // Spinner + mace: one Attack starts the spin combo; AttackHeld keeps it hitting while the
                 // attacks keep coming (UpdateMaceCombo lets go when none comes in time).
@@ -444,6 +446,10 @@ namespace Crucible.Scripts
                 maceHeldModel = model;
                 maceHeldWeapon = weapon;
                 MechAnimation.MaceSpinCombo(torso, model, side, starting);   // kind is the mace here
+                // With a sword on the other arm each turn of it is a step towards their finisher.
+                if (dualStepSet) { NudgeBeforeFinisher(weapon); TakeMaceTurn(now); }
+                else NudgeSingle(weapon, kind, 1);
+                lastAttackDual = dualStepSet;
                 return;
             }
 
@@ -452,9 +458,12 @@ namespace Crucible.Scripts
                 // A melee weapon on both arms: a move of the pair, or this weapon's own next swing.
                 keptComboStep = 0;                       // the pair keeps its combo itself (DashDualCombo)
                 lastAttackDual = true;
-                ComboMove move = MoveOf(dualStep);
-                if (move != null) BeginDualMove(move, dualStep, now);
-                else PlaySwing(weapon, side, kind, Math.Max(1, dualStep.Swing), null, now);
+                if (pairMove != null) BeginDualMove(pairMove, dualStep, now);
+                else
+                {
+                    PlaySwing(weapon, side, kind, Math.Max(1, dualStep.Swing), null, now);
+                    NudgeBeforeFinisher(weapon);
+                }
                 // For as long as it plays and then comboResetSeconds; EndSwing counts it again from when the hit really lands.
                 dualCombo.Take(dualStep, now + lastBodyInterval + EventSlack + Math.Max(0f, comboResetSeconds));
                 return;
@@ -469,6 +478,7 @@ namespace Crucible.Scripts
             int kept = TakeKeptComboStep(side, kind, now);           // a dash came in between (MechPlayer.DashAttacks.cs)
             if (kept > 0) combo = kept;
             PlaySwing(weapon, side, kind, combo, null, now);
+            NudgeSingle(weapon, kind, combo);
         }
 
         // One swing (or the axe's throw) of the torso, the head and the weapon's own model, with its hit, its trail and
@@ -496,7 +506,8 @@ namespace Crucible.Scripts
                     clip = PaceSwing(swing, torso, model, clip);
                     torsoBusyUntil = Math.Max(torsoBusyUntil, now + clip.Cancel + EventSlack);   // a long wind-up: Damage Amp's power-up must not take the torso before the hit
                 }
-                WaitForHit(weapon, clip.HitState, null, clip.Hit, false, allRound, clip.ActiveFor, clip.ActiveState);
+                bool around = allRound || (swing != null && swing.AllRound);   // a move of a pair can hit all round too, for the one moment
+                WaitForHit(weapon, clip.HitState, null, clip.Hit, false, around, clip.ActiveFor, clip.ActiveState);
                 TieHitToSwing(weapon, swing, state);
                 weapon.SetReadyIn(now, clip.Cancel);     // and the next attack is free at its Cancel (the HUD counts down to it)
                 bodyMoveWeapon = weapon;                 // for either arm (BodyMoveBlocks): the Cancel event frees it, or this
@@ -506,7 +517,7 @@ namespace Crucible.Scripts
                 bodyMoveFreeAt = bodyMoveCancelAt + (clip.CancelState != null || swing != null ? EventSlack : 0f);
                 lastBodyInterval = clip.Cancel;
                 // The trail stays on for as long as the hit area does (hit 3 keeps spinning after its hit).
-                StartTrail(mounted, weapon, allRound, clip.TrailState, bodyClock + clip.TrailFrom, bodyClock + clip.TrailUntil,
+                StartTrail(mounted, weapon, around, clip.TrailState, bodyClock + clip.TrailFrom, bodyClock + clip.TrailUntil,
                            swing != null ? Math.Max(0.1f, swing.HitWidth) : 1f);
             }
 
@@ -514,7 +525,7 @@ namespace Crucible.Scripts
             Animator head = torsoRig == null ? PartModelAnimator(MechSocket.Head) : null;
             MechAnimation.BodyAttack(torso, kind, side, combo);
             MechAnimation.BodyAttack(head, kind, side, combo);
-            if (kind == MechAnimation.Mace) MechAnimation.MaceSlam(model, combo, side);   // the mace plays the same slam as the torso, not always slam 1
+            if (kind == MechAnimation.Mace) MechAnimation.MaceSlam(model, combo, side, torsoRig != null);   // the mace plays the same slam as the torso, not always slam 1
             if (torsoRig != null && kind == 1 && combo == 3)
             {
                 // The Spinner's sword hit 3 is the triple spin: a blaster on the other arm points outward for it.
@@ -547,7 +558,7 @@ namespace Crucible.Scripts
         bool BodyMoveBlocks(MechWeapon weapon)
         {
             if (!meleeFollowsAnimation || spinning || !IsBodyMoveWeapon(weapon)) return false;
-            if (maceCombo.Running) return weapon != maceHeldWeapon || !maceCombo.Accepts(bodyClock);
+            if (maceCombo.Running) return weapon != maceHeldWeapon || finisherWaits || !maceCombo.Accepts(bodyClock);
             return bodyClock < bodyMoveFreeAt || DualMoveGoesOn;   // between two hits of one move too
         }
 
@@ -664,13 +675,18 @@ namespace Crucible.Scripts
         void UpdateBufferedMelee(float now)
         {
             MechWeapon weapon = bufferedMelee;
+            finisherWaits = false;
             if (weapon == null) return;
             // With a melee weapon on both arms a click is kept for the whole swing: its time only runs once the body is free.
             if (!bufferedHeld && BodyMoveBlocks(weapon) && KeepsClickForSwing(weapon)) bufferedMeleeAt = bodyClock;
             if (bodyClock - bufferedMeleeAt > meleeBufferSeconds || !IsStillEquipped(weapon)) { bufferedMelee = null; return; }
             MeleeStep step; MeleePair pair;
             MechWeapon striking = DualStep(weapon, now, out step, out pair) ? StrikingWeapon(step) : weapon;   // the arm whose turn it is
-            if (DashBlocksMelee || BodyMoveBlocks(weapon) || striking.CooldownRemaining(now) > 0f) return;
+            if (DashBlocksMelee) return;
+            // The Spinner's mace combo stops for the finisher at the end of the turn it is in (CutsMaceCombo). Until then a
+            // mace button that is held down must not ask for one more turn.
+            finisherWaits = maceCombo.Running && !bufferedHeld && pair == MeleePair.Mixed && step.Finisher && weapon != maceHeldWeapon;
+            if (!CutsMaceCombo(weapon, step, pair) && (BodyMoveBlocks(weapon) || striking.CooldownRemaining(now) > 0f)) return;
             if (MechHitStop.BlocksNewActions(Entity)) return;   // a hit stop refuses it: keep it for when the stop ends (it was dropped here)
             bufferedMelee = null;
             TryUseWeapon(weapon, now, false, bufferedHeld);
@@ -735,7 +751,7 @@ namespace Crucible.Scripts
             MechWeapon weapon = run.Weapon;
             if (trailShowsReach && weapon != null)
             {
-                if (run.AllRound) ahead = Math.Max(1f, weapon.Def.Range) * 1.1f;      // AllRoundMeleeHit's circle
+                if (run.AllRound) ahead = Math.Max(1f, weapon.Def.Range) * 1.1f * run.Width;      // AllRoundMeleeHit's circle
                 else if (weapon.Def.MeleeWidth > 0f)                                  // ResolveAuthoredMelee's box
                 {
                     ahead = weapon.Def.Range;
@@ -866,8 +882,8 @@ namespace Crucible.Scripts
         void AllRoundMeleeHit(MechWeapon weapon, List<Entity> already)
         {
             Vector3 origin = Transform.WorldPosition;
-            float reach = Math.Max(1f, weapon.Def.Range) * 1.1f;
-            float damage = weapon.Def.Damage * DamageMultiplier;
+            float reach = Math.Max(1f, weapon.Def.Range) * 1.1f * SwingWidthScale;    // 1 for the sword's hit 3, which has no swing values
+            float damage = weapon.Def.Damage * SwingDamageScale * DamageMultiplier;
             var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
             foreach (var target in targets)
             {
@@ -1228,6 +1244,7 @@ namespace Crucible.Scripts
             if (!maceCombo.Hit(bodyClock) || maceHeldWeapon == null) return;   // none owed: the clips went round once more than asked
             LandWaitingHit(maceHeldWeapon, null);
             maceHeldWeapon.SetReadyIn(now, MechMaceCombo.AcceptAfterHit);
+            if (lastAttackDual) KeepMaceTurns(now);   // MechPlayer.DualMelee.cs
         }
 
         void LetGoMace(Animator torso)

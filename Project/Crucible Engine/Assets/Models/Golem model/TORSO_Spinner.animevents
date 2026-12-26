@@ -16,6 +16,88 @@
         "auto": "timing"
       }
     ],
+    "TorsoSpinner_MaceBonk_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.44,
+        "duration": 0.52,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.94,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 2.14,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_MaceBonk_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.44,
+        "duration": 0.52,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.94,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 2.14,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_MaceCrush_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.34,
+        "duration": 0.36,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.6,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.84,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.69,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_MaceCrush_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.34,
+        "duration": 0.36,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.6,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.84,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.69,
+        "auto": "timing"
+      }
+    ],
     "TorsoSpinner_MaceSpin_Hit_L": [
       {
         "name": "Hit",
@@ -44,11 +126,129 @@
         "auto": "timing"
       }
     ],
+    "TorsoSpinner_MaceTwin_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.28,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.58,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.76,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_MaceTwin_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.28,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.58,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.76,
+        "auto": "timing"
+      }
+    ],
     "TorsoSpinner_SpinStart": [
       {
         "name": "Active",
         "time": 0.46666667,
         "duration": 0.53333336,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordHeavy_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.35,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.56,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.87,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordHeavy_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.35,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.56,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.87,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordJabs_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.48,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.68,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.86,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.05,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordJabs_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.48,
+        "duration": 0.34,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.68,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.86,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.05,
         "auto": "timing"
       }
     ],
@@ -169,6 +369,118 @@
       {
         "name": "Cancel",
         "time": 1.3333334,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordTwinSpin_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.18,
+        "duration": 0.86,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.4,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.56,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.7,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.92,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.47,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordTwinSpin_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.18,
+        "duration": 0.86,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.4,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.56,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.7,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.92,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 1.47,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordWhirl_Attack_L": [
+      {
+        "name": "Trail",
+        "time": 0.26,
+        "duration": 0.44,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.36,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.6,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.95,
+        "auto": "timing"
+      }
+    ],
+    "TorsoSpinner_SwordWhirl_Attack_R": [
+      {
+        "name": "Trail",
+        "time": 0.26,
+        "duration": 0.44,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.36,
+        "auto": "timing"
+      },
+      {
+        "name": "Hit",
+        "time": 0.6,
+        "auto": "timing"
+      },
+      {
+        "name": "Cancel",
+        "time": 0.95,
         "auto": "timing"
       }
     ]
