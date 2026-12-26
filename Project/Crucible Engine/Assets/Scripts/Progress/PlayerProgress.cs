@@ -6,7 +6,8 @@
 * \version       1.1
 * \brief         What the player has earned since the game was started: level
 *                and EXP here, the runes on weapon types in
-*                PlayerProgress.Runes.cs, the cards in PlayerProgress.Cards.cs.
+*                PlayerProgress.Runes.cs, the cards in PlayerProgress.Cards.cs,
+*                the passives in PlayerProgress.Passives.cs.
 *
 * \details
 *    A full EXP bar goes up a level at once and starts again with what was
@@ -32,6 +33,7 @@
 *    -v1.0 First version.
 *    -v1.1 Levels go up by themselves and give points; before, a full bar
 *          waited for the key.
+*    -v1.2 Unique passives.
 *
 **************************************************************************/
 namespace Crucible.Scripts
@@ -70,7 +72,7 @@ namespace Crucible.Scripts
         /// <summary>The EXP a whole level costs, so there is one more (the test key).</summary>
         public static void GiveLevel() { AddExp(LevelRules.Current.ExpToNext(Level)); }
 
-        /// <summary>Back to level 1, without runes and boosts.</summary>
+        /// <summary>Back to level 1, without runes, boosts and passives.</summary>
         public static void StartOver()
         {
             madeAt = ScriptableObject.Generation;
@@ -79,6 +81,7 @@ namespace Crucible.Scripts
             points = 0;
             runes.Clear();
             ForgetCards();
+            ForgetPassives();
         }
 
         static void DropOldPlay()

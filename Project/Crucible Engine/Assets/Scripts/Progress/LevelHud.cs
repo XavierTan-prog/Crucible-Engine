@@ -14,6 +14,8 @@
 *    skipped:
 *
 *        Level Box / Level Text, Exp Text, Exp Bar Back / Exp Bar Fill
+*                  / Passive Text: the worn passives, one lit up while its
+*                                  special moment lasts
 *        Upgrade Menu / Cards / Cards Title, Card 1, Card 2, Card 3
 *                                each: Stripe, Key, Card Title, Card Detail
 *                     / the pull tab and the box: UpgradeTab.cs
@@ -31,6 +33,10 @@
 *    canvas would be drawn over it, and the cards slide out again after it.
 *    Death closes them.
 *
+*    A passive chosen with every slot full turns the three cards into the
+*    worn passives, to pick the one that goes. There the menu's key goes back
+*    to the cards instead of closing.
+*
 *    A new point shows on the tab when the orb brings it (LevelReady.cs), but
 *    it is there from the start: the key works while the words are still up.
 *
@@ -47,6 +53,8 @@
 *          the line under them that named the key is gone: the box shows it.
 *    -v1.4 The points and the key moved from the EXP bar to the pull tab, and
 *          the cards stand in one box that slides out with it.
+*    -v1.5 Unique passives: their cards, which one to replace, and their names
+*          over the EXP bar.
 *
 **************************************************************************/
 using System;
@@ -70,6 +78,7 @@ namespace Crucible.Scripts
         static readonly Color ReadyColour = new Color(1f, 0.82f, 0.25f);
         static readonly Color RuneColour = new Color(1f, 0.55f, 0.15f);
         static readonly Color BoostColour = new Color(0.25f, 0.7f, 1f);
+        static readonly Color PassiveColour = new Color(1f, 0.3f, 0.35f);
         static readonly Color RepairColour = new Color(0.3f, 0.95f, 0.45f);
 
         sealed class CardPieces
@@ -80,7 +89,7 @@ namespace Crucible.Scripts
         }
 
         Entity box, cardsRoot;
-        UIText levelText, expText, titleText;
+        UIText levelText, expText, titleText, passiveText;
         UIRect barFill;
         UIImage barImage;
         UpgradeTab tab;
@@ -96,6 +105,8 @@ namespace Crucible.Scripts
         float cardsIn;               // 0 = past the edge, 1 = open
         bool cardsSpent;             // one was chosen: these go all the way out before new ones come in
         int shownLevel = -1, shownExp = -1;
+        int shownWorn = -1, shownActive;    // PlayerProgress.WornVersion, and a bit for each lit name
+        UpgradeCard shownReplacing;
         string keyName = "";
         int knownLevel = -1;         // Level the last time; more now = a level up. -1 = nothing known yet
         float levelPopAt = -10f;     // when the level last changed
@@ -106,6 +117,7 @@ namespace Crucible.Scripts
             box = Entity.FindChild("Level Box");
             levelText = Text(box, "Level Text");
             expText = Text(box, "Exp Text");
+            passiveText = Text(box, "Passive Text");
             tab = new UpgradeTab(Entity);
             Entity back = Child(box, "Exp Bar Back"), fill = Child(box, "Exp Bar Fill");
             UIRect backRect = back != null ? back.GetComponent<UIRect>() : null;
@@ -157,6 +169,7 @@ namespace Crucible.Scripts
             RefreshAnimation(visible);
             if (!visible) return;
             RefreshLevel();
+            RefreshPassives();
             Move();
             // Points that are still on their way to the tab do not show on it yet.
             int waiting = PlayerProgress.Points - (ready != null ? ready.OnTheWay : 0);
@@ -200,6 +213,24 @@ namespace Crucible.Scripts
             if (barFill != null) barFill.Size = new Vector2(barWidth * (highest ? 1f : MechMath.Clamp01((float)exp / need)), barFill.Size.Y);
         }
 
+        void RefreshPassives()
+        {
+            if (passiveText == null) return;
+            IList<WornPassive> worn = PlayerProgress.Worn;
+            int active = 0;
+            for (int i = 0; i < worn.Count; i++) if (worn[i].Active) active |= 1 << i;
+            if (shownWorn == PlayerProgress.WornVersion && shownActive == active) return;
+            shownWorn = PlayerProgress.WornVersion;
+            shownActive = active;
+            string text = "";
+            for (int i = 0; i < worn.Count; i++)
+            {
+                string name = worn[i].Passive.Name.ToUpperInvariant();
+                text += (i > 0 ? "   " : "") + (worn[i].Active ? "<color=#FFD23C>" + name + "</color>" : name);
+            }
+            passiveText.Text = text;
+        }
+
         // With a new level its number pops, and the bar, which starts again there, is gold for a moment.
         void Move()
         {
@@ -224,10 +255,17 @@ namespace Crucible.Scripts
 
             // A choice closes them, also with points left, and with the key pressed in the same frame too.
             if (chosen) { wantsCards = false; cardsSpent = true; }
-            else if (canPress && levelUp != null && levelUp.WasPressedThisFrame()) wantsCards = !wantsCards;
+            else if (canPress && levelUp != null && levelUp.WasPressedThisFrame())
+            {
+                if (wantsCards && PlayerProgress.Replacing != null) PlayerProgress.StopReplacing();
+                else wantsCards = !wantsCards;
+            }
             if (mech == null || mech.IsDead) wantsCards = false;
             // Without a point, as after everything started over, the key does nothing.
             if (PlayerProgress.Points == 0) { wantsCards = false; cardsSpent = true; }
+            if (!wantsCards) PlayerProgress.StopReplacing();
+            // The step between the cards and the worn passives, either way. Cards on their way out stay as they are.
+            else if (cardsShown && PlayerProgress.Replacing != shownReplacing) FillCards(mech);
 
             SlideCards(mech, visible, canPress && wantsCards && !cardsSpent, deltaTime);
         }
@@ -250,7 +288,10 @@ namespace Crucible.Scripts
 
         void FillCards(MechPlayer mech)
         {
-            if (titleText != null) titleText.Text = "LEVEL " + PlayerProgress.CardLevel + ", PICK ONE";
+            shownReplacing = PlayerProgress.Replacing;
+            if (titleText != null)
+                titleText.Text = shownReplacing == null ? "LEVEL " + PlayerProgress.CardLevel + ", PICK ONE"
+                               : "REPLACE ONE" + (keyName.Length > 0 && keyName.Length <= 5 ? "  (" + keyName + ": BACK)" : "");
             IList<UpgradeCard> cards = PlayerProgress.CardsFor(mech);
             for (int i = 0; i < pieces.Length; i++) Fill(pieces[i], i < cards.Count ? cards[i] : null);
         }
@@ -262,7 +303,8 @@ namespace Crucible.Scripts
             if (piece.Title != null) piece.Title.Text = card.Title;
             if (piece.Detail != null) piece.Detail.Text = card.Detail;
             if (piece.Stripe != null)
-                piece.Stripe.Color = card.Kind == UpgradeKind.Rune ? RuneColour : card.Kind == UpgradeKind.Boost ? BoostColour : RepairColour;
+                piece.Stripe.Color = card.Kind == UpgradeKind.Rune ? RuneColour : card.Kind == UpgradeKind.Boost ? BoostColour
+                                   : card.Kind == UpgradeKind.Passive ? PassiveColour : RepairColour;
         }
 
         static Entity Child(Entity parent, string name) { return parent != null ? parent.FindChild(name) : null; }

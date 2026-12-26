@@ -22,6 +22,7 @@
 * \history
 *    -v1.0 First version.
 *    -v1.1 Loose parts can be scrapped for EXP.
+*    -v1.2 Slots for unique passives (Progress/Passive.cs).
 *
 **************************************************************************/
 using System;
@@ -60,7 +61,7 @@ namespace Crucible.Scripts
         [Min(1)] [Tooltip("EXP from level 1 to level 2")] public int FirstLevelExp = 20;
         [Min(0)] [Tooltip("Every level after that costs this much more than the one before")] public int MoreEachLevel = 20;
         [Min(1)] public int HighestLevel = 20;
-        [Tooltip("On: every scene with a mech starts at level 1, 0 EXP, no runes, no boosts and no points, a retry too. Off: all of it stays until the game is closed")] public bool RestartEachMission = true;
+        [Tooltip("On: every scene with a mech starts at level 1, 0 EXP, no runes, no boosts, no passives and no points, a retry too. Off: all of it stays until the game is closed")] public bool RestartEachMission = true;
         [Tooltip("Does nothing yet: stopping the game while choosing needs an engine change first")] public bool PauseOnLevelUp = false;
 
         [Header("EXP on the ground")]
@@ -87,12 +88,13 @@ namespace Crucible.Scripts
             new Boost("Speed", "{0} walking and running speed", MechStat.MoveSpeed, 5f, true),
             new Boost("Pickup range", "{0} range for picking up EXP", MechStat.PickupRange, 25f, true),
         };
+        [Range(0, 3)] [Tooltip("How many unique passives can be worn at once. What they are: the assets in Data/Passives. 0 = none are offered")] public int PassiveSlots = 3;
         [Min(1)] [Tooltip("How often the same rune can be taken for one weapon type")] public int MostRuneRank = 3;
         [Min(0f)] [Tooltip("How much stronger each rank after the first makes a rune: 0.4 gives x1, x1.4, x1.8")] public float RuneStrengthPerRank = 0.4f;
         [Min(0f)] [Tooltip("The Repair card, offered when too little else is left: heals this much of the maximum health, %")] public float RepairPercent = 25f;
 
         [Header("Testing")]
-        [Tooltip("On: the L key gives the EXP for one more level")] public bool TestKeys = false;
+        [Tooltip("On: the L key gives the EXP for one more level, and P wears only the next passive of the list")] public bool TestKeys = false;
 
         /// <summary>The EXP for scrapping this part. A part with rolled numbers counts as its type.</summary>
         public int ScrapWorth(PartData part)

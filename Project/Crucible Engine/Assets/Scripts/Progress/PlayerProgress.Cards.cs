@@ -8,9 +8,15 @@
 *                the chosen one gives.
 *
 * \details
-*    The first card is a rune whenever one can be offered, the last a boost,
-*    and the one between is either. No card comes twice. If less than three
-*    are left to offer, one Repair card is added.
+*    The first card is a rune whenever one can be offered, the last a boost.
+*    The one between is a unique passive as long as a slot is free, and after
+*    that anything. No card comes twice. If less than three are left to
+*    offer, one Repair card is added, unless a passive stops all healing.
+*
+*    A passive with every slot full takes a second step: Choose keeps its
+*    card (Replacing), the cards are then the worn passives, and the next
+*    Choose names the one that goes. Only that spends the point. StopReplacing
+*    goes back to the cards as they were.
 *
 *    Runes are only offered for the weapons the mech holds when the cards
 *    are drawn. A weapon type that has a rune is offered that same rune one
@@ -23,6 +29,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 Unique passives, and the step that picks which one to replace.
 *
 **************************************************************************/
 using System;
@@ -31,7 +38,7 @@ using System.Globalization;
 
 namespace Crucible.Scripts
 {
-    public enum UpgradeKind { Rune, Boost, Repair }
+    public enum UpgradeKind { Rune, Boost, Repair, Passive }
 
     /// <summary>One card on offer. Title and Detail are what the player reads.</summary>
     public sealed class UpgradeCard
@@ -42,6 +49,7 @@ namespace Crucible.Scripts
         public string PartId;
         public int Rank;
         public Boost Boost;          // Boost
+        public Passive Passive;      // Passive
     }
 
     public static partial class PlayerProgress
@@ -53,20 +61,40 @@ namespace Crucible.Scripts
         static readonly List<UpgradeCard> cards = new List<UpgradeCard>();   // on offer now; empty = none drawn yet
         static readonly Dictionary<string, int> boostsTaken = new Dictionary<string, int>();
 
+        static readonly List<UpgradeCard> wornCards = new List<UpgradeCard>();   // on offer instead while replacing
+        static UpgradeCard replacing;
+
+        /// <summary>The passive that waits for the player to pick which worn one it replaces, or null.</summary>
+        public static UpgradeCard Replacing { get { DropOldPlay(); return replacing; } }
+
+        /// <summary>Back to the cards it was chosen from. The point is still there.</summary>
+        public static void StopReplacing() { replacing = null; wornCards.Clear(); }
+
         /// <summary>The cards to choose from now, at most CardCount; empty without a point.</summary>
         public static IList<UpgradeCard> CardsFor(MechPlayer mech)
         {
             DropOldPlay();
             if (points > 0 && cards.Count == 0 && mech != null) DrawCards(mech);
-            return cards;
+            return replacing != null ? wornCards : cards;
         }
 
-        /// <summary>Takes the card at option (0, 1 or 2) and spends a point. False if there is no such card.</summary>
+        /// <summary>
+        /// Takes the card at option (0, 1 or 2) and spends a point. False if there is no such card, or if it is a
+        /// passive without a free slot: then CardsFor gives the worn ones, and the next call picks the one that goes.
+        /// </summary>
         public static bool Choose(int option, MechPlayer mech)
         {
             DropOldPlay();
-            if (mech == null || points <= 0 || option < 0 || option >= cards.Count) return false;
-            UpgradeCard card = cards[option];
+            if (mech == null || points <= 0 || option < 0 || option >= (replacing != null ? wornCards : cards).Count) return false;
+            UpgradeCard card = replacing ?? cards[option];
+            if (card.Kind == UpgradeKind.Passive && replacing == null && !HasFreeSlot)
+            {
+                foreach (WornPassive one in worn) wornCards.Add(PassiveCard(one.Passive));
+                replacing = card;
+                return false;
+            }
+            int slot = replacing != null ? option : worn.Count;
+            StopReplacing();
             cards.Clear();
             points--;
             Log.Info("PlayerProgress: chose " + card.Title + ".");
@@ -74,6 +102,7 @@ namespace Crucible.Scripts
             {
                 case UpgradeKind.Rune: SetRune(card.PartId, card.Rune, card.Rank); break;
                 case UpgradeKind.Boost: TakeBoost(card.Boost); break;
+                case UpgradeKind.Passive: Wear(card.Passive, slot); break;
                 default: mech.Health.Heal(mech.Health.Maximum * LevelRules.Current.RepairPercent / 100f); break;
             }
             return true;
@@ -83,14 +112,16 @@ namespace Crucible.Scripts
 
         static void DrawCards(MechPlayer mech)
         {
-            List<UpgradeCard> runeCards = RuneCards(mech), either = BoostCards();
+            List<UpgradeCard> runeCards = RuneCards(mech), passiveCards = PassiveCards(), either = BoostCards();
             UpgradeCard last = Draw(either);                       // the boost is drawn first, so the middle card cannot be the same
             if (runeCards.Count > 0) cards.Add(Draw(runeCards));
-            either.AddRange(runeCards);                            // the middle: whatever is left of both
+            if (HasFreeSlot && passiveCards.Count > 0) cards.Add(Draw(passiveCards));
+            either.AddRange(runeCards);                            // the middle: whatever is left of everything
+            either.AddRange(passiveCards);
             int before = last != null ? CardCount - 1 : CardCount;
             while (cards.Count < before && either.Count > 0) cards.Add(Draw(either));
             if (last != null) cards.Add(last);
-            if (cards.Count < CardCount) cards.Add(RepairCard());
+            if (cards.Count < CardCount && (!NoHealing || cards.Count == 0)) cards.Add(RepairCard());
 
             string all = "";
             foreach (UpgradeCard card in cards) all += (all.Length > 0 ? " | " : "") + card.Title;
@@ -156,18 +187,17 @@ namespace Crucible.Scripts
                 {
                     Kind = UpgradeKind.Boost, Boost = boost,
                     Title = boost.Name.ToUpperInvariant() + "  " + (TimesTaken(boost) + 1) + "/" + boost.Most,
-                    Detail = (boost.Description ?? "").Replace("{0}", AmountText(boost))
+                    Detail = (boost.Description ?? "").Replace("{0}", AmountText(boost.Stat, boost.Amount, boost.Percent))
                 });
             }
             return list;
         }
 
         // "+10%", or "+134" for health: part units are scaled by the balance, and the player sees the scaled number.
-        static string AmountText(Boost boost)
+        public static string AmountText(MechStat stat, float amount, bool percent)
         {
-            float amount = boost.Amount;
-            if (boost.Stat == MechStat.MaxHealth && !boost.Percent) amount *= GameBalance.Current.PlayerHealthMultiplier;
-            return (amount >= 0f ? "+" : "") + Math.Round(amount, amount >= 20f ? 0 : 1).ToString(CultureInfo.InvariantCulture) + (boost.Percent ? "%" : "");
+            if (stat == MechStat.MaxHealth && !percent) amount *= GameBalance.Current.PlayerHealthMultiplier;
+            return (amount >= 0f ? "+" : "") + Math.Round(amount, amount >= 20f ? 0 : 1).ToString(CultureInfo.InvariantCulture) + (percent ? "%" : "");
         }
 
         static UpgradeCard RepairCard()
@@ -201,6 +231,7 @@ namespace Crucible.Scripts
         static void ForgetCards()
         {
             cards.Clear();
+            StopReplacing();
             boostsTaken.Clear();
             MechStats.Clear(StatSource);
         }

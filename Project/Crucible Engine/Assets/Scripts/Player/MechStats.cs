@@ -31,8 +31,14 @@
 *
 *    AbilityCooldown, AbilityPower and AbilityDuration are in the list for
 *    the torso trees, and nothing reads them yet. PickupRange is how close
-*    EXP on the ground must be (ExpShards.cs). New stats go at the END of
-*    the list: assets save them by number.
+*    EXP on the ground must be (ExpShards.cs). AttackSpeed and DashRecharge
+*    (the wait after a dash: more is slower) are read in
+*    MechPlayer.Passives.cs. New stats go at the END of the list: assets save
+*    them by number.
+*
+*    A percentage that changes from frame to frame goes in with SetLive. It
+*    is added up with the others but leaves Version alone, since a new Version
+*    works out the whole loadout again.
 *
 *    It is static, so the bonuses survive a scene change; a source that
 *    should end with the mission clears itself (PlayerProgress.StartOver).
@@ -44,6 +50,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 Attack speed and dash recharge, and bonuses that change all the time.
 *
 **************************************************************************/
 using System;
@@ -52,7 +59,7 @@ using System.Collections.Generic;
 namespace Crucible.Scripts
 {
     /// <summary>What a bonus can change.</summary>
-    public enum MechStat { MaxHealth, Attack, MoveSpeed, AbilityCooldown, AbilityPower, AbilityDuration, PickupRange }
+    public enum MechStat { MaxHealth, Attack, MoveSpeed, AbilityCooldown, AbilityPower, AbilityDuration, PickupRange, AttackSpeed, DashRecharge }
 
     /// <summary>One bonus: +10 health, +5% attack.</summary>
     [Serializable]
@@ -74,7 +81,15 @@ namespace Crucible.Scripts
             public readonly List<StatChange> Changes = new List<StatChange>();
         }
 
+        sealed class LiveBonus
+        {
+            public string Source;
+            public MechStat Stat;
+            public float Percent;
+        }
+
         static readonly List<Source> sources = new List<Source>();   // a handful at most, so a plain list is quick enough
+        static readonly List<LiveBonus> live = new List<LiveBonus>();
         static int version = 1;
         static int madeAt;       // the Generation these bonuses belong to
 
@@ -113,6 +128,16 @@ namespace Crucible.Scripts
             version++;
         }
 
+        /// <summary>A bonus that is set again every frame, in percent; 0 = none. For stats that are read when they are needed: attack.</summary>
+        public static void SetLive(string source, MechStat stat, float percent)
+        {
+            DropOldPlay();
+            if (!MechMath.Finite(percent)) percent = 0f;
+            foreach (LiveBonus bonus in live)
+                if (bonus.Stat == stat && bonus.Source == source) { bonus.Percent = percent; return; }
+            live.Add(new LiveBonus { Source = source, Stat = stat, Percent = percent });
+        }
+
         /// <summary>The value with every source's bonuses: (baseValue + flat) x (1 + percent / 100), never below 0.</summary>
         public static float Apply(MechStat stat, float baseValue)
         {
@@ -125,6 +150,7 @@ namespace Crucible.Scripts
                     if (change.Percent) percent += change.Amount;
                     else flat += change.Amount;
                 }
+            foreach (LiveBonus bonus in live) if (bonus.Stat == stat) percent += bonus.Percent;
             return Math.Max(0f, (baseValue + flat) * (1f + percent / 100f));
         }
 
@@ -141,6 +167,7 @@ namespace Crucible.Scripts
             if (madeAt == generation) return;
             madeAt = generation;
             sources.Clear();
+            live.Clear();
             version++;
         }
     }

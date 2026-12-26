@@ -55,8 +55,15 @@ namespace Crucible.Scripts
         /// <summary>How many lie or fly now (tests and tuning).</summary>
         public static int Count { get { return shards.Count; } }
 
-        /// <summary>An enemy worth this much EXP died here.</summary>
+        /// <summary>An enemy worth this much EXP died here. The mech hears of it even when it needs no more EXP.</summary>
         public static void Drop(Vector3 position, int worth)
+        {
+            if (MechPlayer.Active != null) MechPlayer.Active.NoteKill();
+            Spill(position, worth);
+        }
+
+        /// <summary>This much EXP comes out of something here, without a kill (a scrapped part).</summary>
+        public static void Spill(Vector3 position, int worth)
         {
             // Without this mech nobody would collect it (the networked test mech is another script).
             if (worth <= 0 || MechPlayer.Active == null || PlayerProgress.AtHighestLevel) return;

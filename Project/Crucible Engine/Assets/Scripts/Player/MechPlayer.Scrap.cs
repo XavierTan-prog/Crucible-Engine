@@ -101,7 +101,7 @@ namespace Crucible.Scripts
             part.PlayUnequipSound();   // plays on its own, so it outlives the part
             int pieces = Math.Min(MostScrapShards, worth);
             for (int i = 0; i < pieces; i++)   // 7 in 5 pieces: 2, 2, 1, 1, 1
-                ExpShards.Drop(part.Transform.WorldPosition, worth / pieces + (i < worth % pieces ? 1 : 0));
+                ExpShards.Spill(part.Transform.WorldPosition, worth / pieces + (i < worth % pieces ? 1 : 0));
             RemoveNearbyPart(part);
             Entity.Destroy(part.Entity);
         }

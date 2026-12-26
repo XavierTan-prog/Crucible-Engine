@@ -28,6 +28,7 @@
 *    -v1.0 First version.
 *    -v1.1 A rune gets all targets of an attack at once and where it hit; it
 *          shows on the weapon.
+*    -v1.2 The worn passives (MechPlayer.Passives.cs).
 *
 **************************************************************************/
 using System;
@@ -58,7 +59,11 @@ namespace Crucible.Scripts
             if (!progressStarted) StartProgress();
             // The test key gives a level's EXP for free, so it has to be switched on in Level Rules.
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.L)) PlayerProgress.GiveLevel();
+            if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.P)) PlayerProgress.TryNextPassive();
+            HoldHealth();
+            UpdatePassives(now);
             ApplyNewStats();
+            NoteHealth();
             RunRuneHits(now);
             FireCloud.Update(Time.DeltaTime);
             EnemyEffects.Update();
