@@ -66,17 +66,6 @@ namespace Crucible.Scripts
         readonly List<Nearby> nearby = new List<Nearby>();
         readonly Entity[] found = new Entity[128];
 
-        /// <summary>How many obstacles are not solid right now.</summary>
-        public int Count
-        {
-            get
-            {
-                int count = 0;
-                foreach (Nearby n in nearby) if (n.Amount > 0f) count++;
-                return count;
-            }
-        }
-
         /// <summary>One frame. on = false lets everything come back.</summary>
         public void Update(Vector3 eye, Vector3 mech, Vector3 forward, Entity ignore, float deltaTime, bool on)
         {

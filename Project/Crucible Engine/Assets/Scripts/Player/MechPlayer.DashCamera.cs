@@ -150,15 +150,6 @@ namespace Crucible.Scripts
         public DashLook dashLook = new DashLook();
         public string mechVisualName = "Mech Visual";   // the entity all the models hang under: the lean moves only this
 
-        // --- for QA and debugging ------------------------------------------------------------ //
-        /// <summary>Metres from the point the camera follows to the mech.</summary>
-        public Vector3 CameraTrailOffset { get { return cameraTrail; } }
-        /// <summary>The camera's roll in degrees.</summary>
-        public float CameraTiltAngle { get { return cameraTilt; } }
-        /// <summary>The model's lean, 0 to 1, along the dash.</summary>
-        public Vector3 DashLean { get { return dashLean; } }
-        /// <summary>Degrees the mech faces away from the camera's direction (Hard Lock).</summary>
-        public float FaceOffset { get { return faceOffset; } }
         /// <summary>How far the camera has caught up sideways for a swing, 0 to 1.</summary>
         public float SwingCatchUpShare { get { return MechMath.SmoothStep01(swingCatchUp); } }
 
@@ -168,7 +159,7 @@ namespace Crucible.Scripts
         const float MaxTurnAngle = 120f;    // degrees: a dash further round than this is backwards, and the model leaps backwards
 
         readonly MechCameraTrail trail = new MechCameraTrail();
-        bool trailOn;                     // PlaceCameraPivot places the Camera Pivot, on the mech or off it
+        bool trailOn;                       // PlaceCameraPivot places the Camera Pivot, on the mech or off it
         bool pivotLoose;                    // the Camera Pivot is off the mech: around a dash, and after death
         Vector3 handOver;                   // metres still to ease out after the pivot went under the mech or off it (HangCameraPivot)
         float trailSeconds;                 // last frame's length

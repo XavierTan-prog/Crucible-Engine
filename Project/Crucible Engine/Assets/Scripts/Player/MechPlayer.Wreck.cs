@@ -128,13 +128,10 @@ namespace Crucible.Scripts
     {
         public DeathLook deathLook = new DeathLook();
 
-        // --- for QA and debugging ------------------------------------------------------------ //
         /// <summary>The last death's throw: the way it went, and the damage that counted.</summary>
         public Vector3 WreckThrow { get; private set; }
         public float WreckDamage { get; private set; }
         public HitStyle WreckStyleUsed { get; private set; }
-        /// <summary>The camera is with the wreck now.</summary>
-        public bool CameraFollowsWreck { get { return followsWreck; } }
 
         const float WreckMiddle = 1.4f;     // metres above the feet: the hips, which the parts are pushed away from
         const float DeepestFall = 25f;      // metres below the place it died: the camera follows no deeper
