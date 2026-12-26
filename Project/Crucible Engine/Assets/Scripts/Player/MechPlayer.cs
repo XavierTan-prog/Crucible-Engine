@@ -128,6 +128,7 @@ namespace Crucible.Scripts
         // A multiplier, not a speed, so heavy parts slow running exactly as much as walking.
         public float autoRunSpeedMultiplier = 2f;
         public float autoRunDelay = 3f;         // seconds of uninterrupted walking
+        public bool autoRunInAir = true;        // off: a jump or a drop ends the run, a dash still does not
         public float acceleration = 20f;
         public float deceleration = 32f;
         public float boostAcceleration = 28f;   // acceleration while running
@@ -943,12 +944,14 @@ namespace Crucible.Scripts
             bool hasMove = MechMath.SqrLength(moveDirection) > 0.001f;
             lastMoveInput = hasMove;   // MechLegAnimator: steering cuts the boost brake short
 
-            // Automatic running: uninterrupted, actually-moving ground walking for autoRunDelay seconds.
-            bool walking = hasMove && IsGrounded && !IsQuickBoosting && !quickBoostPressed;
+            // Automatic running: actually-moving ground walking for autoRunDelay seconds. A dash and, with autoRunInAir,
+            // time in the air neither count nor interrupt it. Standing still ends it, and so does combat (NotifyCombatAction).
+            bool dashing = IsQuickBoosting || quickBoostPressed, walking = IsGrounded && !dashing;
             bool wasRunning = IsAutoRunning;
-            if (!walking || MechMath.SqrLength(MechMath.Flat(body.Velocity)) < 0.01f)
+            if (!hasMove || (!IsGrounded && !dashing && !autoRunInAir)
+                || (walking && MechMath.SqrLength(MechMath.Flat(body.Velocity)) < 0.01f))
             { uninterruptedMoveTime = 0f; IsAutoRunning = false; }
-            else
+            else if (walking)
             { uninterruptedMoveTime += deltaTime; IsAutoRunning = uninterruptedMoveTime >= autoRunDelay; }
             if (!wasRunning && IsAutoRunning) PlaySound2D(autoRunSound, autoRunVolume);   // the speed-up kicks in
             if (wasRunning && !IsAutoRunning && !IsQuickBoosting)
@@ -971,7 +974,6 @@ namespace Crucible.Scripts
                 // Unity counts the press frame towards the recovery too, as the dash timer does below,
                 // so the next dash is allowed exactly duration + recovery after this press.
                 quickBoostRecoveryTimer = Math.Max(0f, quickBoostRecoveryTimer - deltaTime);
-                uninterruptedMoveTime = 0f; IsAutoRunning = false;
                 CancelMeleeForDash();    // a swing whose hit has not come is lost (MechPlayer.DashAttacks.cs)
             }
 
@@ -1035,9 +1037,9 @@ namespace Crucible.Scripts
             float start = MechMath.Clamp01(1f - quickBoostTimer / duration);
             float finish = MechMath.Clamp01(start + active / duration);
 
-            // The dash keeps its captured direction; walking blends back in over its final fraction.
+            // The dash keeps its captured direction; walking or running blends back in over its final fraction.
             // The tables hold the area as a fraction of the whole dash, so x speed x duration = metres.
-            Vector3 exit = requested * WalkSpeed;
+            Vector3 exit = requested * (sprint ? RunSpeed : WalkSpeed);
             Vector3 step = quickBoostDirection * (quickBoostPeakSpeed * duration * (IntegralAt(boostIntegral, finish) - IntegralAt(boostIntegral, start)))
                          + exit * (duration * (IntegralAt(exitIntegral, finish) - IntegralAt(exitIntegral, start)));
 
@@ -1108,7 +1110,7 @@ namespace Crucible.Scripts
             float rate = MechMath.SqrLength(desired) > MechMath.SqrLength(planarVelocity)
                 ? (sprint ? boostAcceleration : accel) : decel;
             planarVelocity = MechMath.MoveTowards(planarVelocity, desired, rate * deltaTime);
-            if (MechMath.SqrLength(planarVelocity - direction * WalkSpeed) < 0.0001f)
+            if (MechMath.SqrLength(planarVelocity - desired) < 0.0001f)
                 brakingAfterBoost = false;
         }
 
@@ -1209,11 +1211,11 @@ namespace Crucible.Scripts
                          : !IsGrounded ? LegPose.Jump
                          : speed > 0.1f && !Health.IsDead ? LegPose.Locomotion : LegPose.Neutral;
             // BoostStop: right after a boost on the ground, the brake plays out (or is cut short once
-            // the player has been steering for movingStopDuration).
+            // the player has been steering for movingStopDuration). A mech that runs on does not brake.
             if (CurrentLegPose == LegPose.BoostStop) legStopAge += dt;
             if (IsGrounded && !boosting)
             {
-                if (legWasBoosting && boostStopDuration > 0f) { legStopAge = 0f; next = LegPose.BoostStop; }
+                if (legWasBoosting && boostStopDuration > 0f && !IsAutoRunning) { legStopAge = 0f; next = LegPose.BoostStop; }
                 else if (CurrentLegPose == LegPose.BoostStop && legStopAge < boostStopDuration
                          && !(lastMoveInput && legStopAge >= movingStopDuration)) next = LegPose.BoostStop;
             }
