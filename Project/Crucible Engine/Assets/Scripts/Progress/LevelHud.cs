@@ -76,7 +76,6 @@ namespace Crucible.Scripts
 
         static readonly Color ExpColour = new Color(0.25f, 0.7f, 1f);
         static readonly Color ReadyColour = new Color(1f, 0.82f, 0.25f);
-        static readonly Color RuneColour = new Color(1f, 0.55f, 0.15f);
         static readonly Color BoostColour = new Color(0.25f, 0.7f, 1f);
         static readonly Color PassiveColour = new Color(1f, 0.3f, 0.35f);
         static readonly Color RepairColour = new Color(0.3f, 0.95f, 0.45f);
@@ -303,7 +302,7 @@ namespace Crucible.Scripts
             if (piece.Title != null) piece.Title.Text = card.Title;
             if (piece.Detail != null) piece.Detail.Text = card.Detail;
             if (piece.Stripe != null)
-                piece.Stripe.Color = card.Kind == UpgradeKind.Rune ? RuneColour : card.Kind == UpgradeKind.Boost ? BoostColour
+                piece.Stripe.Color = card.Kind == UpgradeKind.Boost ? BoostColour
                                    : card.Kind == UpgradeKind.Passive ? PassiveColour : RepairColour;
         }
 

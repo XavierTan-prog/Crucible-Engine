@@ -23,6 +23,7 @@
 *    -v1.0 First version.
 *    -v1.1 Loose parts can be scrapped for EXP.
 *    -v1.2 Slots for unique passives (Progress/Passive.cs).
+*    -v1.3 No rune ranks. Attack speed is a boost.
 *
 **************************************************************************/
 using System;
@@ -85,12 +86,11 @@ namespace Crucible.Scripts
         {
             new Boost("Max health", "{0} health, and heals as much", MechStat.MaxHealth, 20f, false),
             new Boost("Attack", "{0} damage with every weapon", MechStat.Attack, 10f, true),
+            new Boost("Attack speed", "{0} attack speed with every weapon", MechStat.AttackSpeed, 10f, true),
             new Boost("Speed", "{0} walking and running speed", MechStat.MoveSpeed, 5f, true),
             new Boost("Pickup range", "{0} range for picking up EXP", MechStat.PickupRange, 25f, true),
         };
         [Range(0, 3)] [Tooltip("How many unique passives can be worn at once. What they are: the assets in Data/Passives. 0 = none are offered")] public int PassiveSlots = 3;
-        [Min(1)] [Tooltip("How often the same rune can be taken for one weapon type")] public int MostRuneRank = 3;
-        [Min(0f)] [Tooltip("How much stronger each rank after the first makes a rune: 0.4 gives x1, x1.4, x1.8")] public float RuneStrengthPerRank = 0.4f;
         [Min(0f)] [Tooltip("The Repair card, offered when too little else is left: heals this much of the maximum health, %")] public float RepairPercent = 25f;
 
         [Header("Testing")]

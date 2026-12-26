@@ -24,8 +24,7 @@
 *    hit, with flinch and flash) or EnemyEffects.Burn (quiet).
 *
 *    strike: what the weapon does in one attack, or in one second of firing
-*    if that is more, with the mech's bonuses and the rune's own rank on
-*    top (a rune never has to know about ranks). It takes a share of it.
+*    if that is more, with the mech's bonuses on top. It takes a share of it.
 *    Without that, a burn from a Minigun bullet (9 damage) would be nothing
 *    and one from a Mace (150) a lot.
 *

@@ -146,7 +146,7 @@ namespace Crucible.Scripts
             MechCombatTargets.Target target = MechCombatTargets.Owning(victim);   // null if this hit killed it
             runeHits.Add(new NotedHit
             {
-                Weapon = weapon, Rune = rune, Strike = StrikeDamage(weapon) * RankStrength(PlayerProgress.RankOf(weapon.Def.Id)),
+                Weapon = weapon, Rune = rune, Strike = StrikeDamage(weapon),
                 Hit = new RuneHit
                 {
                     Victim = victim, Point = target != null ? target.AimPosition : victim.Transform.WorldPosition + Vector3.Up * 0.5f,
@@ -224,9 +224,6 @@ namespace Crucible.Scripts
         }
 
         // ---- Strength --------------------------------------------------------------------------
-
-        // Taking the same rune again makes everything it does stronger: x 1, 1.4, 1.8.
-        static float RankStrength(int rank) { return 1f + LevelRules.Current.RuneStrengthPerRank * Math.Max(0, rank - 1); }
 
         // What a rune takes its share of: one attack, or one second of firing if the weapon attacks more often
         // than that. All the bullets of an attack count (a shotgun's pellets); a splash does not.
