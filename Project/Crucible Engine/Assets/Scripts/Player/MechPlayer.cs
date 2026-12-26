@@ -1175,7 +1175,7 @@ namespace Crucible.Scripts
                 pulse = MechMath.SmoothStep01(quickBoostFovAge / rise);
             else if (quickBoostFovAge < rise + recovery)
                 pulse = 1f - MechMath.SmoothStep01((quickBoostFovAge - rise) / recovery);
-            float fov = baseFov + pulse * quickBoostFovKick;
+            float fov = baseFov + pulse * quickBoostFovKick * CameraMotion;   // the options' Camera Motion: MechPlayer.DashCamera.cs
             if (Math.Abs(fov - gameplayCamera.FieldOfView) > 0.001f) gameplayCamera.FieldOfView = fov;
         }
 

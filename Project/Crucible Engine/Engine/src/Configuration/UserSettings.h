@@ -32,7 +32,8 @@
 *                                     "ambientOcclusion": true, "bloom": true, "volumetricFog": true,
 *                                     "vsync": true, "frameRateLimit": -1,
 *                                     "brightness": 1.0, "fovOffset": 0.0, "vignette": true,
-*                                     "filmGrain": true, "chromaticAberration": true },
+*                                     "filmGrain": true, "chromaticAberration": true,
+*                                     "cameraMotion": 1.0 },
 *                        "game":  { "graphics": { "fullScreen": true, "maximized": false } }
 *                    }
 *
@@ -62,6 +63,8 @@
 *                each old key became, for the one-time migration
 *    -v1.6       the old keybinds' migration (kLegacyKeyBinds) removed:
 *                an old file's "input/keys" is dropped on the next save (Hugo Low Ren Hao)
+*    -v1.7       cameraMotion: how much the camera moves in a dash
+*                (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #pragma once
@@ -153,6 +156,11 @@ namespace Crucible {
         return !(v == v) ? 0.0f : v < kFovOffsetMin ? kFovOffsetMin : v > kFovOffsetMax ? kFovOffsetMax : v;
     }
 
+    // A share, 0..1, made valid (NaN -> all of it, the default).
+    constexpr float ClampCameraMotion(float v) {
+        return !(v == v) ? 1.0f : v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+    }
+
     struct GraphicsSettings {
         // Defaults = the High preset, which is what the renderer drew before these
         // settings existed (RenderTypes.h's PostSettings / ShadowSettings defaults).
@@ -179,16 +187,19 @@ namespace Crucible {
         bool          vignette            = true;   // false = off even where a scene uses them
         bool          filmGrain           = true;
         bool          chromaticAberration = true;
+        // How much the camera moves by itself in a dash, 0..1, for players who get motion sick.
+        // Only the game's scripts read it (MechPlayer): the renderer has nothing to do with it.
+        float         cameraMotion        = 1.0f;
 
         bool operator==(const GraphicsSettings&) const = default;
     };  // GRAPHICSSETTINGS STRUCT
 
     // The settings a preset stands for. Custom gives the defaults (High). Display and
-    // view settings (VSync .. chromaticAberration) are the defaults; ApplyPreset keeps the player's own.
+    // view settings (VSync .. cameraMotion) are the defaults; ApplyPreset keeps the player's own.
     ENGINE_API GraphicsSettings GraphicsPreset(QualityLevel level);
 
     // `settings` with every quality setting changed to `level`'s; display and
-    // view settings (VSync .. chromaticAberration) stay as they are.
+    // view settings (VSync .. cameraMotion) stay as they are.
     ENGINE_API GraphicsSettings ApplyPreset(const GraphicsSettings& settings, QualityLevel level);
 
     // The preset `settings` matches (only the preset fields compared), or Custom.
