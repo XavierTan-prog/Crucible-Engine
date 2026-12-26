@@ -435,12 +435,12 @@ namespace Crucible.Scripts
             if (enemyTarget != null)
             {
                 Entity direct = Damageable(hitEntity);
-                if (direct != null) CombatHealth.Find(direct).ApplyDamageFrom(damage, direction);
+                if (direct != null) CombatHealth.Find(direct).ApplyDamageFrom(damage, direction, HitStyles.Of(definition));
                 Entity victim = enemyTarget.Entity;
                 // Also when the shell itself just killed it (which changes nothing): the mech's wreck flies further for it.
                 if (splash && victim != null && victim.IsActive
                     && (EnemyAimCentre(victim) - point).Length <= definition.SplashRadius + targetRadius)
-                    enemyTarget.ApplyDamageFrom(definition.SplashDamage * damageScale, direct != null ? direction : BlastDirection(victim, point));
+                    enemyTarget.ApplyDamageFrom(definition.SplashDamage * damageScale, direct != null ? direction : BlastDirection(victim, point), HitStyle.Blast);
                 return;
             }
 
@@ -554,7 +554,7 @@ namespace Crucible.Scripts
             {
                 Entity victim = enemyTarget.Entity;
                 if (!enemyTarget.IsDead && victim != null && victim.IsActive && (EnemyAimCentre(victim) - at).Length <= splashRadius + targetRadius)
-                    enemyTarget.ApplyDamageFrom(damage, BlastDirection(victim, at));
+                    enemyTarget.ApplyDamageFrom(damage, BlastDirection(victim, at), HitStyle.Blast);
                 return;
             }
             MechPlayer shooter = owner != null && owner.IsAlive ? owner.GetComponent<MechPlayer>() : null;

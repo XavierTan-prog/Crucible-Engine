@@ -85,6 +85,7 @@
 // Crucible engine
 #include "Components/Components.h"
 #include "Diagnostics/Logger.h"
+#include "ECS/ECSRagdollSystem.h"      // a wreck's pieces start out spinning
 #include "Physics/PhysicsComponents.h"
 #include "Scene/SceneManager.h"
 #include "Terrain/TerrainComponents.h"     // a HeightField Collider's ground
@@ -1398,6 +1399,22 @@ namespace Crucible {
             // leaves with the speed its Transform was moving it at (PullBodies kept
             // RigidBody::velocity up to date while it was kinematic).
             if (record.body.IsValid() && desc.m_motion == BodyMotion::Dynamic) physics.SetLinearVelocity(record.body, record.velocity);
+
+            // A piece of the player's wreck starts out spinning. Two equal kicks, opposite ways, on
+            // either side of its middle: they turn it and cancel out otherwise, so its velocity stays.
+            // kick = twist x arm / 2, because arm x kick, twice, has to add up to the twist again.
+            const ECSRagdollSystem* ragdolls = desc.m_wreck != 0 ? ECSRagdollSystem::Active() : nullptr;
+            Math::vec3 twist(0.0f);
+            if (ragdolls != nullptr && record.body.IsValid() && desc.m_motion == BodyMotion::Dynamic
+                && ragdolls->StartTwist(record.entity, twist) && glm::length(twist) > 1.0e-6f) {
+                const Math::vec3 around = glm::normalize(twist);
+                const Math::vec3 other  = std::abs(around.y) < 0.9f ? Math::vec3(0.0f, 1.0f, 0.0f) : Math::vec3(1.0f, 0.0f, 0.0f);
+                const Math::vec3 arm    = glm::normalize(glm::cross(other, around));      // one metre, square to the twist
+                const Math::vec3 kick   = glm::cross(twist, arm) * 0.5f;
+                const Math::vec3 centre = physics.GetCenterOfMass(record.body);
+                physics.ApplyImpulseAtPosition(record.body,  kick, centre + arm);
+                physics.ApplyImpulseAtPosition(record.body, -kick, centre - arm);
+            }
 
             if (record.body.IsValid() && desc.m_motion == BodyMotion::Static) staticBodyMade = true;
             return;

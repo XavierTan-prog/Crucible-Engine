@@ -72,6 +72,7 @@
 *                each limb starts with, to soften the first-step flail
 *    -v1.2       wreck: ragdolls that came off one thing (the player's
 *                legs, torso, weapons) bump into each other; CorePosition
+*    -v1.3       spin and bounce for a wreck's parts; StartTwist
 *
 **************************************************************************/
 #pragma once
@@ -119,6 +120,7 @@ namespace Crucible {
             Math::vec3    boneScale{1.0f};        // the bone's world scale at spawn: the body has none,
                                                   // so it is put back on when the bone is posed
             Math::quat    sampledRotation{1.0f, 0.0f, 0.0f, 0.0f};   // at the last rest sample
+            Math::vec3    startTwist{0.0f};       // angular impulse that starts it spinning (StartTwist); 0 = none
         };
         Entity            model;                  // the entity with the MeshRenderer and AnimatedModel
         Entity            owner;                  // destroyed with the ragdoll (the enemy's root; else the model)
@@ -190,13 +192,25 @@ namespace Crucible {
                     or to make room: the player may look at it for as long as they like. Whoever asked
                     for it destroys the model (or its owner), and the pieces go with it. 0 (default):
                     it touches the level only, and is cleared away as above.
+                    spin (radians per second, world axes): the whole ragdoll starts turning around
+                    its own middle, like a thrown stick. Only for a wreck.
+                    bounce (0..1): how much its pieces spring back off what they hit. Only for a wreck.
                     The model is checked now, not when it is built, so the caller still has time
                     to do something else (Enemy topples instead) - hence the World.
             \return False if the entity is gone, was already asked for, or has no MeshRenderer
                     with a loaded model, no AnimatedModel, or no rigid pieces (logged).
         */
         ENGINE_API bool RequestRagdoll(const World& world, Entity model, const Math::vec3& velocity,
-                                       Entity owner = kNullEntity, float limbLaunch = 0.0f, std::uint32_t wreck = 0);
+                                       Entity owner = kNullEntity, float limbLaunch = 0.0f, std::uint32_t wreck = 0,
+                                       const Math::vec3& spin = Math::vec3(0.0f), float bounce = 0.0f);
+
+        /*! \brief  The angular impulse (kg*m^2/s, world axes) a wreck's piece must get as its physics
+                    body is made, so that it starts out spinning. Asked by ECSPhysicsSystem: a
+                    RigidBody has a start velocity but no start spin, and a field for it there would
+                    be in every body of every scene for the sake of these few.
+            \return False if this entity is no ragdoll piece, or does not spin.
+        */
+        bool StartTwist(Entity body, Math::vec3& outTwist) const;
 
         /*! \brief  Where this model's ragdoll is now: the middle of its core piece, in the world.
                     What a camera can follow, since the model entity itself stays where it was.
@@ -221,6 +235,8 @@ namespace Crucible {
             Entity     owner;
             float      limbLaunch = 0.0f;   // 0..1, clamped by RequestRagdoll
             std::uint32_t wreck = 0;        // 0 = not part of one
+            Math::vec3 spin{0.0f};          // rad/s, world axes; a wreck's only
+            float      bounce = 0.0f;       // 0..1; a wreck's only
         };
 
         const RagdollRig& RigFor(std::uint64_t modelAsset, const std::shared_ptr<const ModelResource>& model);

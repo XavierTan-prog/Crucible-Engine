@@ -3,6 +3,33 @@ using Crucible;
 
 namespace Crucible.Scripts
 {
+    /// <summary>What a hit does to a body. Only a dying mech asks: it decides how the wreck breaks apart (DeathLook).</summary>
+    public enum HitStyle
+    {
+        Other,      // nobody said: a debug key, a fist
+        Cut,        // sword, axe
+        Blast,      // cannon shell
+        Crush,      // mace, ground slam
+        Bolt,       // crossbow, blaster, sniper
+        Whirl,      // the Spinner
+    }
+
+    public static class HitStyles
+    {
+        /// <summary>The style of a hit by this weapon. Goes by the weapon's Id; a new melee weapon counts as a blade.</summary>
+        public static HitStyle Of(PartData weapon)
+        {
+            if (weapon == null) return HitStyle.Other;
+            if (weapon.Attack == MechAttackType.Splash) return HitStyle.Blast;
+            string id = weapon.Id ?? "";      // a bullet's own copy is called "cannon / Some Bullet": hence StartsWith
+            if (Is(id, "mace") || Is(id, "hammer") || Is(id, "giant_rock") || Is(id, "punchy_arm")) return HitStyle.Crush;
+            if (weapon.Attack == MechAttackType.Melee || Is(id, "throwing_axe")) return HitStyle.Cut;
+            return weapon.Attack == MechAttackType.Projectile ? HitStyle.Bolt : HitStyle.Other;
+        }
+
+        static bool Is(string id, string start) { return id.StartsWith(start, StringComparison.OrdinalIgnoreCase); }
+    }
+
     // Port of Gam3333's CombatHealth (Unity): one health pool for a whole body, shared by
     // the player and the enemies. It takes damage, and when health reaches 0 it "dies":
     // by default it switches its entity off, like Unity's gameObject.SetActive(false), which
@@ -70,10 +97,10 @@ namespace Crucible.Scripts
         }
 
         // Damage from an attacker that knows which way its hit goes (world axes, any length;
-        // zero if it doesn't). Only the mech uses the direction, to throw its wreck that way
+        // zero if it doesn't) and what kind of hit it is. Only the mech uses them, for its wreck
         // (MechPlayer.Wreck.cs); for everything else this is ApplyDamage. Not a shove: that is
         // ApplyDamage(amount, knockback) below, or IKnockbackReceiver.
-        public virtual bool ApplyDamageFrom(float amount, Vector3 direction) { return ApplyDamage(amount); }
+        public virtual bool ApplyDamageFrom(float amount, Vector3 direction, HitStyle style = HitStyle.Other) { return ApplyDamage(amount); }
 
         // Damage plus a shove. knockback is an impulse (mass x metres per second, in world
         // axes) for a dynamic RigidBody - an enemy flies back and its FlowFieldAgent steers
