@@ -57,7 +57,8 @@ def load(glb):
     return got
 
 MODELS_ = MODELS; mech = Mech(MODELS, *show['hands']); solver = Solver(mech); drawn = []
-from spinrig import SpinMech; SPIN = SpinMech(MODELS, *show['hands']) if 'own' in show or 'twin' in show or os.environ.get('TORSO') == 'spinner' else None      # a show made of the Spinner's clips is drawn with the Spinner; EXTRA = float(os.environ.get('EXTRA', '1')); at_ = [0.]
+# a show made of the Spinner's clips is drawn with the Spinner
+from spinrig import SpinMech; SPIN = SpinMech(MODELS, *show['hands']) if 'own' in show or 'twin' in show or os.environ.get('TORSO') == 'spinner' else None; EXTRA = float(os.environ.get('EXTRA', '1')); at_ = [0.]
 if SPIN and 'drift' in show: SPIN.drift = show['drift']; SPIN.move = lambda p: (show['drift']['go'](p)[0], show['drift']['go'](p)[1]+show['drift']['body'](p)[1], show['drift']['body'](p)[2])
 def spin_():
     if SPIN: SPIN.own(show['own'], at_[0]) if 'own' in show else SPIN.twin(show['twin'], at_[0]) if 'twin' in show else SPIN.follow(mech, EXTRA)

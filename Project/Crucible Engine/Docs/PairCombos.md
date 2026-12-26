@@ -11,6 +11,7 @@ plays its own swings as before. The timing, damage and push numbers are starting
 - [Replace a clip by an animator's](#replace-a-clip-by-an-animators)
 - [Careful: exporting a model again](#careful-exporting-a-model-again)
 - [Things that go wrong](#things-that-go-wrong)
+- [Known issues](#known-issues)
 
 ## What each combo does
 
@@ -183,3 +184,8 @@ the clips if there are any. The bones must still have the same names and the sam
 - **A move works in the preview and not in the game.** The preview reads the poses, the game reads the clips. Do steps 4 to 7.
 - **A torso without the clips** plays the weapon's own swings instead (Stand In), so a missing clip gives no error.
 - The Combo numbers 4 to 10 are in `MechAnimation.cs` and in `make_controllers.py`. Change both.
+
+## Known issues
+
+- Pressing the Spin ability during a swing starts it about 2 seconds late, so it spins for less time. One sword alone does this too.
+- Dashing out of the Spinner's last click of two swords makes the disc jump for one frame.
