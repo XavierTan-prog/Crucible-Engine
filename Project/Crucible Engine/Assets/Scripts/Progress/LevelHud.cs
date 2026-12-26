@@ -33,7 +33,7 @@
 *    Without points the same key shows the cards of the last choice, to look
 *    at: no numbers, the taken one lit up and marked PURCHASED, the others
 *    dark. Before the first choice there is one line of text. A level that
-*    comes while this is open changes it to the new cards.
+*    comes while this is open changes it to the new cards when the orb lands.
 *
 *    The menu slides out and all the way back; pressing the key on the way
 *    turns it round. In another menu all of this is gone at once, as this
@@ -45,7 +45,8 @@
 *    to the cards instead of closing.
 *
 *    A new point shows on the tab when the orb brings it (LevelReady.cs), but
-*    it is there from the start: the key works while the words are still up.
+*    it is there from the start: the key works while the words are still up,
+*    and shows the new cards. Tab and menu turn gold when the orb lands.
 *
 *    The fight goes on meanwhile (Level Rules, Pause On Level Up), so the
 *    menu stands at the right edge and not in the middle.
@@ -177,16 +178,18 @@ namespace Crucible.Scripts
                 if (visible) ReadKeyName();   // it may have been changed in the options
             }
             tab.Show(visible);
+            RefreshAnimation(visible);   // before the cards, so a level of this frame is already on its way for them
             RefreshCards(mech, visible, deltaTime);
-            RefreshAnimation(visible);
+            if (ready != null) ready.Spent = PlayerProgress.Points == 0;   // its point can be spent before the orb is there
             if (!visible) return;
             RefreshLevel();
             RefreshPassives();
             Move();
-            // Points that are still on their way to the tab do not show on it yet.
-            int waiting = PlayerProgress.Points - (ready != null ? ready.OnTheWay : 0);
-            tab.Refresh(Math.Max(0, waiting), wantsCards, cardsIn, deltaTime);
+            tab.Refresh(PointsOnTab, wantsCards, cardsIn, deltaTime);
         }
+
+        // Points that are still on their way to the tab do not show on it yet.
+        int PointsOnTab { get { return Math.Max(0, PlayerProgress.Points - (ready != null ? ready.OnTheWay : 0)); } }
 
         // A level up: the big words and the burst, once for all the levels that came in this frame.
         void RefreshAnimation(bool visible)
@@ -199,10 +202,8 @@ namespace Crucible.Scripts
             if (visible || knownLevel < 0 || now < knownLevel) knownLevel = now;
             if (ready == null) return;
             if (!visible) ready.Stop();
-            else if (gained > 0) { ReadKeyName(); ready.Play(gained, keyName, wantsCards); }
+            else if (gained > 0) { ReadKeyName(); ready.Play(gained, keyName); }
             else if (wantsCards) ready.Leave();
-            // Its point can be spent before the orb is there.
-            ready.Spent = PlayerProgress.Points == 0;
         }
 
         void ReadKeyName()
@@ -261,7 +262,8 @@ namespace Crucible.Scripts
         {
             bool canPress = visible && mech.GameplayInputActive;
             bool chosen = false;
-            if (canPress && wantsCards && !cardsSpent && cardsIn >= CardsReadyAt)   // cards that slide out are no longer on offer
+            // Cards that slide out are no longer on offer, and those of the last choice never are.
+            if (canPress && wantsCards && !cardsSpent && shownToPick && cardsIn >= CardsReadyAt)
                 for (int i = 0; i < Keys.Length && !chosen; i++)
                     chosen = Input.IsPressed(Keys[i]) && PlayerProgress.Choose(i, mech);
 
@@ -274,10 +276,13 @@ namespace Crucible.Scripts
             }
             if (mech == null || mech.IsDead) wantsCards = false;
             if (!wantsCards) PlayerProgress.StopReplacing();
-            // The step between the cards and the worn passives, either way, or the first point while the last choice is
-            // on the screen. Cards on their way out stay as they are.
-            else if (visible && cardsShown && !cardsSpent
-                     && (PlayerProgress.Replacing != shownReplacing || PlayerProgress.Points > 0 != shownToPick)) FillCards(mech);
+            else if (visible && cardsShown && !cardsSpent)   // cards on their way out stay as they are
+            {
+                // The step between the cards and the worn passives, either way, or a point comes in while the last choice
+                // is on the screen: not before the orb has landed. Cards on offer stay until there is no point at all.
+                bool toPick = (shownToPick ? PlayerProgress.Points : PointsOnTab) > 0;
+                if (PlayerProgress.Replacing != shownReplacing || toPick != shownToPick) FillCards(mech);
+            }
 
             SlideCards(mech, visible, canPress && wantsCards && !cardsSpent, deltaTime);
         }

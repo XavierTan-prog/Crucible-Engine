@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 December 2026
-* \version       1.4
+* \version       1.5
 * \brief         The short animation of a level up: big words over the fight
 *                that turn into a golden orb, which flies to the pull tab and
 *                brings the point there, and a gold burst around the mech. On
@@ -33,9 +33,8 @@
 *    with a bounce and stay a little longer, and one orb brings all the
 *    points. While they shrink: new words right after. While the orb flies:
 *    new words at once, the orb goes on.
-*    The menu is opened: the words turn into the orb at once, so nothing lies
-*    over the cards. A level that comes while it is open has no words and no
-*    orb, its point is on the tab at once.
+*    The menu is open, or is opened: the words turn into the orb as soon as
+*    they have landed, so nothing lies over the cards for long.
 *
 * \history
 *    -v1.0 First version.
@@ -43,6 +42,7 @@
 *    -v1.2 The words stand on the EXP bar and fade there.
 *    -v1.3 They come in large in the middle again, and then go to the bar.
 *    -v1.4 They turn into an orb that flies to the pull tab.
+*    -v1.5 The orb also comes while the menu is open.
 *
 **************************************************************************/
 using System;
@@ -148,25 +148,22 @@ namespace Crucible.Scripts
             Show(false, false);
         }
 
-        /// <summary>A level up, for this many new levels. menuOpen: no words and no orb, only the burst.</summary>
-        public void Play(int levels, string key, bool menuOpen)
+        /// <summary>A level up, for this many new levels.</summary>
+        public void Play(int levels, string key)
         {
             sinceLevel = 0f;
             keyName = key;
-            if (!menuOpen)
+            if (shrinking) queued += levels;
+            else if (playing)
             {
-                if (shrinking) queued += levels;
-                else if (playing)
-                {
-                    counted += levels;
-                    sinceBounce = 0f;
-                    leaveWhen = Math.Max(leaveWhen, time + wordsLeaveAt - Landed);   // time to read the new number
-                    if (words != null) words.Text = Say(counted);
-                }
-                else StartWords(levels);
-                Draw();
-                Show(playing, flying || ringTime < RingSeconds);
+                counted += levels;
+                sinceBounce = 0f;
+                leaveWhen = Math.Max(leaveWhen, time + wordsLeaveAt - Landed);   // time to read the new number
+                if (words != null) words.Text = Say(counted);
             }
+            else StartWords(levels);
+            Draw();
+            Show(playing, flying || ringTime < RingSeconds);
 
             MechPlayer mech = MechPlayer.Active;
             StopBurst();   // the one before: only the newest is moved along with the mech
@@ -185,12 +182,8 @@ namespace Crucible.Scripts
             if (hint != null) hint.Text = "Press " + keyName + " to open the Upgrade menu";
         }
 
-        /// <summary>The menu is open: the words turn into the orb now, and no new ones come.</summary>
-        public void Leave()
-        {
-            leaveNow = playing;
-            queued = 0;   // on the tab at once
-        }
+        /// <summary>The menu is open: the words turn into the orb now. Called every frame it is.</summary>
+        public void Leave() { leaveNow = playing; }
 
         /// <summary>Everything off at once: a menu, or the mech is gone. The tab then has all the points.</summary>
         public void Stop()
@@ -329,7 +322,8 @@ namespace Crucible.Scripts
 
             // The band, the lines and the key are gone soon after the words begin to leave.
             float out25 = 1f - MechMath.Clamp01(leaving / 0.25f), out07 = 1f - MechMath.Clamp01(leaving / 0.07f);
-            if (hint != null) hint.Color = new Color(1f, 1f, 1f, Part(0.36f, 0.46f) * out07);
+            // No word about the key when the menu is open already.
+            if (hint != null) hint.Color = new Color(1f, 1f, 1f, leaveNow ? 0f : Part(0.36f, 0.46f) * out07);
             float back = Part(0f, 0.15f) * out25;
             Fade(band, bandAlpha * back);
             Fade(lineTop, lineAlpha * back);

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The Upgrade menu's box and the pull tab on it: one piece at
 *                the right edge of the screen that slides out and back.
 *                LevelHud.cs owns it and says what it shows.
@@ -20,9 +20,10 @@
 *        Level Up Key / Key Frame, Key Name
 *
 *    Closed, all of it stands further right by the width of the box, so only
-*    the tab is on the screen. It is always there. Without points it is grey
-*    and shows only the arrows. With points it is gold, with their number and
-*    the key that opens the menu.
+*    the tab is on the screen. It is always there. Without points tab and
+*    menu are grey, and the closed tab shows only the arrows. With points they
+*    are gold, with the points' number. The key shows with points, and in grey
+*    while the menu is open without any, as it also closes it.
 *
 *    The lines are drawn one by one, along the outside of tab and box, and
 *    none lies on another: they are see-through while the tab is grey, and a
@@ -30,6 +31,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 Gold only with points, also while the menu is open.
 *
 **************************************************************************/
 using System;
@@ -52,6 +54,7 @@ namespace Crucible.Scripts
         static readonly Color Grey = new Color(0.588f, 0.612f, 0.667f, 0.55f), GoldLine = new Color(1f, 0.788f, 0.235f);
         static readonly Color GreyArrows = new Color(0.882f, 0.894f, 0.922f, 0.6f), Gold = new Color(1f, 0.82f, 0.25f);
         static readonly Color NewDisc = new Color(1f, 0.961f, 0.824f);   // the disc in the moment the number changes
+        static readonly Color GreyKey = new Color(0.72f, 0.74f, 0.79f, 0.85f);   // the key's box, menu open without points
         static readonly Color DarkText = new Color(0.114f, 0.086f, 0.031f);
 
         readonly Entity root, badge, key, cards;
@@ -65,6 +68,7 @@ namespace Crucible.Scripts
 
         bool shown, cardsShown;
         float gold;                    // 0 = grey, 1 = gold
+        float keySeen;                 // 0 = no key on the tab, 1 = there
         int points;
         bool wasOpen;
         float sinceNumber = 10f;       // seconds since the number last went up
@@ -166,9 +170,10 @@ namespace Crucible.Scripts
             }
             if (open != wasOpen) { wasOpen = open; sincePress = 0f; drawn = false; }
 
-            bool golden = points > 0 || open;
+            bool golden = points > 0;
             gold = MechMath.Clamp01(gold + (golden ? deltaTime : -deltaTime) / GoldSeconds);
-            bool rests = !golden && gold <= 0f && slide <= 0f && sinceNumber >= PopSeconds;
+            keySeen = MechMath.Clamp01(keySeen + (golden || open ? deltaTime : -deltaTime) / GoldSeconds);
+            bool rests = !golden && !open && gold <= 0f && keySeen <= 0f && slide <= 0f && sinceNumber >= PopSeconds;
             if (rests && drawn) return;
             drawn = rests;
             Draw(open, slide);
@@ -196,7 +201,7 @@ namespace Crucible.Scripts
 
             // The arrows get narrow and come out turned round in the middle of the way.
             Vector2 size = new Vector2(arrowsSize.X * Math.Max(0.06f, Math.Abs(1f - 2f * slide)), arrowsSize.Y);
-            Vector2 place = new Vector2(arrowsPlace.X, arrowsPlace.Y - ArrowsHigher * (1f - gold));
+            Vector2 place = new Vector2(arrowsPlace.X, arrowsPlace.Y - ArrowsHigher * (1f - keySeen));
             Turn(arrowsRect, size, place, slide >= 0.5f);
             Turn(arrowsGlowRect, size, place, slide >= 0.5f);
             if (arrows != null) arrows.Color = Color.Lerp(GreyArrows, Gold, gold);
@@ -211,18 +216,18 @@ namespace Crucible.Scripts
                 if (number != null) number.MaxFontSize = numberFont * larger;
             }
 
-            if (gold > 0f != keyShown) { keyShown = gold > 0f; Switch(key, keyShown); }
+            if (keySeen > 0f != keyShown) { keyShown = keySeen > 0f; Switch(key, keyShown); }
             if (!keyShown) return;
-            // Filled with gold while the menu is open: the same key closes it.
+            // Filled while the menu is open: the same key closes it.
             float pressed = 1f - PressSize * (float)Math.Sin(MechMath.Clamp01(sincePress / PressSeconds) * Math.PI);
             Vector2 wide = keyWide * pressed;
             if (keyRect != null) keyRect.Size = wide;
             if (frameRect != null) frameRect.Size = wide;
             if (keyNameRect != null) keyNameRect.Size = new Vector2(Math.Max(1f, wide.X - 4f), Math.Max(1f, wide.Y - 2f));
-            if (keyName != null) { keyName.MaxFontSize = keyFont * pressed; keyName.Color = WithAlpha(open ? DarkText : Gold, gold); }
-            Color fill = open ? Gold : keyColour;
-            if (keyImage != null) keyImage.Color = WithAlpha(fill, fill.A * gold);
-            if (frameImage != null) frameImage.Color = WithAlpha(GoldLine, gold);
+            Color name = open ? DarkText : Color.Lerp(GreyArrows, Gold, gold), fill = open ? Color.Lerp(GreyKey, Gold, gold) : keyColour;
+            if (keyName != null) { keyName.MaxFontSize = keyFont * pressed; keyName.Color = WithAlpha(name, name.A * keySeen); }
+            if (keyImage != null) keyImage.Color = WithAlpha(fill, fill.A * keySeen);
+            if (frameImage != null) frameImage.Color = WithAlpha(line, line.A * keySeen);
         }
 
         static void Switch(Entity part, bool on) { if (part != null) part.SetActive(on); }
