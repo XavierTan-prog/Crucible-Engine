@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          27 November 2026
-* \version       1.2
+* \version       1.3
 * \brief         The scene's one spawn manager: runs the roaming wave and the
 *                objective wave another script starts.
 *
@@ -25,13 +25,16 @@
 *    Spawn spots: on the ring, open on the nav grid (Navigation.IsWalkable;
 *      nothing until the grid is baked), at the ground height from
 *      SpawnGround (the generated terrain) or else a ray down, plus
-*      spawnLift. Each enemy is woken the frame after it spawns (its
+*      spawnLift, plus however far the enemy's collider reaches below its
+*      own position (Golem Elites: 1.7 m), so its FEET start above the
+*      ground and never inside it. Each enemy is woken the frame after it spawns (its
 *      script attaches a frame late; some golems start asleep).
 *    Alive = entity alive and active and its Enemy not dead (a dead golem
 *      stays as a corpse for a while).
 *    Every 0.5 s: the leash (members past the wave's leash distance from
-*      its owner's anchor are removed and refunded) and the cleared-wave
-*      shortcut. The rules themselves are WaveRun / WaveCycle (plain code).
+*      its owner's anchor are removed and refunded), members that fell
+*      through the ground (the same; not a kill, so the wave spawns
+*      another) and the cleared-wave shortcut. The rules themselves are WaveRun / WaveCycle (plain code).
 *    Multiplayer: spawning should run on the host only once networking is
 *      in; nothing here assumes a single player.
 *
@@ -40,6 +43,10 @@
 *    -v1.1       SpawnedFromWave(wave name, enemy) for every spawn, roaming
 *                included (WaveTargeting picks enemies by wave)
 *    -v1.2       Halted: nothing new once every player is down (Hugo)
+*    -v1.3       spawns start with their feet above the ground (elites
+*                started 1.2 m inside it and could drop through); members
+*                that fell through the ground are removed and refunded
+*                (one held up Liberation for good) (Hugo)
 *
 **************************************************************************/
 using System;
@@ -57,6 +64,7 @@ namespace Crucible.@Scripts
 
         private const float kLeashCheckInterval = 0.5f;
         private const float kRayHeight = 100f;        // ground ray starts this far above the ring's centre
+        private const float kFallenDepth = 50f;       // metres under the ground a wave's enemy counts as lost (missions have no caves today)
 
         private static SpawnDirector instance;
         private readonly Random random = new Random();
@@ -81,6 +89,7 @@ namespace Crucible.@Scripts
 
         public int TotalSpawned { get; private set; }
         public int TotalLeashed { get; private set; }
+        public int TotalFallen { get; private set; }    // enemies removed because they fell through the ground
         public bool RoamingActive { get { return roamingWasActive; } }
         public string CurrentWave { get { return objective != null ? objective.Settings.Name : roamingWasActive && roaming != null ? roaming.Settings.Name : ""; } }
         public int ResourceLeft { get { WaveRun<Entity> w = objective ?? (roamingWasActive ? roaming : null); return w != null ? w.Cycle.Resource : 0; } }
@@ -183,6 +192,8 @@ namespace Crucible.@Scripts
             if (untilLeashCheck <= 0f)
             {
                 untilLeashCheck = kLeashCheckInterval;
+                RemoveFallen(objective);
+                RemoveFallen(roaming);
                 ApplyLeash(objective);
                 if (objective != null) objective.ShortenIfCleared(Alive);
                 if (roaming != null) roaming.ShortenIfCleared(Alive);
@@ -203,7 +214,22 @@ namespace Crucible.@Scripts
 
         private static Entity Make(WaveEnemy enemy, Vector3 position, Quaternion rotation)
         {
-            return enemy.Prefab != null ? enemy.Prefab.Instantiate(position, rotation) : null;
+            Entity made = enemy.Prefab != null ? enemy.Prefab.Instantiate(position, rotation) : null;
+            if (made != null) made.Transform.Position = position + new Vector3(0f, DepthBelowRoot(made), 0f);
+            return made;
+        }
+
+        // How far an enemy's collider reaches below its position: 0 for the golems whose position is
+        // at their feet, 1.7 m for the elites, whose position is their middle. The terrain collider has no
+        // thickness, so a body that starts well inside it can come out underneath and fall for ever.
+        private static float DepthBelowRoot(Entity e)
+        {
+            if (!e.HasComponent<Collider>()) return 0f;
+            Collider c = e.Collider;
+            float half = c.Shape == ColliderShape.Box ? c.WorldSize.Y * 0.5f
+                       : c.Shape == ColliderShape.Capsule ? c.WorldHeight * 0.5f
+                       : c.WorldRadius;
+            return Math.Max(0f, half - c.Center.Y * e.Transform.Scale.Y);
         }
 
         // A golem's script attaches the frame after it spawns; wake it then (some start asleep).
@@ -234,6 +260,30 @@ namespace Crucible.@Scripts
             IWaveAnchor anchor = run.Owner as IWaveAnchor;
             if (anchor == null) return;
             TotalLeashed += run.ApplyLeash(anchor.WaveAnchor, m => m.Transform.WorldPosition, Alive, m => Entity.Destroy(m));
+        }
+
+        // Members that fell through the ground are removed (not killed: no drops, no kill counted) and refunded,
+        // so the wave sends another. Left alone, one stays alive for ever, out of reach, and holds its place
+        // in the wave: in Liberation an elite's cost of 12 stopped every spawn once 12 kills were left.
+        private void RemoveFallen(WaveRun<Entity> run)
+        {
+            if (run == null) return;
+            run.Roster.Prune(Alive);
+            foreach (WaveMember<Entity> lost in run.Roster.Cull(FellThroughGround))
+            {
+                Log.Warning("SpawnDirector: " + lost.Member.Name + " fell through the ground at " + lost.Member.Transform.WorldPosition +
+                            " - removed, " + run.Settings.Name + " gets its cost of " + lost.Cost + " back");
+                run.Cycle.Refund(lost.Cost);
+                TotalFallen++;
+                Entity.Destroy(lost.Member);
+            }
+        }
+
+        // Only with a generated terrain registered: without one (NaN) there is no ground height to compare with.
+        private static bool FellThroughGround(Entity e)
+        {
+            Vector3 p = e.Transform.WorldPosition;
+            return p.Y < SpawnGround.HeightAt(p.X, p.Z) - kFallenDepth;
         }
 
         // ---------------------------------------------------------------- roaming
