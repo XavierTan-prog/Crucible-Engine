@@ -28,8 +28,8 @@
 *    -v1.5       "input/bindings" (the player's binding overrides) replaces
 *                "input/keys"; an old file's changed keys are moved over once
 *    -v1.6       the move from "input/keys" removed; Save still drops the
-*                old key (Hugo Low Ren Hao)
-*    -v1.7       "quality/cameraMotion" (Hugo Low Ren Hao)
+*                old key
+*    -v1.7       "quality/cameraMotion"
 *
 **************************************************************************/
 #include "UserSettings.h"

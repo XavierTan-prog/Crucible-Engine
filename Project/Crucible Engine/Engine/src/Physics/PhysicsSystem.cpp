@@ -164,8 +164,8 @@ namespace Crucible {
         // thread calling Step works too - then capped, because at M1's scale the
         // jobs are small and every extra thread is one more to wait for at each
         // barrier. Hyperthreads share execution units, so the top half of that
-        // count buys very little on SIMD work like this anyway. The cap is a
-        // guess until the week-3 profiler says otherwise; m_workerThreads
+        // count buys very little on SIMD work like this anyway. The cap is an
+        // estimate, not a measured optimum; m_workerThreads
         // overrides it whenever you want to measure a different number.
         constexpr int kMaxAutoWorkers = 4;
 

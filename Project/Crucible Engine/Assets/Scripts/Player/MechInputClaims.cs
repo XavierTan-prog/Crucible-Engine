@@ -18,7 +18,7 @@
 *
 *    Pads still claim a raw key (G): the pad's key is not an Input Action.
 *    Gameplay asks with its action, so the check follows the player's
-*    rebinds (Hugo Low Ren Hao, 9 December 2026).
+*    rebinds (Hugo, 9 December 2026).
 *
 **************************************************************************/
 using System.Collections.Generic;

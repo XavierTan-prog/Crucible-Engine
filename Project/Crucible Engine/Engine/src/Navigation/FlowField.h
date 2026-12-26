@@ -12,8 +12,7 @@
 *                navigation.
 *
 * \details
-*                Ported from Jean David's Unity prototype (FlowField.cs; see
-*                his "Enemy navigation: porting reference"). The path is
+*                Ported from the Unity prototype (FlowField.cs). The path is
 *                worked out once for the whole horde, not per enemy: a flood
 *                spreads out from the goal and leaves, in every cell it
 *                reaches, the direction of the next step. An enemy finds its

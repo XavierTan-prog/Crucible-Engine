@@ -24,13 +24,13 @@
 *               turns straight (baseYaw) with a slight tilt and grows 4.5%,
 *               while the camera eases down and across until the stone sits
 *               at inspectViewportX of the screen, inspectWidth wide (both
-*               measured from Hugo's video of the Unity prototype);
+*               as in the Unity prototype);
 *      Return   0.64 s: all of that backwards, from wherever it got to;
 *      Settle   0.12 s: a small squash as it lands, then browsing again.
 *    Unity's lift and arc are in its board units; times 0.068 (the board's
 *    scale here, see QuestBoardRocks.rockScale) they are metres.
 *
-*    Picking reuses Xavier's PickBox (LevelSelectController.cs): a ray from
+*    Picking reuses PickBox (LevelSelectController.cs): a ray from
 *    the mouse against each stone's model-sized box, so no colliders.
 *
 *    Once the open move is briefingRevealAt of the way (Unity: 0.7), the
@@ -48,9 +48,9 @@ namespace Crucible.Scripts
 {
     public sealed class QuestPicker : EntityScript
     {
-        // ---- Hover (Hugo: lift a little and brighten) ----
+        // ---- Hover: lift a little and brighten ----
         public float hoverLift = 0.01f;       // metres the stone under the mouse rises
-        public float hoverSharpness = 12f;    // how quickly lift and brightness follow (Xavier's)
+        public float hoverSharpness = 12f;    // how quickly lift and brightness follow (as in the level select)
 
         // ---- Opening a quest (Unity's numbers) ----
         public float pressSeconds = 0.08f;
@@ -63,7 +63,7 @@ namespace Crucible.Scripts
         public float inspectTiltX = -5f;      // degrees, Unity's slight tilt of the open stone
         public float inspectTiltZ = 1.5f;
         // Where the open stone sits on screen: its centre at this fraction of the width (from the
-        // left) and height, and its width this fraction of the screen's. Measured from the video.
+        // left) and height, and its width this fraction of the screen's. As in the Unity prototype.
         public float inspectViewportX = 0.25f;
         public float inspectViewportY = 0.5f;
         public float inspectWidth = 0.17f;

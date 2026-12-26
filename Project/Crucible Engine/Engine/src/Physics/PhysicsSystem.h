@@ -24,7 +24,7 @@
 *    -v1.1       bodies, characters and raycasts behind handles and a
 *                pimpl; clean at /W4
 *    -v1.2       maths types moved to glm
-*    -v1.3       per-body gravity, damping and axis locks (Xavier)
+*    -v1.3       per-body gravity, damping and axis locks
 *    -v1.4       forces: AddForce, AddForceAtPosition, AddTorque,
 *                ApplyImpulseAtPosition
 *    -v1.5       joints: Fixed, Hinge, Ball, Character and Spring, with

@@ -54,7 +54,7 @@ namespace Crucible.Scripts
         // ---- The golem (set in the Inspector) ----
         public Entity torso;                 // the "Torso" entity: the head is its child, so it turns too
         public Entity head;                  // the "Head" entity
-        public float torsoHunched = 20f;     // degrees forward around X when powered off (Jinhao's numbers)
+        public float torsoHunched = 20f;     // degrees forward around X when powered off
         public float torsoUpright = 0f;
         public float headHunched = 30f;      // relative to the torso
         public float headUpright = 16f;      // still tipped a little: the camera sits below its eyes

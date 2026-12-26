@@ -61,7 +61,7 @@ namespace Crucible.Scripts
         public bool ragdollOnDeath = true;
         public float deathKick = 1.5f;        // m/s backwards on a ragdoll death that isn't a melee kill (Unity's deathKick)
         // How much of the death launch the limbs start with (0..1); the core takes the rest.
-        // 0: the core is thrown alone and yanks the limbs after it, a goofy flail for the first
+        // 0: the core is thrown alone and yanks the limbs after it, a wild flail for the first
         // 0.3 s (joints stretch, legs fold the wrong way). 0.5: half that jolt. 1: stiff, the
         // whole golem flies in its death pose until it lands.
         public float ragdollLimbLaunch = 0f;

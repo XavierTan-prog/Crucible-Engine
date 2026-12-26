@@ -131,7 +131,7 @@ namespace Crucible {
             \details
             Turning a box makes its AABB bigger than the box itself (a cube
             turned 45 degrees is about 1.4 times as wide). That is the
-            conservative footprint Jean David's bake uses on purpose.
+            conservative footprint the prototype's bake uses on purpose.
         */
         NavObstacle WorldBounds(const Collider& collider, const Math::mat4& world) {
 

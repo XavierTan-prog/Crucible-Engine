@@ -10,7 +10,7 @@
 *                NavGrid's bake and its cell maths.
 *
 * \details
-*                The bake follows Jean David's porting reference step by
+*                The bake follows the prototype step by
 *                step: height band, padding, mark the cells under each
 *                padded footprint, then terrain walls.
 *
@@ -190,8 +190,8 @@ namespace Crucible {
         }
 
         // 2. Terrain walls: cliffs and off-map, tested at each cell's centre
-        // only (so a cell that is part cliff can still read as open - Jean
-        // David's prototype does the same). They close the cell's ground
+        // only (so a cell that is part cliff can still read as open - the
+        // prototype does the same). They close the cell's ground
         // node (a Walkable deck over a cliff stays open). Nodes an obstacle
         // already closed are skipped, so the wall count below is only the
         // walls' own.

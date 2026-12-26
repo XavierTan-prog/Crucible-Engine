@@ -11,7 +11,7 @@
 *                point?" without checking every agent against every other.
 *
 * \details
-*                Ported from Jean David's Unity prototype
+*                Ported from the Unity prototype
 *                (EnemySpatialHash.cs). Agents are dropped into buckets by
 *                flat (XZ) square cells; a query only looks in the buckets
 *                round the point. With 100 agents that is a few dozen
@@ -41,7 +41,7 @@ namespace Crucible {
 
     public:
 
-        // cellSize: metres per bucket. Jean David's 8 m: with his 10 m
+        // cellSize: metres per bucket. The prototype's 8 m: with its 10 m
         // neighbour radius a query visits a 5 x 5 block of buckets.
         explicit AgentSpatialHash(float cellSize = 8.0f) : m_cellSize(cellSize) {}
 
@@ -71,7 +71,7 @@ namespace Crucible {
 
         };  // ENTRY STRUCT
 
-        // One key per cell: X in the top 32 bits, Z in the bottom 32 (as in his
+        // One key per cell: X in the top 32 bits, Z in the bottom 32 (as in the
         // prototype). The cast to uint32 stops a negative Z smearing its sign
         // bits over X's half.
         static std::int64_t Key(int cellX, int cellZ) {

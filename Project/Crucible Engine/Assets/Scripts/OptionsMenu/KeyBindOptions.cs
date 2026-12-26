@@ -27,29 +27,29 @@
 *    count too: Forward and Backward on one key cancel out, so the mech
 *    couldn't walk.
 *
-*    v1.1 (Hugo Low Ren Hao, 9 December 2026): rows read and write Input
+*    v1.1 (Hugo, 9 December 2026): rows read and write Input
 *    Actions bindings instead of InputSettings' six fixed keys, so every
 *    rebindable action can get a row, and the gamepad column follows its
 *    own scheme.
 *
-*    v1.2 (Hugo Low Ren Hao, 11 December 2026): "Swap?" on a conflict, and
+*    v1.2 (Hugo, 11 December 2026): "Swap?" on a conflict, and
 *    the optional hint line (hintText).
 *
-*    v1.3 (Hugo Low Ren Hao, 12 December 2026): the Swap question names the
+*    v1.3 (Hugo, 12 December 2026): the Swap question names the
 *    keys to press (highlighted), and Enter / Backspace (A / B on a pad)
 *    answer it as well as the mouse. The buttons' text turns dark brown
 *    while hovered or pressed, so it reads on their light grey.
 *
-*    v1.4 (Hugo Low Ren Hao, 12 December 2026): the rows' actions are the
+*    v1.4 (Hugo, 12 December 2026): the rows' actions are the
 *    Inspector fields moveInput and jumpInput (InputActionReference) instead
 *    of names in code, so renaming Player/Move or Player/Jump in the Input
 *    Actions window keeps this page working.
 *
-*    v1.5 (Hugo Low Ren Hao, 14 December 2026): the dark-text-on-hover code
+*    v1.5 (Hugo, 14 December 2026): the dark-text-on-hover code
 *    moved into ButtonContrast.cs, so the Video page's Apply and Revert use
 *    it too.
 *
-*    v1.6 (Hugo Low Ren Hao, 24 December 2026): the Camera Lock
+*    v1.6 (Hugo, 24 December 2026): the Camera Lock
 *    (Player/CycleAimMode) and Part Pickup (Player/Interact) buttons are
 *    rows too. They were in the scenes, but nothing here used them, so
 *    clicking them did nothing.
