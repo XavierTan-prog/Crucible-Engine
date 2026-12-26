@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 November 2026
-* \version       1.1
+* \version       1.2
 * \brief         Moves a value from where it is now to a target over a set
 *                time, with easing ("tweening"). The main menu uses it for
 *                camera pans, the golem looking up, button fades and floats,
@@ -16,8 +16,9 @@
 *        pan = MenuTween.Move(camera.Transform, target, 1.5f);   // start
 *        pan.Update(deltaTime);                                   // every frame
 *        if (pan.Done) { ... next step ... }
-*    Finish() jumps straight to the end value: that is how the intro is
-*    skipped.
+*    Rush(seconds) fast-forwards what is left of it: how a skip press ends a
+*    camera move. Finish() jumps straight to the end value: for a skip
+*    nobody sees (the intro's, behind its fade).
 *
 *    Every starter reads the CURRENT value as its "from", so a tween can
 *    begin wherever the thing happens to be (Back pressed halfway through a
@@ -28,6 +29,7 @@
 *    this does the same job in code.
 *
 *    v1.1  Value(): tweens a plain number (the torso carousel's ring)
+*    v1.2  Rush(), Rushing, Remaining: a skip fast-forwards, not cuts
 *
 **************************************************************************/
 using System;
@@ -46,10 +48,11 @@ namespace Crucible.Scripts
     /// <summary>One running tween. Start one with Move, Rotate, RotateLocal, Fade, Slide, Value or Wait.</summary>
     public sealed class MenuTween
     {
-        private readonly float duration;          // seconds from start to end
+        private float duration;                   // seconds from start to end (Rush shortens it)
         private readonly Ease ease;
         private readonly Action<float> apply;     // writes the value for an eased progress 0..1 (null for Wait)
         private float elapsed;                    // seconds so far
+        private float rushFrom;                   // rushing: the eased progress it had reached by then
 
         // Private: callers use the starters below, which capture the "from" value.
         private MenuTween(float seconds, Ease ease, Action<float> apply)
@@ -61,6 +64,12 @@ namespace Crucible.Scripts
 
         /// <summary>True once the end value has been written. Update and Finish do nothing after.</summary>
         public bool Done { get; private set; }
+
+        /// <summary>True once Rush has sped it up.</summary>
+        public bool Rushing { get; private set; }
+
+        /// <summary>Seconds until it is Done.</summary>
+        public float Remaining { get { return Done ? 0f : Math.Max(duration - elapsed, 0f); } }
 
         /*********************************************************************
          \brief  Moves the tween on by deltaTime seconds and writes the new
@@ -79,10 +88,36 @@ namespace Crucible.Scripts
                 Finish();
                 return;
             }
-            if (apply != null) apply(Evaluate(ease, t));
+            if (apply != null) apply(Rushing ? RushProgress(t) : Evaluate(ease, t));
         }   // MenuTween::Update()
 
-        /// <summary>Jumps to the end value at once (skipping). Safe to call more than once.</summary>
+        /*********************************************************************
+         \brief  Fast-forward: the rest of the way takes `seconds` instead of
+                 what was left. It carries on from the value it has now, so
+                 nothing jumps, and ends on the same end value. Safe to call
+                 again (it does nothing), and does nothing to a tween that is
+                 nearly there anyway. 0 seconds is Finish().
+         *********************************************************************/
+        public void Rush(float seconds)
+        {
+            if (seconds <= 0f) { Finish(); return; }
+            if (Rushing || Remaining <= seconds) return;
+            rushFrom = Evaluate(ease, elapsed / duration);
+            Rushing = true;
+            duration = seconds;
+            elapsed = 0f;
+        }
+
+        // Progress `t` (0..1) of the way through a rush. Fast at once and gentle at the end, whatever
+        // the tween's own ease: it is usually moving already, so a slow start would look like a hitch.
+        // Squared, not Ease.Out's cube: that covers a fifth of a camera move in the first frame.
+        private float RushProgress(float t)
+        {
+            float u = 1f - t;
+            return rushFrom + (1f - rushFrom) * (1f - u * u);
+        }
+
+        /// <summary>Jumps to the end value at once. Safe to call more than once.</summary>
         public void Finish()
         {
             if (Done) return;

@@ -52,6 +52,7 @@ static const uint kFlagUnlit        = 16;   // Crucible::kMaterialFlagUnlit: a t
 // Cut-out pipelines (ScenePass's second set) are built with this on: pixels whose alpha is below
 // pc.alphaCutoff are discarded. Solid materials use pipelines with it off, where the discard is
 // compiled out entirely (a shader that can discard loses early depth testing).
+// An object that is partly faded is drawn with this on too, whatever its material (FadeHole).
 [[vk::constant_id(0)]] const bool kCutout = false;
 // Additive ("glow") pipelines (ScenePass's third) are built with this on: the surface is not lit,
 // its colour is ADDED to what is behind it (the pipeline blends ONE + ONE and writes no depth), and
@@ -86,7 +87,7 @@ struct VSOutput {
     nointerpolation float3 objectScale;      // the same for the whole object
     nointerpolation float4 objectAxisX;      // SurfaceInput::objectAxisX and objectAxisY (ObjectAxes); x's w says
     nointerpolation float3 objectAxisY;      // which way the third points: 1, or -1 for a mirrored object
-    nointerpolation float2 effect;           // SurfaceInput::effectAge (x) and effectSeed (y), the same for the whole object
+    nointerpolation float2 effect;           // SurfaceInput::effectAge (x), effectSeed and the fade (y: InstanceSeed, InstanceFade), the same for the whole object
 };
 
 // The object's own place and size, for SurfaceInput: where its origin is in the world and how long
@@ -158,7 +159,7 @@ float3 MovedWorldPosition(VSInput input, uint instanceID, float4x4 model, float3
     ObjectAxes(instanceID, vertexIn.objectAxisX, vertexIn.objectAxisY, ownHanded);
     vertexIn.objectAxisZ  = cross(vertexIn.objectAxisX, vertexIn.objectAxisY) * ownHanded;
     vertexIn.effectAge    = instances[instanceID].effectAge;
-    vertexIn.effectSeed   = instances[instanceID].effectSeed;
+    vertexIn.effectSeed   = InstanceSeed(instances[instanceID].effectSeed);
     vertexIn.particleLife     = frac(vertexIn.effectAge);   // a mesh is not a particle: see Surface.slang
     vertexIn.particleVelocity = float3(0.0, 0.0, 0.0);
     vertexIn.viewDepth    = -mul(frame.view, float4(worldPos, 1.0)).z;
@@ -410,11 +411,32 @@ float LineNoise(float3 p) {   // smooth value noise, 0..1 (mostly 0.2..0.8)
     return lerp(lerp(x00, x10, u.y), lerp(x01, x11, u.y), u.z);
 }
 
+// ---- Partly faded objects (Renderer::SetRenderProxyFade) ------------------------------------------
+// Obstacles near the camera are seen through by leaving pixels out (a "screen door"), not by
+// blending: what is left is as solid as ever, so nothing has to be sorted. The screen is divided
+// into squares, and in every block of 4 x 4 squares they go one after the other as the fade grows,
+// spread as evenly as possible (a Bayer pattern).
+static const float kFadeOrder[16] = {
+     0.0,  8.0,  2.0, 10.0,
+    12.0,  4.0, 14.0,  6.0,
+     3.0, 11.0,  1.0,  9.0,
+    15.0,  7.0, 13.0,  5.0
+};
+bool FadeHole(float2 pixel, float fade) {
+    // At least one whole pixel each, or the pattern would shimmer.
+    float size = max(round(frame.toonLines.w * frame.clusterZ.w / 1080.0), 1.0);
+    uint2 cell = uint2(pixel / size) & 3;
+    return fade * 17.0 > kFadeOrder[cell.y * 4 + cell.x] + 1.0;   // first square at 1/17, last at 16/17
+}
+// How much of its toon lines a faded object keeps: none by the time the first square goes, or every
+// hole would get an outline of its own.
+float FadeLines(float fade) { return saturate(1.0 - fade * 17.0); }
+
 float4 LineData(VSOutput inVert, float3 N, bool toon, float fogVisibility) {
     float viewDepth = max(-mul(frame.view, float4(inVert.worldPos, 1.0)).z, 1e-4);
     float strength  = 0.0;
     if (toon && frame.toonLines.x > 0.5) {
-        strength = saturate(pc.outline) * fogVisibility;
+        strength = saturate(pc.outline) * fogVisibility * FadeLines(InstanceFade(inVert.effect.y));
         float breakup = frame.toonLines.y;
         if (breakup > 0.0 && strength > 0.0) {
             float n = smoothstep(0.2, 0.8, LineNoise(inVert.linePos * frame.toonLines.z));   // spread out to about 0..1
@@ -481,7 +503,7 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     surfaceIn.objectAxisY  = inVert.objectAxisY;
     surfaceIn.objectAxisZ  = cross(inVert.objectAxisX.xyz, inVert.objectAxisY) * inVert.objectAxisX.w;
     surfaceIn.effectAge    = inVert.effect.x;
-    surfaceIn.effectSeed   = inVert.effect.y;
+    surfaceIn.effectSeed   = InstanceSeed(inVert.effect.y);
     surfaceIn.particleLife     = frac(surfaceIn.effectAge);   // a mesh is not a particle: see Surface.slang
     surfaceIn.particleVelocity = float3(0.0, 0.0, 0.0);
     surfaceIn.viewDepth    = -mul(frame.view, float4(inVert.worldPos, 1.0)).z;
@@ -491,6 +513,7 @@ SceneOutput fragMain(VSOutput inVert, bool frontFacing : SV_IsFrontFace) {
     SurfaceData surface = EvaluateSurface(surfaceIn);
 
     if (kCutout && surface.alpha < pc.alphaCutoff) { discard; }
+    if (kCutout && FadeHole(inVert.pos.xy, InstanceFade(inVert.effect.y))) { discard; }
     if (kAdditive) {
         // Two parts. The PATTERN: albedo (texture x tint, and the object's own tint) times the alpha,
         // so a texture's see-through parts add nothing. The GLOW: the emissive, over the whole surface,

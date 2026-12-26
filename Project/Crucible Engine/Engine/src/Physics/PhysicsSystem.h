@@ -7,7 +7,7 @@
 *                Email: chunkwangxavier.tan@digipen.edu,
 *                Email: jeandavidvidal.c@digipen.edu
 * \date          22 September 2026
-* \version       1.11
+* \version       1.12
 * \brief
 *                Crucible::Physics: the public face of the Jolt physics
 *                world. Bodies, characters, joints, raycasts and forces,
@@ -41,6 +41,7 @@
 *    -v1.11      ShapeDesc::m_volume: a HeightField's cave volume
 *                (Math/TerrainVolume.h), holes in the heightfield under it
 *                and its surface as a triangle mesh
+*    -v1.12      BodyDesc::m_wreck: pieces of one wreck bump into each other
 *
 **************************************************************************/
 #pragma once
@@ -203,6 +204,14 @@ namespace Crucible {
         std::uint8_t  m_lockedAxes     = AxisLock::None; // AxisLock bits. Dynamic bodies only; locking ALL of them is refused (make it Static)
         bool          m_isSensor    = false;   // Unity's isTrigger: reports what enters and leaves, blocks nothing
         std::uint64_t m_userData    = 0;       // yours. The ECS binding puts the Entity in here
+
+        // Pieces broken off one thing, on the Corpse layer (the player's mech falls apart
+        // into several ragdolls). Bodies with the same wreck number but another part number
+        // bump into each other; those that overlap when they are made pass through each other
+        // until they have come apart once, or the overlap would throw them. 0 = no wreck: a
+        // corpse body then touches the arena only.
+        std::uint32_t m_wreck       = 0;
+        std::uint32_t m_wreckPart   = 0;
 
     };  // BODYDESC STRUCT
 

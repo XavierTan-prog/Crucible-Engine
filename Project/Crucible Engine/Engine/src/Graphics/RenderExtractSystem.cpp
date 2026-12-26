@@ -13,6 +13,7 @@
 *    -v1.1       a switched-off AnimatedModel draws the rest pose
 *    -v1.2       the effect clock: an age and a seed for every MeshRenderer
 *                entity (BeginEffect, SendEffect)
+*    -v1.3       FadeThisFrame, SendFade (Hugo)
 *
 **************************************************************************/
 
@@ -46,6 +47,7 @@ namespace Crucible {
         record.restPose = {}; record.modelAsset = 0;
         record.restPoseValid = false;
         record.effectSent = false;   // whatever proxies come next have to be given the effect age and seed again
+        record.fadeSent   = 0.0f;    // and start out solid
     }
 
     void RenderExtractSystem::BeginEffect(ProxyRecord& record, Entity entity, double now) {
@@ -61,6 +63,36 @@ namespace Crucible {
         hash ^= hash >> 16;
         record.effectSeed = static_cast<float>(hash >> 8) * (1.0f / 16777216.0f);
         record.effectSent = false;
+        record.fade       = 0.0f;   // a new entity in the slot: the last one's fade is not its own
+    }
+
+    bool RenderExtractSystem::FadeThisFrame(Entity entity, float fade) {
+        if (entity.index >= m_records.size()) { return false; }
+        ProxyRecord& record = m_records[entity.index];
+        if (record.seenFrame == 0 || record.generation != entity.generation) { return false; }
+        const std::uint64_t next = m_frame + 1;   // scripts run before this frame's Update, which counts it
+        record.fade      = record.fadeFrame == next ? std::max(record.fade, fade) : fade;
+        record.fadeFrame = next;
+        return true;
+    }
+
+    bool RenderExtractSystem::IsDrawnNear(Entity entity, const glm::vec3& a, const glm::vec3& b, float distance) const {
+        if (entity.index >= m_records.size()) { return false; }
+        const ProxyRecord& record = m_records[entity.index];
+        if (record.seenFrame == 0 || record.generation != entity.generation) { return false; }
+        if (record.proxy.IsValid() && m_renderer.IsRenderProxyNear(record.proxy, a, b, distance)) { return true; }
+        for (const auto& part : record.parts) {
+            if (m_renderer.IsRenderProxyNear(part.proxy, a, b, distance)) { return true; }
+        }
+        return false;
+    }
+
+    void RenderExtractSystem::SendFade(ProxyRecord& record) {
+        if (record.fade == record.fadeSent) { return; }
+        if (!record.proxy.IsValid() && record.parts.empty()) { return; }   // nothing to give it to yet
+        if (record.proxy.IsValid()) { m_renderer.SetRenderProxyFade(record.proxy, record.fade); }
+        for (const auto& part : record.parts) { m_renderer.SetRenderProxyFade(part.proxy, record.fade); }
+        record.fadeSent = record.fade;
     }
 
     void RenderExtractSystem::SendEffect(ProxyRecord& record) {
@@ -239,7 +271,7 @@ namespace Crucible {
         // this frame is drawn at age 0.
         const double now = m_renderer.GetEffectTime() + (running ? std::max(world.DeltaTime(), 0.0f) : 0.0f);
 
-        m_query->ForEach([this, &world, now](Entity entity, const WorldTransform& worldTransform, const MeshRenderer& meshRenderer) {
+        m_query->ForEach([this, &world, now, running](Entity entity, const WorldTransform& worldTransform, const MeshRenderer& meshRenderer) {
             if (entity.index >= m_records.size()) { m_records.resize(static_cast<size_t>(entity.index) + 1); }
             ProxyRecord& record = m_records[entity.index];
             if (record.seenFrame == 0) {
@@ -254,6 +286,8 @@ namespace Crucible {
                 BeginEffect(record, entity, now);   // a new entity: a new age and seed
             }
             record.seenFrame = m_frame;
+            // Not asked for this frame: solid again. In Pause no script can ask, so it is held.
+            if (running && record.fadeFrame != m_frame) { record.fade = 0.0f; }
 
             // A Water on the same entity: this mesh is the water's surface, not an ordinary object
             // (whether or not the MeshRenderer is set visible). The proxy stays, hidden, so it is
@@ -279,11 +313,13 @@ namespace Crucible {
                 const AnimatedModel* animation = world.IsComponentActive<AnimatedModel>(entity) ? world.Read<AnimatedModel>(entity) : nullptr;
                 ExtractModel(entity, worldTransform, meshRenderer, animation, record);
                 SendEffect(record);   // to the model's parts, new ones included
+                SendFade(record);
                 return;
             }
             if (record.modelAsset != 0) ReleaseDraws(record);
             if (!record.proxy.IsValid()) record.proxy = m_renderer.CreateRenderProxy(EntityToUserData(entity));
             SendEffect(record);
+            SendFade(record);
             m_renderer.SetRenderProxySceneHidden(record.proxy, record.hiddenFrame == m_frame);   // editor scene visibility
 
             // Hidden, or not yet computed this frame (e.g. spawned during PreRender - see

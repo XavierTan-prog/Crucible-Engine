@@ -3,7 +3,9 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 November 2026
-* \version       1.0
+* \version       1.1   on-screen skip hint; controller A / Start also skip;
+*                      the logo slams in again on the way back to the title;
+*                      no intro after a completed mission
 * \brief         The main menu's boot intro: the golem powers on and looks
 *                up at the camera, the LITHO / MACHIA logo slams in, then
 *                the Start / Options / Quit buttons fade in.
@@ -24,13 +26,25 @@
 *                   clip's length).
 *      4. Buttons   the three buttons fade in together, then become
 *                   clickable.
-*    Click, Space, Enter or Esc jumps straight to the end. IsFinished then
-*    tells the next script (Start, the camera pans) that the menu is ready.
+*    Click, Space, Enter, Esc, or A / Start on a controller (MenuSkip) skips
+*    to the end behind a quick fade (skipFade: to black, the end put in place,
+*    and back); skipHint is the line on screen that says so. It is only shown
+*    here: the same press skips the menu's later animations too.
+*    IsFinished then tells the next script (Start, the camera pans) that the
+*    menu is ready.
+*
+*    After a completed mission the menu opens on the quest board, so there is
+*    no intro (StartsOnBoard): the golem is up and lit from the first frame,
+*    the logo and the title buttons wait for the first visit to the title.
+*
+*    ReturnLogo / LandLogo: MainMenuFlow's, for going back to the title. They
+*    are here because the slam, its sound and its length are.
 *
 *    Unity: a Timeline, or a coroutine with yield-waits; here it is a small
 *    state machine stepped by OnUpdate, using MenuTween for the motion.
 *
 **************************************************************************/
+using System;
 using System.Collections.Generic;
 
 namespace Crucible.Scripts
@@ -51,13 +65,26 @@ namespace Crucible.Scripts
         // ---- The logo ----
         public Entity logo;                  // the "logo" entity with the MeshRenderer and AnimatedModel
         public float beatSeconds = 0.3f;     // pause between the golem settling and the slam
-        public float logoSeconds = 1.83f;    // Logo_Start's length: LITHO lands ~0.7 s, MACHIA ~1.5 s
+        public float logoSeconds = 1.83f;    // Logo_Start's length: LITHO lands ~0.75 s, MACHIA ~1.5 s
+        // Back at the title, a skip plays the slam this much faster at most, however short the skip is.
+        // LITHO is seen falling for 5 to 6 frames at 60 fps; at 1.5 that is 3 to 4, at 2 only 2 to 3,
+        // and at 7 (the whole slam in 0.25 s) both halves just popped into place.
+        public float slamRushSpeed = 1.5f;
 
         // ---- The buttons ----
         public Entity startButton;           // each has a UIImage and a child "Text" with a UIText
         public Entity optionsButton;
         public Entity quitButton;
         public float buttonFadeSeconds = 0.6f;
+
+        // ---- The skip hint ----
+        // "Skip Hint" on the menu's canvas: its words, place and colour are edited in the scene.
+        // On screen from the first frame; fades out while the buttons fade in.
+        public Entity skipHint;              // has a UIText (empty = no hint, skipping still works)
+        // "Skip Fade": a black UIImage over the whole screen, clear in the scene. A skip fades it in,
+        // jumps to the intro's end behind it, and fades it out.
+        public Entity skipFade;              // (empty = a hard cut)
+        public float skipFadeSeconds = 0.3f; // there and back
 
         // ---- The head light (the glow on the golem's head) ----
         public Entity headLight;                 // the "MainMenuHeadLight" entity (found by name if left empty)
@@ -75,6 +102,9 @@ namespace Crucible.Scripts
         /// <summary>True once the buttons are in and clickable (also after a skip, one frame later).</summary>
         public bool IsFinished { get; private set; }
 
+        /// <summary>True when this menu follows a completed mission: no intro, MainMenuFlow opens the quest board.</summary>
+        public bool StartsOnBoard { get; private set; }
+
         private enum Phase { Waking, Beat, Slam, Buttons, Finished }
         private Phase phase = Phase.Waking;
         private float phaseTime;             // seconds since the current phase began
@@ -84,6 +114,8 @@ namespace Crucible.Scripts
         private MenuTween wait;              // the Beat and the Slam
         private readonly List<MenuTween> fades = new List<MenuTween>();
         private bool slamStarted;            // PlayStart sent (decides what Skip must do)
+        private MenuTween covering;          // a skip: the screen going black, or null
+        private MenuTween uncovering;        // ...and coming back, on the finished intro
 
         // One button's parts, with the opacities the scene gave them (faded back up to these).
         private struct ButtonParts
@@ -107,6 +139,10 @@ namespace Crucible.Scripts
 
         // Seconds left before logoStartSound plays (see PlayLogoStartSound); < 0 = none waiting.
         private float logoStartSoundTimer = -1f;
+
+        // Seconds left before the logo slams in again (see ReturnLogo); < 0 = none waiting.
+        private float logoReturnTimer = -1f;
+        private bool returning;              // from that slam's start until LandLogo (see RushLogo)
 
         // headLightStartLoop's temporary sound entity (see PlayHeadLightStartLoop), or null.
         private Entity headLightLoopVoice;
@@ -136,6 +172,9 @@ namespace Crucible.Scripts
             AddHeadLightGlow("Sprite");
             AddHeadLightGlow("Sparks");
 
+            StartsOnBoard = QuestBoard.TakeOpenOnBoard();
+            if (StartsOnBoard) { StartSettled(); return; }
+
             // The head light's sound (and its loop) start with the scene, before the light fades in.
             PlayHeadLightSound();
 
@@ -145,24 +184,41 @@ namespace Crucible.Scripts
 
         public override void OnUpdate(float deltaTime)
         {
-            // First: a delayed logo sound keeps counting down even once the intro has finished.
+            // First: a delayed logo sound keeps counting down even once the intro has finished, and
+            // the logo only ever returns after it has.
             UpdateLogoStartSoundDelay(deltaTime);
+            UpdateLogoReturn(deltaTime);
+
+            if (uncovering != null)
+            {
+                uncovering.Update(deltaTime);
+                if (uncovering.Done) uncovering = null;
+            }
+            if (covering != null)
+            {
+                covering.Update(deltaTime);
+                if (covering.Done)
+                {
+                    // Black: nobody sees the jump. Then back up on the finished menu.
+                    covering = null;
+                    if (phase != Phase.Finished) Skip();
+                    uncovering = FadeCover(0f);
+                    return;
+                }
+                // Not black yet: the intro plays on under it (and may even end by itself).
+            }
 
             if (phase == Phase.Finished)
             {
-                // The buttons go live one frame AFTER the intro ends. A button only counts a press
-                // that lands while it is clickable, so the click that skipped the intro (pressed
-                // last frame) can't also press Start if the mouse happened to be over it.
-                if (!IsFinished) EnableButtons();
+                // The buttons go live one frame AFTER the intro ends; after a skip, once its fade is
+                // over and a moment more (MenuSkip.Used). A button only counts a press that lands
+                // while it is clickable, so neither half of a double click to skip can press Start.
+                if (!IsFinished && covering == null && uncovering == null && !MenuSkip.Used) EnableButtons();
                 return;
             }
 
-            if (Input.IsPressed(KeyCode.MouseLeft) || Input.IsPressed(KeyCode.Space) ||
-                Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.Escape))
-            {
-                Skip();
-                return;
-            }
+            if (MenuSkip.Pressed && !MenuSkip.Used && covering == null) StartSkip();
+            if (phase == Phase.Finished) return;   // no skipFade: it cut straight to the end
 
             phaseTime += deltaTime;
 
@@ -221,6 +277,31 @@ namespace Crucible.Scripts
         }
 
         /*********************************************************************
+         \brief  A skip press. Starts the fade to black (OnUpdate takes it from
+                 there), or, with only the buttons still fading in, hurries
+                 those: everything else is in place, so there is nothing to
+                 hide. Without a skipFade it is a hard cut.
+         *********************************************************************/
+        private void StartSkip()
+        {
+            MenuSkip.UseFor(skipFadeSeconds);
+            if (phase == Phase.Buttons)
+            {
+                foreach (MenuTween fade in fades) fade.Rush(skipFadeSeconds);
+                return;
+            }
+            covering = FadeCover(1f);
+            if (covering == null) Skip();
+        }
+
+        // Half of skipFadeSeconds for skipFade's image to reach `alpha`; null without one.
+        private MenuTween FadeCover(float alpha)
+        {
+            UIImage image = skipFade != null ? skipFade.GetComponent<UIImage>() : null;
+            return image != null ? MenuTween.Fade(image, alpha, skipFadeSeconds * 0.5f, Ease.Linear) : null;
+        }
+
+        /*********************************************************************
          \brief  Jumps to the end of the intro from whatever phase it is in:
                  golem upright, logo stacked, buttons shown and clickable.
          *********************************************************************/
@@ -247,6 +328,109 @@ namespace Crucible.Scripts
             foreach (MenuTween fade in fades) fade.Finish();
             Finish();
         }   // MainMenuIntro::Skip()
+
+        /*********************************************************************
+         \brief  The menu as the intro would leave it, but with the title still
+                 put away (MainMenuFlow opens the quest board): golem upright,
+                 head light on, its loop playing, no skip hint. The logo stays
+                 hidden and the buttons clear and unclickable, as OnCreate set
+                 them; MainMenuFlow brings both in on the way to the title.
+         *********************************************************************/
+        private void StartSettled()
+        {
+            if (torso != null) torso.Transform.Rotation = Quaternion.Euler(torsoUpright, 0f, 0f);
+            if (head != null)  head.Transform.Rotation  = Quaternion.Euler(headUpright, 0f, 0f);
+            StartHeadLightFade();
+            headLightFade.Finish();
+            PlayHeadLightStartLoop();   // not headLightSound: that is the light powering on
+            UIText hint = skipHint != null ? skipHint.GetComponent<UIText>() : null;
+            if (hint != null) SetAlpha(hint, 0f);
+            Enter(Phase.Finished);
+            IsFinished = true;   // at once: no intro ran, so there is no skip click to keep off the buttons
+        }   // MainMenuIntro::StartSettled()
+
+        // ------------------------------------------------------------------ MainMenuFlow's calls
+
+        /*********************************************************************
+         \brief  Going back to the title: `delay` seconds from now the logo
+                 slams in exactly as in the intro, sound included. The caller
+                 waits delay + logoSeconds, then calls LandLogo.
+         *********************************************************************/
+        public void ReturnLogo(float delay)
+        {
+            logoReturnTimer = Math.Max(delay, 0f);   // UpdateLogoReturn starts it
+        }
+
+        /*********************************************************************
+         \brief  A skip press while the logo explodes or returns: what is left
+                 of it, `left` seconds, plays in `seconds`. The slam goes
+                 slamRushSpeed times faster at most, so it takes longer; one
+                 still waiting for its delay starts now. Its sound, if it is
+                 still to come, comes sooner to match. Returns the seconds the
+                 logo needs from now, for the caller's wait.
+         *********************************************************************/
+        public float RushLogo(float left, float seconds)
+        {
+            if (logo == null || seconds <= 0f) return seconds;
+            if (logoReturnTimer >= 0f)
+            {
+                if (SendReturn()) PlayLogoStartSound();
+                left = logoSeconds;
+            }
+            float rate = left / seconds;
+            if (returning) rate = Math.Min(rate, slamRushSpeed);
+            rate = Math.Max(rate, 1f);    // nearly over: it just plays out
+            logo.Animator.Speed = rate;   // back to 1 in LandLogo or HideLogo
+            if (logoStartSoundTimer >= 0f) logoStartSoundTimer /= rate;
+            return left / rate;
+        }
+
+        /// <summary>The logo has exploded: hidden until ReturnLogo, its speed back to normal.</summary>
+        public void HideLogo()
+        {
+            if (logo == null) return;
+            logo.SetEnabled<MeshRenderer>(false);
+            logo.Animator.Speed = 1f;
+        }
+
+        /*********************************************************************
+         \brief  The end of ReturnLogo, played out or rushed: the logo is
+                 stacked, its speed back to normal.
+         *********************************************************************/
+        public void LandLogo()
+        {
+            if (logo == null) return;
+            if (logoReturnTimer >= 0f) SendReturn();   // rushed in no time at all: it never began
+            returning = false;
+            logo.Animator.Speed = 1f;
+            // Logo_Start -> Logo_Idle now. Played out, this only beats the clip's own end by a frame,
+            // in the same pose. Sent too late it would stay set; SendReturn clears it next time.
+            logo.Animator.SetTrigger("Skip");
+        }
+
+        // Counts down ReturnLogo's delay, then starts the slam.
+        private void UpdateLogoReturn(float deltaTime)
+        {
+            if (logoReturnTimer < 0f) return;
+            logoReturnTimer -= deltaTime;
+            if (logoReturnTimer > 0f) return;
+            if (SendReturn()) PlayLogoStartSound();
+        }
+
+        // Shows the logo and sends it to Logo_Start (from any state: after a mission it never played).
+        private bool SendReturn()
+        {
+            logoReturnTimer = -1f;
+            returning = true;
+            if (logo == null) return false;
+            logo.SetEnabled<MeshRenderer>(true);
+            logo.Animator.ResetTrigger("Skip");   // one left over would end the slam as it begins
+            if (logo.Animator.SetTrigger("Return")) return true;
+            Log.Warning("MainMenuIntro: the logo's Animator has no Return trigger (MainMenuLogo.animcontroller).");
+            return false;
+        }
+
+        // ------------------------------------------------------------------ helpers
 
         // Remembers one button's parts and hides it: invisible and not clickable until the fade.
         private void AddButton(Entity entity)
@@ -287,12 +471,18 @@ namespace Crucible.Scripts
         private void StartHeadLightFade()
         {
             headLightFade = MenuTween.Value(0f, 1f, headLightFadeSeconds, SetHeadLightLevel);
+            // TorsoSelector may have the whole light off (a worn set with no place for it). An emitter
+            // switched on would show all the same, so the light comes on for just this moment: off again
+            // below, it remembers that its emitters are to be on when TorsoSelector next shows it.
+            bool keptOff = headLight != null && !headLight.IsActiveSelf;
+            if (keptOff) headLight.SetActive(true);
             // The scene saves Sprite and Sparks switched off: on now, starting from alpha 0.
             foreach (GlowParts glow in headLightGlows)
             {
                 glow.emitter.Entity.SetEnabled<ParticleEmitter>(true);
                 glow.emitter.Play();
             }
+            if (keptOff) headLight.SetActive(false);
         }
 
         /*********************************************************************
@@ -376,7 +566,8 @@ namespace Crucible.Scripts
                 PlayLogoStartSound();
         }
 
-        // Fades every button's picture and label back up to the opacity the scene gave it.
+        // Fades every button's picture and label back up to the opacity the scene gave it, and the
+        // skip hint away: in the same list, so Skip finishes it with the rest and it can't be left up.
         private void StartFades()
         {
             fades.Clear();
@@ -385,6 +576,8 @@ namespace Crucible.Scripts
                 if (parts.image != null) fades.Add(MenuTween.Fade(parts.image, parts.imageAlpha, buttonFadeSeconds));
                 if (parts.text != null)  fades.Add(MenuTween.Fade(parts.text, parts.textAlpha, buttonFadeSeconds));
             }
+            UIText hint = skipHint != null ? skipHint.GetComponent<UIText>() : null;
+            if (hint != null) fades.Add(MenuTween.Fade(hint, 0f, buttonFadeSeconds));
         }
 
         // The end, normal or skipped. The buttons go live next frame (see OnUpdate).

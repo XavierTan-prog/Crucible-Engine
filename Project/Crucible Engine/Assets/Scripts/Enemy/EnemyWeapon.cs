@@ -736,7 +736,7 @@ namespace Crucible.Scripts
 
             amount *= moveDamageScale;
             float before = attackTarget.CurrentHealth;
-            if (!attackTarget.ApplyDamage(amount)) return;
+            if (!attackTarget.ApplyDamageFrom(amount, Flat(offset).Length > 0.01f ? offset : strikeFacing, HitStyles.Of(equippedWeapon))) return;
             if (weaponMechanics && weaponState != null)   // a lifesteal weapon heals the enemy too
                 foreach (WeaponMechanic mechanic in WeaponMechanic.Of(equippedWeapon))
                     mechanic.OnDamageDealt(this, weaponState, Math.Max(0f, before - Math.Max(0f, attackTarget.CurrentHealth)));
@@ -835,9 +835,11 @@ namespace Crucible.Scripts
         {
             MechWeapon gun = GunFor(attack);
             float now = Time.ElapsedTime;
-            if (gun.IsEmpty) { gun.Rearm(); gun.SetReadyIn(now, gun.Def.Reload); }   // enemies never run out: the reserve refills
             int cost = WeaponMechanic.AmmoFor(gun, WeaponMechanic.ShotsFor(gun));
             if (!gun.TryAttack(now, cost)) return false;
+            // Enemies never run out: the reserve refills with its last round, and the reload starts right then,
+            // as after any other magazine. Filled only at the next attack, that attack would aim and not fire.
+            if (gun.IsEmpty) gun.RefillAndReload(now);
             FireMoveShot(attack);
             return true;
         }

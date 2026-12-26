@@ -29,6 +29,7 @@
 *                "input/keys"; an old file's changed keys are moved over once
 *    -v1.6       the move from "input/keys" removed; Save still drops the
 *                old key (Hugo Low Ren Hao)
+*    -v1.7       "quality/cameraMotion" (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #include "UserSettings.h"
@@ -230,6 +231,7 @@ namespace Crucible {
         graphics.vignette            = doc.Get("quality/vignette",            graphics.vignette);
         graphics.filmGrain           = doc.Get("quality/filmGrain",           graphics.filmGrain);
         graphics.chromaticAberration = doc.Get("quality/chromaticAberration", graphics.chromaticAberration);
+        graphics.cameraMotion        = ClampCameraMotion(doc.Get("quality/cameraMotion", graphics.cameraMotion));
         // The saved level is only a label: worked out again from the settings, so a
         // hand-edited file can never say "High" over settings that are not High.
         graphics.quality          = MatchQualityLevel(graphics);
@@ -280,6 +282,7 @@ namespace Crucible {
         doc.Set("quality/vignette",            settings.graphics.vignette);
         doc.Set("quality/filmGrain",           settings.graphics.filmGrain);
         doc.Set("quality/chromaticAberration", settings.graphics.chromaticAberration);
+        doc.Set("quality/cameraMotion",        Tidy(settings.graphics.cameraMotion));
 
         if (!doc.SaveToFile(path)) {
             CRU_WARN("[UserSettings] could not write '{}'", PathToUtf8(path));

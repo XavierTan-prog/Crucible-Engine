@@ -3,7 +3,9 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 November 2026
-* \version       1.0
+* \version       1.1   every animation can be skipped (see RushOnPress); the
+*                      logo slams in again on the title; opens on the quest
+*                      board after a completed mission
 * \brief         The main menu's camera moves between its four views:
 *                Title (camera position 1), Tables (position 2), Torsos
 *                (position 3) and Quests (above the quests table).
@@ -33,18 +35,32 @@
 *                         close it instead of leaving the table.
 *      Quests -> Tables   Back (a drop still running lands at once); the
 *                         label and the light fade back during the pan.
-*      Tables -> Title    Back: the camera pans up, the logo comes back
-*                         (Return trigger), the title buttons fade in.
+*      Tables -> Title    Back: the camera pans up, the logo slams in the way
+*                         it does in the intro (MainMenuIntro.ReturnLogo),
+*                         then the title buttons fade in.
 *                         BackSlab (the stone at the tables) does the same.
 *                         Hovered, its label brightens and its VFX plays,
 *                         like the tables.
+*    After a completed mission the menu opens in Quests instead of Title
+*    (MainMenuIntro.StartsOnBoard): the camera is already above the table,
+*    and the stones drop once the loading screen is gone. Failing or
+*    quitting a mission opens on the title, with the intro.
+*
 *    The torso arrows and Confirm only show in the torso view, Back in the
 *    torso and quest views (not at the tables); they all fade in on arrival
 *    and out as the view is left (over the quest table Back sits top-left,
 *    clear of the quest tablet). Esc goes back one level
 *    from every view. While the camera is
-*    moving every click and key is ignored, so a move can't start halfway
-*    through another.
+*    moving a click or key can't start another move; it skips this one.
+*
+*    Skipping (MenuSkip's keys): one press fast-forwards whatever is playing
+*    at that moment - the logo's explosion, a camera move, the torsos or
+*    quest stones dropping in, a quest opening - to its end in skipSeconds,
+*    and what follows still plays. It is the same code that plays it, only
+*    faster, so the menu is left exactly as if the player had waited.
+*    Presses during the rush and just after it do nothing (MenuSkip.UseFor),
+*    so a double click skips one thing and opens nothing. The logo's slam
+*    takes a little longer (MainMenuIntro.slamRushSpeed), to be seen at all.
 *
 *    The title buttons and the logo are MainMenuIntro's fields (same
 *    entity), so they are only wired once.
@@ -63,6 +79,12 @@ namespace Crucible.Scripts
         public Entity camPosition2;          // Tables
         public Entity camPosition3;          // Torsos: the golem in the centre
         public float panSeconds = 1.5f;
+
+        // ---- Skipping ----
+        // A skip press: what is left of whatever is playing takes this long (0 = a hard cut). Shorter
+        // than ~0.15 the camera's path can't be followed any more; longer, it stops feeling like a skip.
+        // (The intro has its own: MainMenuIntro.skipFadeSeconds.)
+        public float skipSeconds = 0.25f;
 
         // ---- The tables ----
         // Each table is an empty parent ("table2") holding the model with the collider and label
@@ -132,6 +154,10 @@ namespace Crucible.Scripts
         public Entity optionsCanvas;         // "OptionsCanvas" (found by name if left empty)
         public float buttonFadeSeconds = 0.3f;
         public float startDelay = 0.9f;      // after Start, before the pan: the logo's explode (0.83 s) plays out
+        // Back to the title: seconds into the pan before the logo's slam starts. Its first letters
+        // only drop into view ~0.6 s in, so starting it 0.6 s before the pan ends wastes no time and
+        // still lands every letter with the camera there to see it.
+        public float logoReturnDelay = 0.9f;
         // Over the quest table Back moves to the top-left (Hugo: at its usual spot it covers the quest
         // tablet), and goes back to its scene spot on leaving. In reference pixels from its anchor (the
         // screen centre), +y down: (-760, -440) puts the 320 x 120 button 40 px in from the top-left
@@ -155,6 +181,11 @@ namespace Crucible.Scripts
         // The move in progress: every tween here runs together, then `arrived` runs once.
         private readonly List<MenuTween> running = new List<MenuTween>();
         private Action arrived;
+        private MenuTween logoMove;          // the one in `running` that waits for the logo's explosion or slam
+        private bool titleButtonsDue;        // faded in, but not clickable until a skip's presses are over
+
+        private bool started;                // the opening view has been chosen (first update after the intro)
+        private bool waitingForLoad;         // opened on the quest board, the loading screen still over it
 
         // The tables' labels and their scene colours (hover brightens, then puts these back).
         private WorldText torsoLabel, questLabel, backSlabLabel;
@@ -238,6 +269,22 @@ namespace Crucible.Scripts
             // The intro owns the screen until its buttons are in.
             if (intro != null && !intro.IsFinished) return;
 
+            if (!started)
+            {
+                started = true;
+                if (intro != null && intro.StartsOnBoard) OpenOnBoard();
+            }
+            if (waitingForLoad)
+            {
+                // It is still fading away over the new scene: the stones would drop half unseen.
+                if (LoadingScreen.IsLoading) return;
+                waitingForLoad = false;
+                ArriveAtQuests();
+                return;
+            }
+
+            RushOnPress();
+
             if (running.Count > 0)
             {
                 bool allDone = true;
@@ -255,9 +302,56 @@ namespace Crucible.Scripts
                 return;
             }
 
+            if (titleButtonsDue && !MenuSkip.Used)
+            {
+                titleButtonsDue = false;
+                SetTitleButtonsClickable(true);
+            }
+
             if (Input.IsPressed(KeyCode.Escape)) { Back(); return; }
             if (view == View.Tables) UpdateTables();
         }
+
+        /*********************************************************************
+         \brief  On a skip press, rushes everything playing right now to its
+                 end: the move in `running`, the torsos, the quest stones, an
+                 opening quest. If any of it is playing, presses are used up
+                 until just after the rush: a double click can't also pick the
+                 stone or table that turns up under the mouse. If nothing is,
+                 the press is left for whoever wants it (a click on a table,
+                 say).
+         *********************************************************************/
+        private void RushOnPress()
+        {
+            if (MenuSkip.Used) return;
+            // A camera move has a next step waiting; a view's buttons fading in have none. During a
+            // move no button can be pressed, so any click skips. In a view its buttons are live.
+            bool moving = running.Count > 0 && arrived != null;
+            if (!(moving ? MenuSkip.Pressed : MenuSkip.PressedInView)) return;
+
+            // The logo says how long it needs: its slam must stay slow enough to see (RushLogo).
+            float logoSeconds = skipSeconds;
+            float logoLeft = logoMove != null ? logoMove.Remaining : 0f;
+            if (logoLeft > 0f && intro != null)
+            {
+                logoSeconds = intro.RushLogo(logoLeft, skipSeconds);
+                if (logoExplodeSoundTimer >= 0f) logoExplodeSoundTimer *= logoSeconds / logoLeft;   // with the letters, not after
+            }
+            bool playing = running.Count > 0;
+            float longest = 0f;   // seconds until all of it is over
+            foreach (MenuTween tween in running)
+            {
+                tween.Rush(tween == logoMove ? logoSeconds : skipSeconds);
+                longest = Math.Max(longest, tween.Remaining);
+            }
+            // Arriving somewhere starts two things at once (Back fades in while the stones drop):
+            // they play together, so one press rushes them together.
+            bool others = torsos != null && torsos.Rush(skipSeconds);
+            if (questStones != null && questStones.Rush(skipSeconds)) others = true;
+            if (questPicker != null && questPicker.Rush(skipSeconds)) others = true;
+            if (others) longest = Math.Max(longest, skipSeconds);
+            if (playing || others) MenuSkip.UseFor(longest);
+        }   // MainMenuFlow::RushOnPress()
 
         /*********************************************************************
          \brief  Shows (true) or hides (false) the options menu: OptionsCanvas'
@@ -312,7 +406,8 @@ namespace Crucible.Scripts
             SetTitleButtonsClickable(false);
             if (intro != null && intro.logo != null && intro.logo.Animator.SetTrigger("Explode"))
                 PlayLogoExplodeSound();
-            List<MenuTween> first = new List<MenuTween> { MenuTween.Wait(startDelay) };
+            MenuTween explosion = MenuTween.Wait(startDelay);
+            List<MenuTween> first = new List<MenuTween> { explosion };
             FadeTitleButtons(0f, first);   // shorter than the delay, so they are gone before the pan
             Run(first, () =>
             {
@@ -321,9 +416,10 @@ namespace Crucible.Scripts
                 SetTitleButtonsActive(false);
                 // The explode (0.83 s) is over by now and holds its last frame, letters thrown at
                 // the camera: hidden before the pan so none can hang in view. Return brings it back.
-                if (intro != null && intro.logo != null) intro.logo.SetEnabled<MeshRenderer>(false);
+                if (intro != null) intro.HideLogo();
                 Run(PanTo(camPosition2), () => view = View.Tables);
             });
+            logoMove = explosion;   // after Run, which clears it
         }
 
         /*********************************************************************
@@ -354,8 +450,9 @@ namespace Crucible.Scripts
                     // A quest is open: Back closes it (its stone flies home), the view stays.
                     if (questPicker != null && questPicker.IsOpen) { questPicker.Close(); break; }
                     if (questPicker != null) questPicker.End();
-                    // Leaving mid-drop: every stone lands at once (and the shake stops) before the pan.
-                    if (questStones != null) questStones.Skip();
+                    // Leaving mid-drop: the stones left fall together as the pan starts (and the shake
+                    // stops before it, so the pan starts from the camera's real spot).
+                    if (questStones != null) questStones.Rush(skipSeconds);
                     List<MenuTween> outOfQuests = PanTo(camPosition2);
                     outOfQuests.Add(FadeLabel(questLabel, questLabelColour.A, panSeconds));   // the label comes back
                     if (vignette != null) outOfQuests.Add(MenuTween.Fade(vignette, 0f, panSeconds));   // and the light
@@ -369,19 +466,29 @@ namespace Crucible.Scripts
 
                 case View.Tables:
                     ClearHover();
-                    if (intro != null && intro.logo != null)
+                    // Two moves in a row, in the intro's order: the logo slams in as the camera
+                    // arrives, then the buttons fade in.
+                    List<MenuTween> toTitle = PanTo(camPosition1);
+                    MenuTween slam = null;
+                    if (intro != null)
                     {
-                        intro.logo.SetEnabled<MeshRenderer>(true);
-                        intro.logo.Animator.SetTrigger("Return");   // Logo_Explode -> Logo_Idle
+                        intro.ReturnLogo(logoReturnDelay);
+                        slam = MenuTween.Wait(logoReturnDelay + intro.logoSeconds);
+                        toTitle.Add(slam);
                     }
-                    List<MenuTween> tweens = PanTo(camPosition1);
-                    SetTitleButtonsActive(true);   // back on (still unclickable) so they can fade in
-                    FadeTitleButtons(1f, tweens);
-                    Run(tweens, () =>
+                    Run(toTitle, () =>
                     {
-                        SetTitleButtonsClickable(true);
-                        view = View.Title;
+                        if (intro != null) intro.LandLogo();   // stacked, also when this was rushed
+                        SetTitleButtonsActive(true);   // back on (still unclickable) so they can fade in
+                        List<MenuTween> buttonsIn = new List<MenuTween>();
+                        FadeTitleButtons(1f, buttonsIn);
+                        Run(buttonsIn, () =>
+                        {
+                            titleButtonsDue = true;   // clickable from the next frame (OnUpdate)
+                            view = View.Title;
+                        });
                     });
+                    logoMove = slam;   // after Run, which clears it
                     break;
             }
         }
@@ -400,7 +507,8 @@ namespace Crucible.Scripts
                 if (table != null) OnTableHoverStart(table);
             }
             // table1 only reacts to hover: it has no view to go to.
-            if (table == null || table == sideTable || !Input.IsPressed(KeyCode.MouseLeft)) return;
+            // Nor may a double click that skipped the camera's move here open a table.
+            if (table == null || table == sideTable || !Input.IsPressed(KeyCode.MouseLeft) || MenuSkip.Used) return;
 
             ClearHover();
             PlayTableClickSound();
@@ -417,32 +525,53 @@ namespace Crucible.Scripts
                     view = View.Torsos;
                 });
             }
-            else
-            {
-                // Centred over the tray (QuestStones sits at its floor's centre); the table's own
-                // origin is a few centimetres off, enough to cut one edge at this distance.
-                Entity centre = questStones != null && questStones.stones != null ? questStones.stones : questTable;
-                Vector3 above = centre.Transform.WorldPosition + new Vector3(0f, questHeight, 0f);
-                List<MenuTween> tweens = new List<MenuTween>
-                {
-                    MenuTween.Move(viewCamera.Transform, above, panSeconds),
-                    MenuTween.Rotate(viewCamera.Transform, Quaternion.Euler(questPitch, 0f, 0f), panSeconds),
-                    // The "Quests" label fades out over the first half of the pan: once chosen it's
-                    // in the way (it floats above the table, between the camera and the stones).
-                    FadeLabel(questLabel, 0f, panSeconds * 0.5f)
-                };
-                // The surroundings darken as the camera comes over the table.
-                if (vignette != null) tweens.Add(MenuTween.Fade(vignette, vignetteAlpha, panSeconds));
-                Run(tweens, () =>
-                {
-                    if (backRect != null) backRect.Position = new Vector2(questBackX, questBackY);   // top-left, clear of the tablet
-                    ShowButtons(backButton);   // Back (only) in this view too
-                    if (questStones != null) questStones.Play(viewCamera); // the stones drop, first visit only
-                    if (questPicker != null) questPicker.Begin(viewCamera); // picking starts once they are down
-                    view = View.Quests;
-                });
-            }
+            else Run(PanToQuests(), ArriveAtQuests);
         }
+
+        // Tables -> Quests: the camera goes above the quest table, looking down.
+        private List<MenuTween> PanToQuests()
+        {
+            // Centred over the tray (QuestStones sits at its floor's centre); the table's own
+            // origin is a few centimetres off, enough to cut one edge at this distance.
+            Entity centre = questStones != null && questStones.stones != null ? questStones.stones : questTable;
+            Vector3 above = centre.Transform.WorldPosition + new Vector3(0f, questHeight, 0f);
+            List<MenuTween> tweens = new List<MenuTween>
+            {
+                MenuTween.Move(viewCamera.Transform, above, panSeconds),
+                MenuTween.Rotate(viewCamera.Transform, Quaternion.Euler(questPitch, 0f, 0f), panSeconds),
+                // The "Quests" label fades out over the first half of the pan: once chosen it's
+                // in the way (it floats above the table, between the camera and the stones).
+                FadeLabel(questLabel, 0f, panSeconds * 0.5f)
+            };
+            // The surroundings darken as the camera comes over the table.
+            if (vignette != null) tweens.Add(MenuTween.Fade(vignette, vignetteAlpha, panSeconds));
+            return tweens;
+        }
+
+        // The camera is above the quest table: Back appears and the stones drop.
+        private void ArriveAtQuests()
+        {
+            if (backRect != null) backRect.Position = new Vector2(questBackX, questBackY);   // top-left, clear of the tablet
+            ShowButtons(backButton);   // Back (only) in this view too
+            if (questStones != null) questStones.Play(viewCamera); // the stones drop, first visit only
+            if (questPicker != null) questPicker.Begin(viewCamera); // picking starts once they are down
+            view = View.Quests;
+        }
+
+        /*********************************************************************
+         \brief  After a completed mission: the menu opens above the quest
+                 table. The same move a click on the table makes, finished at
+                 once, so Back leads out through the tables and the title as
+                 usual. OnUpdate drops the stones when the loading screen has
+                 gone.
+         *********************************************************************/
+        private void OpenOnBoard()
+        {
+            if (viewCamera == null || questTable == null) return;   // warned in OnCreate: open on the title spot
+            SetTitleButtonsActive(false);   // clear, but they would still block clicks, as after Start
+            foreach (MenuTween tween in PanToQuests()) if (tween != null) tween.Finish();
+            waitingForLoad = true;
+        }   // MainMenuFlow::OpenOnBoard()
 
         // ------------------------------------------------------------------ helpers
 
@@ -450,6 +579,7 @@ namespace Crucible.Scripts
         private void Run(List<MenuTween> tweens, Action whenDone)
         {
             running.Clear();
+            logoMove = null;
             foreach (MenuTween tween in tweens) if (tween != null) running.Add(tween);
             arrived = whenDone;
             // Nothing to wait for (no carousel, no ground set): go straight on. Without this an

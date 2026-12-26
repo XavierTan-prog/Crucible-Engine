@@ -180,7 +180,7 @@ namespace Crucible.Scripts
             float reach = contactRadius + radius;
             if (Vector3.Dot(delta, delta) + dy * dy > reach * reach || !ClearPathFrom(closest, victim, true)) return false;
             attemptedContact = true;
-            if (!attackTarget.ApplyDamage(chargeDamage)) return false;
+            if (!attackTarget.ApplyDamageFrom(chargeDamage, chargeDirection, chargeSpins ? HitStyle.Whirl : HitStyle.Other)) return false;
             IKnockbackReceiver shoved = attackTarget as IKnockbackReceiver;   // the mech (CombatContracts.cs)
             if (shoved != null) shoved.ApplyKnockback(chargeDirection, knockbackSpeed, knockbackDuration);
             IHurtFeedback hurt = attackTarget as IHurtFeedback;

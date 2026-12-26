@@ -650,6 +650,7 @@ namespace Crucible {
         // on change.
         MeshHandle     boundMesh;       // starts Invalid
         MaterialHandle boundMaterial;   // starts Invalid
+        bool           boundFading = false;   // boundMaterial was bound for faded objects
         uint32_t       indexCount = 0;  // of boundMesh
         // Rounds over the same batches: everything solid or cut-out now (round 0); after the sky
         // (below), the see-through materials by their order (MaterialData::order), lowest first, and
@@ -682,12 +683,15 @@ namespace Crucible {
                 continue;
             }
 
-            if (!(batch.material == boundMaterial)) {
+            if (!(batch.material == boundMaterial) || batch.fading != boundFading) {
+                boundFading = batch.fading;
                 // The pipeline is the material's shader's - the one that can discard, for a cut-out
-                // material. While a shader's pipelines are still being built, its materials get the
+                // material and for objects that are partly faded (their holes are cut the same way:
+                // SurfaceTemplate.slang; a solid material's own cutoff is 0, which cuts nothing).
+                // While a shader's pipelines are still being built, its materials get the
                 // built-in shader's (MaterialShaders::Pipeline). Double-sided materials draw
                 // without culling.
-                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f, additiveRound, round == SeeThroughOrder::kTransparentRound);
+                const vk::Pipeline pipeline = m_shaders.Pipeline(mat.data.shader, msaa, mat.data.alphaCutoff > 0.0f || batch.fading, additiveRound, round == SeeThroughOrder::kTransparentRound);
                 if (pipeline != boundPipeline) {
                     cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
                     boundPipeline = pipeline;

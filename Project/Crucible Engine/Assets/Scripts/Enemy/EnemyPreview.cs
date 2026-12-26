@@ -156,8 +156,8 @@ namespace Crucible.Scripts
         {
             MechWeapon g = Gun;
             float now = owner.Now;
-            if (g.IsEmpty) { g.Rearm(); g.SetReadyIn(now, g.Def.Reload); }
             if (!g.TryAttack(now, WeaponMechanic.AmmoFor(g, WeaponMechanic.ShotsFor(g)))) return false;
+            if (g.IsEmpty) g.RefillAndReload(now);   // as Enemy.FireRound
             owner.FireBullet(streamBullet);
             return true;
         }

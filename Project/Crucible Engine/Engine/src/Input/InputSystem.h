@@ -136,6 +136,14 @@ namespace Crucible {
         */
         static bool IsReleased(const KeyCode& key);
 
+        /*!
+            \brief
+            Is our window the active one? Losing focus lets go of every key at once, which looks
+            like the player releasing them: check this where that difference matters.
+            Unity: Application.isFocused.
+        */
+        static bool HasFocus();
+
         // --- mouse ----------------------------------------------------------------------- //
         //
         // Buttons are KeyCodes, so the three queries above already cover them:
@@ -287,6 +295,14 @@ namespace Crucible {
 
         /*!
             \brief
+            The one bit OnKey and OnMouseButton set or clear. A release that arrives in the
+            same PollEvents as its press waits until the next frame, so that a quick tap still
+            has one frame down and IsPressed sees it.
+        */
+        void SetButton(std::size_t index, bool down);
+
+        /*!
+            \brief
             Clears every key when the window loses focus. Does nothing on focus gain.
         */
         void OnFocusChanged(const bool& focused);
@@ -333,6 +349,7 @@ namespace Crucible {
 
         std::bitset<KEY_COUNT> m_current;    // mutated by callbacks during PollEvents
         std::bitset<KEY_COUNT> m_previous;   // snapshot of m_current from before PollEvents
+        std::bitset<KEY_COUNT> m_releaseNext;// tapped within one frame: let go at the next BeginFrame (SetButton)
 
         // Mouse state a bitset cannot hold. xmath vectors do not zero themselves when default
         // constructed, hence the explicit initialisers. Position is absolute; delta and
