@@ -67,9 +67,6 @@ namespace Crucible.Scripts
     {
         public ObstacleLook obstacleLook = new ObstacleLook();
 
-        /// <summary>For QA: how many obstacles are drawn see-through right now.</summary>
-        public int FadedObstacles { get { return obstacleFade.Count; } }
-
         const float FadeAimHeight = 1.4f;   // metres above the feet: the middle of the mech, which should stay in view
 
         readonly MechObstacleFade obstacleFade = new MechObstacleFade();
