@@ -206,5 +206,6 @@ namespace Crucible
 		void RegisterSceneLookBindings();      // Bindings/SceneLookBindings.cpp      (C# SceneLooks: the scene's fog, exposure, ambient and grading blended while playing)
 		void RegisterTrailBindings();          // Bindings/TrailBindings.cpp          (C# Trail: a weapon's slash line on and off, Clear)
 		void RegisterBeamBindings();           // Bindings/BeamBindings.cpp           (C# Beam: a laser or tether on and off, its far end)
+		void RegisterProceduralAssetBindings(); // Bindings/ProceduralAssetBindings.cpp (C# ProceduralAssets: level seed, variant limit, cost) - David
 	}
 }

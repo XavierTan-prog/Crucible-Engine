@@ -2,7 +2,7 @@
  * \file    ECSProceduralAssetSystem.cpp
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    8 December 2026
- * \version 1.3
+ * \version 1.4
  *
  * \brief   Implementation of ECSProceduralAssetSystem. See the header for
  *          what happens each frame.
@@ -17,6 +17,7 @@
  *   - v1.2  phase 3c: profiler scopes round generating and uploading, and one log line with
  *           the time and mesh memory whenever variants are made
  *   - v1.3  a matte material when none is picked: the default one is fully metallic, so trees came out dark
+ *   - v1.4  AutoSeed follows the level's seed and variant limit; the cost goes to ProcGen::CurrentStats
  */
 #include "ECS/ECSProceduralAssetSystem.h"
 
@@ -31,6 +32,7 @@
 #include "Graphics/RenderExtractSystem.h"
 #include "Graphics/RenderSystem.h"
 #include "Physics/PhysicsComponents.h"   // Collider
+#include "ProcGen/LevelVariation.h"
 #include "ProcGen/TreeGenerator.h"
 #include "ProcGen/TreeRecipe.h"
 #include "Resources/ResourceManager.h"
@@ -69,15 +71,7 @@ namespace Crucible {
         // The cell on a 1 m grid, across the ground (height ignored): small nudges keep the look.
         const std::uint32_t hash = HashCell(static_cast<std::int32_t>(std::floor(position.x)),
                                             static_cast<std::int32_t>(std::floor(position.z)));
-        const ProcGen::VariantParams& variants = recipe.variants;
-        if (variants.useRandom) {
-            // A few variants, not one per tree: every tree is a mesh of its own otherwise.
-            // (Phase 3c mixes in the level seed, so each level gets its own set.)
-            const std::uint32_t count = static_cast<std::uint32_t>(variants.randomCount > 0 ? variants.randomCount : 1);
-            return 1u + hash % count;
-        }
-        if (variants.approvedSeeds.empty()) return 1u;
-        return variants.approvedSeeds[hash % variants.approvedSeeds.size()];
+        return ProcGen::PickSeed(recipe.variants, ProcGen::CurrentVariation(), hash);
 
     }   // ECSProceduralAssetSystem::AutoSeed()
 
@@ -95,7 +89,7 @@ namespace Crucible {
         if (!m_query) m_query.emplace(world.CreateQuery<const ProceduralModel, const Transform, MeshRenderer>());
         ++m_frame;
         m_cost = {};
-        std::size_t treesShown = 0;
+        std::uint32_t treesShown = 0;
 
         // One lookup per recipe per frame, however many trees use it.
         std::unordered_map<std::uint64_t, std::shared_ptr<const ProcGen::TreeRecipe>> recipes;
@@ -167,15 +161,22 @@ namespace Crucible {
             it = it->second.seenFrame == m_frame ? std::next(it) : m_records.erase(it);
         }
 
-        // What it cost, once per batch of new variants (a level load, a recipe save). The Profiler
-        // window averages over a second and has no memory column, so a one-frame cost needs this line.
+        // What is in use now, and what the latest batch cost: scripts read it (C# ProceduralAssets).
+        ProcGen::GenerationStats& stats = ProcGen::CurrentStats();
+        stats.variants  = static_cast<std::uint32_t>(m_variants.size());
+        stats.entities  = treesShown;
+        stats.meshBytes = 0;
+        for (const auto& [key, variant] : m_variants) stats.meshBytes += variant.bytes;
+
+        // Once per batch of new variants (a level load, a recipe save). The Profiler window averages
+        // over a second and has no memory column, so a one-frame cost needs this line.
         if (m_cost.made != 0) {
-            std::size_t bytes = 0;
-            for (const auto& [key, variant] : m_variants) bytes += variant.bytes;
+            stats.generateMs = m_cost.generateMs;
+            stats.uploadMs   = m_cost.uploadMs;
             CRU_USER_INFO("ProceduralModel: made {} tree variant(s) in {:.2f} ms (generate {:.2f}, upload {:.2f}); "
                           "{} trees share {} variants, {:.2f} MB of meshes",
                           m_cost.made, m_cost.generateMs + m_cost.uploadMs, m_cost.generateMs, m_cost.uploadMs,
-                          treesShown, m_variants.size(), static_cast<double>(bytes) / (1024.0 * 1024.0));
+                          stats.entities, stats.variants, static_cast<double>(stats.meshBytes) / (1024.0 * 1024.0));
         }
 
     }   // ECSProceduralAssetSystem::Update()

@@ -13,6 +13,7 @@
 #include "ECS/ECSStateGraphSystem.h"
 #include "ECS/ECSTerrainSystem.h"
 #include "ECS/ECSProceduralAssetSystem.h"
+#include "ProcGen/LevelVariation.h"
 #include "ECS/Components/Components.h"
 #include "Json/JsonWrapper.h"
 #include "Reflection/Serialization.h"
@@ -346,6 +347,7 @@ namespace Crucible {
         m_dataAssetPlayState = m_events.engine.Subscribe<EngineEvents::PlayStateChanged>([this](const EngineEvents::PlayStateChanged& e) {
             if ((e.from == PlayState::Edit && e.to == PlayState::Playing) || e.to == PlayState::Edit)
                 m_scriptRuntime->ClearDataAssets();
+            if (e.to == PlayState::Edit) ProcGen::ResetLevel();   // the level seed and variant limit scripts set (ProceduralAssets)
         });
 
         // A scene change during a session ends it - unless the session made it itself (the host's

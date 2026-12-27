@@ -51,6 +51,7 @@ namespace Crucible::ScriptBindings
 		RegisterSceneLookBindings();
 		RegisterTrailBindings();
 		RegisterBeamBindings();
+		RegisterProceduralAssetBindings();
 	}
 
 	void ClearAll()

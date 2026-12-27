@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          10 November 2026
-* \version       2.12
+* \version       2.13
 * \brief         Generates a sub-level from a seed: the terrain and, for a
 *                mission level, its chunks. Roads and decor are later port
 *                steps.
@@ -103,6 +103,9 @@
 *    -v2.12      Tree border in Play (BorderPlanner; the layout's border*
 *                numbers): broadleaf/pine trees along the edges + the
 *                borderWall prefab over the band, before the nav rebake
+*    -v2.13      Generated trees (ProceduralAssets): they follow the map's
+*                seed, treeVariants limits the shapes per recipe, and one
+*                log line says what making them cost
 **************************************************************************/
 using System;
 using System.Collections.Generic;
@@ -122,6 +125,7 @@ namespace Crucible.@Scripts
         public Prefab deadTree;
         public Prefab burntTree;
         public Prefab borderWall;               // the tree border's invisible wall: a 1 m Box collider tagged StaticObstacle, scaled to each side's band
+        public int treeVariants = 0;            // generated trees: most different shapes per tree recipe (fewer = less to load and draw); 0 = no limit
 
         // --- terrain (Unity's TerrainSettings) ------------------------------- //
         public float mapSize = 500f;            // metres, square (a mission's preset sets its own)
@@ -172,6 +176,7 @@ namespace Crucible.@Scripts
         private readonly List<PendingChunk> pending = new List<PendingChunk>();    // spawned chunks waiting for their scripts
         private int outpostPieces;
         private bool chunksSpawned;
+        private int treeReportIn;                                                   // updates until ReportTrees; 0 = none due
 
         /// <summary>The mission preset in use (null: terrain only).</summary>
         public MissionPreset Preset { get { return preset; } }
@@ -219,6 +224,16 @@ namespace Crucible.@Scripts
             // The player is put on the ground once the terrain's world transform exists.
             if (!playerPlaced && map != null) playerPlaced = PlacePlayer();
             if (pending.Count > 0) FinishChunks();
+            if (treeReportIn > 0 && --treeReportIn == 0) ReportTrees();
+        }
+
+        // Generated trees only: what making them cost, once (their meshes are made when the frame that spawned
+        // them is drawn). Ready-made tree prefabs make none, so nothing is said for them.
+        private void ReportTrees()
+        {
+            if (ProceduralAssets.Variants == 0) return;
+            Log.Info("SubLevelGenerator: generated trees: " + ProceduralAssets.Variants + " shapes for " + ProceduralAssets.Entities + " trees, made in " +
+                     ProceduralAssets.LoadMs.ToString("F2") + " ms, " + ProceduralAssets.MeshMegabytes.ToString("F2") + " MB");
         }
 
         /// <summary>
@@ -289,9 +304,12 @@ namespace Crucible.@Scripts
             {
                 TerrainMap built = map;
                 SpawnGround.Register(Entity, (x, z) => DecorScatter.SurfaceAt(built, x, z));   // the surface as drawn (23 Dec: small critters sank into steep cells)
+                ProceduralAssets.LevelSeed = seed;               // before any tree is spawned
+                ProceduralAssets.MaxVariants = treeVariants;
                 SpawnChunks();
                 SpawnTrees();
                 SpawnBorder();
+                treeReportIn = 3;
                 CheckNavigation();
                 ApplyPlayerSlope();
                 if (pending.Count == 0) Navigation.Rebake();   // else once the chunks' outposts are in (FinishChunks)

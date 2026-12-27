@@ -37,6 +37,7 @@
  *   - v1.1  a mesh or model asset on the MeshRenderer is cleared, not warned about
  *   - v1.2  phase 3c: measures itself (LoadCost): profiler scopes, and a log line when trees are made
  *   - v1.3  trees with no material of their own are drawn matte (the default material is metallic)
+ *   - v1.4  the level's seed and variant limit (ProcGen/LevelVariation.h, set by scripts) steer AutoSeed
  */
 #pragma once
 
@@ -80,10 +81,9 @@ namespace Crucible {
 
         /*!
          * \brief  The seed a ProceduralModel with seed 0 uses, standing at `position`.
-         * \details One of the approved seeds (by a hash of the position on a 1 m grid, so
-         *          nudging a tree a few centimetres keeps its look), or with random
-         *          variants on, a seed from that hash in [1, randomCount]. 1 if the
-         *          recipe has no approved seeds.
+         * \details ProcGen::PickSeed, with the running level's seed and variant limit and a
+         *          hash of the position on a 1 m grid (so nudging a tree a few centimetres
+         *          keeps its look).
          */
         static std::uint32_t AutoSeed(const ProcGen::TreeRecipe& recipe, const Math::vec3& position);
 
