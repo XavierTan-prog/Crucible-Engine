@@ -29,6 +29,8 @@
 *    -v1.1 A rune gets all targets of an attack at once and where it hit; it
 *          shows on the weapon.
 *    -v1.2 The worn passives (MechPlayer.Passives.cs).
+*    -v1.3 A weapon can have several runes, each with its own cooldown
+*          (FittedRune.cs). RunesOn says which.
 *
 **************************************************************************/
 using System;
@@ -60,6 +62,7 @@ namespace Crucible.Scripts
             // The test key gives a level's EXP for free, so it has to be switched on in Level Rules.
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.L)) PlayerProgress.GiveLevel();
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.P)) PlayerProgress.TryNextPassive();
+            if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.O)) NextTestRunes();
             HoldHealth();
             UpdatePassives(now);
             ApplyNewStats();
@@ -85,7 +88,7 @@ namespace Crucible.Scripts
         {
             progressStarted = true;
             LevelRules rules = LevelRules.Current;
-            // The last mission's level, EXP, runes, boosts and points go. The loadout was just worked out with
+            // The last mission's level, EXP, boosts and points go. The loadout was just worked out with
             // the old boosts; ApplyNewStats, right after this, does it again without them.
             if (rules.RestartEachMission) PlayerProgress.StartOver();
             Entity hud = rules.Hud != null ? rules.Hud.Instantiate() : null;
@@ -117,18 +120,18 @@ namespace Crucible.Scripts
         }
 
         // ---- Runes --------------------------------------------------------------------------
+        // Which runes a weapon has (RunesOn) and what the test key does (NextTestRunes) are in a file of their own.
 
         struct NotedHit
         {
             public MechWeapon Weapon;
-            public WeaponEffect Rune;
+            public FittedRune[] Runes;   // those it had when it hit
             public RuneHit Hit;
             public float Strike;
         }
 
         readonly List<NotedHit> runeHits = new List<NotedHit>();
         readonly List<RuneHit> attackHits = new List<RuneHit>();
-        readonly float[] runeReadyAt = new float[SocketCount];
 
         AttackArea runeArea;       // the attack being dealt right now; null = a shot at one target
         AttackArea burstArea;      // the splash shot that burst last, and whose it was. Its hits follow in the same frame
@@ -141,12 +144,12 @@ namespace Crucible.Scripts
         {
             MechWeapon weapon = part != null ? part.Weapon : null;
             if (weapon == null || victim == null || !victim.IsAlive) return;
-            WeaponEffect rune = PlayerProgress.RuneOf(weapon.Def.Id);
-            if (rune == null) return;
+            FittedRune[] runes = RunesOn(weapon);
+            if (runes.Length == 0) return;
             MechCombatTargets.Target target = MechCombatTargets.Owning(victim);   // null if this hit killed it
             runeHits.Add(new NotedHit
             {
-                Weapon = weapon, Rune = rune, Strike = StrikeDamage(weapon),
+                Weapon = weapon, Runes = runes, Strike = StrikeDamage(weapon),
                 Hit = new RuneHit
                 {
                     Victim = victim, Point = target != null ? target.AimPosition : victim.Transform.WorldPosition + Vector3.Up * 0.5f,
@@ -155,16 +158,18 @@ namespace Crucible.Scripts
             });
         }
 
-        /// <summary>MechProjectile: one of part's splash shots burst at point. True: its rune shows the explosion.</summary>
+        /// <summary>MechProjectile: one of part's splash shots burst at point. True: one of its runes shows the explosion.</summary>
         public bool ShowRuneBlast(MechPart part, Vector3 point, float radius, float groundSnap)
         {
             MechWeapon weapon = part != null ? part.Weapon : null;
-            WeaponEffect rune = weapon != null ? PlayerProgress.RuneOf(weapon.Def.Id) : null;
-            if (rune == null) return false;
+            FittedRune[] runes = weapon != null ? RunesOn(weapon) : FittedRune.None;
+            if (runes.Length == 0) return false;
             burstArea = AttackArea.Around(point, radius, true);
             burstPart = part;
             burstFrame = Time.FrameCount;
-            return rune.ShowBlast(this, point, radius, groundSnap);
+            foreach (FittedRune fitted in runes)
+                if (fitted.Rune.ShowBlast(this, point, radius, groundSnap)) return true;   // one explosion is enough
+            return false;
         }
 
         void RunRuneHits(float now)
@@ -175,16 +180,20 @@ namespace Crucible.Scripts
             {
                 NotedHit first = runeHits[i];
                 if (!(first.Strike > 0f)) continue;   // a weapon that does no damage (the Shield)
-                int socket = (int)first.Weapon.Socket;
-                if (now < runeReadyAt[socket]) continue;
-                runeReadyAt[socket] = now + Math.Max(0.01f, first.Rune.CooldownSeconds);   // never 0: the other hits of this attack come right after
                 attackHits.Clear();
-                for (int j = i; j < runeHits.Count; j++)
-                    if (runeHits[j].Weapon == first.Weapon && !AlreadyHit(runeHits[j].Hit.Victim)) attackHits.Add(runeHits[j].Hit);
-                first.Rune.OnHit(this, first.Weapon, attackHits, first.Strike);
+                foreach (FittedRune fitted in first.Runes)
+                {
+                    if (now < fitted.ReadyAt) continue;
+                    fitted.ReadyAt = now + Math.Max(0.01f, fitted.Rune.CooldownSeconds);   // never 0: the other hits of this attack come right after
+                    if (attackHits.Count == 0)   // the same targets for each of the weapon's runes
+                        for (int j = i; j < runeHits.Count; j++)
+                            if (runeHits[j].Weapon == first.Weapon && !AlreadyHit(runeHits[j].Hit.Victim)) attackHits.Add(runeHits[j].Hit);
+                    fitted.Rune.OnHit(this, first.Weapon, attackHits, first.Strike);
+                }
             }
             foreach (NotedHit hit in runeHits)
-                if (hit.Strike > 0f) hit.Rune.OnEveryHit(this, hit.Weapon, hit.Hit.Victim, hit.Strike);
+                if (hit.Strike > 0f)
+                    foreach (FittedRune fitted in hit.Runes) fitted.Rune.OnEveryHit(this, hit.Weapon, hit.Hit.Victim, hit.Strike);
             runeHits.Clear();
         }
 
@@ -196,6 +205,7 @@ namespace Crucible.Scripts
         }
 
         // ---- The rune's look on the weapon (WeaponLook.cs) ------------------------------------
+        // With several runes, the first one that has a look: two crystals in one slot can't both show.
 
         readonly WeaponLook[] runeLooks = NewLooks();
 
@@ -212,14 +222,14 @@ namespace Crucible.Scripts
             {
                 MechPart part = mountedParts[s];
                 MechWeapon weapon = part != null && part.Entity.IsAlive ? part.Weapon : null;
-                runeLooks[s].Show(weapon != null ? part : null, weapon != null ? PlayerProgress.RuneOf(weapon.Def.Id) : null, !Health.IsDead, Velocity, deltaTime);
+                runeLooks[s].Show(weapon != null ? part : null, weapon != null ? FittedRune.Shown(RunesOn(weapon)) : null, !Health.IsDead, Velocity, deltaTime);
             }
         }
 
         // MechAxeBoomerang: the axe that flies looks like the one on the arm.
         void PaintRuneOn(Entity flyer, MechPart part)
         {
-            WeaponEffect rune = part != null && part.Def != null ? PlayerProgress.RuneOf(part.Def.Id) : null;
+            WeaponEffect rune = part != null && part.Weapon != null ? FittedRune.Shown(RunesOn(part.Weapon)) : null;
             if (rune != null) WeaponLook.Paint(flyer, part.Def, rune);
         }
 

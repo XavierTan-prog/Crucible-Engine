@@ -19,7 +19,7 @@
 *    Choose names the one that goes. Only that spends the point. StopReplacing
 *    goes back to the cards as they were.
 *
-*    Runes are not on the cards (PlayerProgress.Runes.cs).
+*    Runes are not on the cards (MechPlayer.Progress.cs).
 *
 *    The cards of a point are drawn once and stay until one is chosen, or
 *    closing the menu would be a free way to draw again.

@@ -155,6 +155,7 @@ namespace Crucible.Scripts
     {
         public readonly PartData Def;
         public MechSocket Socket;               // set when equipped
+        public FittedRune[] Runes = FittedRune.None;   // this one weapon's runes; like its ammo, they stay with it when it is dropped or swapped
         public string Name { get { return Def.Name; } }
         public string KeyLabel { get { return KeyLabelFor(Socket); } }
         public bool UsesAmmo { get { return Def.Ammo > 0 || Def.Magazine > 0; } }
