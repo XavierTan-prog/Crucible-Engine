@@ -41,16 +41,16 @@ namespace Crucible.Scripts
         const float Pull = 390f;                                       // half its acceleration, m/s2: 35 m up after FlySeconds
         const float FlySeconds = 0.3f, Tail = 0.075f, LongestBall = 4.5f;   // the bottom follows Tail later, which stretches it
         const float ThinHalf = 0.15f, ThinIn = 0.09f;                  // it gets this thin on its way
-        const float TrailWidth = 0.7f, OrbLamp = 16f;
+        const float TrailWidth = 1f, OrbLamp = 16f;
 
         // The bolt.
         static readonly float[] FlashAt = { 0f, 0.12f, 0.22f, 0.34f };   // the last is the end
-        static readonly float[] FlashPower = { 1.7f, 1f, 0.75f };
+        static readonly float[] FlashPower = { 1.7f, 1.2f, 0.95f };
         const float Height = 24f, LeanX = 2.4f, LeanZ = 1.5f, Corner = 0.62f;
         const int Trunk = 16, Glows = 4, Forks = 6, ForkPieces = 3;
 
         const float OneFrame = 0.0001f;    // a streak's seconds: seen once, at full light
-        const float Glow = 3f, Core = 0.6f;   // metres across, before the flash's power
+        const float Glow = 2.4f, Core = 0.6f;   // metres across, before the flash's power
 
         const int MostOrbs = 3;     // orbs at once
         const int MostFull = 1;     // bolts at once with side branches: 38 lines each, 20 without
@@ -203,7 +203,7 @@ namespace Crucible.Scripts
         void DrawBolt(float power, float left)
         {
             left = MechMath.Clamp01(left);
-            float now = power * (0.35f + 0.65f * (float)Math.Pow(left, 0.7)), light = Math.Min(1f, 0.25f + 1.5f * left);   // thinner all the time, darker only at the end
+            float now = power * (0.5f + 0.5f * (float)Math.Pow(left, 0.7)), light = Math.Min(1f, 0.25f + 1.5f * left);   // thinner all the time, darker only at the end
             float core = Core * now * rune.BoltWidth, halo = Glow * (0.6f + 0.4f * now) * rune.BoltWidth;
             // The glow is wider than a corner: as many short pieces, their overlaps would show as blots.
             int step = Trunk / Glows;
