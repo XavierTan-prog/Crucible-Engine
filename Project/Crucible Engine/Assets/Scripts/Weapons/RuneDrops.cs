@@ -18,6 +18,9 @@
 *    A weapon that does no damage (the Shield) never gets one: a rune's
 *    damage is a share of the weapon's, so it would do nothing.
 *
+*    The rune stones for the golem's own slot use the same weights
+*    (RollStone). How often one drops is in Golem Rune Slot.
+*
 * \history
 *    -v1.0 First version.
 *
@@ -61,6 +64,14 @@ namespace Crucible.Scripts
             FittedRune[] runes = fitted.ToArray();
             Log.Info("RuneDrops: a dropped " + part.Name + " has " + FittedRune.Names(runes) + ".");
             return runes;
+        }
+
+        /// <summary>The rune of one rune stone, by the same weights: never this one. Null = there is no other.</summary>
+        public static WeaponEffect RollStone(WeaponEffect without)
+        {
+            var taken = new List<FittedRune>();
+            if (without != null) taken.Add(new FittedRune(without));
+            return Current.Pick(taken);
         }
 
         // One of the runes that are not taken yet, by weight, or null when none is left.

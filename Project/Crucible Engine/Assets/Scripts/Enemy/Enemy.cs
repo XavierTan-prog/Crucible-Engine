@@ -281,6 +281,7 @@ namespace Crucible.Scripts
 
             // Unity's death particles (CombatFeedback) are not ported.
             ExpShards.Drop(Transform.WorldPosition, spawnCost);   // its EXP, whoever killed it (Progress/ExpShards.cs)
+            if (MechPlayer.Active != null) MechPlayer.Active.RollRuneStone(Transform.WorldPosition, elite);   // rarely a rune for the golem's own slot (MechPlayer.RuneStones.cs)
             if (elite) DropEliteExtras();   // EnemyElite.cs
             dropping.Clear();
             DropChance.Roll(drops, rareDrops, dropPrefab, dropChancePercent, random, dropping);

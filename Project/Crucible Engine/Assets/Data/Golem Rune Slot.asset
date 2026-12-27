@@ -15,6 +15,34 @@
             "entityId": 0,
             "assetId": 5699959403041226184,
             "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.GolemRuneSlot",
+            "name": "Stone",
+            "type": "Prefab",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 5699959403041226185,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.GolemRuneSlot",
+            "name": "TakeSound",
+            "type": "AudioClip",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 6254902734716076759,
+            "componentType": ""
         }
     ]
 }

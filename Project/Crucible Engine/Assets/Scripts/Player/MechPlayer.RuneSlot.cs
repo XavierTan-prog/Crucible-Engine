@@ -10,7 +10,8 @@
 *    because that returns early when no part is in reach.
 *
 *    Which rune is in the slot is in PlayerProgress.RuneSlot.cs, and what it
-*    does to the weapons in MechPlayer.WeaponRunes.cs.
+*    does to the weapons in MechPlayer.WeaponRunes.cs. The rune stones that
+*    fill it are in MechPlayer.RuneStones.cs.
 *
 *    The line is a child of the level display's "Level Box", so it goes away
 *    with it in menus and after the mech's death (LevelHud.cs). It also makes
@@ -40,6 +41,7 @@ namespace Crucible.Scripts
         void UpdateRuneSlot(bool gameplay)
         {
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.I)) NextSlotRune();
+            UpdateRuneStones(gameplay);   // MechPlayer.RuneStones.cs; before the line, which shows what it took
             ShowRuneSlot();
         }
 

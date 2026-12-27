@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         MechPlayer, part: the pickup key next to a loose part. A tap
 *                opens the swap cards, holding it scraps the part for EXP.
 *
@@ -19,12 +19,16 @@
 *    worn part is never in reach. Letting go, walking off and scrolling to
 *    another part all cancel it, and the key has to be pressed again.
 *
+*    With a rune stone on offer (MechPlayer.RuneStones.cs) a hold takes its
+*    rune and scraps nothing, so the card has no scrap line then.
+*
 *    The part leaves its EXP as the shards golems leave (ExpShards.cs), so
 *    it arrives the same way. What a part is worth and how long the key is
 *    held are in Level Rules.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 A rune stone on offer comes before scrapping.
 *
 **************************************************************************/
 using System;
@@ -43,10 +47,11 @@ namespace Crucible.Scripts
         UIRect scrapFill;
         float scrapFillWidth;
 
-        // Nothing to gain at the highest level, and a worth of 0 in Level Rules switches it off.
-        static bool CanScrap(MechPart part)
+        // Nothing to gain at the highest level, and a worth of 0 in Level Rules switches it off. A rune stone on offer
+        // has the hold for itself.
+        bool CanScrap(MechPart part)
         {
-            return part != null && part.Def != null && !part.IsMounted && !PlayerProgress.AtHighestLevel
+            return offeredStone == null && part != null && part.Def != null && !part.IsMounted && !PlayerProgress.AtHighestLevel
                 && LevelRules.Current.ScrapWorth(part.Def) > 0;
         }
 
@@ -56,9 +61,12 @@ namespace Crucible.Scripts
             BindSwapUi();
             if (worldCard == null) return;
             if (plainSwapPrompt == null) plainSwapPrompt = worldCard.swapPrompt ?? "";
-            worldCard.swapPrompt = CanScrap(part)
+            string prompt = CanScrap(part)
                 ? "<color=#FFFFFF>[Hold {0}]</color> Scrap: " + LevelRules.Current.ScrapWorth(part.Def) + " EXP\n" + plainSwapPrompt
                 : plainSwapPrompt;
+            if (worldCard.swapPrompt == prompt) return;
+            worldCard.swapPrompt = prompt;
+            worldCardPart = null;   // the card draws its lines only for a new part, so this one counts as new
         }
 
         // True when it opened the swap.
