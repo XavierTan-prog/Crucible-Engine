@@ -1,0 +1,330 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "RuneLayout",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.RuneLayout",
+            "name": "Torso",
+            "type": "DataAsset",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 13693781199766723603,
+            "componentType": "Crucible.Scripts.PartData"
+        },
+        {
+            "declaringType": "Crucible.Scripts.RuneLayout",
+            "name": "Slots",
+            "type": "List",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": "Struct:Crucible.Scripts.RuneSlot",
+            "elements": [
+                {
+                    "declaringType": "",
+                    "name": "",
+                    "type": "Struct",
+                    "boolean": false,
+                    "integer": 0,
+                    "single": 0.0,
+                    "real": 0.0,
+                    "text": "",
+                    "stringIsNull": false,
+                    "entityId": 0,
+                    "assetId": 0,
+                    "componentType": "Crucible.Scripts.RuneSlot",
+                    "elements": [
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Name",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "Left",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Sockets",
+                            "type": "List",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Enum:Crucible.Scripts.MechSocket",
+                            "elements": [
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Enum",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": "Crucible.Scripts.MechSocket"
+                                },
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Enum",
+                                    "boolean": false,
+                                    "integer": 2,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": "Crucible.Scripts.MechSocket"
+                                }
+                            ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "LinkedSlots",
+                            "type": "List",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Int"
+                        }
+                    ]
+                },
+                {
+                    "declaringType": "",
+                    "name": "",
+                    "type": "Struct",
+                    "boolean": false,
+                    "integer": 0,
+                    "single": 0.0,
+                    "real": 0.0,
+                    "text": "",
+                    "stringIsNull": false,
+                    "entityId": 0,
+                    "assetId": 0,
+                    "componentType": "Crucible.Scripts.RuneSlot",
+                    "elements": [
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Name",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "Right",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Sockets",
+                            "type": "List",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Enum:Crucible.Scripts.MechSocket",
+                            "elements": [
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Enum",
+                                    "boolean": false,
+                                    "integer": 1,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": "Crucible.Scripts.MechSocket"
+                                },
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Enum",
+                                    "boolean": false,
+                                    "integer": 3,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": "Crucible.Scripts.MechSocket"
+                                }
+                            ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "LinkedSlots",
+                            "type": "List",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Int"
+                        }
+                    ]
+                },
+                {
+                    "declaringType": "",
+                    "name": "",
+                    "type": "Struct",
+                    "boolean": false,
+                    "integer": 0,
+                    "single": 0.0,
+                    "real": 0.0,
+                    "text": "",
+                    "stringIsNull": false,
+                    "entityId": 0,
+                    "assetId": 0,
+                    "componentType": "Crucible.Scripts.RuneSlot",
+                    "elements": [
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Name",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "Middle",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Sockets",
+                            "type": "List",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Enum:Crucible.Scripts.MechSocket",
+                            "elements": [
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Enum",
+                                    "boolean": false,
+                                    "integer": 2,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": "Crucible.Scripts.MechSocket"
+                                },
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Enum",
+                                    "boolean": false,
+                                    "integer": 3,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": "Crucible.Scripts.MechSocket"
+                                }
+                            ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "LinkedSlots",
+                            "type": "List",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Int",
+                            "elements": [
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Int",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "",
+                                    "name": "",
+                                    "type": "Int",
+                                    "boolean": false,
+                                    "integer": 1,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

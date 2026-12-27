@@ -33,7 +33,7 @@
 *    and a rune can show a splash shot's explosion its own way (ShowBlast).
 *
 *    Rune assets are shared: keep no state in them. What runs on a golem is
-*    in EnemyEffects, cooldowns are in MechPlayer.
+*    in EnemyEffects, cooldowns are in FittedRune.
 *
 * \history
 *    -v1.0 First version.
