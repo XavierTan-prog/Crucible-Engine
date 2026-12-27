@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechPlayer.RuneCards.cs
 * \date          27 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         MechPlayer, part: the runes on the part swap cards, in a
 *                small strip on the card's top edge.
 *
@@ -11,7 +11,8 @@
 *      - ShowSwapRunes, in OpenSwap: once, when the socket cards appear.
 *
 *    The card over a dropped weapon has its runes, and under them those of
-*    the worn weapons it could replace. A socket card has the runes of the
+*    the worn weapons it could replace. Below that is what its own runes do
+*    (WeaponEffect.Description), a row for each. A socket card has the runes of the
 *    weapon in that socket, and under them what the swap would change.
 *
 *    There is no strip when none of the weapons in question has a rune. One
@@ -26,6 +27,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 What a rune does, on the card over a dropped weapon.
 *
 **************************************************************************/
 using System;
@@ -39,8 +41,10 @@ namespace Crucible.Scripts
         {
             public Entity Root;
             public UIRect Rect;
-            public UIText Main, Second;
+            public UIText Main, Second, Does;
+            public UIRect DoesRect;
             public float FullHeight, SecondHeight;   // as in the prefab: both rows, and the lower one alone
+            public float DoesTop, DoesHeight;        // the text under them: its place with both rows, and one row of it
         }
 
         readonly Dictionary<PartSwapWindow, RuneStrip> runeStrips = new Dictionary<PartSwapWindow, RuneStrip>();
@@ -79,7 +83,21 @@ namespace Crucible.Scripts
             if (runes.Length + leftRunes.Length + rightRunes.Length == 0) { HideRuneStrip(worldCard); return; }
             string worn = left != null ? (sided ? "Left: " : "Worn: ") + RuneNames(leftRunes, "no rune") : "";
             if (right != null) worn += (worn.Length > 0 ? "   " : "") + (sided ? "Right: " : "Worn: ") + RuneNames(rightRunes, "no rune");
-            WriteRuneStrip(worldCard, RuneNames(runes, "No rune"), worn);
+            WriteRuneStrip(worldCard, RuneNames(runes, "No rune"), worn, runes);
+        }
+
+        // What each of them does, a row for each. With more than one, its name goes in front.
+        static string RuneTexts(FittedRune[] runes, out int rows)
+        {
+            string text = "";
+            rows = 0;
+            foreach (FittedRune fitted in runes)
+            {
+                if (string.IsNullOrEmpty(fitted.Rune.Description)) continue;
+                text += (rows > 0 ? "\n" : "") + (runes.Length > 1 ? RuneName(fitted.Rune) + ": " : "") + fitted.Rune.Description;
+                rows++;
+            }
+            return text;
         }
 
         // The cards of the swap that opens. A card without a use for this part is not active and is left alone.
@@ -115,12 +133,13 @@ namespace Crucible.Scripts
         {
             if (runes.Length == 0) return Colored(none, RuneCard.Current.None);
             string text = "";
-            foreach (FittedRune fitted in runes)
-            {
-                Color trail = fitted.Rune.TrailColor;   // alpha 0 = the rune has no colour of its own
-                text += (text.Length > 0 ? " + " : "") + Colored(fitted.Rune.Name, trail.A > 0f ? trail : Color.White);
-            }
+            foreach (FittedRune fitted in runes) text += (text.Length > 0 ? " + " : "") + RuneName(fitted.Rune);
             return text;
+        }
+
+        static string RuneName(WeaponEffect rune)
+        {
+            return Colored(rune.Name, rune.TrailColor.A > 0f ? rune.TrailColor : Color.White);   // alpha 0 = it has no colour of its own
         }
 
         static string Colored(string text, Color color)
@@ -130,7 +149,8 @@ namespace Crucible.Scripts
 
         static string HexByte(float value) { return ((int)Math.Round(MechMath.Clamp01(value) * 255f)).ToString("X2"); }
 
-        void WriteRuneStrip(PartSwapWindow card, string main, string second)
+        // explained: the runes to say more about, or null.
+        void WriteRuneStrip(PartSwapWindow card, string main, string second, FittedRune[] explained = null)
         {
             RuneStrip strip = StripOf(card);
             if (strip == null) return;
@@ -138,7 +158,16 @@ namespace Crucible.Scripts
             strip.Main.Text = main;
             strip.Second.Text = second;
             // Without a second row the strip ends under the first. Its bottom edge stays where it is on the card.
-            strip.Rect.Size = new Vector2(strip.Rect.Size.X, second.Length > 0 ? strip.FullHeight : strip.FullHeight - strip.SecondHeight);
+            float missing = second.Length > 0 ? 0f : strip.SecondHeight, more = 0f;
+            if (strip.Does != null)
+            {
+                int rows;
+                strip.Does.Text = RuneTexts(explained ?? FittedRune.None, out rows);
+                more = strip.DoesHeight * rows;
+                strip.DoesRect.Position = new Vector2(strip.DoesRect.Position.X, strip.DoesTop - missing);
+                strip.DoesRect.Size = new Vector2(strip.DoesRect.Size.X, more);
+            }
+            strip.Rect.Size = new Vector2(strip.Rect.Size.X, strip.FullHeight - missing + more);
         }
 
         void HideRuneStrip(PartSwapWindow card)
@@ -158,14 +187,16 @@ namespace Crucible.Scripts
             if (prefab == null || back == null) return null;
             Entity root = prefab.Instantiate(back);
             if (root == null) return null;
-            Entity main = root.FindChild("Rune Main"), second = root.FindChild("Rune Second");
+            Entity main = root.FindChild("Rune Main"), second = root.FindChild("Rune Second"), does = root.FindChild("Rune Does");
             UIRect secondRect = second != null ? second.GetComponent<UIRect>() : null;
             strip = new RuneStrip
             {
                 Root = root,
                 Rect = root.GetComponent<UIRect>(),
                 Main = main != null ? main.GetComponent<UIText>() : null,
-                Second = second != null ? second.GetComponent<UIText>() : null
+                Second = second != null ? second.GetComponent<UIText>() : null,
+                Does = does != null ? does.GetComponent<UIText>() : null,
+                DoesRect = does != null ? does.GetComponent<UIRect>() : null
             };
             if (strip.Rect == null || strip.Main == null || strip.Second == null || secondRect == null)
             {
@@ -175,6 +206,8 @@ namespace Crucible.Scripts
             }
             strip.FullHeight = strip.Rect.Size.Y;
             strip.SecondHeight = secondRect.Size.Y;
+            if (strip.DoesRect == null) strip.Does = null;   // the names alone will do
+            else { strip.DoesTop = strip.DoesRect.Position.Y; strip.DoesHeight = strip.DoesRect.Size.Y; }
             runeStrips[card] = strip;
             return strip;
         }

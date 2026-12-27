@@ -56,7 +56,7 @@ namespace Crucible.Scripts
         const float StoneAside = 1.2f;         // metres from where the golem died: its part falls straight down
         const float StoneGroundSearch = 12f;   // how far down the ground is looked for: a golem may die in the air
         const float StoneLedge = 2f;           // metres: a bigger step beside the golem counts as a ledge
-        const float LabelFar = 1.4f, LabelNear = 2.9f;   // metres over the stone. In reach it goes over the mech's head, or the mech would hide it
+        const float LabelFar = 1.4f, LabelNear = 3.1f;   // metres over the stone. In reach it goes over the mech's head, or the mech would hide it
         // The cube stands on a corner, like the EXP shards.
         static readonly Quaternion StoneOnCorner = Quaternion.AngleAxis(35.26f, new Vector3(1f, 0f, 0f)) * Quaternion.AngleAxis(45f, new Vector3(0f, 0f, 1f));
 
@@ -223,12 +223,13 @@ namespace Crucible.Scripts
             PlaySound2D(GolemRuneSlot.Current.TakeSound, 1f);
         }
 
-        // key: null = only its name, for a stone out of reach and for a key that is not bound.
+        // With a key also what it does. key: null = only its name, for a stone out of reach and for a key that is not bound.
         static void LabelStone(RuneStone stone, string key)
         {
             if (stone.Label == null) return;
             WeaponEffect slot = PlayerProgress.SlotRune;
             string text = Colored(stone.Rune.Name + " rune", stone.Rune.TrailColor.A > 0f ? stone.Rune.TrailColor : Color.White);
+            if (key != null && !string.IsNullOrEmpty(stone.Rune.Description)) text += "\n" + stone.Rune.Description;
             if (key != null) text += "\n[Hold " + key + "] Take" + (slot != null ? ", drops " + slot.Name : "");
             if (text == stone.Shown) return;
             stone.Shown = text;

@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechPlayer.RuneSlot.cs
 * \date          27 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         MechPlayer, part: the golem's own rune slot, with its line
 *                on the screen and its test key.
 *
@@ -15,10 +15,13 @@
 *
 *    The line is a child of the level display's "Level Box", so it goes away
 *    with it in menus and after the mech's death (LevelHud.cs). It also makes
-*    room for the left swap card, which reaches into its row.
+*    room for the left swap card, which reaches into its row. When a rune
+*    goes into the slot, what it does stands over the line for a while: under
+*    it are the passives.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 What a rune does, when it goes into the slot.
 *
 **************************************************************************/
 using System.Collections.Generic;
@@ -30,6 +33,10 @@ namespace Crucible.Scripts
         Entity slotLine;                 // the line, made once the level display is there
         UIText slotText;
         UIImage slotGem;
+        Entity slotDoes;                 // the plate with what the rune does; null = the prefab has none
+        UIText slotDoesText;
+        float slotDoesUntil;             // Time.ElapsedTime at which it goes; 0 = it is off
+        const float SlotDoesSeconds = 6f;
         int slotHudTries;
         float nextSlotHud;
         bool slotLineOn = true;          // the line's own on/off, next to the level display's
@@ -63,8 +70,11 @@ namespace Crucible.Scripts
                 slotLineOn = !swapOpen;
                 slotLine.SetEnabled<UIRect>(slotLineOn);   // without its rect nothing under it is drawn either
             }
+            // Not while the display is off (a menu): when it comes back, it switches on what was on then.
+            if (slotDoesUntil > 0f && Time.ElapsedTime >= slotDoesUntil && slotDoes.IsActive) ShowSlotDoes(null);
             WeaponEffect rune = PlayerProgress.SlotRune;
             if (slotShown && ReferenceEquals(rune, slotShownRune)) return;
+            ShowSlotDoes(slotShown ? rune : null);   // not for a rune that is there from the start: it did not just go in
             slotShown = true;
             slotShownRune = rune;
             // Alpha 0 = the rune has no colour of its own.
@@ -72,6 +82,16 @@ namespace Crucible.Scripts
             slotText.Text = "GOLEM RUNE: " + (rune != null ? rune.Name.ToUpperInvariant() : "EMPTY");
             slotText.Color = rune == null ? color : Color.White;   // only the gem in the rune's colour: red letters are hard to read over grass
             if (slotGem != null) slotGem.Color = color;
+        }
+
+        // null = off.
+        void ShowSlotDoes(WeaponEffect rune)
+        {
+            if (slotDoes == null || slotDoesText == null) return;
+            bool on = rune != null && !string.IsNullOrEmpty(rune.Description);
+            if (on) slotDoesText.Text = rune.Description;
+            slotDoes.SetEnabled<UIRect>(on);
+            slotDoesUntil = on ? Time.ElapsedTime + SlotDoesSeconds : 0f;
         }
 
         // A few tries at most: the level display is made in the mech's first frame (StartProgress), and a scene
@@ -89,6 +109,10 @@ namespace Crucible.Scripts
             Entity gem = slotLine != null ? slotLine.FindChild("Rune Slot Gem") : null;
             slotText = text != null ? text.GetComponent<UIText>() : null;
             slotGem = gem != null ? gem.GetComponent<UIImage>() : null;
+            slotDoes = slotLine != null ? slotLine.FindChild("Rune Slot Does") : null;
+            Entity does = slotDoes != null ? slotDoes.FindChild("Rune Slot Does Text") : null;
+            slotDoesText = does != null ? does.GetComponent<UIText>() : null;
+            if (slotDoes != null) slotDoes.SetEnabled<UIRect>(false);
             if (slotText != null) return true;
 
             if (slotLine != null) Entity.Destroy(slotLine);   // a line without its text says nothing
