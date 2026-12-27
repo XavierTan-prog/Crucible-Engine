@@ -206,6 +206,13 @@ namespace Crucible.Scripts
             LetGoOfPart();   // or letting go of the key would open the swap of a part beside it
         }
 
+        // The mech was destroyed: the stone no longer says that it can be taken.
+        void StopOfferingStone()
+        {
+            if (offeredStone != null && offeredStone.Root.IsAlive) LabelStone(offeredStone, null);
+            offeredStone = heldStone = null;
+        }
+
         // Its rune goes into the slot, and the one that was there lies in its place.
         void TakeStone(RuneStone stone)
         {

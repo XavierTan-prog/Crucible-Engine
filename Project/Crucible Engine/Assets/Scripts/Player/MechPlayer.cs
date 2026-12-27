@@ -417,6 +417,7 @@ namespace Crucible.Scripts
                 StraightenMech();          // before the wreck copies the models' pose (MechPlayer.DashCamera.cs)
                 UpdateDeathRagdoll(now);   // MechDeathRagdoll.cs
                 CloseSwap();
+                StopOfferingStone();   // MechPlayer.RuneStones.cs
                 EndAbilityEffects(now);   // running effects stop: the dome, the boost
                 lockSoundTarget = null;   // dead: the lock is forgotten silently (no lock-off sound)
                 attacksArmed = false;

@@ -21,7 +21,7 @@
 *        Player/ShoulderLeft, Right      shoulder weapons: Q, E
 *        Player/Reload                   R
 *        Player/HeadAbility, TorsoAbility   Tab, Left Ctrl
-*        Player/Interact                 open / close the part swap: F, pad X
+*        Player/Interact                 open / close the part swap: F
 *        Player/CyclePart                nearby part (Axis): V or wheel down
 *                                        = next, wheel up = previous
 *        Player/CycleAimMode             Free Aim -> Soft -> Hard Lock: Z, right stick press
