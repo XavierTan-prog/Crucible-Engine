@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         RuneRules.cs
 * \date          27 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The numbers behind finding runes and how each rune looks on
 *                the ground and in texts, as one data asset:
 *                Assets/Data/Rune Rules.asset.
@@ -9,7 +9,8 @@
 * \details
 *    Double-click the asset in the Editor to change it. With the asset gone
 *    the numbers below count; as they name no display and no looks, runes
-*    then drop in the look of EXP and no text says where they went.
+*    then drop in the look of EXP, no text says where they went and there
+*    is no slot screen.
 *
 *    The chance follows the enemy's Spawn Cost (EnemyData), like its EXP:
 *    a golem of cost 1 drops a rune in 2.5% of the cases, an elite of cost
@@ -20,6 +21,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 The pieces of the slot screen.
 *
 **************************************************************************/
 using System;
@@ -47,7 +49,9 @@ namespace Crucible.Scripts
 
         [Header("Display")]
         [Min(0.5f)] [Tooltip("How long the text about a found rune stays, seconds")] public float NoticeSeconds = 3.5f;
-        [Tooltip("The text about a found rune (Prefabs/UI/Rune HUD). Empty = none")] public Prefab Hud;
+        [Tooltip("The text about a found rune, and the slot screen (Prefabs/UI/Rune HUD). Empty = none")] public Prefab Hud;
+        [Tooltip("One slot, spare rune or weapon on the slot screen (Prefabs/UI/Rune Tile)")] public Prefab Tile;
+        [Tooltip("One line between them (Prefabs/UI/Rune Link)")] public Prefab Link;
         [Tooltip("One entry for each rune")] public RuneLook[] Looks;
 
         /// <summary>The chance that an enemy with this Spawn Cost drops a rune, in %.</summary>

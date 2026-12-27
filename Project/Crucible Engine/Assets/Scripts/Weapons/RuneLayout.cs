@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         RuneLayout.cs
 * \date          27 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         The rune slots of one torso and what each is linked to, as a
 *                data asset (Assets/Data/Rune Layouts).
 *
@@ -23,6 +23,7 @@
 *    -v1.0 First version.
 *    -v1.1 The links between slots are used. A slot without any link is
 *          reported.
+*    -v1.2 Place, for the slot screen.
 *
 **************************************************************************/
 using System;
@@ -36,6 +37,7 @@ namespace Crucible.Scripts
         [Tooltip("Shown to the player, e.g. Left")] public string Name = "";
         [Tooltip("The weapons in these places get the rune's effect. Only arms and shoulders hold weapons. Empty = a slot for a power-up rune")] public MechSocket[] Sockets;
         [Tooltip("Slots whose rune this slot's rune can power up, counted from 0 in Slots")] public int[] LinkedSlots;
+        [Tooltip("Where the slot screen shows it (RuneScreen.cs): -1 to 1, y down, 0 and 0 = the middle. Tiles do not overlap from 1 apart in x or 1.6 in y")] public Vector2 Place;
 
         public bool Reaches(MechSocket socket) { return Sockets != null && Array.IndexOf(Sockets, socket) >= 0; }
 
@@ -85,6 +87,9 @@ namespace Crucible.Scripts
                         if (other < 0 || other >= Slots.Length || other == i) Log.Warning(where + "linked to slot " + other + ", which is not another slot of this torso.");
                 if ((slot.Sockets == null || slot.Sockets.Length == 0) && (slot.LinkedSlots == null || slot.LinkedSlots.Length == 0))
                     Log.Warning(where + "no sockets and no linked slots, so no rune does anything in it.");
+                for (int other = 0; other < i; other++)
+                    if (Slots[other].Place.X == slot.Place.X && Slots[other].Place.Y == slot.Place.Y)
+                        Log.Warning(where + "the same Place as slot " + other + ", so the slot screen shows one over the other.");
             }
         }
     }

@@ -129,6 +129,50 @@
                             "entityId": 0,
                             "assetId": 0,
                             "componentType": "Int"
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Place",
+                            "type": "Struct",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Crucible.Vector2",
+                            "elements": [
+                                {
+                                    "declaringType": "Crucible.Vector2",
+                                    "name": "X",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Vector2",
+                                    "name": "Y",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": -1.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
                         }
                     ]
                 },
@@ -195,6 +239,50 @@
                                     "boolean": false,
                                     "integer": 0,
                                     "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneSlot",
+                            "name": "Place",
+                            "type": "Struct",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": "Crucible.Vector2",
+                            "elements": [
+                                {
+                                    "declaringType": "Crucible.Vector2",
+                                    "name": "X",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Vector2",
+                                    "name": "Y",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 1.0,
                                     "real": 0.0,
                                     "text": "",
                                     "stringIsNull": false,

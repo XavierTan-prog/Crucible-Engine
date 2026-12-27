@@ -59,7 +59,7 @@ namespace Crucible.Scripts
             return null;
         }
 
-        /// <summary>"Fire x1.5 + Lightning", for the log. The number only for a rune that is powered up.</summary>
+        /// <summary>"Fire x1.5 + Lightning", for the log and the slot screen. The number only for a rune that is powered up.</summary>
         public static string Names(FittedRune[] runes)
         {
             string names = "";

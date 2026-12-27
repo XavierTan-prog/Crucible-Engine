@@ -28,7 +28,8 @@
 *    burn stronger. Slots and spares last for one scene.
 *
 *    Golems drop the runes (ExpShards.cs), and a short text says where a
-*    found one went (RuneHud.cs). What the runes do is in
+*    found one went (RuneHud.cs). The slot screen (RuneScreen.cs) shows all
+*    of this and moves runes. What the runes do is in
 *    MechPlayer.Progress.cs.
 *
 * \history
@@ -37,6 +38,7 @@
 *    -v1.2 Spare runes, moving runes, and a found rune takes a slot by itself.
 *    -v1.3 Runes are found in the game, and a text says where they went.
 *    -v1.4 The test key also goes through Overcharge.
+*    -v1.5 What the slot screen asks for.
 *
 **************************************************************************/
 using System;
@@ -166,18 +168,21 @@ namespace Crucible.Scripts
             return Array.IndexOf(slotRunes, rune) >= 0 || spareRunes.Contains(rune);
         }
 
+        /// <summary>The slot this rune is in, or -1.</summary>
+        public int SlotOf(WeaponEffect rune) { UpdateRuneLayout(); return Array.IndexOf(slotRunes, rune); }
+
         /// <summary>The mech gets this rune: into the best free slot, or to the spares. Returns the slot, or -1 for a spare.</summary>
         public int FindRune(WeaponEffect rune)
         {
             // Owned already: the test key gave it while the same one was on its way here.
-            if (HasRune(rune)) return Array.IndexOf(slotRunes, rune);
+            if (HasRune(rune)) return SlotOf(rune);
             int slot = BestSlotFor(rune);
             if (slot >= 0) slotRunes[slot] = rune;
             else spareRunes.Add(rune);
             LinkRunes();
             Log.Info("MechPlayer: found the rune " + rune.Name + ", " + (slot >= 0 ? "slot " + runeLayout.Slots[slot].Name : "no free slot for it, so it is a spare") + ".");
             LogRunes();
-            if (RuneHud.Active != null) RuneHud.Active.Notice(this, rune, slot);
+            if (RuneHud.Active != null) RuneHud.Active.Notice(rune);
             return slot;
         }
 
@@ -188,11 +193,17 @@ namespace Crucible.Scripts
             for (int i = 0; i < slotRunes.Length; i++)
             {
                 if (slotRunes[i] != null) continue;
-                int use = rune is BatteryRune ? BatteryUse(i) : WeaponRuneUse(i);
+                int use = RuneUse(i, rune);
                 if (use > most) { best = i; most = use; }
             }
             return best;
         }
+
+        // How much the rune would do in this slot, 0 = nothing. Only to compare slots for the same rune.
+        int RuneUse(int slot, WeaponEffect rune) { return rune is BatteryRune ? BatteryUse(slot) : WeaponRuneUse(slot); }
+
+        /// <summary>False if the rune would do nothing in this slot, e.g. a battery in a slot without links to others.</summary>
+        public bool RuneWorks(int slot, WeaponEffect rune) { UpdateRuneLayout(); return RuneUse(slot, rune) > 0; }
 
         // 0 = linked to no slot. A slot whose runes are still missing counts a little, it helps once they are there.
         int BatteryUse(int slot)
@@ -216,14 +227,16 @@ namespace Crucible.Scripts
         }
 
         /// <summary>What the rune in this slot works on: "left shoulder, left arm", or for a battery "powers Left, Right".</summary>
-        public string RuneReach(int slot)
+        public string RuneReach(int slot) { return RuneReach(slot, RuneAt(slot)); }
+
+        /// <summary>The same for a rune that is not in the slot. null = what any weapon rune would work on.</summary>
+        public string RuneReach(int slot, WeaponEffect rune)
         {
             RuneSlot place = Runes.Slots[slot];
             string linked = "";
-            if (slotRunes[slot] is BatteryRune)
+            if (rune is BatteryRune)
             {
-                for (int i = 0; i < slotRunes.Length; i++)
-                    if (i != slot && place.Powers(i)) linked += (linked.Length > 0 ? ", " : "") + runeLayout.Slots[i].Name;
+                linked = PoweredSlots(slot);
                 return "powers " + (linked.Length > 0 ? linked : "no slot");
             }
             foreach (MechSocket socket in MechLoadout.WeaponSockets)
@@ -231,7 +244,37 @@ namespace Crucible.Scripts
             return linked.Length > 0 ? linked : "no weapon";
         }
 
-        static string SocketText(MechSocket socket)
+        /// <summary>The names of the slots a power-up rune in this slot works on, "" if there are none.</summary>
+        public string PoweredSlots(int slot)
+        {
+            RuneSlot place = Runes.Slots[slot];
+            string linked = "";
+            for (int i = 0; i < slotRunes.Length; i++)
+                if (i != slot && place.Powers(i)) linked += (linked.Length > 0 ? ", " : "") + runeLayout.Slots[i].Name;
+            return linked;
+        }
+
+        /// <summary>The runes on the weapon in this place, "Fire x1.5 + Lightning" or "no rune".</summary>
+        public string RunesText(MechSocket socket)
+        {
+            UpdateRuneLayout();
+            return FittedRune.Names(socketRunes[(int)socket] ?? FittedRune.None);
+        }
+
+        /// <summary>The weapon worn in this place, or null.</summary>
+        public MechWeapon WeaponIn(MechSocket socket) { return socketWeapons[(int)socket]; }
+
+        /// <summary>The worn torso has this place at all. The Spinner has one shoulder.</summary>
+        public bool HasSocket(MechSocket socket) { return mounts[(int)socket] != null; }
+
+        /// <summary>The sounds of the part swap: both are a menu that opens over the fight.</summary>
+        public void PlayRuneScreenSound(bool open)
+        {
+            if (open) PlaySound2D(swapOpenSound, swapOpenVolume);
+            else PlaySound2D(swapCloseSound, swapCloseVolume);
+        }
+
+        public static string SocketText(MechSocket socket)
         {
             switch (socket)
             {
@@ -248,9 +291,12 @@ namespace Crucible.Scripts
         {
             Entity hud = RuneRules.Current.Hud != null ? RuneRules.Current.Hud.Instantiate() : null;
             if (hud == null) { Log.Warning("MechPlayer: no rune display (Hud in Assets/Data/Rune Rules.asset), so nothing says where a found rune went."); return; }
-            // Its own script only runs from the next frame on, and would show the empty text for one frame.
-            Entity notice = hud.FindChild("Notice");
-            if (notice != null) notice.SetEnabled<UIRect>(false);
+            // Its own script only runs from the next frame on, and would show the empty text and the slot screen for one frame.
+            foreach (string part in new[] { "Notice", "Screen" })
+            {
+                Entity hidden = hud.FindChild(part);
+                if (hidden != null) hidden.SetEnabled<UIRect>(false);
+            }
         }
 
         // ---- The test keys -----------------------------------------------------------------

@@ -246,6 +246,23 @@
               "key": "C"
             }
           ]
+        },
+        {
+          "name": "RuneScreen",
+          "id": "5c91e07ab3d8426f",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "a83f6d15c2e97b04",
+              "scheme": "Keyboard&Mouse",
+              "key": "T"
+            },
+            {
+              "id": "1de8b4709f5c63a2",
+              "scheme": "Gamepad",
+              "key": "GamepadBack"
+            }
+          ]
         }
       ]
     },
