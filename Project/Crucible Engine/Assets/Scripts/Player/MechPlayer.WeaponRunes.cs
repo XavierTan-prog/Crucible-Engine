@@ -9,19 +9,58 @@
 *    swords can differ, and a weapon that is dropped and picked up again
 *    still has its own.
 *
+*    RunesOn adds the rune in the golem's slot (PlayerProgress.SlotRune) to
+*    them, but only while the weapon is worn: a dropped one has just its own
+*    again. Weapons without damage (the Shield) do not get it.
+*
 *    What the runes do is in MechPlayer.Progress.cs. A dropped weapon gets
 *    its runes in RuneDrops.cs; the test key changes those of the weapon in
 *    the left arm.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 The rune in the golem's slot, for every worn weapon.
 *
 **************************************************************************/
 namespace Crucible.Scripts
 {
     public sealed partial class MechPlayer
     {
-        FittedRune[] RunesOn(MechWeapon weapon) { return weapon.Runes; }
+        // The slot's rune, once for each weapon socket: every weapon has its own cooldown, and a swap does not make it ready sooner.
+        readonly FittedRune[] slotRunes = new FittedRune[SocketCount];
+        // The weapon's own runes with the slot's rune behind them, and the own ones that was made from. Made again only when
+        // one of the two changed: this is asked every frame.
+        readonly FittedRune[][] wornRunes = new FittedRune[SocketCount][];
+        readonly FittedRune[][] wornFrom = new FittedRune[SocketCount][];
+
+        FittedRune[] RunesOn(MechWeapon weapon)
+        {
+            WeaponEffect rune = PlayerProgress.SlotRune;
+            int s = (int)weapon.Socket;
+            // A weapon that was taken off keeps its last Socket, so what is in the socket now decides. One without damage sets off no rune.
+            if (rune == null || socketWeapons[s] != weapon || !(weapon.Def.Damage > 0f)) return weapon.Runes;
+            if (slotRunes[s] == null || !ReferenceEquals(slotRunes[s].Rune, rune))
+            {
+                slotRunes[s] = new FittedRune(rune);
+                wornFrom[s] = null;
+            }
+            if (wornFrom[s] != weapon.Runes)
+            {
+                wornFrom[s] = weapon.Runes;
+                wornRunes[s] = WithSlotRune(weapon.Runes, slotRunes[s]);
+            }
+            return wornRunes[s];
+        }
+
+        // The weapon's own come first, so its own look shows (FittedRune.Shown). A rune it already has counts once.
+        static FittedRune[] WithSlotRune(FittedRune[] own, FittedRune slot)
+        {
+            foreach (FittedRune fitted in own) if (ReferenceEquals(fitted.Rune, slot.Rune)) return own;
+            var all = new FittedRune[own.Length + 1];
+            own.CopyTo(all, 0);
+            all[own.Length] = slot;
+            return all;
+        }
 
         // The test key: the weapon in the left arm goes from no rune to Fire, Lightning, both, and back to none.
         // What it has now decides what comes next, so each weapon goes round on its own.

@@ -723,6 +723,7 @@ namespace Crucible.Scripts
         void UpdatePickups(bool gameplay)
         {
             swapKeyUsed = false;
+            UpdateRuneSlot(gameplay);   // MechPlayer.RuneSlot.cs
             for (int i = nearbyParts.Count - 1; i >= 0; i--)
                 if (nearbyParts[i] == null || !nearbyParts[i].Entity.IsAlive || nearbyParts[i].IsMounted) nearbyParts.RemoveAt(i);
             if (swapOpen && !SwapPartInReach()) CloseSwap();   // walked off, or the part is gone

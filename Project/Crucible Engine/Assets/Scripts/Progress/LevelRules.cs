@@ -62,7 +62,7 @@ namespace Crucible.Scripts
         [Min(1)] [Tooltip("EXP from level 1 to level 2")] public int FirstLevelExp = 20;
         [Min(0)] [Tooltip("Every level after that costs this much more than the one before")] public int MoreEachLevel = 20;
         [Min(1)] public int HighestLevel = 20;
-        [Tooltip("On: every scene with a mech starts at level 1, 0 EXP, no boosts, no passives and no points, a retry too. Off: all of it stays until the game is closed")] public bool RestartEachMission = true;
+        [Tooltip("On: every scene with a mech starts at level 1, 0 EXP, no boosts, no passives, no points and an empty golem rune slot, a retry too. Off: all of it stays until the game is closed")] public bool RestartEachMission = true;
         [Tooltip("Does nothing yet: stopping the game while choosing needs an engine change first")] public bool PauseOnLevelUp = false;
 
         [Header("EXP on the ground")]
@@ -94,7 +94,7 @@ namespace Crucible.Scripts
         [Min(0f)] [Tooltip("The Repair card, offered when too little else is left: heals this much of the maximum health, %")] public float RepairPercent = 25f;
 
         [Header("Testing")]
-        [Tooltip("On: the L key gives the EXP for one more level, P wears only the next passive of the list, and O puts the next test runes on (Fire, Lightning, both, none)")] public bool TestKeys = false;
+        [Tooltip("On: the L key gives the EXP for one more level, P wears only the next passive of the list, O puts the next test runes on (Fire, Lightning, both, none), and I puts the next rune into the golem's slot (each one, then none)")] public bool TestKeys = false;
 
         /// <summary>The EXP for scrapping this part. A part with rolled numbers counts as its type.</summary>
         public int ScrapWorth(PartData part)

@@ -34,6 +34,7 @@
 *          waited for the key.
 *    -v1.2 Unique passives.
 *    -v1.3 No runes here any more: weapons have them (MechPlayer.Progress.cs).
+*    -v1.4 The golem's own rune slot (PlayerProgress.RuneSlot.cs).
 *
 **************************************************************************/
 namespace Crucible.Scripts
@@ -72,7 +73,7 @@ namespace Crucible.Scripts
         /// <summary>The EXP a whole level costs, so there is one more (the test key).</summary>
         public static void GiveLevel() { AddExp(LevelRules.Current.ExpToNext(Level)); }
 
-        /// <summary>Back to level 1, without boosts and passives.</summary>
+        /// <summary>Back to level 1, without boosts, passives and a rune in the golem's slot.</summary>
         public static void StartOver()
         {
             madeAt = ScriptableObject.Generation;
@@ -81,6 +82,7 @@ namespace Crucible.Scripts
             points = 0;
             ForgetCards();
             ForgetPassives();
+            ForgetSlotRune();
         }
 
         static void DropOldPlay()
