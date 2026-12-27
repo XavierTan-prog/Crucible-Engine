@@ -53,9 +53,15 @@
 *                game's effects hold still. Each machine keeps its own -
 *                nothing of it is saved or sent over the network.
 *
+*                FADED OBJECTS. FadeThisFrame draws an entity's meshes partly
+*                see-through (C#: MeshRenderer.FadeThisFrame). It has to be
+*                asked for every frame, so an object can never stay faded
+*                because the script that faded it is gone. Held in Pause.
+*
 * \history
 *    -v1.0       initial implementation
 *    -v1.1       the effect clock (age and seed per MeshRenderer entity)
+*    -v1.2       FadeThisFrame: obstacles near the camera (Hugo)
 *
 **************************************************************************/
 
@@ -142,6 +148,24 @@ namespace Crucible
 		void Update(World& world, SystemContext& ctx) override;
 		void Shutdown() noexcept override;
 
+		/*********************************************************************
+		 \brief  Draws an entity's own meshes (not its children's) partly
+				 see-through in the next frame drawn, and only in that one.
+		 \param[in] entity The entity. It needs a MeshRenderer that has been
+						   drawn before.
+		 \param[in] fade   0 = solid, 1 = gone. Asked for twice in a frame,
+						   the higher one counts.
+		 \return false if the entity has nothing drawn yet.
+		 *********************************************************************/
+		bool FadeThisFrame(Entity entity, float fade);
+
+		/*********************************************************************
+		 \brief  Whether any part of an entity's own meshes, as last drawn,
+				 comes within `distance` metres of the line from a to b
+				 (Renderer::IsRenderProxyNear). False if nothing is drawn.
+		 *********************************************************************/
+		bool IsDrawnNear(Entity entity, const glm::vec3& a, const glm::vec3& b, float distance) const;
+
 	private:
 		using ExtractQuery = Query<const WorldTransform, const MeshRenderer>;
 		using LightQuery   = Query<const WorldTransform, const Light>;
@@ -189,10 +213,14 @@ namespace Crucible
 			double effectStart = 0.0;
 			float  effectSeed  = 0.0f;
 			bool   effectSent  = false;   // every proxy the record has now has been given them (SendEffect)
+			float  fade     = 0.0f;       // FadeThisFrame
+			float  fadeSent = 0.0f;       // what every proxy the record has now has been given (SendFade)
+			std::uint64_t fadeFrame = 0;  // the frame `fade` was asked for
 		};
 		void ReleaseDraws(ProxyRecord& record);
 		void BeginEffect(ProxyRecord& record, Entity entity, double now);
 		void SendEffect(ProxyRecord& record);
+		void SendFade(ProxyRecord& record);
 		void ExtractModel(Entity entity, const WorldTransform& transform, const MeshRenderer& renderer,
 		                  const AnimatedModel* animation, ProxyRecord& record);
 

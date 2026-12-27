@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          22 September 2026
-* \version       1.0
+* \version       1.1
 * \brief
 *                The collision matrix: which layers may touch which.
 *
@@ -14,6 +14,7 @@
 *
 * \history
 *    -v1.0       first version
+*    -v1.1       Corpse may touch Corpse, inside one wreck
 *
 **************************************************************************/
 #include "PhysicsLayers.h"
@@ -38,9 +39,11 @@ namespace Crucible {
             return (a == x && b == y) || (a == y && b == x);
         };
 
-        // A dead body lands on the floor and nothing else: the player and the
-        // horde walk through it, and corpses don't pile up on each other.
-        if (a == PhysicsLayer::Corpse) return b == PhysicsLayer::NonMoving;
+        // A dead body lands on the floor: the player and the horde walk through
+        // it. Two corpse bodies MAY touch, but only if they are pieces of the same
+        // wreck (BodyDesc::m_wreck, WreckFilter in PhysicsInternal.h), so golem
+        // corpses still don't pile up on each other.
+        if (a == PhysicsLayer::Corpse) return b == PhysicsLayer::NonMoving || b == PhysicsLayer::Corpse;
         if (b == PhysicsLayer::Corpse) return a == PhysicsLayer::NonMoving;
 
         // The arena never moves, so two pieces of it can never touch for the

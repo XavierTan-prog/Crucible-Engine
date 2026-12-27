@@ -6,7 +6,8 @@ namespace @Crucible.@Scripts
     ///  - Quality preset, anti-aliasing, shadows (&lt; / &gt; buttons) and ambient occlusion,
     ///    bloom, volumetric fog, VSync (On / Off buttons) and the frame-rate limit
     ///    (&lt; / &gt;), brightness (slider), field of view (&lt; / &gt;) and the vignette, film
-    ///    grain and chromatic aberration switches (QualitySettings): applied at once. Apply
+    ///    grain and chromatic aberration switches, and camera motion (slider): all
+    ///    QualitySettings, applied at once. Apply
     ///    saves them, Revert goes back to what was last saved. Closing the menu saves too
     ///    (OptionsMenuController / InGameOptionsMenu call InputSettings.Save, which writes every
     ///    player setting). In the editor they work in Play and are undone at Stop.
@@ -56,6 +57,10 @@ namespace @Crucible.@Scripts
         public global::Crucible.Entity filmGrainButton;
         public global::Crucible.Entity chromaticAberrationButton;
 
+        // UISlider: how much the camera moves in a dash, 0 .. 100. The row's label shows the number.
+        public global::Crucible.Entity cameraMotionSlider;
+        public global::Crucible.Entity cameraMotionLabel;
+
         public global::Crucible.Entity applyButton;
         public global::Crucible.Entity revertButton;
 
@@ -81,6 +86,7 @@ namespace @Crucible.@Scripts
         private global::Crucible.UIButton filmGrain;
         private global::Crucible.UIButton chromaticAberration;
         private global::Crucible.UISlider brightness;
+        private global::Crucible.UISlider cameraMotion;
         private global::Crucible.UIButton apply;
         private global::Crucible.UIButton revert;
 
@@ -98,6 +104,7 @@ namespace @Crucible.@Scripts
         private global::Crucible.UIText vignetteText;
         private global::Crucible.UIText filmGrainText;
         private global::Crucible.UIText chromaticAberrationText;
+        private global::Crucible.UIText cameraMotionText;
 
         private global::Crucible.Resolution[] resolutions;
         private bool wasVisible;
@@ -189,6 +196,14 @@ namespace @Crucible.@Scripts
                 brightness.MaxValue = 1.5f;
                 brightness.WholeNumbers = false;
             }
+
+            cameraMotion = Component<global::Crucible.UISlider>(cameraMotionSlider);
+            if (cameraMotion != null)
+            {
+                cameraMotion.MinValue = 0f;
+                cameraMotion.MaxValue = 100f;
+                cameraMotion.WholeNumbers = true;   // the label shows a whole number, so the slider has no others
+            }
             apply = Component<global::Crucible.UIButton>(applyButton);
             revert = Component<global::Crucible.UIButton>(revertButton);
             // Their white text is hard to read on the light grey they turn when hovered or
@@ -210,6 +225,7 @@ namespace @Crucible.@Scripts
             vignetteText = Component<global::Crucible.UIText>(vignetteButton);
             filmGrainText = Component<global::Crucible.UIText>(filmGrainButton);
             chromaticAberrationText = Component<global::Crucible.UIText>(chromaticAberrationButton);
+            cameraMotionText = Component<global::Crucible.UIText>(cameraMotionLabel);
 
             resolutions = global::Crucible.Screen.Resolutions;
             Refresh();
@@ -300,6 +316,12 @@ namespace @Crucible.@Scripts
             {
                 global::Crucible.QualitySettings.ChromaticAberration = !global::Crucible.QualitySettings.ChromaticAberration;
                 changed = true;
+            }
+
+            if (cameraMotion != null && cameraMotion.WasChanged)
+            {
+                global::Crucible.QualitySettings.CameraMotion = cameraMotion.Value / 100f;
+                RefreshCameraMotionLabel();   // only the label: setting the slider while it is dragged would fight the mouse
             }
 
             if (Clicked(apply))
@@ -593,6 +615,20 @@ namespace @Crucible.@Scripts
                 filmGrainText.Text = OnOff(global::Crucible.QualitySettings.FilmGrain);
             if (chromaticAberrationText != null)
                 chromaticAberrationText.Text = OnOff(global::Crucible.QualitySettings.ChromaticAberration);
+            if (cameraMotion != null)
+                cameraMotion.Value = CameraMotionPercent();
+            RefreshCameraMotionLabel();
+        }
+
+        private static int CameraMotionPercent()
+        {
+            return (int)System.Math.Round(global::Crucible.QualitySettings.CameraMotion * 100f);
+        }
+
+        private void RefreshCameraMotionLabel()
+        {
+            if (cameraMotionText != null)
+                cameraMotionText.Text = "Camera Motion " + CameraMotionPercent();
         }
 
         public override void OnDestroy()

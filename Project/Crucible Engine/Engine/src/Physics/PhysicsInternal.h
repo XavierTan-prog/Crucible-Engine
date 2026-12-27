@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          27 September 2026
-* \version       1.3
+* \version       1.4
 * \brief
 *                Engine-private: struct Physics::Impl, every Jolt object
 *                the physics system owns.
@@ -22,6 +22,7 @@
 *    -v1.3       the contact filter became PhysicsContactListener: it also
 *                records contacts for collision and trigger messages;
 *                m_touching and m_contactEvents
+*    -v1.4       wrecks: WreckFilter, IgnoreUntilApart, m_wrecks
 *
 **************************************************************************/
 #pragma once
@@ -37,6 +38,7 @@
 #include <Jolt/Physics/Collision/BroadPhase/ObjectVsBroadPhaseLayerFilterTable.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Collision/GroupFilter.h>
 #include <Jolt/Physics/Constraints/TwoBodyConstraint.h>
 
 // STL
@@ -67,6 +69,26 @@
 namespace Crucible {
 
     /*
+        Which two Corpse bodies may touch: pieces of the same wreck, but of
+        different parts of it (BodyDesc::m_wreck, m_wreckPart). A part is one
+        ragdoll, whose own limbs keep passing through each other as they always
+        did. Every body on the Corpse layer carries this filter and nothing else
+        does, so a body without it is the arena, which a corpse always lands on.
+        Jolt asks while it searches for nearby pairs, before any shape maths, so
+        a heap of golem corpses costs next to nothing.
+    */
+    class WreckFilter final : public JPH::GroupFilter {
+
+    public:
+
+        bool CanCollide(const JPH::CollisionGroup& a, const JPH::CollisionGroup& b) const override {
+            if (a.GetGroupFilter() == nullptr || b.GetGroupFilter() == nullptr) return true;
+            return a.GetGroupID() != 0 && a.GetGroupID() == b.GetGroupID() && a.GetSubGroupID() != b.GetSubGroupID();
+        }
+
+    };  // WRECKFILTER CLASS
+
+    /*
         Jolt has room for exactly one contact listener, so this one does two jobs.
 
         1. Unity's enableCollision = false: two bodies joined by a joint pass
@@ -85,7 +107,9 @@ namespace Crucible {
         Threads: Jolt calls all of these from its worker threads during Step,
         several at once. OnContactValidate only reads; Ignore and Unignore
         write, but only between Steps (CreateJoint / DestroyJoint), so the two
-        never overlap. The notes are written under m_rawMutex, and read after
+        never overlap; the same goes for the pairs that wait until they are apart
+        (CreateBody / DestroyBody, and Impl::ReleaseApartPairs after a Step).
+        The notes are written under m_rawMutex, and read after
         the step, when no worker is running.
     */
     class PhysicsContactListener final : public JPH::ContactListener {
@@ -108,15 +132,22 @@ namespace Crucible {
             if (found != m_pairs.end() && --found->second == 0) m_pairs.erase(found);
         }
 
-        void Clear() { m_pairs.clear(); }
+        void Clear() { m_pairs.clear(); m_untilApart.clear(); }
+
+        // Two pieces of a wreck that may overlap where they were made. They pass
+        // through each other until Impl::ReleaseApartPairs has seen a gap between
+        // them; from then on they collide like anything else.
+        void IgnoreUntilApart(std::uint32_t a, std::uint32_t b) { m_untilApart.insert(PairKey(a, b)); }
+
+        std::unordered_set<std::uint64_t>& PairsUntilApart() { return m_untilApart; }
 
         JPH::ValidateResult OnContactValidate(const JPH::Body& body1, const JPH::Body& body2, JPH::RVec3Arg,
                                               const JPH::CollideShapeResult&) override {
-            if (m_pairs.empty()) return JPH::ValidateResult::AcceptAllContactsForThisBodyPair;   // the common case: no joints at all
+            if (m_pairs.empty() && m_untilApart.empty()) return JPH::ValidateResult::AcceptAllContactsForThisBodyPair;   // the common case: no joints at all
 
             const std::uint64_t key = PairKey(body1.GetID().GetIndexAndSequenceNumber(), body2.GetID().GetIndexAndSequenceNumber());
-            return m_pairs.contains(key) ? JPH::ValidateResult::RejectAllContactsForThisBodyPair
-                                         : JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
+            return m_pairs.contains(key) || m_untilApart.contains(key) ? JPH::ValidateResult::RejectAllContactsForThisBodyPair
+                                                                       : JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
         }
 
         // --- the notes for collision and trigger messages --------------------- //
@@ -206,6 +237,7 @@ namespace Crucible {
         }
 
         std::unordered_map<std::uint64_t, std::uint32_t> m_pairs;   // pair key -> how many joints ignore it
+        std::unordered_set<std::uint64_t>                m_untilApart;   // pair keys of wreck pieces not yet seen apart
 
         std::mutex              m_rawMutex;
         std::vector<RawContact> m_raw;          // this step's notes, in whatever order the workers wrote them
@@ -323,6 +355,25 @@ namespace Crucible {
         // Two jobs: it is the "is this handle one of ours" check behind every
         // public function, and it is the list Shutdown destroys.
         std::unordered_set<std::uint32_t> m_bodies;
+
+        // --- WRECKS (PhysicsBodies.cpp) -------------------------------------- //
+
+        JPH::Ref<WreckFilter> m_wreckFilter;    // on every Corpse body; made in Init, once Jolt's allocator is up
+
+        struct WreckPiece {
+
+            std::uint32_t body = 0;             // body id
+            std::uint32_t part = 0;             // BodyDesc::m_wreckPart
+            float         age  = 0.0f;          // seconds simulated, counted until CalmWrecks has calmed it
+
+        };  // WRECKPIECE STRUCT
+
+        std::unordered_map<std::uint32_t, std::vector<WreckPiece>> m_wrecks;   // wreck number -> its bodies
+
+        void AddWreckPiece(std::uint32_t wreck, std::uint32_t part, std::uint32_t bodyId);
+        void RemoveWreckPiece(std::uint32_t bodyId);
+        void ReleaseApartPairs();               // after every Step: pairs that have come apart may collide
+        void CalmWrecks(float fixedDt);         // after every Step: a wreck that has landed stops twitching
 
         // One entry per body that moved during the last Step, refilled every
         // Step. Only what GetMovedBody hands back, nothing else.

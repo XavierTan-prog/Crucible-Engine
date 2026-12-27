@@ -52,7 +52,8 @@ struct FrameUniforms {
                                   // z = share of the sky reflection kept, w = shading by angle kept on the lit side
     // ---- Toon outlines (ToonOutlinePass; DefaultShader's LineData) ----
     float4   toonLines;           // x = 1: write line strengths (0 = no lines anywhere), y = breakup amount (0..1),
-                                  // z = 1 / breakup size (per metre), w unused
+                                  // z = 1 / breakup size (per metre),
+                                  // w = size of a fading object's squares, in pixels of a 1080p picture
 };
 
 [[vk::binding(0, 0)]]

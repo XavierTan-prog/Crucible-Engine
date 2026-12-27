@@ -124,9 +124,15 @@ namespace Crucible {
             How Subgraph states find their .behaviorgraph. Each one's
             variables are added to the enemy's (unless the state graph already
             has one by that name). Empty: Subgraph states run nothing.
+
+            \param buildNow
+            False when a C# script asked for the copy (its variables, before
+            the graph first ran): C# can't be called again from inside C#, so
+            the trees are built by the first Tick instead. Built there and then
+            they would all come out empty, and the enemy would stand idle.
         */
         static std::unique_ptr<StateGraphInstance> Create(std::shared_ptr<const StateGraph> graph, NodeHostBridge& host, Entity self,
-                                                          const SubgraphLookup& subgraphs = {});
+                                                          const SubgraphLookup& subgraphs = {}, bool buildNow = true);
 
         // Frees its C# copies.
         ~StateGraphInstance();
@@ -174,10 +180,19 @@ namespace Crucible {
         // Leaves the current state (aborting its tree) and enters `state`.
         void Enter(int state);
 
+        // Makes the C# copies: every state's trees and every arrow's conditions. Once.
+        void Build();
+
+        // Adds a subgraph's variables, except names the enemy already has.
+        void AddVariables(const BehaviorGraph& subgraph);
+
         std::shared_ptr<const StateGraph> m_graph;
         NodeHostBridge*                   m_host       = nullptr;
         std::uint64_t                     m_generation = 0;   // the script reload its C# ids belong to
         Blackboard                        m_variables;
+        Entity                            m_self{};           // the enemy, for Build
+        SubgraphLookup                    m_subgraphs;        // for Build
+        bool                              m_built      = false;
         std::vector<int>                  m_roots;            // C# tree id per state (0: runs nothing)
         std::vector<std::vector<int>>     m_nodeIds;          // per state: every node's C# id, for CurrentNodeStatuses
         std::vector<int>                  m_enters;           // C# On Enter id per state (0: none)

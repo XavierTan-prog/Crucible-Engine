@@ -27,6 +27,8 @@
 *
 **************************************************************************/
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>   // offsetof
 #include <cstdint>
 #include <vector>
@@ -200,7 +202,7 @@ namespace Crucible {
         glm::vec4  toonEdge{ 1.0f, 1.0f, 1.0f, 0.1f };   // rgb = tint of the band at the edge (linear, luminance 1), w = the band's width
         glm::vec4  toonExtra{ 0.0f };                    // x = the band's strength, y = hard highlight strength, z = share of the sky reflection kept, w = shading by angle kept on the lit side
         // Toon outlines: what the scene shader writes for ToonOutlinePass (EnvironmentSettings::toonLine*):
-        glm::vec4  toonLines{ 0.0f };                    // x = 1: write line strengths (0 = no lines anywhere), y = breakup amount (0..1), z = 1 / breakup size (per metre), w unused
+        glm::vec4  toonLines{ 0.0f };                    // x = 1: write line strengths (0 = no lines anywhere), y = breakup amount (0..1), z = 1 / breakup size (per metre), w = size of a fading object's squares, in pixels of a 1080p picture (Renderer::SetFadeSquareSize)
     };
     static_assert(sizeof(FrameUniforms) == 64 + 64 + 16 * 5 + 64 * kMaxShadowCascades + 16 * 6 + 16 * 20,
         "FrameUniforms must stay tightly packed in 16-byte slots to match the shaders' std140 layout.");
@@ -237,6 +239,9 @@ namespace Crucible {
         // and 1 drawn when it first appeared. RenderExtractSystem keeps both for every entity with
         // a MeshRenderer, with no component or script; an immediate Submit() passes its own
         // (RenderItem::effect). They take the two numbers `skin` used to leave unused.
+        // The seed also carries how see-through the object is right now, in its whole part
+        // (PackEffectSeed): the compiled shader graphs in Resources/Shaders keep working with
+        // this struct as it is, where one more field would break every one of them.
         float effectAge  = 0.0f;
         float effectSeed = 0.0f;
     };
@@ -244,6 +249,15 @@ namespace Crucible {
     static_assert(offsetof(InstanceData, params) == 64 && offsetof(InstanceData, skin) == 80 &&
                   offsetof(InstanceData, effectAge) == 88 && offsetof(InstanceData, effectSeed) == 92,
                   "InstanceData offsets must match ModelVertex.slang.");
+
+    /// InstanceData::effectSeed for an object that is partly faded: the seed (0..1) in the fraction,
+    /// the fade in steps of 1 / kFadeSteps in the whole part. A solid object's seed is left exactly
+    /// as it was. Unpacked by InstanceSeed and InstanceFade in ModelVertex.slang, which must match.
+    inline constexpr float kFadeSteps = 63.0f;
+    inline float PackEffectSeed(float seed, float fade) {
+        if (!(fade > 0.0f)) { return seed; }
+        return std::min(seed, 0.9999f) + std::ceil(std::min(fade, 1.0f) * kFadeSteps);
+    }
 
     // InstanceData::skin.x (with skin.y = 0, so nothing reads it as a palette) of an instance that
     // the vertex shaders turn about its own Z axis until its Y points at the camera, in every view

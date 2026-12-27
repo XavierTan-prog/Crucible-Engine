@@ -1167,7 +1167,7 @@ namespace Crucible {
             // Toon outlines: the scene shader writes line strengths only when the outline pass
             // will run (ToonLinesActive), so with lines off nothing downstream changes.
             ubo.toonLines  = glm::vec4(ToonLinesActive() ? 1.0f : 0.0f, glm::clamp(env.toonLineBreakup, 0.0f, 1.0f),
-                                       1.0f / std::max(env.toonLineBreakupSize, 0.01f), 0.0f);
+                                       1.0f / std::max(env.toonLineBreakupSize, 0.01f), m_fadeSquareSize);
         }
 
     }   // Renderer::FillEnvironmentUniforms()
@@ -1253,6 +1253,7 @@ namespace Crucible {
     }
     void Renderer::SetRenderProxySceneHidden(RenderProxyHandle handle, bool hidden) { m_scene.SetProxySceneHidden(handle, hidden); }
     void Renderer::SetRenderProxyEffect(RenderProxyHandle handle, double start, float seed) { m_scene.SetProxyEffect(handle, start, seed); }
+    void Renderer::SetRenderProxyFade(RenderProxyHandle handle, float fade) { m_scene.SetProxyFade(handle, fade); }
     void Renderer::SetSceneHiddenShown(bool shown) { m_scene.SetSceneHiddenShown(shown); }
     bool Renderer::GetSceneHiddenShown() const     { return m_scene.GetSceneHiddenShown(); }
     void Renderer::DestroyRenderProxy(RenderProxyHandle handle) { m_scene.DestroyProxy(handle); }
@@ -1527,6 +1528,10 @@ namespace Crucible {
 
     bool Renderer::Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, RenderRaycastHit& outHit,
                            bool ignoreSceneHidden) const { return m_scene.Raycast(origin, direction, maxDistance, outHit, ignoreSceneHidden); }
+
+    bool Renderer::IsRenderProxyNear(RenderProxyHandle handle, const glm::vec3& a, const glm::vec3& b, float distance) const {
+        return m_scene.IsProxyNear(handle, a, b, distance);
+    }
 
     vk::raii::CommandBuffer Renderer::BeginSingleTimeCommand() {
 

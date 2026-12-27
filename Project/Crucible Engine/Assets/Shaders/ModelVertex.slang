@@ -6,8 +6,13 @@ struct InstanceData {
     float4 params;
     uint2 skin;       // first palette entry, joint count
     float effectAge;  // seconds the object has been there, counting Playing time: SurfaceInput::effectAge
-    float effectSeed; // 0..1, drawn when it first appeared: SurfaceInput::effectSeed (96-byte stride)
+    float effectSeed; // two numbers in one (96-byte stride): read it with InstanceSeed and InstanceFade
 };
+// The seed (0..1, drawn when the object first appeared: SurfaceInput::effectSeed) is the fraction,
+// and how see-through the object is right now (0 = solid, 1 = gone) the whole part, in steps of
+// 1 / 63. Must match Crucible::PackEffectSeed (RenderTypes.h).
+float InstanceSeed(float packed) { return frac(packed); }
+float InstanceFade(float packed) { return saturate(floor(packed) / 63.0); }
 [[vk::binding(2, 0)]] StructuredBuffer<InstanceData> instances;
 
 // A rigid instance that turns about its own Z axis to face whichever camera is looking (a beam:

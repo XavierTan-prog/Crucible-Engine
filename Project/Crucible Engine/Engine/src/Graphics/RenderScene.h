@@ -60,6 +60,8 @@ namespace Crucible {
         /// A proxy's effect age and seed: the time (on the clock BeginViews' effectNow is read
         /// from) its age is counted from, and its seed (0..1). See InstanceData::effectAge.
         void SetProxyEffect(RenderProxyHandle handle, double start, float seed);
+        /// How see-through a proxy is drawn: 0 = solid, 1 = gone. Not in Scene-role views, and its shadow stays solid.
+        void SetProxyFade(RenderProxyHandle handle, float fade);
         void DestroyProxy(RenderProxyHandle handle);
         /// Hides a proxy in Scene-role views only (the editor's scene visibility). See BuildViewBatches' sceneView.
         void SetProxySceneHidden(RenderProxyHandle handle, bool hidden);
@@ -138,6 +140,8 @@ namespace Crucible {
         /// ignoreSceneHidden: the ray passes through proxies flagged with SetProxySceneHidden (Scene view picking).
         bool Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, RenderRaycastHit& outHit,
                      bool ignoreSceneHidden = false) const;
+        /// Whether any triangle of a proxy's mesh comes within `distance` of the segment from a to b. See Renderer::IsRenderProxyNear.
+        bool IsProxyNear(RenderProxyHandle handle, const glm::vec3& a, const glm::vec3& b, float distance) const;
         const SpatialIndex& Spatial() const { return m_spatial; }
 
     private:
@@ -188,6 +192,7 @@ namespace Crucible {
             bool                 awaitingBounds = false;              // mesh still uploading (CreateMeshAsync)
             double               effectStart = 0.0;                   // SetProxyEffect: the time its effect age is counted from
             float                effectSeed = 0.0f;                   // ... and its seed (InstanceData::effectSeed)
+            float                fade = 0.0f;                         // SetProxyFade: 0 = solid, 1 = gone
         };
         std::vector<RenderProxy>    m_proxies;
         // What culling needs of each proxy, kept apart from m_proxies and small (8 bytes) so the
@@ -223,10 +228,14 @@ namespace Crucible {
             std::vector<SortItem> items;        // the drawable ones
             uint32_t              seen = 0;     // all of them (for the stats)
         };
+        static constexpr uint32_t kVariants      = 4;
+        static constexpr uint32_t kFadingVariant = 2;
         struct Bucket {                         // one key's run in a pass's grouped list
             uint64_t key;
-            std::array<uint32_t, 2> first{};     // ordinary, mirrored
-            std::array<uint32_t, 2> count{};
+            // One draw each: ordinary, mirrored, and the same two for objects that are partly
+            // faded (main pass only), which need another pipeline. kFadingVariant is their bit.
+            std::array<uint32_t, kVariants> first{};
+            std::array<uint32_t, kVariants> count{};
         };
         struct PassScratch {
             HitList               immediate;    // immediate items this pass sees
@@ -241,6 +250,7 @@ namespace Crucible {
         std::vector<HitList>                m_treeHits;    // [part * kMaxPasses + pass]: settled proxies
         std::vector<HitList>                m_chunkHits;   // [chunk * kMaxPasses + pass]: moving proxies
         std::array<PassScratch, kMaxPasses> m_pass;
+        bool                                m_fadeInView = true;   // the view being built draws faded objects faded (not a Scene view)
 
         // Selection outline: cached proxy ids for every part of the selected objects.
         // Refresh only when selection or the set of live proxies changes.

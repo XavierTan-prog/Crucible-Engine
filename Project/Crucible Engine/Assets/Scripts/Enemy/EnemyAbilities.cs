@@ -187,10 +187,11 @@ namespace Crucible.Scripts
             Vector3 offset = victim.Transform.WorldPosition - centre;
             Vector3 flat = new Vector3(offset.X, 0f, offset.Z);
             if (flat.Length > radius + 0.5f || Math.Abs(offset.Y) > 3f) return;
-            if (!attackTarget.ApplyDamage(HitDamage)) return;
+            Vector3 outward = flat.Length > 0.01f ? flat.Normalized : strikeFacing;
+            if (!attackTarget.ApplyDamageFrom(HitDamage, outward, HitStyle.Crush)) return;
             IKnockbackReceiver shoved = attackTarget as IKnockbackReceiver;
             if (shoved != null && knockbackSpeed > 0f)
-                shoved.ApplyKnockback(flat.Length > 0.01f ? flat.Normalized : strikeFacing, knockbackSpeed, knockbackSeconds);
+                shoved.ApplyKnockback(outward, knockbackSpeed, knockbackSeconds);
             IHurtFeedback hurt = attackTarget as IHurtFeedback;
             if (hurt != null) hurt.ConfirmHurtBy(Entity);
         }

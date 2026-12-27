@@ -435,11 +435,12 @@ namespace Crucible.Scripts
             if (enemyTarget != null)
             {
                 Entity direct = Damageable(hitEntity);
-                if (direct != null) CombatHealth.Find(direct).ApplyDamage(damage);
+                if (direct != null) CombatHealth.Find(direct).ApplyDamageFrom(damage, direction, HitStyles.Of(definition));
                 Entity victim = enemyTarget.Entity;
-                if (splash && !enemyTarget.IsDead && victim != null && victim.IsActive
+                // Also when the shell itself just killed it (which changes nothing): the mech's wreck flies further for it.
+                if (splash && victim != null && victim.IsActive
                     && (EnemyAimCentre(victim) - point).Length <= definition.SplashRadius + targetRadius)
-                    enemyTarget.ApplyDamage(definition.SplashDamage * damageScale);
+                    enemyTarget.ApplyDamageFrom(definition.SplashDamage * damageScale, direct != null ? direction : BlastDirection(victim, point), HitStyle.Blast);
                 return;
             }
 
@@ -471,6 +472,13 @@ namespace Crucible.Scripts
                 shooter?.ConfirmExplosion(point, kills);
             }
             onContact?.Invoke(hitEntity, point);
+        }
+
+        // Which way a blast at point throws the victim: away from it, or on along the shot if it burst right on the victim.
+        Vector3 BlastDirection(Entity victim, Vector3 point)
+        {
+            Vector3 away = MechMath.Flat(EnemyAimCentre(victim) - point);
+            return away.Length > 0.3f ? away : direction;
         }
 
         static bool IsDead(Entity entity)
@@ -546,7 +554,7 @@ namespace Crucible.Scripts
             {
                 Entity victim = enemyTarget.Entity;
                 if (!enemyTarget.IsDead && victim != null && victim.IsActive && (EnemyAimCentre(victim) - at).Length <= splashRadius + targetRadius)
-                    enemyTarget.ApplyDamage(damage);
+                    enemyTarget.ApplyDamageFrom(damage, BlastDirection(victim, at), HitStyle.Blast);
                 return;
             }
             MechPlayer shooter = owner != null && owner.IsAlive ? owner.GetComponent<MechPlayer>() : null;

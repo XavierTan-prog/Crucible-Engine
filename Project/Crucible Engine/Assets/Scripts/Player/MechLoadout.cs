@@ -249,6 +249,19 @@ namespace Crucible.Scripts
             MagazineRounds = Def.Magazine > 0 ? Math.Min(Def.Magazine, RemainingAmmo) : RemainingAmmo;
         }
 
+        /// <summary>
+        /// Enemies, whose ammo never runs out: a full reserve again after its last round, and the reload
+        /// starts now. TryAttack starts none for the last round, because a player's weapon is empty then.
+        /// </summary>
+        public void RefillAndReload(float now)
+        {
+            float ready = Math.Max(readyAt, now + Def.Reload);   // the shot just fired still has its interval
+            Rearm();                                             // clears all three times
+            readyStartedAt = now;
+            reloadEndsAt = now + Def.Reload;
+            readyAt = ready;
+        }
+
         /// <summary>"[in the magazine / left in total]", or N/A without ammo. Unity: WeaponsHudPod.AmmoText.</summary>
         public string AmmoText { get { return UsesAmmo ? MagazineRounds + " / " + RemainingAmmo : "N/A"; } }
     }

@@ -12,10 +12,11 @@
 *    UserSettings.json straight away (the sliders save when the menu
 *    closes). The team's keys in the asset never change.
 *
-*    The six buttons the scenes already have are the first six rows
-*    (kRows). Another row needs a button in the scenes, an Entity field
-*    and one line in kRows. The optional Reset button puts every key back
-*    to the team's.
+*    kRows lists the rows, in the order of the button fields. Another row
+*    needs a button in the scenes, an Entity field and one line in kRows,
+*    plus an InputActionReference field if its action has none yet. A
+*    button in the scenes with no row here does nothing when clicked. The
+*    optional Reset button puts every key back to the team's.
 *
 *    A key another action already uses (Q, which Shoulder Left has) is not
 *    taken straight away: the row's button asks "Swap?" and the optional
@@ -48,6 +49,11 @@
 *    moved into ButtonContrast.cs, so the Video page's Apply and Revert use
 *    it too.
 *
+*    v1.6 (Hugo Low Ren Hao, 24 December 2026): the Camera Lock
+*    (Player/CycleAimMode) and Part Pickup (Player/Interact) buttons are
+*    rows too. They were in the scenes, but nothing here used them, so
+*    clicking them did nothing.
+*
 **************************************************************************/
 namespace @Crucible.@Scripts
 {
@@ -60,28 +66,33 @@ namespace @Crucible.@Scripts
         public Entity rightButton;
         public Entity jumpButton;
         public Entity gamepadJumpButton;
+        public Entity cameraLockButton;
+        public Entity partPickupButton;
         public Entity mouseSensitivitySlider;
         public Entity stickSensitivitySlider;
         public Entity invertYButton;
         public Entity resetButton;              // optional: every key back to the team's defaults
         public Entity hintText;                 // optional: a UIText line for "Press a key" and the Swap question
 
-        // The actions the rows rebind, picked in the Inspector (Player/Move, Player/Jump on
-        // OptionsCanvas.cprefab). Saved by id, so a rename in the Input Actions window keeps them.
+        // The actions the rows rebind, picked in the Inspector (on OptionsCanvas.cprefab: Player/Move,
+        // Player/Jump, Player/CycleAimMode, Player/Interact). Saved by id, so a rename in the Input
+        // Actions window keeps them.
         public InputActionReference moveInput;
         public InputActionReference jumpInput;
+        public InputActionReference cameraLockInput;
+        public InputActionReference partPickupInput;
 
         // One rebind button: which action, which column (control scheme) and which part.
         private struct RowDef
         {
-            public readonly int Action;              // kMove or kJump: which Inspector field
+            public readonly int Action;              // kMove, kJump, ...: which Inspector field
             public readonly string Scheme, Part;
             public RowDef(int action, string scheme, string part) { Action = action; Scheme = scheme; Part = part; }
         }
 
-        // A row's action, as an index into actions (moveInput, jumpInput). An index rather than the
-        // reference itself because kRows is static and the fields belong to this instance.
-        private const int kMove = 0, kJump = 1;
+        // A row's action, as an index into actions (filled in OnCreate in this order). An index rather
+        // than the action itself because kRows is static and the fields belong to this instance.
+        private const int kMove = 0, kJump = 1, kCameraLock = 2, kPartPickup = 3;
 
         // In the order of the button fields above.
         private static readonly RowDef[] kRows =
@@ -92,10 +103,12 @@ namespace @Crucible.@Scripts
             new RowDef(kMove, "Keyboard&Mouse", "Right"),
             new RowDef(kJump, "Keyboard&Mouse", ""),
             new RowDef(kJump, "Gamepad", ""),
+            new RowDef(kCameraLock, "Keyboard&Mouse", ""),
+            new RowDef(kPartPickup, "Keyboard&Mouse", ""),
         };
 
         private UICanvas canvas;
-        private InputActionReference[] actions; // moveInput, jumpInput: kRows' Action indexes this
+        private InputAction[] actions;          // kRows' Action indexes this (null: field not set)
         private Entity[] rowEntities;           // per row: its button entity (its parent holds the row's name)
         private UIButton[] buttons;
         private UIText[] labels;
@@ -124,13 +137,15 @@ namespace @Crucible.@Scripts
         {
             canvas = Component<UICanvas>(optionsCanvasEntity);
             rowEntities = new Entity[] { forwardButton, backwardButton, leftButton,
-                                         rightButton, jumpButton, gamepadJumpButton };
+                                         rightButton, jumpButton, gamepadJumpButton,
+                                         cameraLockButton, partPickupButton };
             buttons = new UIButton[kRows.Length];
             labels = new UIText[kRows.Length];
             bindings = new InputBinding[kRows.Length];
-            actions = new InputActionReference[] { moveInput, jumpInput };
-            if (moveInput == null || jumpInput == null)
-                Log.Warning("KeybindOptions: assign Move Input and Jump Input (their rows stay '-').");
+            actions = new InputAction[] { ActionOf(moveInput, "Move Input"),
+                                          ActionOf(jumpInput, "Jump Input"),
+                                          ActionOf(cameraLockInput, "Camera Lock Input"),
+                                          ActionOf(partPickupInput, "Part Pickup Input") };
             for (int i = 0; i < kRows.Length; ++i)
             {
                 buttons[i] = Component<UIButton>(rowEntities[i]);
@@ -156,13 +171,20 @@ namespace @Crucible.@Scripts
             Refresh();
         }
 
+        // A row's action from its Inspector field; null, with one warning, if the field is empty.
+        private InputAction ActionOf(InputActionReference reference, string field)
+        {
+            if (reference != null) return reference.Action;
+            Log.Warning("KeybindOptions: assign " + field + " (its rows stay '-').");
+            return null;
+        }
+
         // The row's binding: the action's first binding in the row's scheme that has the row's
         // key (its part, for a composite). Found once; the player's rebinds don't change it.
         private InputBinding FindBinding(RowDef row)
         {
-            InputActionReference reference = actions[row.Action];
-            if (reference == null) return null;   // warned once in OnCreate
-            InputAction action = reference.Action;
+            InputAction action = actions[row.Action];
+            if (action == null) return null;   // warned once in OnCreate
             foreach (InputBinding binding in action.Bindings)
             {
                 if (binding.ControlScheme != row.Scheme || binding.IsAnalog) continue;
@@ -364,8 +386,8 @@ namespace @Crucible.@Scripts
         // The row's action as "Map/Action", its name now (it follows renames).
         private string ActionPath(int row)
         {
-            InputActionReference reference = actions[kRows[row].Action];
-            return reference != null ? reference.ToString() : (kRows[row].Action == kMove ? "moveInput" : "jumpInput");
+            InputAction action = actions[kRows[row].Action];
+            return action != null ? action.Path : "";
         }
 
         // Who already has the key: a row's name when it is one of the rows ("Backward"), else the

@@ -597,6 +597,10 @@ namespace Crucible {
         bool           skipBound = false;   // boundMaterial is additive: no shadow, no ambient occlusion
         for (const DrawBatch& batch : batches) {
 
+            // Partly faded objects are left out of the ambient-occlusion pre-pass: seen through their
+            // holes, what is behind them would be darkened as if it were their surface.
+            if (batch.fading && p.pass == DepthPass::DepthNormal) { continue; }
+
             if (p.dynamicFrontFace && batch.mirrored != mirroredBound) {
                 cmd.setFrontFace(batch.mirrored ? vk::FrontFace::eClockwise : vk::FrontFace::eCounterClockwise);
                 mirroredBound = batch.mirrored;

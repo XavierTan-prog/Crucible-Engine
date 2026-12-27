@@ -57,7 +57,7 @@ namespace Crucible {
         Player,         // the mech
         Enemy,          // the horde
         Projectile,     // for when bullets become real bodies; unused while weapons are hitscan
-        Corpse,         // a dead body still falling: touches the arena only, and queries skip it (LayerMask::All)
+        Corpse,         // a dead body still falling: touches the arena and its own wreck only, and queries skip it (LayerMask::All)
 
         Count           // keep last: how many layers there are, used to size Jolt's tables
 

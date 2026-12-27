@@ -39,7 +39,7 @@ namespace Crucible.Scripts
             {
                 // Enemies don't hurt each other (no friendly fire), as in Gam3333.
                 CombatHealth target = CombatHealth.Find(hit.Entity);
-                if (target != null && !(target is Enemy)) target.ApplyDamage(damage);
+                if (target != null && !(target is Enemy)) target.ApplyDamageFrom(damage, direction, HitStyle.Bolt);
                 Destroy(Entity);              // spent on whatever it hit, wall or player
                 return;
             }
