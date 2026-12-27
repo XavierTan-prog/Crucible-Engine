@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         OverchargeBolt.cs
 * \date          28 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The Overcharge rune's bolt, from the last hit on: an orb
 *                gathers over the mech, shoots up, and the bolt strikes the
 *                golem that was hit and those around it.
@@ -16,13 +16,17 @@
 *
 *    Every bolt that is called deals its damage. Only the looks have a
 *    limit: the lines are Beam.Shoot streaks, and the engine keeps 128 of
-*    those for the whole game and drops the oldest.
+*    those for the whole game and drops the oldest. A streak loses most of
+*    its light in the first half of its life, so each one here lives for a
+*    single frame and the flash is drawn again every frame.
 *
 *    The damage does not go through ConfirmHit (WeaponEffect.cs): it would
 *    count as a hit itself and call the next bolt.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 The flashes keep their light until they end, a wider glow, and
+*          the orb's glow goes up with it.
 *
 **************************************************************************/
 using System;
@@ -35,9 +39,9 @@ namespace Crucible.Scripts
         // The orb. Metres and seconds.
         const float Gather = 0.15f, Squash = 0.06f, OrbHalf = 0.42f, FlatWide = 1.5f, FlatLow = 0.5f;   // squashed: this much wider and lower
         const float Pull = 390f;                                       // half its acceleration, m/s2: 35 m up after FlySeconds
-        const float FlySeconds = 0.3f, Tail = 0.075f, LongestBall = 2.4f;   // the bottom follows Tail later, which stretches it
+        const float FlySeconds = 0.3f, Tail = 0.075f, LongestBall = 4.5f;   // the bottom follows Tail later, which stretches it
         const float ThinHalf = 0.15f, ThinIn = 0.09f;                  // it gets this thin on its way
-        const float TrailWidth = 0.35f, OrbLamp = 16f;
+        const float TrailWidth = 0.7f, OrbLamp = 16f;
 
         // The bolt.
         static readonly float[] FlashAt = { 0f, 0.12f, 0.22f, 0.34f };   // the last is the end
@@ -45,9 +49,12 @@ namespace Crucible.Scripts
         const float Height = 24f, LeanX = 2.4f, LeanZ = 1.5f, Corner = 0.62f;
         const int Trunk = 16, Glows = 4, Forks = 6, ForkPieces = 3;
 
+        const float OneFrame = 0.0001f;    // a streak's seconds: seen once, at full light
+        const float Glow = 3f, Core = 0.6f;   // metres across, before the flash's power
+
         const int MostOrbs = 3;     // orbs at once
-        const int MostFull = 2;     // bolts at once with side branches: 38 lines each, 20 without
-        const int MostBolts = 3;    // bolts at once that are seen at all
+        const int MostFull = 1;     // bolts at once with side branches: 38 lines each, 20 without
+        const int MostBolts = 2;    // bolts at once that are seen at all. The lines of the frame before still count, so 2 x (38 + 20) of the 128
 
         static readonly List<OverchargeBolt> bolts = new List<OverchargeBolt>();
         static readonly Random random = new Random();
@@ -57,10 +64,13 @@ namespace Crucible.Scripts
         MechCombatTargets.Target target;   // null = it is dead
         Vector3 at, from, orbAt;           // the golem's middle, the mech at the hit, the orb's place
         float strike, time;
-        int flash;                         // the next of FlashPower
+        int flash = -1;                    // the one of FlashPower that is seen now
+        Vector3[] trunk;
+        readonly List<Vector3[]> forks = new List<Vector3[]>();
+        readonly List<float> forkWidths = new List<float>();
         bool struck, seen, full;
         Entity orb;
-        Transform ball;
+        Transform ball, glow;
         Beam trail;
         Light lamp;
 
@@ -106,12 +116,14 @@ namespace Crucible.Scripts
                 Strike();
             }
             float since = time - rune.Delay;
-            if (seen && flash < FlashPower.Length && since >= FlashAt[flash])
-            {
-                DrawBolt(FlashPower[flash], FlashAt[flash + 1] - FlashAt[flash]);
-                flash++;
-            }
-            return since < FlashAt[FlashAt.Length - 1];
+            if (since >= FlashAt[FlashAt.Length - 1]) return false;
+            if (!seen) return true;
+            int now = 0;
+            while (now + 1 < FlashPower.Length && since >= FlashAt[now + 1]) now++;
+            if (now != flash) { flash = now; ShapeBolt(); }
+            // Without time passing, the lines of the last frame are still there: more on top would only get brighter.
+            if (deltaTime > 0f) DrawBolt(FlashPower[now], 1f - (since - FlashAt[now]) / (FlashAt[now + 1] - FlashAt[now]));
+            return true;
         }
 
         // ---- Strike ------------------------------------------------------------------------
@@ -167,31 +179,45 @@ namespace Crucible.Scripts
 
         // ---- The bolt's lines ----------------------------------------------------------------
 
-        // One flash: a trunk of white pieces in a wide glow, and side branches.
-        void DrawBolt(float power, float seconds)
+        // A new shape for the next flash: the trunk and its side branches.
+        void ShapeBolt()
         {
             Camera camera = Camera.Main;
             Vector3 right = camera != null ? MechMath.Flat(camera.Entity.Transform.Right) : new Vector3(1f, 0f, 0f);   // corners go sideways on the screen, or half of them would not be seen
             right = right.Length > 0.01f ? right.Normalized : new Vector3(1f, 0f, 0f);
-            Vector3[] trunk = Zigzag(at + new Vector3(LeanX, Height, LeanZ), at + Vector3.Up * 0.05f, Trunk, Corner, right);
-            float wide = rune.BoltWidth;
-            // The glow is wider than a corner: as many short pieces, their overlaps would show as blots.
-            int step = Trunk / Glows;
-            for (int i = 0; i < Trunk; i += step)
-                Beam.Shoot(trunk[i], trunk[i + step], rune.BoltColor, 2.3f * (0.6f + 0.4f * power) * wide, seconds, 1.1f);
-            for (int i = 0; i < Trunk; i++)
-                Beam.Shoot(trunk[i], trunk[i + 1], Color.White, 0.55f * power * wide, seconds, 9f);
+            trunk = Zigzag(at + new Vector3(LeanX, Height, LeanZ), at + Vector3.Up * 0.05f, Trunk, Corner, right);
+            forks.Clear();
+            forkWidths.Clear();
             if (!full) return;
             for (int f = 0; f < Forks; f++)
             {
                 Vector3 a = trunk[8 + random.Next(7)];   // points 8 to 14 of 16 are 12 m to 3 m high
                 float size = Mix(1.8f, 4f), side = f % 2 == 0 ? 1f : -1f;
                 Vector3 b = a + right * (side * size * Mix(0.5f, 0.85f)) - Vector3.Up * Math.Min(a.Y - at.Y - 0.3f, size * Mix(0.45f, 0.75f));   // never into the ground
-                Vector3[] fork = Zigzag(a, b, ForkPieces, Corner * 0.5f, right);
-                float width = 0.55f * power * wide * Mix(0.34f, 0.55f);
-                for (int i = 0; i < ForkPieces; i++)
-                    Beam.Shoot(fork[i], fork[i + 1], rune.BoltColor, width * (1f - 0.3f * i), seconds, 7f, i == ForkPieces - 1 ? 0.1f : 0.7f);
+                forks.Add(Zigzag(a, b, ForkPieces, Corner * 0.5f, right));
+                forkWidths.Add(Mix(0.4f, 0.6f));
             }
+        }
+
+        // This frame of the flash: a trunk of white pieces in a wide glow, and the side branches. left: 1 at its start, 0 at its end.
+        void DrawBolt(float power, float left)
+        {
+            left = MechMath.Clamp01(left);
+            float now = power * (0.35f + 0.65f * (float)Math.Pow(left, 0.7)), light = Math.Min(1f, 0.25f + 1.5f * left);   // thinner all the time, darker only at the end
+            float core = Core * now * rune.BoltWidth, halo = Glow * (0.6f + 0.4f * now) * rune.BoltWidth;
+            // The glow is wider than a corner: as many short pieces, their overlaps would show as blots.
+            int step = Trunk / Glows;
+            for (int i = 0; i < Trunk; i += step)
+                Beam.Shoot(trunk[i], trunk[i + step], rune.BoltColor, halo, OneFrame, 1.2f * (0.3f + 0.7f * left));
+            for (int i = 0; i < Trunk; i++)
+            {
+                // A bit past both corners, or each would have a notch on its outer side.
+                Vector3 past = (trunk[i + 1] - trunk[i]).Normalized * (core * 0.2f);
+                Beam.Shoot(trunk[i] - past, trunk[i + 1] + past, Color.White, core, OneFrame, 9f * light);
+            }
+            for (int f = 0; f < forks.Count; f++)
+                for (int i = 0; i < ForkPieces; i++)
+                    Beam.Shoot(forks[f][i], forks[f][i + 1], rune.BoltColor, core * forkWidths[f] * (1f - 0.3f * i), OneFrame, 7f * light, i == ForkPieces - 1 ? 0.1f : 0.7f);
         }
 
         // From a to b with a corner between each two pieces, mostly to the other side than the one before.
@@ -227,6 +253,8 @@ namespace Crucible.Scripts
             lamp = part != null && part.HasComponent<Light>() ? part.Light : null;
             if (lamp != null) lamp.Intensity = 0f;
             part = orb.FindChild("Glow");
+            glow = part != null ? part.Transform : null;
+            if (glow != null) glow.Position = Vector3.Zero;
             if (part != null && part.HasComponent<ParticleEmitter>()) part.ParticleEmitter.Restart();
         }
 
@@ -262,6 +290,7 @@ namespace Crucible.Scripts
                 ball.Position = Vector3.Up * middle;
                 ball.Scale = new Vector3(half * 2f, tall, half * 2f);   // the built-in Sphere is 1 m across
             }
+            if (glow != null) glow.Position = Vector3.Up * middle;
             if (trail != null && fly > 0f)
             {
                 // Wide at the ball. The prefab's End Width 0 makes it a point at the bottom, which stays where the orb left.
