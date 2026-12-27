@@ -64,7 +64,7 @@ namespace Crucible.Scripts
         public OverchargeRune()
         {
             Name = "Overcharge";
-            Description = "Every tenth hit calls a bolt from the sky";
+            Description = "Enough hits call a bolt from the sky";
             CooldownSeconds = 0.01f;
         }
 

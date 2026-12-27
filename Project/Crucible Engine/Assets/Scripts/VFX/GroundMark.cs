@@ -6,7 +6,7 @@
             mark prefab's entity, beside its MeshRenderer and MaterialParams.
 
             Hitting the same place again does not pile marks up: GroundMark.Place looks for a
-            mark already there and makes that one fresh again (and no smaller than the new blow).
+            mark of the same prefab there and makes that one fresh again (and no smaller than the new blow).
             There are never more than `Most` marks: the oldest goes first.
 
             What the material is told, through MaterialParams:
@@ -43,6 +43,7 @@ namespace Crucible.Scripts
         sealed class Mark
         {
             public Entity Entity;
+            public ulong Prefab;         // the prefab it was made from, 0 = put in the scene by hand
             public float Radius;
             public float Thickness;
             public float Age;            // seconds since the last blow on it
@@ -58,14 +59,14 @@ namespace Crucible.Scripts
         public static int Count { get { Prune(); return live.Count; } }
 
         /// <summary>
-        /// A blow landed at `point` (on the ground) with this radius: the mark there is made fresh,
+        /// A blow landed at `point` (on the ground) with this radius: the mark of that prefab there is made fresh,
         /// or a new one is spawned from `prefab`. Returns the mark's entity, or null.
         /// </summary>
         public static Entity Place(Prefab prefab, Vector3 point, float blowRadius)
         {
             if (!(blowRadius > 0.01f)) return null;
             Prune();
-            Mark near = Nearest(point, blowRadius);
+            Mark near = Nearest(prefab, point, blowRadius);
             if (near != null)
             {
                 Refresh(near, blowRadius);
@@ -77,18 +78,19 @@ namespace Crucible.Scripts
             float turn = (turnCounter++ * 137.5f) % 360f;
             Entity spawned = prefab.Instantiate(point, Quaternion.AngleAxis(turn, Vector3.Up));
             if (spawned == null) return null;
-            Mark mark = new Mark { Entity = spawned, Radius = 0f, Thickness = Math.Max(0.1f, spawned.Transform.Scale.Y) };
+            Mark mark = new Mark { Entity = spawned, Prefab = prefab.Id, Radius = 0f, Thickness = Math.Max(0.1f, spawned.Transform.Scale.Y) };
             live.Add(mark);
             Refresh(mark, blowRadius);
             return spawned;
         }
 
-        static Mark Nearest(Vector3 point, float blowRadius)
+        static Mark Nearest(Prefab prefab, Vector3 point, float blowRadius)
         {
             Mark best = null;
             float bestDistance = float.MaxValue;
             foreach (Mark mark in live)
             {
+                if (prefab != null && mark.Prefab != 0 && mark.Prefab != prefab.Id) continue;   // cracks of another look
                 Vector3 offset = mark.Entity.Transform.WorldPosition - point;
                 float flat = (float)Math.Sqrt(offset.X * offset.X + offset.Z * offset.Z);
                 if (Math.Abs(offset.Y) > mark.Thickness || flat > WithinOf(mark.Radius, blowRadius)) continue;
