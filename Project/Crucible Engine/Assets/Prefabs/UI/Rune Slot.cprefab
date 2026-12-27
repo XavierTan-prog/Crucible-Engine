@@ -42,11 +42,20 @@
                         "y": -58.0
                     },
                     "size": {
-                        "x": 360.0,
+                        "x": 300.0,
                         "y": 26.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.047,
+                        "y": 0.055,
+                        "z": 0.086,
+                        "w": 0.85
+                    },
+                    "textureAsset": 0
                 },
                 "EntityName": {
                     "name": "Rune Slot"
@@ -153,7 +162,7 @@
                         "y": 0.0
                     },
                     "size": {
-                        "x": 334.0,
+                        "x": 274.0,
                         "y": 26.0
                     },
                     "rotation": 0.0,

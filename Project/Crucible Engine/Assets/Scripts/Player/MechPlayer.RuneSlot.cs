@@ -70,7 +70,7 @@ namespace Crucible.Scripts
             // Alpha 0 = the rune has no colour of its own.
             Color color = rune == null ? GolemRuneSlot.Current.Empty : rune.TrailColor.A > 0f ? rune.TrailColor : Color.White;
             slotText.Text = "GOLEM RUNE: " + (rune != null ? rune.Name.ToUpperInvariant() : "EMPTY");
-            slotText.Color = color;
+            slotText.Color = rune == null ? color : Color.White;   // only the gem in the rune's colour: red letters are hard to read over grass
             if (slotGem != null) slotGem.Color = color;
         }
 

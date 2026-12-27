@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         OverchargeAura.cs
 * \date          28 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The arcs that run over the mech while a weapon with the
 *                Overcharge rune is close to its bolt, and the streaks that
 *                run up into the orb when it is called.
@@ -23,6 +23,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 An arc no longer thins to a hair before it goes.
 *
 **************************************************************************/
 using System;
@@ -248,7 +249,7 @@ namespace Crucible.Scripts
         static float Fade(Line arc)
         {
             float gone = arc.Age / arc.Life;
-            return 1f - gone * gone;
+            return 1f - 0.6f * gone * gone;
         }
 
         // Thinner towards the end, in steps: a script can't set a Beam's End Width, only its Width.
