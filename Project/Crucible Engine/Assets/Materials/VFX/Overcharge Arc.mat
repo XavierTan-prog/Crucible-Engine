@@ -21,10 +21,10 @@
   },
   "params": {
     "colour": [0.6, 0.76, 1.0],
-    "core": 3.3,
+    "core": 5.0,
     "flow": 0.0,
     "streaks": 0.0,
-    "glow": 2.8,
+    "glow": 5.0,
     "flash": 0.02
   },
   "textures": {

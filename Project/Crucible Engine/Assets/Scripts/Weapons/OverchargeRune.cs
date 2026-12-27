@@ -53,11 +53,11 @@ namespace Crucible.Scripts
         [Tooltip("When the bolt strikes. Empty = silent")] public AudioClip Sound;
         [Range(0f, 1f)] public float SoundVolume = 1f;
         [Min(0)] [Tooltip("Arcs at once just before they start; the number grows from here with the count")] public int ArcsFew = 4;
-        [Min(1)] [Tooltip("Arcs at once at full strength")] public int ArcsMost = 13;
-        [Min(0f)] [Tooltip("Metres, glow included")] public float ArcWidth = 0.8f;
+        [Min(1)] [Tooltip("Arcs at once at full strength")] public int ArcsMost = 11;
+        [Min(0f)] [Tooltip("Metres, glow included")] public float ArcWidth = 0.3f;
         [Min(0f)] [Tooltip("The orb's height over the feet, metres")] public float OrbHeight = 3.8f;
         public Color BoltColor = new Color(0.75f, 0.85f, 1f);
-        [Min(0f)] [Tooltip("1 = as designed")] public float BoltWidth = 1f;
+        [Min(0f)] [Tooltip("Times the width of the bolt and its glow")] public float BoltWidth = 1.35f;
         [Min(0f)] [Tooltip("Camera shake, times the mech's Unity Scale in metres")] public float Shake = 0.27f;
         [Min(0f)] public float ShakeSeconds = 0.45f;
 
