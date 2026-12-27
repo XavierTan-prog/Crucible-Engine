@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         What a rune looks like on the weapon that has it: another
 *                crystal, another trail, and small flames that stay on it.
 *
@@ -11,8 +11,10 @@
 *    One for each place a weapon can be on the mech; MechPlayer.Progress.cs
 *    calls Show every frame. The rune's fields say what (WeaponEffect.cs,
 *    "Look on the weapon"), the part's say where (PartData, Crystal Slots
-*    and Crack Slots). When the part leaves the mech it gets its own look
-*    back, since a part on the ground belongs to nobody.
+*    and Crack Slots). When the part leaves the mech, the trail gets its own
+*    colours back and the flames go: they need Show every frame, and nobody
+*    calls it for a part on the ground. The crystal stays. It belongs to the
+*    part, which knows its own materials (MechPart.PaintRune).
 *
 *    The flames lie, by the children the part has:
 *
@@ -29,6 +31,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 The part keeps the crystal of its rune when it leaves the mech.
 *
 **************************************************************************/
 using System;
@@ -47,7 +50,6 @@ namespace Crucible.Scripts
 
         MechPart part;
         WeaponEffect rune;
-        readonly List<KeyValuePair<int, Material>> before = new List<KeyValuePair<int, Material>>();   // slot, and what was there
         MeshRenderer model;
         Trail ribbon;
         Color ribbonBefore;
@@ -74,12 +76,12 @@ namespace Crucible.Scripts
             Burn(alight, mechVelocity, deltaTime);
         }
 
-        /// <summary>The weapon gets its own look back.</summary>
+        /// <summary>The trail gets its own colours back and the flames go. The crystal is left as the part's own runes want it.</summary>
         public void TakeOff()
         {
             if (part != null && part.Entity.IsAlive)
             {
-                if (model != null && model.Entity.IsAlive) foreach (KeyValuePair<int, Material> slot in before) model.SetMaterial(slot.Key, slot.Value);
+                part.ShowOwnRune();
                 if (ribbon != null && ribbon.Entity.IsAlive) ribbon.Color = ribbonBefore;
                 for (int i = 0; i < sparks.Length; i++)
                 {
@@ -93,7 +95,6 @@ namespace Crucible.Scripts
             rune = null;
             model = null;
             ribbon = null;
-            before.Clear();
             Array.Clear(sparks, 0, sparks.Length);
             bladeBase = bladeTip = ball = flames = null;
             burning = embers = null;
@@ -127,7 +128,7 @@ namespace Crucible.Scripts
         {
             part = shown;
             rune = with;
-            model = Paint(part.Entity, part.Def, rune, before);
+            model = part.PaintRune(rune);
             ribbon = Trail.Of(part.Entity.FindChild("RibbonTrail"));
             if (ribbon != null)
             {

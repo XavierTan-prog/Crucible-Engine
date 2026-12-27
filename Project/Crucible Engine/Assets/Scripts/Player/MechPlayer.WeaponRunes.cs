@@ -9,8 +9,9 @@
 *    swords can differ, and a weapon that is dropped and picked up again
 *    still has its own.
 *
-*    What the runes do is in MechPlayer.Progress.cs. Nothing in the game
-*    gives a weapon a rune yet, only the test key does.
+*    What the runes do is in MechPlayer.Progress.cs. A dropped weapon gets
+*    its runes in RuneDrops.cs; the test key changes those of the weapon in
+*    the left arm.
 *
 * \history
 *    -v1.0 First version.

@@ -44,9 +44,12 @@
 *    v1.5  (21 Dec 2026, animation plan) a ranged weapon's barrel follows the
 *          crosshair while mounted: aimAtCrosshair, its limits and catch-up
 *          (MechWeaponAim.cs drives it, WeaponAim.cs turns the bones).
+*    v1.6  (27 Dec 2026) a dropped weapon can have runes (RuneDrops.cs). Its
+*          crystal and its label show them, on the ground too.
 *
 **************************************************************************/
 using System;
+using System.Collections.Generic;
 
 namespace Crucible.Scripts
 {
@@ -120,6 +123,7 @@ namespace Crucible.Scripts
         public MechWeapon Weapon { get; private set; }     // weapons only
         public bool IsMounted { get; private set; }
 
+        PartData modelDef;      // the part its model came with: BecomePart changes Def, but not the model
         WorldText label;
         bool highlighted;
         string prompt = string.Empty;
@@ -130,7 +134,10 @@ namespace Crucible.Scripts
             Entity parent = Transform.Parent;
             bool startsMounted = parent != null && parent.Name.StartsWith("Mount ");
             if (rollLootStats && !startsMounted && Def != null) Def = MechPartStatRoll.Create(Def, MechPartStatRoll.NewSeed());
+            modelDef = Def;
             if (Def != null && Def.IsWeapon) Weapon = new MechWeapon(Def);
+            if (settleOnSpawn && !startsMounted && Weapon != null) Weapon.Runes = RuneDrops.Roll(Def);   // drops, and other loose parts that settle on spawn
+            ShowOwnRune();
             Entity labelEntity = Entity.FindChild("Label");
             label = labelEntity != null ? labelEntity.GetComponent<WorldText>() : null;
             SetMounted(startsMounted);
@@ -146,7 +153,7 @@ namespace Crucible.Scripts
         {
             if (IsMounted || Def == null) return false;
             Def = MechPartStatRoll.Create(Def, seed);
-            Weapon = Def.IsWeapon ? new MechWeapon(Def) : null;
+            Weapon = FreshWeapon();
             RefreshLabel();
             return true;
         }
@@ -156,9 +163,16 @@ namespace Crucible.Scripts
         {
             if (IsMounted || Def == null || Def.Base == null) return false;
             Def = Def.Base;
-            Weapon = Def.IsWeapon ? new MechWeapon(Def) : null;
+            Weapon = FreshWeapon();
             RefreshLabel();
             return true;
+        }
+
+        // A new weapon state for the changed stats. The runes are not part of the stats, so they stay.
+        MechWeapon FreshWeapon()
+        {
+            if (!Def.IsWeapon) return null;
+            return new MechWeapon(Def) { Runes = Weapon != null ? Weapon.Runes : FittedRune.None };
         }
 
         // Prefab.Instantiate(position, rotation) REPLACES the root's rotation, so a spawned part
@@ -253,7 +267,35 @@ namespace Crucible.Scripts
             Def = def;
             partId = def.Id;
             Weapon = def.IsWeapon ? (weapon ?? new MechWeapon(def)) : null;
+            ShowOwnRune();   // the runes came with the weapon state
             RefreshLabel();
+        }
+
+        // ---- the rune's crystal (WeaponLook.cs) ------------------------------------------------- //
+        readonly List<KeyValuePair<int, Material>> ownMaterials = new List<KeyValuePair<int, Material>>();   // slot, and what was there before the rune
+        WeaponEffect paintedRune;
+        MeshRenderer painted;   // the model that has paintedRune's materials
+
+        /// <summary>
+        /// The rune's crystal or cracks on this part's model, in place of what it shows now; null = its own
+        /// materials. Returns the painted model, or null. The part keeps its own materials here and nobody
+        /// else does, so the look on the mech and the one on the ground can't save each other's.
+        /// </summary>
+        public MeshRenderer PaintRune(WeaponEffect rune)
+        {
+            if (ReferenceEquals(rune, paintedRune)) return painted;
+            if (painted != null && painted.Entity.IsAlive)
+                for (int i = ownMaterials.Count - 1; i >= 0; i--) painted.SetMaterial(ownMaterials[i].Key, ownMaterials[i].Value);   // last first: a slot listed twice ends on what it had at the start
+            ownMaterials.Clear();
+            paintedRune = rune;
+            painted = WeaponLook.Paint(Entity, modelDef ?? Def, rune, ownMaterials);
+            return painted;
+        }
+
+        /// <summary>The crystal shows the runes this weapon has now (the first with a look), or is its own.</summary>
+        public void ShowOwnRune()
+        {
+            PaintRune(Weapon != null ? FittedRune.Shown(Weapon.Runes) : null);
         }
 
         /// <summary>Into a mount: the socket's attachment pose (identity by default) at the mounted scale.</summary>
@@ -413,6 +455,7 @@ namespace Crucible.Scripts
         {
             if (label == null) return;
             string name = Def != null ? Def.Name : partId;
+            if (Weapon != null && Weapon.Runes.Length > 0) name += "\n" + FittedRune.Names(Weapon.Runes);
             if (IsMounted) label.Text = string.Empty;
             else if (highlighted) { label.Text = name + "\n" + prompt; label.Color = new Color(1f, 0.85f, 0.25f); }
             else { label.Text = name; label.Color = Color.White; }

@@ -1,0 +1,152 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "RuneDrops",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.RuneDrops",
+            "name": "FirstRunePercent",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 33.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.RuneDrops",
+            "name": "NextRunePercent",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 20.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.RuneDrops",
+            "name": "MostRunes",
+            "type": "Int",
+            "boolean": false,
+            "integer": 2,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.RuneDrops",
+            "name": "Pool",
+            "type": "List",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": "Struct:Crucible.Scripts.RuneChance",
+            "elements": [
+                {
+                    "declaringType": "",
+                    "name": "",
+                    "type": "Struct",
+                    "boolean": false,
+                    "integer": 0,
+                    "single": 0.0,
+                    "real": 0.0,
+                    "text": "",
+                    "stringIsNull": false,
+                    "entityId": 0,
+                    "assetId": 0,
+                    "componentType": "Crucible.Scripts.RuneChance",
+                    "elements": [
+                        {
+                            "declaringType": "Crucible.Scripts.RuneChance",
+                            "name": "Rune",
+                            "type": "DataAsset",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 5699959403041226033,
+                            "componentType": "Crucible.Scripts.WeaponEffect"
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneChance",
+                            "name": "Weight",
+                            "type": "Float",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 1.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
+                        }
+                    ]
+                },
+                {
+                    "declaringType": "",
+                    "name": "",
+                    "type": "Struct",
+                    "boolean": false,
+                    "integer": 0,
+                    "single": 0.0,
+                    "real": 0.0,
+                    "text": "",
+                    "stringIsNull": false,
+                    "entityId": 0,
+                    "assetId": 0,
+                    "componentType": "Crucible.Scripts.RuneChance",
+                    "elements": [
+                        {
+                            "declaringType": "Crucible.Scripts.RuneChance",
+                            "name": "Rune",
+                            "type": "DataAsset",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 5699959403041226034,
+                            "componentType": "Crucible.Scripts.WeaponEffect"
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneChance",
+                            "name": "Weight",
+                            "type": "Float",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 1.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
