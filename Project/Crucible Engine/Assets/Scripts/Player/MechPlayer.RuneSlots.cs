@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechPlayer.RuneSlots.cs
 * \date          27 December 2026
-* \version       1.2
+* \version       1.4
 * \brief         MechPlayer, part: runes sit in slots of the torso and work
 *                on the weapons those slots are linked to.
 *
@@ -36,6 +36,7 @@
 *    -v1.1 Batteries. The test key goes through more steps and logs the links.
 *    -v1.2 Spare runes, moving runes, and a found rune takes a slot by itself.
 *    -v1.3 Runes are found in the game, and a text says where they went.
+*    -v1.4 The test key also goes through Overcharge.
 *
 **************************************************************************/
 using System;
@@ -268,19 +269,20 @@ namespace Crucible.Scripts
         }
 
         // What each press puts in, for a torso with one, two, and three or more slots. One letter per slot:
-        // F Fire, L Lightning, B Battery, a dot nothing. Slots past the third stay empty.
+        // F Fire, L Lightning, B Battery, O Overcharge, a dot nothing. Slots past the third stay empty.
         static readonly string[][] TestSteps =
         {
-            new[] { ".", "F", "L" },
-            new[] { "..", "F.", "L.", "FB", "LB", ".B" },
-            new[] { "...", "F..", "FL.", "..L", "F.B", "FLB", "..B", "B.." }
+            new[] { ".", "F", "L", "O" },
+            new[] { "..", "F.", "L.", "FB", "LB", ".B", "O." },
+            new[] { "...", "F..", "FL.", "..L", "F.B", "FLB", "..B", "B..", "O..", "O.B" }
         };
 
         void NextTestRunes()
         {
             UpdateRuneLayout();
             if (slotRunes.Length == 0) { Log.Info("MechPlayer: this torso has no rune slots (Assets/Data/Rune Layouts)."); return; }
-            WeaponEffect fire = FittedRune.Find<FireRune>(), lightning = FittedRune.Find<LightningRune>(), battery = FittedRune.Find<BatteryRune>();
+            WeaponEffect fire = FittedRune.Find<FireRune>(), lightning = FittedRune.Find<LightningRune>(), battery = FittedRune.Find<BatteryRune>(),
+                         overcharge = FittedRune.Find<OverchargeRune>();   // null leaves its slot empty
             if (fire == null || lightning == null) { Log.Warning("MechPlayer: the test key needs a Fire and a Lightning rune in Assets/Data/Runes."); return; }
             if (battery == null && !batteryMissing)
             {
@@ -294,7 +296,7 @@ namespace Crucible.Scripts
             for (int i = 0; i < slotRunes.Length; i++)
             {
                 char letter = i < step.Length ? step[i] : '.';
-                slotRunes[i] = letter == 'F' ? fire : letter == 'L' ? lightning : letter == 'B' ? battery : null;
+                slotRunes[i] = letter == 'F' ? fire : letter == 'L' ? lightning : letter == 'B' ? battery : letter == 'O' ? overcharge : null;
             }
             spareRunes.Clear();   // a rune is owned once, and this step may just have put a spare one in a slot
             LinkRunes();

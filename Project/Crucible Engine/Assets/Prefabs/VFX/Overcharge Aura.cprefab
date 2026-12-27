@@ -1,0 +1,80 @@
+{
+    "version": 3,
+    "name": "Overcharge Aura",
+    "entities": [
+        {
+            "id": "4F56455243010001",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Overcharge Aura"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243010002",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": -0.6,
+                        "y": 2.6,
+                        "z": 1.9
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "Light": {
+                    "type": "Point",
+                    "colour": {
+                        "x": 0.87,
+                        "y": 0.92,
+                        "z": 1.0
+                    },
+                    "intensity": 0.0,
+                    "range": 6.0,
+                    "innerConeDeg": 20.0,
+                    "outerConeDeg": 30.0,
+                    "enabled": true,
+                    "castShadows": false
+                },
+                "EntityName": {
+                    "name": "Lamp"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}
