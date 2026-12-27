@@ -64,6 +64,7 @@ namespace Crucible.Scripts
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.L)) PlayerProgress.GiveLevel();
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.P)) PlayerProgress.TryNextPassive();
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.O)) NextTestRunes();
+            if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.N)) FindTestRune();
             HoldHealth();
             UpdatePassives(now);
             ApplyNewStats();
@@ -121,7 +122,7 @@ namespace Crucible.Scripts
         }
 
         // ---- Runes --------------------------------------------------------------------------
-        // Which runes a weapon has (RunesOn) and what the test key does (NextTestRunes) are in a file of their own.
+        // Which runes a weapon has (RunesOn) and what the test keys do (NextTestRunes, FindTestRune) are in a file of their own.
 
         struct NotedHit
         {

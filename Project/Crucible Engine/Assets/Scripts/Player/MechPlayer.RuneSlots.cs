@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechPlayer.RuneSlots.cs
 * \date          27 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         MechPlayer, part: runes sit in slots of the torso and work
 *                on the weapons those slots are linked to.
 *
@@ -21,12 +21,19 @@
 *    A battery (BatteryRune.cs) is on no weapon. It makes the runes in the
 *    slots its slot is linked to stronger, which is worked out here as well.
 *
+*    A found rune goes into the best free slot by itself (FindRune). With no
+*    slot free for it, it is a spare: kept, but without effect. Runes that
+*    are in a slot already are never moved by that, only by MoveRune. Each
+*    rune can be owned once: two equal ones on a weapon would not make its
+*    burn stronger. Slots and spares last for one scene.
+*
 *    What the runes do is in MechPlayer.Progress.cs. Nothing in the game
-*    puts a rune in a slot yet, only the test key does.
+*    gives a rune yet, only the test keys do.
 *
 * \history
 *    -v1.0 First version.
 *    -v1.1 Batteries. The test key goes through more steps and logs the links.
+*    -v1.2 Spare runes, moving runes, and a found rune takes a slot by itself.
 *
 **************************************************************************/
 using System;
@@ -39,9 +46,21 @@ namespace Crucible.Scripts
     {
         RuneLayout runeLayout;                                  // the worn torso's, or null
         WeaponEffect[] slotRunes = new WeaponEffect[0];         // for each of its slots: the rune in it, or null
-        readonly FittedRune[][] socketRunes = new FittedRune[SocketCount][];   // worked out from the two above
+        readonly List<WeaponEffect> spareRunes = new List<WeaponEffect>();     // owned, but in no slot
+        readonly FittedRune[][] socketRunes = new FittedRune[SocketCount][];   // worked out from the layout and slotRunes
         int testRunes;                                          // which step the test key is at (TestSteps)
         bool batteryMissing;                                    // the test key has already warned that there is no Battery asset
+
+        /// <summary>Changes with every change of the slots or the spares, so a display knows when to refresh.</summary>
+        public int RunesVersion { get; private set; }
+
+        /// <summary>The worn torso's slots and links, or null if it has none.</summary>
+        public RuneLayout Runes { get { UpdateRuneLayout(); return runeLayout; } }
+
+        public int RuneSlotCount { get { UpdateRuneLayout(); return slotRunes.Length; } }
+
+        /// <summary>The runes that are in no slot. To look at only, MoveRune changes them.</summary>
+        public IList<WeaponEffect> SpareRunes { get { UpdateRuneLayout(); return spareRunes; } }
 
         FittedRune[] RunesOn(MechWeapon weapon)
         {
@@ -49,19 +68,21 @@ namespace Crucible.Scripts
             return socketRunes[(int)weapon.Socket] ?? FittedRune.None;
         }
 
-        // Another torso, or its asset was saved while playing: other slots, which start empty.
+        // Another torso, or its asset was saved while playing: other slots, which start empty. The spares go too, or a
+        // reload of the assets would leave old copies of the runes there.
         void UpdateRuneLayout()
         {
             RuneLayout layout = RuneLayout.Of(equipped[(int)MechSocket.Torso]);
             if (ReferenceEquals(layout, runeLayout)) return;
             runeLayout = layout;
             slotRunes = new WeaponEffect[layout != null ? layout.Slots.Length : 0];
+            spareRunes.Clear();
             testRunes = 0;
             LinkRunes();
         }
 
         // After every change of slotRunes. Every socket gets the runes of all slots linked to it, in the order of the slots. New arrays each time,
-        // since a hit may still hold the old one (FittedRune.cs), but a rune that stays keeps its cooldown. A battery works through PowerOf only.
+        // since a hit may still hold the old one (FittedRune.cs), but a rune that stays keeps its cooldown. A battery works through RunePower only.
         void LinkRunes()
         {
             for (int s = 0; s < SocketCount; s++)
@@ -71,17 +92,18 @@ namespace Crucible.Scripts
                 for (int i = 0; i < slotRunes.Length; i++)
                 {
                     if (slotRunes[i] == null || slotRunes[i] is BatteryRune || !runeLayout.Slots[i].Reaches((MechSocket)s)) continue;
-                    var fitted = new FittedRune(slotRunes[i], PowerOf(i));
+                    var fitted = new FittedRune(slotRunes[i], RunePower(i));
                     foreach (FittedRune old in before)
                         if (ReferenceEquals(old.Rune, fitted.Rune)) fitted.ReadyAt = old.ReadyAt;
                     runes.Add(fitted);
                 }
                 socketRunes[s] = runes.ToArray();
             }
+            RunesVersion++;
         }
 
-        // What the strike of the rune in this slot is multiplied by. Batteries add up instead of multiplying each other: two of +50% make x2.
-        float PowerOf(int slot)
+        /// <summary>What the strike of the rune in this slot is multiplied by. Batteries add up instead of multiplying each other: two of +50% make x2.</summary>
+        public float RunePower(int slot)
         {
             float percent = 0f;
             for (int i = 0; i < slotRunes.Length; i++)
@@ -92,7 +114,141 @@ namespace Crucible.Scripts
             return 1f + percent / 100f;
         }
 
-        // ---- The test key ------------------------------------------------------------------
+        // ---- Slots and spares ----------------------------------------------------------------
+        // A place is a slot (from 0) or, counted on after the last slot, a spare.
+
+        /// <summary>The rune in this place, or null if it is empty or there is no such place.</summary>
+        public WeaponEffect RuneAt(int place)
+        {
+            UpdateRuneLayout();
+            if (place < 0) return null;
+            if (place < slotRunes.Length) return slotRunes[place];
+            int spare = place - slotRunes.Length;
+            return spare < spareRunes.Count ? spareRunes[spare] : null;
+        }
+
+        /// <summary>
+        /// Moves the rune in place from to place to; a rune that is there goes the other way. The place after the last
+        /// spare is always empty: moving a rune there makes it a spare. False if nothing changed.
+        /// </summary>
+        public bool MoveRune(int from, int to)
+        {
+            WeaponEffect moved = RuneAt(from), other = RuneAt(to);
+            int empty = slotRunes.Length + spareRunes.Count;
+            if (moved == null || from == to || to < 0 || to > empty) return false;
+            if (to == empty)
+            {
+                if (from >= slotRunes.Length) return false;   // it is a spare already
+                spareRunes.Add(moved);
+            }
+            else PutRune(to, moved);
+            PutRune(from, other);   // last: a spare that leaves moves the places after it
+            LinkRunes();
+            return true;
+        }
+
+        // null empties the place. There are no empty spares, so a spare is taken out of the list then.
+        void PutRune(int place, WeaponEffect rune)
+        {
+            int spare = place - slotRunes.Length;
+            if (spare < 0) slotRunes[place] = rune;
+            else if (rune != null) spareRunes[spare] = rune;
+            else spareRunes.RemoveAt(spare);
+        }
+
+        /// <summary>The mech owns this rune, in a slot or as a spare.</summary>
+        public bool HasRune(WeaponEffect rune)
+        {
+            UpdateRuneLayout();
+            return Array.IndexOf(slotRunes, rune) >= 0 || spareRunes.Contains(rune);
+        }
+
+        /// <summary>The mech gets this rune: into the best free slot, or to the spares. Returns the slot, or -1 for a spare.</summary>
+        public int FindRune(WeaponEffect rune)
+        {
+            // Owned already: the test key gave it while the same one was on its way here.
+            if (HasRune(rune)) return Array.IndexOf(slotRunes, rune);
+            int slot = BestSlotFor(rune);
+            if (slot >= 0) slotRunes[slot] = rune;
+            else spareRunes.Add(rune);
+            LinkRunes();
+            Log.Info("MechPlayer: found the rune " + rune.Name + ", " + (slot >= 0 ? "slot " + runeLayout.Slots[slot].Name : "no free slot for it, so it is a spare") + ".");
+            LogRunes();
+            return slot;
+        }
+
+        // The free slot where the rune does the most right now, the first of equal ones; -1 if it would do nothing in any.
+        int BestSlotFor(WeaponEffect rune)
+        {
+            int best = -1, most = 0;
+            for (int i = 0; i < slotRunes.Length; i++)
+            {
+                if (slotRunes[i] != null) continue;
+                int use = rune is BatteryRune ? BatteryUse(i) : WeaponRuneUse(i);
+                if (use > most) { best = i; most = use; }
+            }
+            return best;
+        }
+
+        // 0 = linked to no slot. A slot whose runes are still missing counts a little, it helps once they are there.
+        int BatteryUse(int slot)
+        {
+            int use = 0;
+            for (int i = 0; i < slotRunes.Length; i++)
+                if (i != slot && runeLayout.Slots[slot].Powers(i))
+                    use = Math.Max(use, 1) + (slotRunes[i] != null && !(slotRunes[i] is BatteryRune) ? 1 : 0);
+            return use;
+        }
+
+        // 0 = reaches no weapon place, 1 = none with a weapon now, 2 = a worn weapon, 3 = the same, in a slot that a
+        // battery has no use for: the slots with links to others are kept free for one as long as possible.
+        int WeaponRuneUse(int slot)
+        {
+            RuneSlot place = runeLayout.Slots[slot];
+            int use = 0;
+            foreach (MechSocket socket in MechLoadout.WeaponSockets)
+                if (place.Reaches(socket)) use = Math.Max(use, socketWeapons[(int)socket] != null ? 2 : 1);
+            return use == 2 && (place.LinkedSlots == null || place.LinkedSlots.Length == 0) ? 3 : use;
+        }
+
+        /// <summary>What the rune in this slot works on: "left shoulder, left arm", or for a battery "powers Left, Right".</summary>
+        public string RuneReach(int slot)
+        {
+            RuneSlot place = Runes.Slots[slot];
+            string linked = "";
+            if (slotRunes[slot] is BatteryRune)
+            {
+                for (int i = 0; i < slotRunes.Length; i++)
+                    if (i != slot && place.Powers(i)) linked += (linked.Length > 0 ? ", " : "") + runeLayout.Slots[i].Name;
+                return "powers " + (linked.Length > 0 ? linked : "no slot");
+            }
+            foreach (MechSocket socket in MechLoadout.WeaponSockets)
+                if (place.Reaches(socket)) linked += (linked.Length > 0 ? ", " : "") + SocketText(socket);
+            return linked.Length > 0 ? linked : "no weapon";
+        }
+
+        static string SocketText(MechSocket socket)
+        {
+            switch (socket)
+            {
+                case MechSocket.ShoulderL: return "left shoulder";
+                case MechSocket.ShoulderR: return "right shoulder";
+                case MechSocket.ArmL: return "left arm";
+                case MechSocket.ArmR: return "right arm";
+                default: return socket.ToString();
+            }
+        }
+
+        // ---- The test keys -----------------------------------------------------------------
+
+        // The first rune that is not owned yet, by file name.
+        void FindTestRune()
+        {
+            if (RuneSlotCount == 0) { Log.Info("MechPlayer: this torso has no rune slots (Assets/Data/Rune Layouts)."); return; }
+            foreach (WeaponEffect rune in WeaponEffect.All)
+                if (!HasRune(rune)) { FindRune(rune); return; }
+            Log.Info("MechPlayer: every rune is owned.");
+        }
 
         // What each press puts in, for a torso with one, two, and three or more slots. One letter per slot:
         // F Fire, L Lightning, B Battery, a dot nothing. Slots past the third stay empty.
@@ -123,32 +279,30 @@ namespace Crucible.Scripts
                 char letter = i < step.Length ? step[i] : '.';
                 slotRunes[i] = letter == 'F' ? fire : letter == 'L' ? lightning : letter == 'B' ? battery : null;
             }
+            spareRunes.Clear();   // a rune is owned once, and this step may just have put a spare one in a slot
             LinkRunes();
 
             Log.Info("MechPlayer: test runes, step " + (testRunes + 1) + " of " + steps.Length + ".");
+            LogRunes();
+        }
+
+        // Every slot, spare and weapon place, with its runes.
+        void LogRunes()
+        {
             for (int i = 0; i < slotRunes.Length; i++) Log.Info("MechPlayer:   slot " + SlotText(i) + ".");
+            foreach (WeaponEffect spare in spareRunes) Log.Info("MechPlayer:   spare: " + spare.Name + ".");
             foreach (MechSocket socket in MechLoadout.WeaponSockets)
                 Log.Info("MechPlayer:   " + socket + ": " + FittedRune.Names(socketRunes[(int)socket]) + ".");
         }
 
-        // "Left = Fire, reaches ShoulderL + ArmL" or "Middle = Battery, +50%, powers Left + Right", for the log.
+        // "Left = Fire, reaches left shoulder, left arm" or "Middle = Battery, +50%, powers Left, Right", for the log.
         string SlotText(int slot)
         {
-            RuneSlot place = runeLayout.Slots[slot];
             WeaponEffect rune = slotRunes[slot];
-            if (rune == null) return place.Name + " = empty";
-
-            string linked = "";
+            string name = runeLayout.Slots[slot].Name;
+            if (rune == null) return name + " = empty";
             var battery = rune as BatteryRune;
-            if (battery != null)
-            {
-                for (int i = 0; i < slotRunes.Length; i++)
-                    if (i != slot && place.Powers(i)) linked += (linked.Length > 0 ? " + " : "") + runeLayout.Slots[i].Name;
-                return place.Name + " = " + rune.Name + ", +" + battery.PowerPercent.ToString("0.##", CultureInfo.InvariantCulture) + "%, powers " + (linked.Length > 0 ? linked : "no slot");
-            }
-            foreach (MechSocket socket in MechLoadout.WeaponSockets)
-                if (place.Reaches(socket)) linked += (linked.Length > 0 ? " + " : "") + socket;
-            return place.Name + " = " + rune.Name + ", reaches " + (linked.Length > 0 ? linked : "no weapon");
+            return name + " = " + rune.Name + (battery != null ? ", +" + battery.PowerPercent.ToString("0.##", CultureInfo.InvariantCulture) + "%, " : ", reaches ") + RuneReach(slot);
         }
     }
 }

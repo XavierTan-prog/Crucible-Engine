@@ -94,7 +94,7 @@ namespace Crucible.Scripts
         [Min(0f)] [Tooltip("The Repair card, offered when too little else is left: heals this much of the maximum health, %")] public float RepairPercent = 25f;
 
         [Header("Testing")]
-        [Tooltip("On: the L key gives the EXP for one more level, P wears only the next passive of the list, and O puts the next test runes on (the log says which)")] public bool TestKeys = false;
+        [Tooltip("On: the L key gives the EXP for one more level, P wears only the next passive of the list, O puts the next test runes on and N finds the first rune that is not owned yet (the log says which)")] public bool TestKeys = false;
 
         /// <summary>The EXP for scrapping this part. A part with rolled numbers counts as its type.</summary>
         public int ScrapWorth(PartData part)
