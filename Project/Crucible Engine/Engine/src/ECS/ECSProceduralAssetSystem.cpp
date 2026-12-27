@@ -2,7 +2,7 @@
  * \file    ECSProceduralAssetSystem.cpp
  * \author  Jean David Vidal Cruzado (jeandavidvidal.c@digipen.edu)
  * \date    8 December 2026
- * \version 1.1
+ * \version 1.3
  *
  * \brief   Implementation of ECSProceduralAssetSystem. See the header for
  *          what happens each frame.
@@ -14,14 +14,19 @@
  * \par History
  *   - v1.0  phase 3a: shared meshes, auto seed, collider fitting, hot reload
  *   - v1.1  a mesh or model asset on the MeshRenderer is cleared (it hid the tree), not just warned about
+ *   - v1.2  phase 3c: profiler scopes round generating and uploading, and one log line with
+ *           the time and mesh memory whenever variants are made
+ *   - v1.3  a matte material when none is picked: the default one is fully metallic, so trees came out dark
  */
 #include "ECS/ECSProceduralAssetSystem.h"
 
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <utility>
 
 #include "Diagnostics/Logger.h"
+#include "Diagnostics/Profiler.h"
 #include "ECS/World.h"
 #include "Graphics/RenderExtractSystem.h"
 #include "Graphics/RenderSystem.h"
@@ -41,6 +46,16 @@ namespace {
         h ^= h >> 13; h *= 0xC2B2AE35u;
         h ^= h >> 16;
         return h;
+    }
+
+    // The GPU memory a mesh takes once uploaded: its vertices and its 32-bit indices.
+    std::size_t MeshBytes(const ProcGen::GenMesh& mesh) {
+        return mesh.positions.size() * sizeof(Vertex) + mesh.indices.size() * sizeof(std::uint32_t);
+    }
+
+    using Clock = std::chrono::steady_clock;
+    double MsSince(Clock::time_point start) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
     }
 
     bool SameVec(const Math::vec3& a, const Math::vec3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
@@ -79,6 +94,8 @@ namespace Crucible {
 
         if (!m_query) m_query.emplace(world.CreateQuery<const ProceduralModel, const Transform, MeshRenderer>());
         ++m_frame;
+        m_cost = {};
+        std::size_t treesShown = 0;
 
         // One lookup per recipe per frame, however many trees use it.
         std::unordered_map<std::uint64_t, std::shared_ptr<const ProcGen::TreeRecipe>> recipes;
@@ -107,6 +124,13 @@ namespace Crucible {
             // Every frame, not only when made: anything that copies the MeshRenderer
             // (a scene reload, an undo) brings back an old handle.
             renderer.mesh = variant.nearMesh.Handle();
+            ++treesShown;
+
+            // No material picked: a matte one. A material asset on the MeshRenderer still wins.
+            if (renderer.materialAsset == 0) {
+                if (!m_matte.IsValid()) m_matte = ProcGen::CreateMatteMaterial(m_renderer);
+                renderer.material = m_matte;
+            }
 
             // A mesh or model picked on the MeshRenderer would be drawn instead of the tree
             // (a new MeshRenderer starts as a Cube): the tree is this MeshRenderer's job now.
@@ -143,12 +167,25 @@ namespace Crucible {
             it = it->second.seenFrame == m_frame ? std::next(it) : m_records.erase(it);
         }
 
+        // What it cost, once per batch of new variants (a level load, a recipe save). The Profiler
+        // window averages over a second and has no memory column, so a one-frame cost needs this line.
+        if (m_cost.made != 0) {
+            std::size_t bytes = 0;
+            for (const auto& [key, variant] : m_variants) bytes += variant.bytes;
+            CRU_USER_INFO("ProceduralModel: made {} tree variant(s) in {:.2f} ms (generate {:.2f}, upload {:.2f}); "
+                          "{} trees share {} variants, {:.2f} MB of meshes",
+                          m_cost.made, m_cost.generateMs + m_cost.uploadMs, m_cost.generateMs, m_cost.uploadMs,
+                          treesShown, m_variants.size(), static_cast<double>(bytes) / (1024.0 * 1024.0));
+        }
+
     }   // ECSProceduralAssetSystem::Update()
 
     void ECSProceduralAssetSystem::Shutdown() noexcept {
 
         m_variants.clear();   // frees every mesh (UploadedMesh)
         m_records.clear();
+        if (m_matte.IsValid()) m_renderer.DestroyMaterial(m_matte);
+        m_matte = {};
         m_query.reset();
 
     }   // ECSProceduralAssetSystem::Shutdown()
@@ -161,14 +198,27 @@ namespace Crucible {
         Variant& variant = m_variants[key];
         if (variant.recipe == recipe) return variant;   // made from this recipe already (even if it came out empty)
 
-        // A tree takes a few milliseconds: fine on load and on a recipe save, not every frame.
-        const ProcGen::TreeGenerator generator(*recipe);
-        const ProcGen::GenResult result = generator.Generate(key.seed);
+        // Well under a millisecond each, but every new variant of a level is made in the same frame.
+        ProcGen::GenResult result;
+        {
+            CRU_PROFILE_SCOPE("Trees: generate");
+            const Clock::time_point start = Clock::now();
+            const ProcGen::TreeGenerator generator(*recipe);
+            result = generator.Generate(key.seed);
+            m_cost.generateMs += MsSince(start);
+        }
         const std::string name = recipe->name + " #" + std::to_string(key.seed);
 
-        variant.recipe   = recipe;
-        variant.nearMesh = ProcGen::UploadedMesh(m_renderer, result.mesh, name);
-        variant.farMesh  = ProcGen::UploadedMesh(m_renderer, result.farMesh, name + " far");
+        variant.recipe = recipe;
+        {
+            CRU_PROFILE_SCOPE("Trees: upload");
+            const Clock::time_point start = Clock::now();
+            variant.nearMesh = ProcGen::UploadedMesh(m_renderer, result.mesh, name);
+            variant.farMesh  = ProcGen::UploadedMesh(m_renderer, result.farMesh, name + " far");
+            m_cost.uploadMs += MsSince(start);
+        }
+        variant.bytes = MeshBytes(result.mesh) + MeshBytes(result.farMesh);
+        ++m_cost.made;
         variant.collider.reset();
         if (!result.colliders.empty()) variant.collider = result.colliders.front();
         return variant;

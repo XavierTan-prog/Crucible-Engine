@@ -151,6 +151,8 @@ namespace Crucible {
 		float                              m_orbitYaw = -60.0f;   // the preview camera turning round the grid (degrees)
 		float                              m_orbitPitch = -15.0f;
 		float                              m_orbitZoom = 1.0f;    // 1 = the grid fills the view
+
+		MaterialHandle m_matte;   // what the previewed trees are drawn with (ProcGen::CreateMatteMaterial)
 	};
 
 }	// namespace Crucible

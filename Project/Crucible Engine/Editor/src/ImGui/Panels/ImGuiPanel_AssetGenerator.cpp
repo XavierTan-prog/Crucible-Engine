@@ -390,10 +390,11 @@ namespace Crucible {
 	void AssetGeneratorPanel::SubmitPreview() {
 		Renderer& renderer = m_core.GetRenderer();
 		MaterialHandle const material = renderer.GetDefaultMaterial();
+		if (!m_matte.IsValid()) { m_matte = ProcGen::CreateMatteMaterial(renderer); }   // the trees: as levels draw them
 
 		for (Tile const& tile : m_tiles) {
 			ProcGen::UploadedMesh const& mesh = m_showFar ? tile.farMesh : tile.nearMesh;
-			if (mesh.IsValid()) { renderer.Submit(mesh.Handle(), material, glm::translate(glm::mat4(1.0f), tile.place), kNoTint); }
+			if (mesh.IsValid()) { renderer.Submit(mesh.Handle(), m_matte, glm::translate(glm::mat4(1.0f), tile.place), kNoTint); }
 		}
 
 		// The ground: the built-in plane, stretched under the whole grid.

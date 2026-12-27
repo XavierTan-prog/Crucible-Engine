@@ -34,12 +34,19 @@ namespace Crucible::ProcGen {
             vertex.pos     = mesh.positions[i];
             vertex.normal  = mesh.normals[i];
             vertex.uv      = glm::vec2(0.0f);
-            vertex.color   = mesh.colours[i];
+            vertex.color   = glm::vec4(mesh.colours[i], 1.0f);   // Vertex::color is RGBA since the slash trails (alpha 1 here)
             vertex.tangent = kTangent;
             data.vertices.push_back(vertex);
         }
         data.indices = mesh.indices;
         return data;
+    }
+
+    MaterialHandle CreateMatteMaterial(Renderer& renderer) {
+        MaterialData matte;
+        matte.factors.metallicFactor  = 0.0f;
+        matte.factors.roughnessFactor = 1.0f;
+        return renderer.CreateMaterial(matte);
     }
 
     UploadedMesh::UploadedMesh(Renderer& renderer, GenMesh const& mesh, std::string const& debugName) : m_renderer(&renderer) {

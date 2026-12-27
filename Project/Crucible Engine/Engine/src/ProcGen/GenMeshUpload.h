@@ -27,12 +27,14 @@
  *
  * \par History
  *   - v1.0  first version
+ *   - v1.1  CreateMatteMaterial
  */
 #pragma once
 
 #include <string>
 
 #include "EngineExport.h"
+#include "Graphics/MaterialHandle.h"
 #include "Graphics/MeshHandle.h"
 #include "Graphics/RenderTypes.h"
 #include "ProcGen/GenMesh.h"
@@ -45,6 +47,11 @@ namespace Crucible::ProcGen {
 
     /// The renderer's MeshData for a GenMesh: same triangles, flat normals and vertex colours.
     ENGINE_API MeshData ToMeshData(GenMesh const& mesh);
+
+    /// A plain matte material for generated meshes: their look is all in the vertex colours.
+    /// (The renderer's default material is fully metallic, which draws them far too dark.)
+    /// The caller keeps the handle; make one and share it.
+    ENGINE_API MaterialHandle CreateMatteMaterial(Renderer& renderer);
 
     /// Owns one GPU mesh made from a GenMesh (see the file comment).
     class ENGINE_API UploadedMesh {

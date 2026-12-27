@@ -35,6 +35,8 @@
  * \par History
  *   - v1.0  phase 3a: shared meshes, auto seed, collider fitting, hot reload
  *   - v1.1  a mesh or model asset on the MeshRenderer is cleared, not warned about
+ *   - v1.2  phase 3c: measures itself (LoadCost): profiler scopes, and a log line when trees are made
+ *   - v1.3  trees with no material of their own are drawn matte (the default material is metallic)
  */
 #pragma once
 
@@ -104,6 +106,14 @@ namespace Crucible {
             ProcGen::UploadedMesh                      farMesh;   // for phase 3b (near/far switching)
             std::optional<ProcGen::GenCapsule>         collider;  // the trunk; none when the recipe asks for none
             std::uint64_t                              seenFrame = 0;
+            std::size_t                                bytes     = 0;   // vertices + indices of both meshes
+        };
+
+        /// What making this frame's new variants cost, for the log line in Update.
+        struct LoadCost {
+            std::uint32_t made       = 0;      // variants made this frame
+            double        generateMs = 0.0;    // TreeGenerator (CPU)
+            double        uploadMs   = 0.0;    // creating the two GPU meshes and queueing their copies (CPU side)
         };
 
         /// Per entity: which entity it is, and when it was last seen.
@@ -135,6 +145,8 @@ namespace Crucible {
         std::unordered_map<VariantKey, Variant, VariantKeyHash> m_variants;
         std::unordered_map<std::uint32_t, Record>   m_records;    // by Entity::index
         std::uint64_t                               m_frame = 0;
+        MaterialHandle                              m_matte;      // for trees with no material picked
+        LoadCost                                    m_cost;       // reset at the start of every Update
 
     };  // ECSPROCEDURALASSETSYSTEM CLASS
 
