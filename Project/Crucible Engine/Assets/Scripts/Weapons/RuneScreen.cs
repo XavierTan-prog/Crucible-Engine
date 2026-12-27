@@ -156,7 +156,7 @@ namespace Crucible.Scripts
         bool CanOpen(MechPlayer mech)
         {
             return mech != null && !mech.IsDead && mech.GameplayInputActive && Input.IsMouseLocked && mech.RuneSlotCount > 0
-                && !MechInputClaims.IsClaimed(toggle) && HasPieces();
+                && !LoadingScreen.IsLoading && !MechInputClaims.IsClaimed(toggle) && HasPieces();
         }
 
         // Makes the first tile and line, which shows whether the prefabs are what they should be.

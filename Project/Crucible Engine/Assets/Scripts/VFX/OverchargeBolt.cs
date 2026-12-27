@@ -142,12 +142,7 @@ namespace Crucible.Scripts
             {
                 at = under.Point;
                 CombatVfx.HeavyBlowLanded(rune.Burst, null, at + Vector3.Up * 0.2f, rune.Radius, user.Entity);
-                // The mark is made here and not by GroundMark.Place, which would only freshen a mace's brown mark that lies there already.
-                if (rune.Mark != null && GroundMark.Count < GroundMark.Most)
-                {
-                    Entity mark = rune.Mark.Instantiate(at, Quaternion.AngleAxis(Mix(0f, 360f), Vector3.Up));
-                    if (mark != null) mark.Transform.Scale = new Vector3(2f * rune.Radius, mark.Transform.Scale.Y, 2f * rune.Radius);
-                }
+                if (rune.Mark != null) GroundMark.Place(rune.Mark, at, rune.Radius);
             }
             CombatVfx.ShakeCamera(rune.Shake, rune.ShakeSeconds);
             if (rune.Sound == null) return;
