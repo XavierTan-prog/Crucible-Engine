@@ -1,0 +1,263 @@
+{
+    "version": 3,
+    "name": "Overcharge Orb",
+    "entities": [
+        {
+            "id": "4F56455243030001",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Overcharge Orb"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243030002",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 0.01,
+                        "y": 0.01,
+                        "z": 0.01
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "meshAsset": 8362592118289502741,
+                    "materialAsset": 5699959403041226151
+                },
+                "EntityName": {
+                    "name": "Ball"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243030003",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "Beam": {
+                    "on": false,
+                    "start": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "end": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": -1.0
+                    },
+                    "width": 0.35,
+                    "endWidth": 0.0,
+                    "segments": 1,
+                    "uvLength": 0.0,
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "materialAsset": 5699959403041226150
+                },
+                "EntityName": {
+                    "name": "Trail"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243030004",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "Light": {
+                    "type": "Point",
+                    "colour": {
+                        "x": 0.87,
+                        "y": 0.92,
+                        "z": 1.0
+                    },
+                    "intensity": 0.0,
+                    "range": 9.0,
+                    "innerConeDeg": 20.0,
+                    "outerConeDeg": 30.0,
+                    "enabled": true,
+                    "castShadows": false
+                },
+                "EntityName": {
+                    "name": "Lamp"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243030005",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 0.2,
+                    "rate": 40.0,
+                    "burstCount": 0,
+                    "maxParticles": 24,
+                    "shape": "Point",
+                    "shapeRadius": 0.0,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 70.0,
+                    "coneAngleDeg": 0.0,
+                    "coneLength": 1.5,
+                    "worldSpace": false,
+                    "lifetimeMin": 0.12,
+                    "lifetimeMax": 0.2,
+                    "speedMin": 0.0,
+                    "speedMax": 0.0,
+                    "sizeMin": 1.2,
+                    "sizeMax": 2.0,
+                    "endSizeScale": 1.0,
+                    "gravityScale": 0.0,
+                    "drag": 0.0,
+                    "spinDeg": 0.0,
+                    "stretch": 0.0,
+                    "colourStart": {
+                        "x": 0.6,
+                        "y": 0.75,
+                        "z": 1.0
+                    },
+                    "colourEnd": {
+                        "x": 0.6,
+                        "y": 0.75,
+                        "z": 1.0
+                    },
+                    "alphaStart": 0.35,
+                    "alphaEnd": 0.0,
+                    "brightness": 1.5,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.81,
+                        "z": 0.35
+                    },
+                    "lightIntensity": 6.0,
+                    "lightRange": 5.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "Glow"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,429 @@
+{
+    "version": 3,
+    "name": "Overcharge Burst",
+    "entities": [
+        {
+            "id": "4F56455243040001",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "EffectLife",
+                            "fields": [
+                                {
+                                    "declaringType": "Crucible.Scripts.EffectLife",
+                                    "name": "seconds",
+                                    "type": "Float",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 1.6,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "EntityName": {
+                    "name": "Overcharge Burst"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243040002",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.07999999821186066,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 6.3,
+                        "y": 1.0,
+                        "z": 6.3
+                    }
+                },
+                "MeshRenderer": {
+                    "visible": true,
+                    "modelAsset": 0,
+                    "modelRoot": 4294967295,
+                    "materialOverrides": [],
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "meshAsset": 3649096549467294993,
+                    "materialAsset": 5699959403041226152
+                },
+                "MaterialParams": {
+                    "emissiveScale": 1.0,
+                    "custom": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Shock Ring"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243040003",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.25,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 34,
+                    "maxParticles": 64,
+                    "subEmitter": "Off",
+                    "shape": "Circle",
+                    "shapeRadius": 1.2,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 32.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.7,
+                    "lifetimeMax": 1.2,
+                    "speedMin": 6.0,
+                    "speedMax": 8.5,
+                    "sizeMin": 1.3,
+                    "sizeMax": 2.4,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        0.44999998807907104,
+                        0.25,
+                        0.8500000238418579,
+                        1.0,
+                        1.2999999523162842
+                    ],
+                    "gravityScale": -0.05000000074505806,
+                    "drag": 3.4,
+                    "spinDeg": 0.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.5,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 0.76,
+                        "y": 0.8,
+                        "z": 0.78
+                    },
+                    "colourEnd": {
+                        "x": 0.56,
+                        "y": 0.63,
+                        "z": 0.6
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [
+                        0.0,
+                        0.0,
+                        0.07999999821186066,
+                        0.5,
+                        0.44999998807907104,
+                        0.30000001192092896,
+                        1.0,
+                        0.0
+                    ],
+                    "brightness": 1.0,
+                    "blend": "Alpha",
+                    "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 0,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.6,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 21
+                },
+                "EntityName": {
+                    "name": "Dust"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243040004",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.20000000298023224,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 16,
+                    "maxParticles": 48,
+                    "subEmitter": "Off",
+                    "shape": "Cone",
+                    "shapeRadius": 1.4,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 25.0,
+                    "coneAngleDeg": 50.0,
+                    "coneLength": 1.0,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.55,
+                    "lifetimeMax": 0.95,
+                    "speedMin": 5.0,
+                    "speedMax": 10.0,
+                    "sizeMin": 0.16,
+                    "sizeMax": 0.42,
+                    "endSizeScale": 1.0,
+                    "sizeOverLife": [
+                        0.0,
+                        1.0,
+                        0.699999988079071,
+                        1.0,
+                        1.0,
+                        0.0
+                    ],
+                    "gravityScale": 1.8,
+                    "drag": 0.20000000298023224,
+                    "spinDeg": 420.0,
+                    "alignToVelocity": false,
+                    "stretch": 0.0,
+                    "turbulence": 0.0,
+                    "turbulenceScale": 1.5,
+                    "turbulenceSpeed": 0.4000000059604645,
+                    "inheritVelocity": 0.0,
+                    "colourStart": {
+                        "x": 0.29,
+                        "y": 0.32,
+                        "z": 0.28
+                    },
+                    "colourEnd": {
+                        "x": 0.29,
+                        "y": 0.32,
+                        "z": 0.28
+                    },
+                    "colourOverLife": [],
+                    "alphaStart": 1.0,
+                    "alphaEnd": 1.0,
+                    "alphaOverLife": [],
+                    "brightness": 1.0,
+                    "blend": "Alpha",
+                    "textureAsset": 0,
+                    "materialAsset": 0,
+                    "meshAsset": 3578055278504480029,
+                    "meshScale": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.800000011920929
+                    },
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "softDistance": 0.0,
+                    "emitLight": false,
+                    "lightColour": {
+                        "x": 1.0,
+                        "y": 0.6000000238418579,
+                        "z": 0.25
+                    },
+                    "lightIntensity": 8.0,
+                    "lightRange": 6.0,
+                    "seed": 22
+                },
+                "EntityName": {
+                    "name": "Rubble"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "4F56455243040005",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.3,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "ParticleEmitter": {
+                    "playing": false,
+                    "loop": false,
+                    "duration": 1.0,
+                    "rate": 0.0,
+                    "burstCount": 60,
+                    "maxParticles": 100,
+                    "shape": "Sphere",
+                    "shapeRadius": 0.8,
+                    "boxExtents": {
+                        "x": 0.5,
+                        "y": 0.5,
+                        "z": 0.5
+                    },
+                    "spreadDeg": 70.0,
+                    "coneAngleDeg": 0.0,
+                    "coneLength": 1.5,
+                    "worldSpace": true,
+                    "lifetimeMin": 0.25,
+                    "lifetimeMax": 0.7,
+                    "speedMin": 6.0,
+                    "speedMax": 13.0,
+                    "sizeMin": 0.09,
+                    "sizeMax": 0.2,
+                    "endSizeScale": 0.3,
+                    "gravityScale": 1.4,
+                    "drag": 0.8,
+                    "spinDeg": 0.0,
+                    "stretch": 0.04,
+                    "colourStart": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "colourEnd": {
+                        "x": 0.62,
+                        "y": 0.75,
+                        "z": 1.0
+                    },
+                    "alphaStart": 1.0,
+                    "alphaEnd": 0.0,
+                    "brightness": 4.0,
+                    "blend": "Additive",
+                    "textureAsset": 0,
+                    "flipbookCols": 1,
+                    "flipbookRows": 1,
+                    "emitLight": true,
+                    "lightColour": {
+                        "x": 0.85,
+                        "y": 0.92,
+                        "z": 1.0
+                    },
+                    "lightIntensity": 60.0,
+                    "lightRange": 12.0,
+                    "seed": 1
+                },
+                "EntityName": {
+                    "name": "Sparks"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        }
+    ]
+}

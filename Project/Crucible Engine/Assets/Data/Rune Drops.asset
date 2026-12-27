@@ -145,6 +145,50 @@
                             "componentType": ""
                         }
                     ]
+                },
+                {
+                    "declaringType": "",
+                    "name": "",
+                    "type": "Struct",
+                    "boolean": false,
+                    "integer": 0,
+                    "single": 0.0,
+                    "real": 0.0,
+                    "text": "",
+                    "stringIsNull": false,
+                    "entityId": 0,
+                    "assetId": 0,
+                    "componentType": "Crucible.Scripts.RuneChance",
+                    "elements": [
+                        {
+                            "declaringType": "Crucible.Scripts.RuneChance",
+                            "name": "Rune",
+                            "type": "DataAsset",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 5699959403041226144,
+                            "componentType": "Crucible.Scripts.WeaponEffect"
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneChance",
+                            "name": "Weight",
+                            "type": "Float",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 1.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
+                        }
+                    ]
                 }
             ]
         }

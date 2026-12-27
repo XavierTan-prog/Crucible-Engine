@@ -32,6 +32,7 @@
 *    -v1.3 A weapon can have several runes, each with its own cooldown
 *          (FittedRune.cs). RunesOn says which.
 *    -v1.4 A rune's Power multiplies the strike it gets.
+*    -v1.5 The Overcharge rune (MechPlayer.Overcharge.cs).
 *
 **************************************************************************/
 using System;
@@ -71,6 +72,7 @@ namespace Crucible.Scripts
             RunRuneHits(now);
             FireCloud.Update(Time.DeltaTime);
             EnemyEffects.Update();
+            UpdateOvercharge(Time.DeltaTime);
             UpdateRuneLooks(Time.DeltaTime);
             ExpShards.Update(Transform.WorldPosition, !Health.IsDead, Time.DeltaTime);   // the mech's position is its middle
         }
@@ -80,6 +82,7 @@ namespace Crucible.Scripts
             runeHits.Clear();
             FireCloud.Clear();
             EnemyEffects.Clear();
+            EndOvercharge();
             foreach (WeaponLook look in runeLooks) look.TakeOff();
             ExpShards.Clear(!LevelRules.Current.RestartEachMission);
         }
@@ -157,6 +160,7 @@ namespace Crucible.Scripts
                     Area = runeArea ?? (burstFrame == Time.FrameCount && burstPart == part ? burstArea : null)
                 }
             });
+            NoteOvercharge(part, runeHits[runeHits.Count - 1]);   // MechPlayer.Overcharge.cs
         }
 
         /// <summary>MechProjectile: one of part's splash shots burst at point. True: one of its runes shows the explosion.</summary>
