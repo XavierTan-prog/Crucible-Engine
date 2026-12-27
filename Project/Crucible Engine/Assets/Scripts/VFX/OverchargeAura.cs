@@ -21,6 +21,12 @@
 *    wreck and take part in its glow and fade. Points are in the mech's
 *    frame: the feet are 0, forward is -Z.
 *
+*    The Aura prefab also has three specks far below the ground with the
+*    materials of the cracks, the ring and the arcs. The engine loads a shader
+*    when an object first uses its material, in view or not, and draws with
+*    the default one until it is built. Without the specks the first bolt
+*    showed its cracks as a solid red box for a frame.
+*
 * \history
 *    -v1.0 First version.
 *    -v1.1 An arc no longer thins to a hair before it goes.
