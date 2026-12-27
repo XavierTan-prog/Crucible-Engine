@@ -843,6 +843,7 @@ namespace Crucible.Scripts
             // "HAMMER  < 1/3 >" and "[F] Swap   [Scroll] Cycle" while the wheel has another part to
             // go to; with one part in reach only "[F] Swap" (a scroll prompt would do nothing).
             worldCard.ShowSelection(nearbyParts.IndexOf(part), nearbyParts.Count);
+            ShowPickupRunes(part);   // MechPlayer.RuneCards.cs
             if (!worldCardShown)
             {
                 worldCardShown = true;
@@ -883,6 +884,7 @@ namespace Crucible.Scripts
                 ShowSocketCard(hudRight, second, part.Def.Kind);
             }
             else ShowSocketCard(single, first, part.Def.Kind);
+            ShowSwapRunes(part);   // MechPlayer.RuneCards.cs
 
             swapPart = part;
             swapOpen = true;
