@@ -64,7 +64,7 @@ namespace Crucible.Scripts
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.L)) PlayerProgress.GiveLevel();
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.P)) PlayerProgress.TryNextPassive();
             if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.O)) NextTestRunes();
-            if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.N)) FindTestRune();
+            if (LevelRules.Current.TestKeys && GameplayInputActive && Input.IsPressed(KeyCode.N)) DropTestRune();
             HoldHealth();
             UpdatePassives(now);
             ApplyNewStats();
@@ -93,6 +93,7 @@ namespace Crucible.Scripts
             // The last mission's level, EXP, boosts and points go. The loadout was just worked out with
             // the old boosts; ApplyNewStats, right after this, does it again without them.
             if (rules.RestartEachMission) PlayerProgress.StartOver();
+            MakeRuneHud();
             Entity hud = rules.Hud != null ? rules.Hud.Instantiate() : null;
             if (hud == null) { Log.Warning("MechPlayer: no level display (Hud in Assets/Data/Level Rules.asset), so no card can be chosen."); return; }
             // Its own script only runs from the next frame on, and would show the empty cards, the words and the orb for one frame.
@@ -122,7 +123,7 @@ namespace Crucible.Scripts
         }
 
         // ---- Runes --------------------------------------------------------------------------
-        // Which runes a weapon has (RunesOn) and what the test keys do (NextTestRunes, FindTestRune) are in a file of their own.
+        // Which runes a weapon has (RunesOn) and what the test keys do (NextTestRunes, DropTestRune) are in a file of their own.
 
         struct NotedHit
         {

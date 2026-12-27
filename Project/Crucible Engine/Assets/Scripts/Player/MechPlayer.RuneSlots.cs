@@ -27,13 +27,15 @@
 *    rune can be owned once: two equal ones on a weapon would not make its
 *    burn stronger. Slots and spares last for one scene.
 *
-*    What the runes do is in MechPlayer.Progress.cs. Nothing in the game
-*    gives a rune yet, only the test keys do.
+*    Golems drop the runes (ExpShards.cs), and a short text says where a
+*    found one went (RuneHud.cs). What the runes do is in
+*    MechPlayer.Progress.cs.
 *
 * \history
 *    -v1.0 First version.
 *    -v1.1 Batteries. The test key goes through more steps and logs the links.
 *    -v1.2 Spare runes, moving runes, and a found rune takes a slot by itself.
+*    -v1.3 Runes are found in the game, and a text says where they went.
 *
 **************************************************************************/
 using System;
@@ -174,6 +176,7 @@ namespace Crucible.Scripts
             LinkRunes();
             Log.Info("MechPlayer: found the rune " + rune.Name + ", " + (slot >= 0 ? "slot " + runeLayout.Slots[slot].Name : "no free slot for it, so it is a spare") + ".");
             LogRunes();
+            if (RuneHud.Active != null) RuneHud.Active.Notice(this, rune, slot);
             return slot;
         }
 
@@ -239,15 +242,29 @@ namespace Crucible.Scripts
             }
         }
 
+        // The first frame of a scene (StartProgress).
+        void MakeRuneHud()
+        {
+            Entity hud = RuneRules.Current.Hud != null ? RuneRules.Current.Hud.Instantiate() : null;
+            if (hud == null) { Log.Warning("MechPlayer: no rune display (Hud in Assets/Data/Rune Rules.asset), so nothing says where a found rune went."); return; }
+            // Its own script only runs from the next frame on, and would show the empty text for one frame.
+            Entity notice = hud.FindChild("Notice");
+            if (notice != null) notice.SetEnabled<UIRect>(false);
+        }
+
         // ---- The test keys -----------------------------------------------------------------
 
-        // The first rune that is not owned yet, by file name.
-        void FindTestRune()
+        // The first rune that is not owned or lying there yet, by file name. A bit out of its pickup range, so it can be seen lying.
+        void DropTestRune()
         {
             if (RuneSlotCount == 0) { Log.Info("MechPlayer: this torso has no rune slots (Assets/Data/Rune Layouts)."); return; }
             foreach (WeaponEffect rune in WeaponEffect.All)
-                if (!HasRune(rune)) { FindRune(rune); return; }
-            Log.Info("MechPlayer: every rune is owned.");
+                if (!HasRune(rune) && !ExpShards.HasRune(rune))
+                {
+                    ExpShards.DropRune(Transform.WorldPosition + MechMath.Flat(Transform.Forward).Normalized * (RuneRules.Current.PickupRange + 3f), rune);
+                    return;
+                }
+            Log.Info("MechPlayer: every rune is owned or lies on the ground.");
         }
 
         // What each press puts in, for a torso with one, two, and three or more slots. One letter per slot:

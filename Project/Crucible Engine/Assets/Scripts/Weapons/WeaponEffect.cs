@@ -10,8 +10,8 @@
 * \details
 *    Each rune is a small class AND a data asset of it (Assets/Data/Runes),
 *    so its numbers are edited in the Editor. Unity: a ScriptableObject with
-*    an OnHit method. To add one: derive a class, make its asset. Nothing
-*    else has to know about it; the level-up choices find it by itself.
+*    an OnHit method. To add one: derive a class, make its asset and give it
+*    a look in Data/Rune Rules.asset, or it lies on the ground like EXP.
 *
 *    How a hit gets here: MechPlayer.ConfirmHit sees every hit of the mech's
 *    weapons and notes the ones whose weapon has a rune. They are carried
