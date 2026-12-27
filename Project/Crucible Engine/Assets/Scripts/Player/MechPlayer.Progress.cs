@@ -31,6 +31,7 @@
 *    -v1.2 The worn passives (MechPlayer.Passives.cs).
 *    -v1.3 A weapon can have several runes, each with its own cooldown
 *          (FittedRune.cs). RunesOn says which.
+*    -v1.4 A rune's Power multiplies the strike it gets.
 *
 **************************************************************************/
 using System;
@@ -188,12 +189,12 @@ namespace Crucible.Scripts
                     if (attackHits.Count == 0)   // the same targets for each of the weapon's runes
                         for (int j = i; j < runeHits.Count; j++)
                             if (runeHits[j].Weapon == first.Weapon && !AlreadyHit(runeHits[j].Hit.Victim)) attackHits.Add(runeHits[j].Hit);
-                    fitted.Rune.OnHit(this, first.Weapon, attackHits, first.Strike);
+                    fitted.Rune.OnHit(this, first.Weapon, attackHits, first.Strike * fitted.Power);
                 }
             }
             foreach (NotedHit hit in runeHits)
                 if (hit.Strike > 0f)
-                    foreach (FittedRune fitted in hit.Runes) fitted.Rune.OnEveryHit(this, hit.Weapon, hit.Hit.Victim, hit.Strike);
+                    foreach (FittedRune fitted in hit.Runes) fitted.Rune.OnEveryHit(this, hit.Weapon, hit.Hit.Victim, hit.Strike * fitted.Power);
             runeHits.Clear();
         }
 

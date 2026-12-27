@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         RuneLayout.cs
 * \date          27 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The rune slots of one torso and what each is linked to, as a
 *                data asset (Assets/Data/Rune Layouts).
 *
@@ -12,13 +12,17 @@
 *    it is not.
 *
 *    Slots can also be linked to other slots, for runes that power up other
-*    runes. No rune does that yet: these links are only read and checked.
+*    runes (BatteryRune.cs). Such a link goes one way: the slot with the
+*    list gives. A slot without sockets is meant for a power-up rune, any
+*    other rune does nothing there.
 *
 *    To add one: make the asset and choose its torso. Nothing else has to
 *    know about it. A torso without a layout has no rune slots.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 The links between slots are used. A slot without any link is
+*          reported.
 *
 **************************************************************************/
 using System;
@@ -30,10 +34,13 @@ namespace Crucible.Scripts
     public sealed class RuneSlot
     {
         [Tooltip("Shown to the player, e.g. Left")] public string Name = "";
-        [Tooltip("The weapons in these places get the rune's effect. Only arms and shoulders hold weapons")] public MechSocket[] Sockets;
-        [Tooltip("Slots whose rune this slot's rune can power up, counted from 0 in Slots. No rune does so yet")] public int[] LinkedSlots;
+        [Tooltip("The weapons in these places get the rune's effect. Only arms and shoulders hold weapons. Empty = a slot for a power-up rune")] public MechSocket[] Sockets;
+        [Tooltip("Slots whose rune this slot's rune can power up, counted from 0 in Slots")] public int[] LinkedSlots;
 
         public bool Reaches(MechSocket socket) { return Sockets != null && Array.IndexOf(Sockets, socket) >= 0; }
+
+        /// <summary>A power-up rune in this slot works on the rune in that one. A slot listed twice counts once.</summary>
+        public bool Powers(int slot) { return LinkedSlots != null && Array.IndexOf(LinkedSlots, slot) >= 0; }
     }
 
     public sealed class RuneLayout : ScriptableObject
@@ -76,6 +83,8 @@ namespace Crucible.Scripts
                 if (slot.LinkedSlots != null)
                     foreach (int other in slot.LinkedSlots)
                         if (other < 0 || other >= Slots.Length || other == i) Log.Warning(where + "linked to slot " + other + ", which is not another slot of this torso.");
+                if ((slot.Sockets == null || slot.Sockets.Length == 0) && (slot.LinkedSlots == null || slot.LinkedSlots.Length == 0))
+                    Log.Warning(where + "no sockets and no linked slots, so no rune does anything in it.");
             }
         }
     }

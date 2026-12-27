@@ -1,0 +1,48 @@
+{
+    "namespace": "Crucible.Scripts",
+    "class": "BatteryRune",
+    "fields": [
+        {
+            "declaringType": "Crucible.Scripts.WeaponEffect",
+            "name": "Name",
+            "type": "String",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "Battery",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.WeaponEffect",
+            "name": "Description",
+            "type": "String",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "Powers up the runes its slot is linked to",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.BatteryRune",
+            "name": "PowerPercent",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 50.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        }
+    ]
+}
