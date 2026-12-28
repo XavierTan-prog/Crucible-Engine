@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         RuneScreen.cs
 * \date          27 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The rune slot screen: the torso's slots, what each is linked
 *                to, and the spare runes. Runes are moved here with the mouse,
 *                the keys or a gamepad. RuneHud.cs owns it.
@@ -30,10 +30,14 @@
 *    the screen meanwhile, no rune can be lost.
 *
 *    The mouse is free while this is open, as in the part swap: the mech
-*    stands still and does not attack, the fight goes on.
+*    can walk and dash, but does not attack or turn the camera, and the fight
+*    goes on. So the walking keys, the left stick and pad B are the mech's,
+*    and tiles are chosen with the mouse, the arrow keys, the D-pad or the
+*    right stick.
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 The mech can walk and dash while this is open.
 *
 **************************************************************************/
 using System;
@@ -99,6 +103,9 @@ namespace Crucible.Scripts
         bool markedPad;
 
         public bool IsOpen { get; private set; }
+
+        /// <summary>The mouse is free because of this screen: also in the frame after it closed, until Update locks it again.</summary>
+        public bool HasMouse { get { return IsOpen || lockMouse; } }
 
         public RuneScreen(Entity hud, InputActionReference input)
         {
@@ -180,7 +187,7 @@ namespace Crucible.Scripts
             held = dragFrom = -1;
             chosen = 0;
             pad = InputActions.CurrentControlScheme == "Gamepad";
-            stickUsed = Input.GamepadLeftStick.Length > StickBack;   // held since the fight: not a choice
+            stickUsed = Input.GamepadRightStick.Length > StickBack;   // held since the fight: not a choice
             Refresh(mech);
             Mark(mech);
             screen.SetEnabled<UIRect>(true);
@@ -188,8 +195,8 @@ namespace Crucible.Scripts
             mech.PlayRuneScreenSound(true);
         }
 
-        // The mouse is locked a frame later (Update). Locked at once, the mech could be controlled in this same frame,
-        // and pad B, which closes this screen, would also be a dash.
+        // The mouse is locked a frame later (Update). Locked at once, a key that closes this screen and is
+        // also set for an ability would do both in this same frame.
         void Close(MechPlayer mech)
         {
             IsOpen = false;
@@ -209,16 +216,16 @@ namespace Crucible.Scripts
             Vector2 way = Way();
             if (way.Length > 0f) chosen = Next(way);
 
-            bool enter = Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.KPEnter) || Input.IsPressed(KeyCode.Space);
+            bool enter = Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.KPEnter);
             if (enter || Input.IsPressed(KeyCode.GamepadA))
             {
                 pad = !enter;
                 if (held < 0) Take(mech, chosen); else Place(mech, chosen);
             }
 
-            bool back = Input.IsPressed(KeyCode.Backspace) || Input.IsPressed(KeyCode.MouseRight);
-            if (!back && !Input.IsPressed(KeyCode.GamepadB)) return;
-            pad = !back;
+            // Not pad B, it is the dash. A pad puts a rune back with A on its own place, and closes with the screen's button.
+            if (!Input.IsPressed(KeyCode.Backspace) && !Input.IsPressed(KeyCode.MouseRight)) return;
+            pad = false;
             if (held >= 0) held = -1; else Close(mech);
         }
 
@@ -271,12 +278,12 @@ namespace Crucible.Scripts
         // The direction that was just pressed, y down, or zero.
         Vector2 Way()
         {
-            Vector2 stick = Input.GamepadLeftStick;
+            Vector2 stick = Input.GamepadRightStick;
             bool pushed = !stickUsed && stick.Length > StickPushed;
             if (stick.Length > StickPushed) stickUsed = true;
             else if (stick.Length < StickBack) stickUsed = false;
 
-            var way = new Vector2(Step(KeyCode.A, KeyCode.D) + Step(KeyCode.Left, KeyCode.Right), Step(KeyCode.W, KeyCode.S) + Step(KeyCode.Up, KeyCode.Down));
+            var way = new Vector2(Step(KeyCode.Left, KeyCode.Right), Step(KeyCode.Up, KeyCode.Down));
             if (way.Length > 0f) { pad = false; return way; }
 
             way = new Vector2(Step(KeyCode.GamepadDpadLeft, KeyCode.GamepadDpadRight), Step(KeyCode.GamepadDpadUp, KeyCode.GamepadDpadDown));
@@ -428,8 +435,8 @@ namespace Crucible.Scripts
             for (int i = 0; i < places; i++) tiles[i].Frame.Color = i == held ? HeldFrame : i == chosen ? ChosenFrame : PlainFrame;
             SetText(detailText, Explain(mech), Color.White);
             string key = KeyName(pad), close = key.Length > 0 ? "     " + key + ": close" : "";
-            SetText(keysText, pad ? "D-pad, left stick: choose     A: pick up, put down     B: put back, close" + close
-                                  : "WASD, mouse: choose     Enter, click: pick up, put down     Backspace, right click: put back, close" + close, EmptyText);
+            SetText(keysText, pad ? "D-pad, right stick: choose     A: pick up, put down" + close
+                                  : "Mouse, arrow keys: choose     Enter, click: pick up, put down     Backspace, right click: put back, close" + close, EmptyText);
         }
 
         // Two lines: the rune that is held or lies in the chosen place, and what it does or would do there.

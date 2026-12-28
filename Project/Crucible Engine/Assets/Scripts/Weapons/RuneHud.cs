@@ -65,6 +65,9 @@ namespace Crucible.Scripts
             screen = new RuneScreen(Entity, runeScreenInput);
         }
 
+        /// <summary>The mouse is free because of the slot screen (RuneScreen.HasMouse).</summary>
+        public bool ScreenHasMouse { get { return screen != null && screen.HasMouse; } }
+
         public override void OnDestroy()
         {
             if (Active == this) Active = null;

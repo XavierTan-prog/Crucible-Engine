@@ -399,10 +399,11 @@ namespace Crucible.Scripts
             // Cursor rule: gameplay input only while the mouse is captured and no menu is open.
             bool gameplay = Input.IsMouseLocked && !UI.MenuOpen;
             GameplayInputActive = gameplay;
-            // Walking and dashing go on while the part swap cards are open: the enemies do not wait. Attacks,
-            // abilities and the camera wait, the mouse is on the cards. Asked before UpdatePickups, which may close
-            // the cards: a frame without movement there would end a run.
-            bool canMove = gameplay || (swapOpen && !MenuOverSwap());
+            // Walking and dashing go on while the part swap cards or the rune slots are open: the enemies do not wait.
+            // Attacks, abilities and the camera wait, the mouse is on the cards. Asked before UpdatePickups, which may
+            // close the cards: a frame without movement there would end a run.
+            bool runeScreen = RuneHud.Active != null && RuneHud.Active.ScreenHasMouse;
+            bool canMove = gameplay || ((swapOpen || runeScreen) && !MenuOverSwap());
             float now = Time.ElapsedTime;
             UpdateProgress(now);   // stat bonuses, weapon runes, burning golems (MechPlayer.Progress.cs)
 
@@ -790,7 +791,7 @@ namespace Crucible.Scripts
 
         public bool IsSwapOpen { get { return swapOpen; } }
 
-        // A menu opened over the swap cards. The missions' pause menu does not set UI.MenuOpen, it switches the
+        // A menu opened over the swap cards or the rune slots. The missions' pause menu does not set UI.MenuOpen, it switches the
         // Player keys off.
         bool MenuOverSwap() { return UI.MenuOpen || !interactAction.ActionMap.Enabled; }
 
