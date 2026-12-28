@@ -2744,7 +2744,7 @@ bool Crucible::Inspector::DrawComponentExtras(UIScrollView& scroll) {
 		bool const scrolls = on && most > 0.5f;
 		float value = std::clamp(stored, 0.0f, scrolls ? most : 0.0f);
 		ImGui::BeginDisabled(!scrolls);
-		if (ImGui::SliderFloat(label, &value, 0.0f, scrolls ? most : 1.0f, "%.0f px", ImGuiSliderFlags_AlwaysClamp)) { stored = value; changed = true; }
+		if (ImGui::SliderFloat(label, &value, 0.0f, scrolls ? most : 1.0f, "%.0f px", ImGuiSliderFlags_AlwaysClamp)) { stored = value; scroll.gliding = false; changed = true; }
 		ImGui::EndDisabled();
 	};
 	position("scroll x", scroll.scrollOffset.x, range.x, scroll.horizontal);

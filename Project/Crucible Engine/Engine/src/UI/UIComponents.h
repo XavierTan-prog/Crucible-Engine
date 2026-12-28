@@ -305,6 +305,8 @@ namespace Crucible {
 		Math::vec2 scrollOffset{ 0.0f };                     // how far it is scrolled, reference pixels: (0, 0) = top-left.
 		                                                     //   Saved: where the view starts. Clamped to the content when used
 		float      wheelSpeed      = 60.0f;                  // reference pixels per wheel notch
+		bool       smoothScrolling = false;                  // the wheel glides instead of jumping (scripts choose per call)
+		float      smoothSpeed     = 12.0f;                  // how quickly a glide gets there: higher = faster, 0 = jump
 		bool       dragToScroll    = true;                   // press anywhere on the content and drag
 
 		Scrollbars scrollbars      = Scrollbars::Auto;
@@ -315,6 +317,27 @@ namespace Crucible {
 		// Runtime only (not registered): set by the UI input system, tints the handles like a slider's.
 		UIButton::State verticalBarState   = UIButton::State::Normal;
 		UIButton::State horizontalBarState = UIButton::State::Normal;
+		Math::vec2      glideTo{ 0.0f };   // where a glide is heading, reference pixels (only while gliding)
+		bool            gliding = false;
+
+		// Offsets below: reference pixels, already within the content.
+
+		/// Scrolls there at once, ending any glide.
+		void JumpTo(Math::vec2 offset) { scrollOffset = offset; gliding = false; }
+
+		/// Glides from `from` (where it shows now) to `to`; the UI input system moves it each frame.
+		void GlideTo(Math::vec2 from, Math::vec2 to) {
+			gliding      = smoothSpeed > 0.0f && from != to;
+			glideTo      = to;
+			scrollOffset = gliding ? from : to;
+		}
+
+		/// One frame of the glide: fast at first, slowing into place, the same at any frame rate.
+		void StepGlide(float deltaTime) {
+			const Math::vec2 left = glideTo - scrollOffset;
+			if (glm::length(left) < 0.5f || !(smoothSpeed > 0.0f)) { JumpTo(glideTo); return; }
+			scrollOffset += left * (1.0f - glm::exp(-smoothSpeed * glm::max(deltaTime, 0.0f)));
+		}
 	};
 	CRUCIBLE_COMPONENT(UIScrollView, UIScrollView)
 
@@ -481,6 +504,8 @@ RTTR_REGISTRATION
 		.property("contentSize",     &UIScrollView::contentSize)  (rttr::metadata(MetaDataTypes::NOT_ON_IMGUI, true))
 		.property("scrollOffset",    &UIScrollView::scrollOffset) (rttr::metadata(MetaDataTypes::NOT_ON_IMGUI, true))
 		.property("wheelSpeed",      &UIScrollView::wheelSpeed)
+		.property("smoothScrolling", &UIScrollView::smoothScrolling)
+		.property("smoothSpeed",     &UIScrollView::smoothSpeed)
 		.property("dragToScroll",    &UIScrollView::dragToScroll)
 		.property("scrollbars",      &UIScrollView::scrollbars)
 		.property("scrollbarSize",   &UIScrollView::scrollbarSize)

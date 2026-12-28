@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -345,7 +346,7 @@ namespace Crucible {
 		world.ForEachChild(canvas, [&](Entity child) { LayoutNode(world, child, pageRect, glm::mat3(1.0f), kNoClip, ctx); });
 	}
 
-	bool UI::LayoutElement(World& world, Entity element, LayoutItem& out) {
+	bool UI::LayoutElement(World& world, Entity element, LayoutItem& out, Math::vec2 screenSize) {
 		Entity canvas = kNullEntity;   // the topmost canvas owns the tree
 		for (Entity p = world.GetParent(element); p.IsValid(); p = world.GetParent(p)) {
 			if (world.HasComponent<UICanvas>(p)) { canvas = p; }
@@ -354,11 +355,40 @@ namespace Crucible {
 		if (settings == nullptr) { return false; }
 
 		std::vector<LayoutItem> items;
-		LayoutWorldCanvas(world, canvas, *settings, items);
+		if (settings->renderMode == UICanvas::RenderMode::ScreenSpace && screenSize.x > 0.0f && screenSize.y > 0.0f) {
+			const Math::vec4 screenRect(0.0f, 0.0f, screenSize.x, screenSize.y);
+			const LayoutContext ctx{ .scale = CanvasScale(*settings, screenSize), .out = items, .writeComputed = false, .unclipped = {} };
+			world.ForEachChild(canvas, [&](Entity child) { LayoutNode(world, child, screenRect, glm::mat3(1.0f), kNoClip, ctx); });
+		} else {
+			LayoutWorldCanvas(world, canvas, *settings, items);
+		}
 		for (const LayoutItem& item : items) {
 			if (item.entity == element) { out = item; return true; }   // the element itself comes before its scrollbars
 		}
 		return false;
+	}
+
+	Math::vec2 UI::ScrollOffsetToShow(const LayoutItem& view, const LayoutItem& element) {
+		// The element's box in the view's own space, where the window is view.rect.
+		const glm::mat3 toView = glm::inverse(view.toScreen) * element.toScreen;
+		Math::vec2 min(std::numeric_limits<float>::max()), max(std::numeric_limits<float>::lowest());
+		for (const Math::vec2& corner : { Math::vec2(element.rect.x, element.rect.y), Math::vec2(element.rect.z, element.rect.y),
+		                                  Math::vec2(element.rect.z, element.rect.w), Math::vec2(element.rect.x, element.rect.w) }) {
+			const Math::vec2 p = Math::vec2(toView * glm::vec3(corner, 1.0f));
+			min = glm::min(min, p);
+			max = glm::max(max, p);
+		}
+
+		const Math::vec2 windowMin(view.rect.x, view.rect.y), windowMax(view.rect.z, view.rect.w);
+		Math::vec2 offset = view.ScrollOffset();
+		for (int axis = 0; axis < 2; ++axis) {
+			if (min[axis] < windowMin[axis] || max[axis] - min[axis] > windowMax[axis] - windowMin[axis]) {
+				offset[axis] += min[axis] - windowMin[axis];
+			} else if (max[axis] > windowMax[axis]) {
+				offset[axis] += max[axis] - windowMax[axis];
+			}
+		}
+		return glm::clamp(offset, Math::vec2(0.0f), glm::max(view.ScrollRange(), Math::vec2(0.0f)));
 	}
 
 	float UI::BuildWorldCanvasPanel(const UICanvas& settings, std::span<const UIVertex> vertices, std::span<const std::uint32_t> indices,
@@ -861,8 +891,8 @@ namespace Crucible {
 		const auto scrollTo = [&](const UI::LayoutItem& item, Math::vec2 offset) {
 			const Math::vec2 value = glm::clamp(offset, Math::vec2(0.0f), glm::max(item.ScrollRange(), Math::vec2(0.0f))) / item.scale;
 			const UIScrollView* scroll = world.Read<UIScrollView>(item.entity);
-			if (scroll && scroll->scrollOffset != value) {
-				if (UIScrollView* writable = world.Write<UIScrollView>(item.entity)) { writable->scrollOffset = value; }
+			if (scroll && (scroll->scrollOffset != value || scroll->gliding)) {
+				if (UIScrollView* writable = world.Write<UIScrollView>(item.entity)) { writable->JumpTo(value); }
 			}
 		};
 		const auto local = [&](const UI::LayoutItem& item, Math::vec2 p) { return Math::vec2(glm::inverse(item.toScreen) * glm::vec3(p, 1.0f)); };
@@ -924,11 +954,30 @@ namespace Crucible {
 			const UI::LayoutItem* view = findView(target->entity, [&](const UIScrollView& scroll, const UI::LayoutItem& item) {
 				Math::vec2 notches = wheel;
 				if (shift || !scroll.vertical) { notches = { wheel.x + wheel.y, 0.0f }; }
-				const Math::vec2 now = item.ScrollOffset();
-				offset = glm::clamp(now - notches * scroll.wheelSpeed * item.scale, Math::vec2(0.0f), glm::max(item.ScrollRange(), Math::vec2(0.0f)));
+				const Math::vec2 now  = item.ScrollOffset();
+				const Math::vec2 step = -notches * scroll.wheelSpeed * item.scale;
+				Math::vec2 from = now;
+				if (scroll.gliding && scroll.smoothScrolling) {
+					// Quick notches add up; turning the wheel back starts from here, not from the far end.
+					const Math::vec2 heading = scroll.glideTo * item.scale;
+					for (int axis = 0; axis < 2; ++axis) { if ((heading[axis] - now[axis]) * step[axis] >= 0.0f) { from[axis] = heading[axis]; } }
+				}
+				offset = glm::clamp(from + step, Math::vec2(0.0f), glm::max(item.ScrollRange(), Math::vec2(0.0f)));
 				return glm::length(offset - now) > 0.01f;   // already at that end: the view around it
 			});
-			if (view) { scrollTo(*view, offset); }
+			const UIScrollView* scroll = view ? world.Read<UIScrollView>(view->entity) : nullptr;
+			if (scroll && scroll->smoothScrolling) {
+				if (UIScrollView* writable = world.Write<UIScrollView>(view->entity)) { writable->GlideTo(view->ScrollOffset() / view->scale, offset / view->scale); }
+			} else if (view) {
+				scrollTo(*view, offset);
+			}
+		}
+
+		// ---- Glides: the wheel's and the scripts' (ScrollTo). Every view, wherever the mouse is.
+		std::vector<Entity> gliding;
+		world.CreateQuery<const UIScrollView>().ForEach([&](Entity entity, const UIScrollView& scroll) { if (scroll.gliding) { gliding.push_back(entity); } });
+		for (Entity entity : gliding) {
+			if (UIScrollView* scroll = world.Write<UIScrollView>(entity)) { scroll->StepGlide(world.DeltaTime()); }
 		}
 
 		// ---- The handles' tints. Collected first, written after, only where they changed.

@@ -148,12 +148,25 @@ namespace Crucible {
 		ENGINE_API void LayoutWorldCanvas(World& world, Entity canvas, const UICanvas& settings, std::vector<LayoutItem>& out);
 
 		/*********************************************************************
-		 \brief  One element's layout on its canvas's reference page (scale 1,
-				 so sizes are reference pixels), screen- or world-space, shown
-				 or not. For editor tools; lays out the whole canvas.
+		 \brief  One element's layout as the world is right now, on a screen- or
+				 world-space canvas, shown or not. For editor tools and scripts;
+				 lays out the whole canvas.
+		 \param[in] screenSize  A screen-space canvas is fitted to a screen of
+								this many pixels. 0 (or a world-space canvas):
+								its reference page, so sizes are reference
+								pixels. Divide by LayoutItem::scale otherwise.
 		 \return False if it isn't laid out (no canvas, a switched-off rect).
 		 *********************************************************************/
-		ENGINE_API bool LayoutElement(World& world, Entity element, LayoutItem& out);
+		ENGINE_API bool LayoutElement(World& world, Entity element, LayoutItem& out, Math::vec2 screenSize = Math::vec2(0.0f));
+
+		/*********************************************************************
+		 \brief  The scroll offset (in the layout's pixels) that brings `element`
+				 into `view`'s window, moving as little as possible: unchanged on
+				 an axis where it already shows completely. An element bigger
+				 than the window shows its top / left. Within the content.
+		 \note   Both from the same canvas and screen size; view.scrollView.
+		 *********************************************************************/
+		ENGINE_API Math::vec2 ScrollOffsetToShow(const LayoutItem& view, const LayoutItem& element);
 
 		/*********************************************************************
 		 \brief  Turns a world-space canvas's draw list (AppendDrawList, in page
@@ -339,7 +352,8 @@ namespace Crucible {
 		Scroll views: the wheel scrolls the innermost one under the mouse that
 		can still move that way. Dragging its content scrolls too: past a few
 		pixels the press stops being a click, so a list of buttons can be
-		dragged. Pressing a scrollbar's track jumps there.
+		dragged. Pressing a scrollbar's track jumps there. Glides (smooth
+		wheel, scripts' ScrollTo) move here too; a drag ends them.
 		Sliders: pressing one jumps its value to the mouse, dragging follows
 		it until release (even outside), each change sends
 		UIEvents::SliderChanged; Pressed while dragged, Hovered under the mouse.
