@@ -399,6 +399,10 @@ namespace Crucible.Scripts
             // Cursor rule: gameplay input only while the mouse is captured and no menu is open.
             bool gameplay = Input.IsMouseLocked && !UI.MenuOpen;
             GameplayInputActive = gameplay;
+            // Walking and dashing go on while the part swap cards are open: the enemies do not wait. Attacks,
+            // abilities and the camera wait, the mouse is on the cards. Asked before UpdatePickups, which may close
+            // the cards: a frame without movement there would end a run.
+            bool canMove = gameplay || (swapOpen && !MenuOverSwap());
             float now = Time.ElapsedTime;
             UpdateProgress(now);   // stat bonuses, weapon runes, burning golems (MechPlayer.Progress.cs)
 
@@ -457,9 +461,9 @@ namespace Crucible.Scripts
             UpdateAimModeInput(gameplay);   // Z / right stick press: Free Aim -> Soft Lock -> Hard Lock (MechAimModes.cs)
             UpdateAttacks(gameplay, now);
 
-            Vector2 move = gameplay ? ReadMove() : Vector2.Zero;
-            bool quickBoost = gameplay && quickBoostAction.WasPressedThisFrame();
-            if (!gameplay) hitStopDash = false;   // a menu opened: forget the kept dash (Unity: ClearHitStopInputBuffer)
+            Vector2 move = canMove ? ReadMove() : Vector2.Zero;
+            bool quickBoost = canMove && quickBoostAction.WasPressedThisFrame();
+            if (!canMove) hitStopDash = false;   // a menu opened: forget the kept dash (Unity: ClearHitStopInputBuffer)
             // Asked here, not earlier: a hit this frame's attack just landed already holds the movement.
             if (MechHitStop.IsFrozen(Entity))
             {
@@ -727,6 +731,9 @@ namespace Crucible.Scripts
             UpdateRuneSlot(gameplay);   // MechPlayer.RuneSlot.cs
             for (int i = nearbyParts.Count - 1; i >= 0; i--)
                 if (nearbyParts[i] == null || !nearbyParts[i].Entity.IsAlive || nearbyParts[i].IsMounted) nearbyParts.RemoveAt(i);
+            // The mech may still slide out of reach behind a menu. Closing the cards captures the mouse, which that
+            // menu needs, so they wait until it is closed.
+            if (swapOpen && MenuOverSwap()) return;
             if (swapOpen && !SwapPartInReach()) CloseSwap();   // walked off, or the part is gone
             if (nearbyParts.Count == 0)
             {
@@ -739,8 +746,9 @@ namespace Crucible.Scripts
 
             if (swapOpen)
             {
-                // Modal: the mouse is free for the cards (so gameplay is off and V does nothing). A click on
-                // a card swaps (PartSwapWindow -> CompletePartSwap); F backs out.
+                // The mouse is free for the cards, so gameplay is off (no attacks, V does nothing); only walking
+                // and dashing go on (canMove in OnUpdate). A click on a card swaps (PartSwapWindow ->
+                // CompletePartSwap); F backs out.
                 UpdateWorldCard(swapPart);
                 if (interactAction.WasPressedThisFrame()) { CloseSwap(); swapKeyUsed = true; }
                 return;
@@ -782,6 +790,10 @@ namespace Crucible.Scripts
         // and a click on a card swaps the part into that socket (PartSwapWindow -> CompletePartSwap).
 
         public bool IsSwapOpen { get { return swapOpen; } }
+
+        // A menu opened over the swap cards. The missions' pause menu does not set UI.MenuOpen, it switches the
+        // Player keys off.
+        bool MenuOverSwap() { return UI.MenuOpen || !interactAction.ActionMap.Enabled; }
 
         // Found by name, once the scene's scripts have been created (the first updates), a few tries at most.
         void BindSwapUi()
@@ -928,7 +940,8 @@ namespace Crucible.Scripts
         /// </summary>
         public bool CompletePartSwap(MechSocket socket)
         {
-            if (!swapOpen || swapPart == null) return false;
+            // The cards can still be on screen behind a menu: a click there swaps nothing.
+            if (!swapOpen || MenuOverSwap() || !SwapPartInReach()) return false;
             MechPart part = swapPart;
             bool swapped = Equip(part, socket);
             CloseSwap(!swapped);   // a swap plays the parts' equip sounds instead
