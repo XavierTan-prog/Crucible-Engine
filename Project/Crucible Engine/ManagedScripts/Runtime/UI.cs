@@ -557,6 +557,20 @@ namespace Crucible
             set { SetDragToScrollInternal(I, G, value ? 1 : 0); }
         }
 
+        /// <summary>Does the content slide on after the player lets go of a drag? (Needs DragToScroll.)</summary>
+        public bool Momentum
+        {
+            get { int v; return GetMomentumInternal(I, G, out v) != 0 && v != 0; }
+            set { SetMomentumInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>How quickly that slide stops: higher is sooner.</summary>
+        public float MomentumSlowdown
+        {
+            get { float v; return GetMomentumSlowdownInternal(I, G, out v) != 0 ? v : 0f; }
+            set { SetMomentumSlowdownInternal(I, G, ref value); }
+        }
+
         /// <summary>When the scrollbars show.</summary>
         public ScrollbarMode Scrollbars
         {
@@ -613,6 +627,10 @@ namespace Crucible
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetSmoothScrollingInternal(int index, int generation, int value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetSmoothSpeedInternal(int index, int generation, out float value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetSmoothSpeedInternal(int index, int generation, ref float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMomentumInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetMomentumInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMomentumSlowdownInternal(int index, int generation, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetMomentumSlowdownInternal(int index, int generation, ref float value);
     }
 
     /// <summary>Where a UICanvas draws. Same values as UICanvas::RenderMode.</summary>

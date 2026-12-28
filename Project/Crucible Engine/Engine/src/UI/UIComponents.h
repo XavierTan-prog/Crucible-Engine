@@ -308,6 +308,8 @@ namespace Crucible {
 		bool       smoothScrolling = false;                  // the wheel glides instead of jumping (scripts choose per call)
 		float      smoothSpeed     = 12.0f;                  // how quickly a glide gets there: higher = faster, 0 = jump
 		bool       dragToScroll    = true;                   // press anywhere on the content and drag
+		bool       momentum        = false;                  // let go of a drag while moving: the content slides on
+		float      momentumSlowdown = 4.0f;                  // how quickly that slide stops: higher = sooner
 
 		Scrollbars scrollbars      = Scrollbars::Auto;
 		float      scrollbarSize   = 12.0f;                  // a bar's thickness, reference pixels
@@ -318,6 +320,7 @@ namespace Crucible {
 		UIButton::State verticalBarState   = UIButton::State::Normal;
 		UIButton::State horizontalBarState = UIButton::State::Normal;
 		Math::vec2      glideTo{ 0.0f };   // where a glide is heading, reference pixels (only while gliding)
+		float           glideSpeed = 0.0f; // this glide's speed, like smoothSpeed
 		bool            gliding = false;
 
 		// Offsets below: reference pixels, already within the content.
@@ -326,17 +329,27 @@ namespace Crucible {
 		void JumpTo(Math::vec2 offset) { scrollOffset = offset; gliding = false; }
 
 		/// Glides from `from` (where it shows now) to `to`; the UI input system moves it each frame.
-		void GlideTo(Math::vec2 from, Math::vec2 to) {
-			gliding      = smoothSpeed > 0.0f && from != to;
+		void GlideTo(Math::vec2 from, Math::vec2 to) { GlideTo(from, to, smoothSpeed); }
+		void GlideTo(Math::vec2 from, Math::vec2 to, float speed) {
+			gliding      = speed > 0.0f && from != to;
+			glideSpeed   = speed;
 			glideTo      = to;
 			scrollOffset = gliding ? from : to;
+		}
+
+		/// Momentum: slides on from `from`, which was moving at `velocity` (per second), slowing to a
+		/// stop within 0..range. A slide that keeps losing speed is a glide to where it would end.
+		void SlideFrom(Math::vec2 from, Math::vec2 velocity, Math::vec2 range) {
+			const float slowdown = glm::max(momentumSlowdown, 0.5f);   // 0 would never stop
+			if (glm::length(velocity) < 50.0f) { velocity = Math::vec2(0.0f); }   // as good as still
+			GlideTo(from, glm::clamp(from + velocity / slowdown, Math::vec2(0.0f), glm::max(range, Math::vec2(0.0f))), slowdown);
 		}
 
 		/// One frame of the glide: fast at first, slowing into place, the same at any frame rate.
 		void StepGlide(float deltaTime) {
 			const Math::vec2 left = glideTo - scrollOffset;
-			if (glm::length(left) < 0.5f || !(smoothSpeed > 0.0f)) { JumpTo(glideTo); return; }
-			scrollOffset += left * (1.0f - glm::exp(-smoothSpeed * glm::max(deltaTime, 0.0f)));
+			if (glm::length(left) < 0.5f || !(glideSpeed > 0.0f)) { JumpTo(glideTo); return; }
+			scrollOffset += left * (1.0f - glm::exp(-glideSpeed * glm::max(deltaTime, 0.0f)));
 		}
 	};
 	CRUCIBLE_COMPONENT(UIScrollView, UIScrollView)
@@ -507,6 +520,8 @@ RTTR_REGISTRATION
 		.property("smoothScrolling", &UIScrollView::smoothScrolling)
 		.property("smoothSpeed",     &UIScrollView::smoothSpeed)
 		.property("dragToScroll",    &UIScrollView::dragToScroll)
+		.property("momentum",         &UIScrollView::momentum)
+		.property("momentumSlowdown", &UIScrollView::momentumSlowdown)
 		.property("scrollbars",      &UIScrollView::scrollbars)
 		.property("scrollbarSize",   &UIScrollView::scrollbarSize)
 		.property("trackColour",     &UIScrollView::trackColour)

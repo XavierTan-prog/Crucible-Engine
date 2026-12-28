@@ -897,12 +897,28 @@ namespace Crucible {
 		};
 		const auto local = [&](const UI::LayoutItem& item, Math::vec2 p) { return Math::vec2(glm::inverse(item.toScreen) * glm::vec3(p, 1.0f)); };
 
+		// ---- Let go of the content while it was moving: it slides on.
+		if (!down && m_scrollDrag.IsValid() && m_scrollPart == Part::Element && world.IsAlive(m_scrollDrag)) {
+			const UIScrollView* scroll = ReadActive<UIScrollView>(world, m_scrollDrag);
+			const UI::LayoutItem* view = find(m_scrollDrag, Part::Element);
+			if (scroll && scroll->momentum && view && view->scale > 0.0f) {
+				if (UIScrollView* writable = world.Write<UIScrollView>(m_scrollDrag)) {
+					writable->SlideFrom(view->ScrollOffset() / view->scale, m_scrollVelocity, view->ScrollRange() / view->scale);
+				}
+			}
+		}
 		if (!down || (m_scrollDrag.IsValid() && !world.IsAlive(m_scrollDrag))) { m_scrollDrag = kNullEntity; }
 		if (!down) { m_scrollPress = kNullEntity; }
 
 		// ---- A new press: on a scrollbar, or on content that may turn into a drag.
 		if (Input::IsPressed(KeyCode::MouseLeft)) {
 			m_scrollDrag = m_scrollPress = kNullEntity;
+			// Pressing moving content catches it.
+			for (Entity e = target ? target->entity : kNullEntity; e.IsValid(); e = world.GetParent(e)) {
+				const UIScrollView* scroll = world.Read<UIScrollView>(e);
+				const UI::LayoutItem* view = scroll && scroll->gliding ? find(e, Part::Element) : nullptr;
+				if (view && view->scale > 0.0f) { scrollTo(*view, view->ScrollOffset()); }
+			}
 			if (target && target->part != Part::Element) {
 				const int axis = target->part == Part::VerticalBar ? 1 : 0;
 				const float at = local(*target, pointer)[axis], from = target->handle[axis], to = target->handle[axis + 2];
@@ -915,6 +931,7 @@ namespace Crucible {
 			}
 		}
 
+		bool dragStarted = false;
 		// ---- Far enough: scroll the innermost view that can move that way, and drop the click.
 		if (m_scrollPress.IsValid() && onScreen && glm::length(pointer - m_scrollFrom) >= kDragThreshold) {
 			const UI::LayoutItem* view = findView(m_scrollPress, [&](const UIScrollView& scroll, const UI::LayoutItem& item) {
@@ -925,6 +942,8 @@ namespace Crucible {
 				m_scrollDrag  = view->entity;
 				m_scrollPart  = Part::Element;
 				m_scrollStart = view->ScrollOffset() / view->scale;
+				m_scrollVelocity = Math::vec2(0.0f);
+				dragStarted   = true;
 				m_scrollPress = kNullEntity;
 				m_pressed     = kNullEntity;
 			}
@@ -936,6 +955,13 @@ namespace Crucible {
 			const UI::LayoutItem* bar  = m_scrollPart != Part::Element ? find(m_scrollDrag, m_scrollPart) : nullptr;
 			if (view && view->scale > 0.0f && m_scrollPart == Part::Element) {
 				scrollTo(*view, m_scrollStart * view->scale - (local(*view, pointer) - local(*view, m_scrollFrom)));
+				// How fast it moves, averaged over about the last 50 ms so one odd frame doesn't decide it, and
+				// holding still before letting go means no slide. Not the first frame: it catches up the threshold.
+				const UIScrollView* scroll = world.Read<UIScrollView>(m_scrollDrag);
+				if (const float dt = world.DeltaTime(); scroll && dt > 0.0f && !dragStarted) {
+					const Math::vec2 moved = scroll->scrollOffset - view->ScrollOffset() / view->scale;
+					m_scrollVelocity = glm::mix(m_scrollVelocity, moved / dt, 1.0f - std::exp(-20.0f * dt));
+				}
 			} else if (view && view->scale > 0.0f && bar) {
 				const int   axis   = m_scrollPart == Part::VerticalBar ? 1 : 0;
 				const float length = bar->handle[axis + 2] - bar->handle[axis];
@@ -944,6 +970,8 @@ namespace Crucible {
 				if (travel > 1.0e-3f) { offset[axis] = (local(*bar, pointer)[axis] - m_scrollGrab * length - bar->rect[axis]) / travel * view->ScrollRange()[axis]; }
 				scrollTo(*view, offset);
 			}
+		} else {
+			m_scrollVelocity = Math::vec2(0.0f);
 		}
 
 		// ---- Wheel (not during a drag, which sets the offset itself).

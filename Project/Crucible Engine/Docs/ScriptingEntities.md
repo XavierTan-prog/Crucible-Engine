@@ -332,9 +332,10 @@ Get them with `GetComponent<T>()` on the UI entity (`ManagedScripts/Runtime/UI.c
 - `UIScrollView`: `ScrollOffset` (reference pixels from the top-left, **+y
   down**; setting it stays within the content), `MaxScrollOffset`,
   `ScrollTo(element)` (scrolls just far enough to show something inside it),
-  `ScrollTo(offset)`; both take `smooth: true` to glide there, and a drag or
-  setting `ScrollOffset` ends a glide. `SmoothScrolling` (the wheel glides),
-  `SmoothSpeed` (both; higher is faster),
+  `ScrollTo(offset)`; both take `smooth: true` to glide there; pressing the
+  content or setting `ScrollOffset` ends a glide. `SmoothScrolling` (the wheel glides),
+  `SmoothSpeed` (both; higher is faster), `Momentum` (slides on after a drag),
+  `MomentumSlowdown` (higher stops sooner),
   `ContentSize`, `AutoContentSize`, `Vertical`, `Horizontal`, `WheelSpeed`,
   `DragToScroll`, `Scrollbars` (`ScrollbarMode`: Auto, Always, Hidden),
   `ScrollbarSize`, `TrackColor`, `HandleColor`. While the player is dragging, the

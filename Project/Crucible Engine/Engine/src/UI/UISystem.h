@@ -353,7 +353,8 @@ namespace Crucible {
 		can still move that way. Dragging its content scrolls too: past a few
 		pixels the press stops being a click, so a list of buttons can be
 		dragged. Pressing a scrollbar's track jumps there. Glides (smooth
-		wheel, scripts' ScrollTo) move here too; a drag ends them.
+		wheel, scripts' ScrollTo, momentum after a drag) move here too;
+		pressing the content or its scrollbar stops them.
 		Sliders: pressing one jumps its value to the mouse, dragging follows
 		it until release (even outside), each change sends
 		UIEvents::SliderChanged; Pressed while dragged, Hovered under the mouse.
@@ -398,6 +399,7 @@ namespace Crucible {
 		UI::LayoutItem::Part        m_scrollPart = UI::LayoutItem::Part::Element;   // its content, or which scrollbar
 		Math::vec2                  m_scrollFrom{ 0.0f };     // content: where the press was, on the screen
 		Math::vec2                  m_scrollStart{ 0.0f };    // content: the offset then, reference pixels
+		Math::vec2                  m_scrollVelocity{ 0.0f }; // content: how fast the drag is moving it, reference pixels per second
 		float                       m_scrollGrab = 0.0f;      // scrollbar: the mouse's distance from the handle's start, as a share of its length
 		std::vector<std::pair<Entity, UIButton::State>> m_stateChanges;   // collected, then written
 	};

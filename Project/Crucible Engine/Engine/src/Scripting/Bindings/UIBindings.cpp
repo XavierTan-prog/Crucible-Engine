@@ -928,6 +928,10 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.UIScrollView::SetSmoothSpeedInternal", &SetFloat<UIScrollView, &UIScrollView::smoothSpeed, false>);
 		Add("Crucible.UIScrollView::GetDragToScrollInternal", &GetFlag<UIScrollView, &UIScrollView::dragToScroll>);
 		Add("Crucible.UIScrollView::SetDragToScrollInternal", &SetFlag<UIScrollView, &UIScrollView::dragToScroll>);
+		Add("Crucible.UIScrollView::GetMomentumInternal", &GetFlag<UIScrollView, &UIScrollView::momentum>);
+		Add("Crucible.UIScrollView::SetMomentumInternal", &SetFlag<UIScrollView, &UIScrollView::momentum>);
+		Add("Crucible.UIScrollView::GetMomentumSlowdownInternal", &GetFloat<UIScrollView, &UIScrollView::momentumSlowdown>);
+		Add("Crucible.UIScrollView::SetMomentumSlowdownInternal", &SetFloat<UIScrollView, &UIScrollView::momentumSlowdown, false>);
 		Add("Crucible.UIScrollView::GetScrollbarsInternal",
 		    &GetEnum<UIScrollView, UIScrollView::Scrollbars, &UIScrollView::scrollbars>);
 		Add("Crucible.UIScrollView::SetScrollbarsInternal",
