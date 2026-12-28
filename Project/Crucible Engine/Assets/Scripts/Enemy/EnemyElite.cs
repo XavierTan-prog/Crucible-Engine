@@ -22,7 +22,8 @@
 *    Drops: the fighting weapon through the usual dropPrefab / chance; and,
 *    each with eliteExtraDropChance, the worn weapon (eliteWornDrop1..4, in
 *    the mount's child order), the head (eliteHeadDrop1..2) and the legs
-*    (eliteLegsDrop1..2).
+*    (eliteLegsDrop1..2). One item at most: of those that succeed, one is
+*    picked at random.
 *
 *    The torso ("Body") rides the chosen legs' hip bone: each legs option
 *    has a "Hip Mount" child on its hip socket, and the Body is moved under
@@ -30,6 +31,7 @@
 *
 **************************************************************************/
 using System;
+using System.Collections.Generic;
 
 namespace Crucible.Scripts
 {
@@ -120,21 +122,18 @@ namespace Crucible.Scripts
             }
         }
 
-        // OnDied: what it wore, apart from the weapon it fought with.
-        void DropEliteExtras()
+        // OnDied: what it wore, apart from the weapon it fought with. Each that succeeds joins the
+        // weapon in `result`; only one of them all drops (DropChance.PickOne).
+        void RollEliteExtras(List<Prefab> result)
         {
-            DropEliteExtra(eliteWornDrop, -1f);
-            DropEliteExtra(eliteHeadDrop, 1f);
-            DropEliteExtra(eliteLegsDrop, 0f);
+            RollEliteExtra(eliteWornDrop, result);
+            RollEliteExtra(eliteHeadDrop, result);
+            RollEliteExtra(eliteLegsDrop, result);
         }
 
-        void DropEliteExtra(Prefab part, float side)
+        void RollEliteExtra(Prefab part, List<Prefab> result)
         {
-            if (part == null || random.NextDouble() * 100.0 >= eliteExtraDropChance * DropChanceScale) return;
-            Vector3 right = Transform.WorldRotation * new Vector3(1f, 0f, 0f);
-            Vector3 position = Transform.WorldPosition + Vector3.Up * dropSpawnHeight + right * (1.5f * side);
-            Entity drop = part.Instantiate(position, Quaternion.Euler(0f, (float)(random.NextDouble() * 360.0), 0f));
-            if (drop != null && dropPopVelocity > 0f && drop.HasComponent<RigidBody>()) drop.RigidBody.Velocity = Vector3.Up * dropPopVelocity;
+            if (part != null && random.NextDouble() * 100.0 < eliteExtraDropChance * DropChanceScale) result.Add(part);
         }
     }
 }

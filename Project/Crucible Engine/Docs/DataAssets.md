@@ -124,10 +124,12 @@ from), **Weapon**, **Moves**, **Phases**, **Drops** and **Preview**.
   weapon's `PartData`, times the enemy's **Damage Multiplier** (1 = the weapon's own numbers).
   **Unarmed Damage** shows only while Weapon is empty. It is a stopgap for the test golems that
   have no weapon yet, and goes unused once they get one.
-- **Drops:** two lists of rows, each row an item with its own % chance.
-  - **Drops:** every row rolls on its own, and every row that rolls drops. A row with no item
-    drops the enemy's weapon pickup.
-  - **Rare Drops:** rolled first. If any of them drops, the usual Drops don't.
+- **Drops:** two lists of rows, each row an item with its own % chance. An enemy drops one item
+  at most, elites included.
+  - **Drops:** every row rolls on its own; if several succeed, one of them is picked at random.
+    A row with no item means the enemy's weapon pickup. An elite's worn weapon, head and legs
+    roll alongside these rows.
+  - **Rare Drops:** rolled first. If any of them succeeds, one of those drops and nothing else does.
   - Tests can force every usual row's chance with `enemy.dropChancePercent` (100 = always,
     0 = never; below 0 = each row's own).
 - **Spawn cost:** waves read `EnemyData.SpawnCost` (`EnemyTable.cs` is gone).
