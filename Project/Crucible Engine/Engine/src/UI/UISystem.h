@@ -78,6 +78,7 @@ namespace Crucible {
 			Math::vec4 rect{ 0.0f };          // min x, min y, max x, max y, upright, in the element's own space
 			Math::vec2 pivot{ 0.0f };         // the pivot point, in the same space
 			glm::mat3  toScreen{ 1.0f };      // the element's own space -> screen (canvas) pixels; includes its rotation
+			Math::vec4 parentRect{ 0.0f };    // the parent's rect, in the parent's space: what the anchors are fractions of
 			glm::mat3  parentToScreen{ 1.0f };// its parent's space -> screen: turns a screen drag into a UIRect::position change
 			float      scale = 1.0f;          // its canvas's reference -> screen scale (CanvasScale)
 			Math::vec4 clip = kNoClip;        // the part of the screen it can show in: the scroll views it is inside
@@ -167,6 +168,25 @@ namespace Crucible {
 		 \note   Both from the same canvas and screen size; view.scrollView.
 		 *********************************************************************/
 		ENGINE_API Math::vec2 ScrollOffsetToShow(const LayoutItem& view, const LayoutItem& element);
+
+		/// What WithAnchors changes.
+		struct AnchorChange {
+			Math::vec2 anchorMin{ 0.5f };
+			Math::vec2 anchorMax{ 0.5f };
+			Math::vec2 pivot{ 0.5f };      // pass UIRect::pivot to keep it
+			/// Also go there. An axis whose anchors are together keeps its size and sits against that
+			/// part of the parent (0 = left / top edge, 0.5 = middle, 1 = right / bottom edge); an axis
+			/// whose anchors are apart fills the space between them. A turned element is placed as if upright.
+			bool       moveThere = false;
+			float      margin = 0.0f;      // moveThere: the gap left at those edges, reference pixels
+		};
+
+		/*********************************************************************
+		 \brief  `rect` with other anchors and pivot, showing exactly where
+				 `item` (its layout now) has it: position and size make up the
+				 difference. Or moved to the new anchors (moveThere).
+		 *********************************************************************/
+		ENGINE_API UIRect WithAnchors(const UIRect& rect, const LayoutItem& item, const AnchorChange& change);
 
 		/*********************************************************************
 		 \brief  Turns a world-space canvas's draw list (AppendDrawList, in page

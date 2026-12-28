@@ -119,7 +119,11 @@ namespace Crucible {
 		void AssignScript(Entity entity, const std::string& assembly, const std::string& nameSpace,
 			const std::string& name);
 		bool DrawComponentExtras(UICanvas& canvas);         // Screen Space / World Space settings, the unused group greyed
-		bool DrawComponentExtras(UIRect& rect);             // position (+y up or down, per user), size, rotation; a warning when not under a canvas
+		bool DrawComponentExtras(UIRect& rect);             // anchor presets, position (+y up or down, per user), size, rotation; a warning when not under a canvas
+		void DrawAnchorPresets(UIRect const& rect);         // the picker: 3 x 3 places, plus stretching along either axis
+		// Every selected UI element, as one undo step. Column / row: 0, 1, 2 = start, middle, end; 3 = stretch.
+		// setPivot: the pivot goes to the same place (the middle of a stretched axis). margin: with moveThere.
+		void ApplyAnchorPreset(int column, int row, bool moveThere, float margin, bool setPivot);
 		bool DrawComponentExtras(UIButton& button);         // scene dropdown for onClick = LoadScene
 		bool DrawComponentExtras(UISlider& slider);         // direction dropdown that also turns the UIRect
 		bool DrawComponentExtras(UIScrollView& scroll);     // content size, scroll position sliders, warnings

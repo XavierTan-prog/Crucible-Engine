@@ -35,12 +35,13 @@ namespace Crucible::EditorWidgets {
 	// The Asset Browser accepts it to create prefabs (Prefabs/PrefabAuthoring.h).
 	inline constexpr char const* kEntityPayload = "CRUCIBLE_ENTITY";
 
-	// A small toolbar button that stays highlighted while 'active' is true.
-	inline bool ToolbarToggle(char const* label, bool active)
+	// A small toolbar button that stays highlighted while 'active' is true. fullHeight: as tall as
+	// ordinary buttons, combos and checkboxes, for a toolbar that has those too.
+	inline bool ToolbarToggle(char const* label, bool active, bool fullHeight = false)
 	{
 		if (active)
 			ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-		bool const pressed = ImGui::SmallButton(label);
+		bool const pressed = fullHeight ? ImGui::Button(label) : ImGui::SmallButton(label);
 		if (active)
 			ImGui::PopStyleColor();
 		return pressed;

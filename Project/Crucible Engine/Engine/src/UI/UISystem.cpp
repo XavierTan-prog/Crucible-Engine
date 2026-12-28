@@ -96,7 +96,7 @@ namespace Crucible {
 				: parentToScreen * Translate(pivotAt) * RotateOnScreen(rect->rotation) * Translate(-pivotAt);
 
 			UI::LayoutItem item{ .entity = entity, .rect = placed, .pivot = pivotAt, .toScreen = toScreen,
-			                     .parentToScreen = parentToScreen, .scale = scale, .clip = clip };
+			                     .parentRect = parentRect, .parentToScreen = parentToScreen, .scale = scale, .clip = clip };
 
 			// Only when it changed: a mutable access stamps the component as changed.
 			if (ctx.writeComputed) {
@@ -366,6 +366,39 @@ namespace Crucible {
 			if (item.entity == element) { out = item; return true; }   // the element itself comes before its scrollbars
 		}
 		return false;
+	}
+
+	UIRect UI::WithAnchors(const UIRect& rect, const LayoutItem& item, const AnchorChange& change) {
+		const Math::vec2 anchorMin = change.anchorMin, anchorMax = change.anchorMax, pivot = change.pivot;
+		UIRect result = rect;
+		result.anchorMin = anchorMin;
+		result.anchorMax = anchorMax;
+		result.pivot     = pivot;
+		if (!(item.scale > 0.0f)) { return result; }
+
+		// LayoutNode backwards, in the parent's space: the anchor box, then what is left for size and position.
+		const Math::vec2 parentMin(item.parentRect.x, item.parentRect.y);
+		const Math::vec2 parentSize = Math::vec2(item.parentRect.z, item.parentRect.w) - parentMin;
+		const Math::vec2 boxMin  = parentMin + parentSize * anchorMin;
+		const Math::vec2 boxMax  = parentMin + parentSize * anchorMax;
+		const Math::vec2 shown   = Math::vec2(item.rect.z - item.rect.x, item.rect.w - item.rect.y);
+		// Where the new pivot is now, in the parent's space (the element may be turned around the old one).
+		const Math::vec2 inElement = Math::vec2(item.rect.x, item.rect.y) + shown * pivot;
+		const Math::vec2 pivotAt   = Math::vec2(glm::inverse(item.parentToScreen) * glm::vec3(item.ToScreen(inElement), 1.0f));
+		result.size     = (shown - (boxMax - boxMin)) / item.scale;
+		result.position = (pivotAt - glm::mix(boxMin, boxMax, pivot)) / item.scale;
+
+		if (change.moveThere) {
+			for (int axis = 0; axis < 2; ++axis) {
+				if (anchorMin[axis] == anchorMax[axis]) {
+					result.position[axis] = result.size[axis] * (pivot[axis] - anchorMin[axis]) + change.margin * (1.0f - 2.0f * anchorMin[axis]);   // the middle: no gap
+				} else {
+					result.size[axis]     = -2.0f * change.margin;
+					result.position[axis] = change.margin * (1.0f - 2.0f * pivot[axis]);
+				}
+			}
+		}
+		return result;
 	}
 
 	Math::vec2 UI::ScrollOffsetToShow(const LayoutItem& view, const LayoutItem& element) {
