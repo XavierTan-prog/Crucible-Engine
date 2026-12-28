@@ -26,6 +26,9 @@
 *    playerMapInput = any Player action, whose whole map goes off), saved
 *    by id, so renaming them in the Input Actions window keeps the menu
 *    working (Hugo Low Ren Hao, 12 December 2026).
+*
+*    While the death screen shows, this menu stays shut, and closes if it was
+*    open when the mech was destroyed (Hugo Low Ren Hao, 24 December 2026).
 **************************************************************************/
 namespace Crucible.Scripts
 {
@@ -79,6 +82,7 @@ namespace Crucible.Scripts
         public override void OnUpdate(float deltaTime)
         {
             if (LoadingScreen.IsLoading) return;
+            if (DeathScreen.IsShown) { SetPaused(false); return; }   // does nothing if it is shut already
             if (pauseAction.WasPressedThisFrame()) SetPaused(!paused);
         }
 

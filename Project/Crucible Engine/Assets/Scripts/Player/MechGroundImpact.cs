@@ -10,6 +10,9 @@
             as wide as the box (meleeSizeX), both x unityScale; groundImpactSize scales it.
             A part with an "Impact" child (the mace: on its head node) moves the box's middle, and
             this effect with it, out to the marker's distance, straight ahead (MeleeCentreAhead).
+
+            The weapon's Hit Sound (MechPart) plays with it, so a slam is heard when it hits nobody
+            too; still once per attack, so one that hits an enemy is not heard twice.
 */
 /* End Header **************************************************************************/
 using System;
@@ -35,7 +38,8 @@ namespace Crucible.Scripts
             // The same point as the hit box's middle (MeleeHit): straight ahead of the mech, never off to the side.
             float ahead = centreAhead >= 0f ? centreAhead / Math.Max(0.0001f, unityScale) : meleeCenterZ;
             Vector3 centre = GroundImpactCentre(origin, forward, ahead, extension, unityScale);
-            CombatVfx.HeavyBlowLanded(part.impactVfx, part.impactMark, centre, GroundImpactRadius(meleeSizeX, unityScale, groundImpactSize), Entity);
+            part.PlayHitSound(centre, part.AttackCount);   // nothing if this attack hit someone: MeleeHit, just before, has played it
+            CombatVfx.HeavyBlowLanded(part.impactVfx, part.impactMark, centre, GroundImpactRadius(meleeSizeX * SwingWidthScale, unityScale, groundImpactSize), Entity);
         }
 
         /// <summary>

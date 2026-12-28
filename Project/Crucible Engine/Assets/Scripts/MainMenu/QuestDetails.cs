@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 November 2026
-* \version       1.0
+* \version       1.1   RushFall(): the tablet's fall can be fast-forwarded
 * \brief         The quest tablet on the main menu's quest table: when a
 *                quest opens it drops in beside the stone with Unity's fall
 *                and rattle, shows the quest, and its Accept / Decline stone
@@ -131,6 +131,7 @@ namespace Crucible.Scripts
         private Quaternion restRotation;
         private float scale;                   // metres per tablet unit
         private float time;                    // into the fall
+        private float fallRate = 1f;           // how fast that clock runs (RushFall speeds it up)
         private bool interactive;              // fallen: the buttons respond
         private Entity hoveredButton;
         private Button accept, decline;
@@ -188,9 +189,26 @@ namespace Crucible.Scripts
             hoveredButton = null;
             interactive = false;
             time = 0f;
+            fallRate = 1f;
             Pose(0f);   // at the top of the drop before it is first drawn
             IsShown = true;
             if (audio != null && landSound != null) { audio.Pitch = 1f; audio.PlayOneShot(landSound, landVolume); }
+        }
+
+        /// <summary>True from Show until the tablet lies still and its buttons respond.</summary>
+        public bool IsFalling { get { return IsShown && !interactive; } }
+
+        /// <summary>
+        /// A skip press: the rest of the fall takes `seconds` (if it had longer left). False when the
+        /// tablet is not falling.
+        /// </summary>
+        public bool RushFall(float seconds)
+        {
+            if (!IsFalling) return false;
+            float end = Fall[Fall.Length - 1].time;
+            if (seconds <= 0f) time = end;   // OnUpdate lays it flat as usual
+            else fallRate = Math.Max(fallRate, (end - time) / seconds);
+            return true;
         }
 
         /// <summary>Gone at once (Unity's Hide), e.g. as the stone flies home.</summary>
@@ -210,7 +228,7 @@ namespace Crucible.Scripts
             if (!interactive)
             {
                 // Unity steps its clip with at most 0.05 s a frame, so a hitch can't skip the rattle.
-                time += Math.Min(deltaTime, 0.05f);
+                time += Math.Min(deltaTime, 0.05f) * fallRate;
                 Pose(time);
                 if (time >= Fall[Fall.Length - 1].time) interactive = true;
                 return;
@@ -226,7 +244,8 @@ namespace Crucible.Scripts
             accept.Animate(hoveredButton == acceptButton, buttonLift, buttonGrow, follow);
             decline.Animate(hoveredButton == declineButton, buttonLift, buttonGrow, follow);
 
-            if (hoveredButton == null || !Input.IsPressed(KeyCode.MouseLeft)) return;
+            if (hoveredButton == null || !Input.IsPressed(KeyCode.MouseLeft) || MenuSkip.Used) return;
+            MenuSkip.Use();   // so the click on Decline can't also skip the stone's way home
             Play(clickSound);
             if (picker == null) return;
             if (hoveredButton == acceptButton) picker.AcceptQuest();

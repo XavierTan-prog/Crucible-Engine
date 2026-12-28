@@ -22,22 +22,48 @@
 namespace Crucible {
 
     std::unique_ptr<StateGraphInstance> StateGraphInstance::Create(std::shared_ptr<const StateGraph> graph, NodeHostBridge& host, Entity self,
-                                                                   const SubgraphLookup& subgraphs) {
+                                                                   const SubgraphLookup& subgraphs, bool buildNow) {
 
         // new, not make_unique: the constructor is private.
         std::unique_ptr<StateGraphInstance> instance(new StateGraphInstance());
         instance->m_host = &host;
-        if (!graph) return instance;    // runs as an empty graph: does nothing
+        if (!graph) { instance->m_built = true; return instance; }    // runs as an empty graph: does nothing
 
         instance->m_graph     = std::move(graph);
         instance->m_variables = instance->m_graph->m_variables;
         instance->m_variables.Set("Self", self);
+        instance->m_self      = self;
+        instance->m_subgraphs = subgraphs;
+        if (buildNow) { instance->Build(); return instance; }
+
+        // Asked for by a script, so the trees wait for the first Tick. Subgraph
+        // states' variables join now, so the script can already set those too.
+        for (const GraphState& state : instance->m_graph->m_states) {
+            if (state.m_subgraph == 0 || !subgraphs) continue;
+            if (const std::shared_ptr<const BehaviorGraph> subgraph = subgraphs(state.m_subgraph)) instance->AddVariables(*subgraph);
+        }
+        return instance;
+
+    }   // StateGraphInstance::Create()
+
+    void StateGraphInstance::AddVariables(const BehaviorGraph& subgraph) {
+
+        for (const BlackboardVariable& variable : subgraph.Variables().Variables()) {
+            if (!m_variables.Has(variable.name)) m_variables.Set(variable.name, variable.value);
+        }
+
+    }   // StateGraphInstance::AddVariables()
+
+    void StateGraphInstance::Build() {
+
+        m_built = true;
 
         // Every state's tree built up front, so switching state never builds
         // mid-game - and a state left and re-entered starts fresh from the
         // same copy (an aborted C# tree starts over on its next Tick).
+        NodeHostBridge& host = *m_host;
         host.Ready();   // first, so the generation below is the one the ids get
-        instance->m_generation = host.Generation();
+        m_generation = host.Generation();
 
         // A .behaviorgraph used by a Subgraph state or a Run Subgraph node. Its
         // variables join the enemy's - but a name the state graph already has
@@ -46,31 +72,28 @@ namespace Crucible {
         // the C# copies don't need the data afterwards.
         std::vector<std::shared_ptr<const BehaviorGraph>> loaded;
         const auto useSubgraph = [&](std::uint64_t asset) -> const BehaviorGraph* {
-            std::shared_ptr<const BehaviorGraph> subgraph = subgraphs ? subgraphs(asset) : nullptr;
+            std::shared_ptr<const BehaviorGraph> subgraph = m_subgraphs ? m_subgraphs(asset) : nullptr;
             if (!subgraph) return nullptr;
-            for (const BlackboardVariable& variable : subgraph->Variables().Variables()) {
-                if (!instance->m_variables.Has(variable.name)) instance->m_variables.Set(variable.name, variable.value);
-            }
+            AddVariables(*subgraph);
             loaded.push_back(std::move(subgraph));
             return loaded.back().get();
         };
 
-        for (const GraphState& state : instance->m_graph->m_states) {
+        for (const GraphState& state : m_graph->m_states) {
             const BehaviorGraph* behavior = state.m_subgraph != 0 ? useSubgraph(state.m_subgraph) : &state.m_behavior;
-            std::vector<int>& nodeIds = instance->m_nodeIds.emplace_back();   // for the Editor's live view
-            instance->m_roots.push_back(behavior && behavior->Root() ? host.BuildTree(*behavior->Root(), self, useSubgraph, &nodeIds) : 0);
-            instance->m_enters.push_back(state.m_onEnter ? host.BuildTree(*state.m_onEnter, self, useSubgraph) : 0);
-            instance->m_exits.push_back(state.m_onExit ? host.BuildTree(*state.m_onExit, self, useSubgraph) : 0);
+            std::vector<int>& nodeIds = m_nodeIds.emplace_back();   // for the Editor's live view
+            m_roots.push_back(behavior && behavior->Root() ? host.BuildTree(*behavior->Root(), m_self, useSubgraph, &nodeIds) : 0);
+            m_enters.push_back(state.m_onEnter ? host.BuildTree(*state.m_onEnter, m_self, useSubgraph) : 0);
+            m_exits.push_back(state.m_onExit ? host.BuildTree(*state.m_onExit, m_self, useSubgraph) : 0);
         }
 
-        instance->m_conditions.reserve(instance->m_graph->m_transitions.size());
-        for (const StateTransition& transition : instance->m_graph->m_transitions) {
-            std::vector<int>& ids = instance->m_conditions.emplace_back();
-            for (const auto& condition : transition.m_conditions) ids.push_back(condition ? host.BuildCondition(*condition, self) : 0);
+        m_conditions.reserve(m_graph->m_transitions.size());
+        for (const StateTransition& transition : m_graph->m_transitions) {
+            std::vector<int>& ids = m_conditions.emplace_back();
+            for (const auto& condition : transition.m_conditions) ids.push_back(condition ? host.BuildCondition(*condition, m_self) : 0);
         }
-        return instance;
 
-    }   // StateGraphInstance::Create()
+    }   // StateGraphInstance::Build()
 
     StateGraphInstance::~StateGraphInstance() {
 
@@ -108,6 +131,7 @@ namespace Crucible {
     void StateGraphInstance::Tick(float deltaTime) {
 
         if (!m_graph || m_graph->m_states.empty()) return;
+        if (!m_built) Build();   // made by a script: this is the first safe moment
         const int stateCount = static_cast<int>(m_graph->m_states.size());
 
         // The first frame: into the entry state (or the first one, if the

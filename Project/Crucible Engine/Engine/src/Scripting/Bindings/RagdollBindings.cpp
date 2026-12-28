@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          23 November 2026
-* \version       1.3
+* \version       1.4
 * \brief         Internal call behind the C# Ragdoll class
 *                (ManagedScripts/Runtime/Ragdoll.cs).
 *
@@ -20,6 +20,8 @@
 *    -v1.2       passes the scripts' World, so RequestRagdoll can refuse a
 *                model it cannot build while the caller can still topple
 *    -v1.3       limbLaunch (see ECSRagdollSystem::RequestRagdoll)
+*    -v1.4       wreck; Ragdoll.TryGetPosition
+*    -v1.5       spin, bounce
 *
 **************************************************************************/
 #include "Scripting/ScriptBindings.h"
@@ -48,7 +50,8 @@ namespace Crucible::ScriptBindings
 		         the size is unambiguous across the C#/C++ boundary).
 		 *********************************************************************/
 		int32_t ManagedRagdollSpawn(int32_t index, int32_t generation, const ScriptVec3* velocity,
-		                            int32_t ownerIndex, int32_t ownerGeneration, float limbLaunch) noexcept
+		                            int32_t ownerIndex, int32_t ownerGeneration, float limbLaunch, uint32_t wreck,
+		                            const ScriptVec3* spin, float bounce) noexcept
 		{
 			try
 			{
@@ -56,6 +59,9 @@ namespace Crucible::ScriptBindings
 				const World* world = EntityContext::GetWorld();   // the system checks the model in it now
 				if (!ragdolls || !world || !velocity) return 0;
 				if (!std::isfinite(velocity->x) || !std::isfinite(velocity->y) || !std::isfinite(velocity->z)) return 0;
+				// A broken spin is no reason to leave the mech standing: it just does not spin.
+				Math::vec3 turn(0.0f);
+				if (spin && std::isfinite(spin->x) && std::isfinite(spin->y) && std::isfinite(spin->z)) turn = Math::vec3(spin->x, spin->y, spin->z);
 				Entity entity;
 				if (!EntityContext::ResolveEntity(index, generation, entity)) return 0;
 				// No owner (-1), or one already gone: the model itself is removed with the ragdoll.
@@ -63,13 +69,38 @@ namespace Crucible::ScriptBindings
 				if (ownerIndex >= 0 && !EntityContext::ResolveEntity(ownerIndex, ownerGeneration, owner)) owner = kNullEntity;
 				// limbLaunch is clamped to 0..1 by RequestRagdoll (a NaN becomes 0).
 				return ragdolls->RequestRagdoll(*world, entity, Math::vec3(velocity->x, velocity->y, velocity->z), owner,
-				                                limbLaunch) ? 1 : 0;
+				                                limbLaunch, wreck, turn, bounce) ? 1 : 0;
 			}
 			catch (...)
 			{
 				return 0;   // a C++ exception must never cross into Mono
 			}
 		}   // ManagedRagdollSpawn()
+
+		/*********************************************************************
+		 \brief  C# Ragdoll.TryGetPosition: the middle of the ragdoll's core piece.
+		 \return 1 with outPosition filled; 0 if this model has no ragdoll now.
+		 *********************************************************************/
+		int32_t ManagedRagdollPosition(int32_t index, int32_t generation, ScriptVec3* outPosition) noexcept
+		{
+			try
+			{
+				const ECSRagdollSystem* ragdolls = ECSRagdollSystem::Active();
+				const World* world = EntityContext::GetWorld();
+				Entity entity;
+				if (!ragdolls || !world || !outPosition || !EntityContext::ResolveEntity(index, generation, entity)) return 0;
+				Math::vec3 position(0.0f);
+				if (!ragdolls->CorePosition(*world, entity, position)) return 0;
+				outPosition->x = position.x;
+				outPosition->y = position.y;
+				outPosition->z = position.z;
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;   // a C++ exception must never cross into Mono
+			}
+		}   // ManagedRagdollPosition()
 
 		/*********************************************************************
 		 \brief  C# Ragdoll.Count: the ragdolls alive now (0 with no system).
@@ -85,6 +116,7 @@ namespace Crucible::ScriptBindings
 	{
 		mono_add_internal_call("Crucible.Ragdoll::SpawnInternal", reinterpret_cast<const void*>(ManagedRagdollSpawn));
 		mono_add_internal_call("Crucible.Ragdoll::CountInternal", reinterpret_cast<const void*>(ManagedRagdollCount));
+		mono_add_internal_call("Crucible.Ragdoll::PositionInternal", reinterpret_cast<const void*>(ManagedRagdollPosition));
 	}   // RegisterRagdollBindings()
 
 }   // NAMESPACE CRUCIBLE::SCRIPTBINDINGS

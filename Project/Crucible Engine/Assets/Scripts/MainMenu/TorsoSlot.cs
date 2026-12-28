@@ -35,7 +35,8 @@ namespace Crucible.Scripts
         public Prefab gameHead;
         // In the menu the slot shows the whole set: children "Set Head" (stays on the torso) and
         // "Set Legs" (kept upright, legsDrop metres under the torso; the torso then stands that high
-        // above the golem's feet). 0 = a torso alone.
+        // above the golem's feet). 0 = a torso alone. An empty child "Set Head Light" is where the
+        // menu's head light (glow and sparks) goes while the set is worn; without it, no head light.
         public float legsDrop = 0f;
 
     }   // TORSOSLOT CLASS

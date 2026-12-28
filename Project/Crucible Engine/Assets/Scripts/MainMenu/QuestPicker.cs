@@ -3,7 +3,8 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 November 2026
-* \version       1.0
+* \version       1.1   Rush(): opening and closing a quest can be
+*                      fast-forwarded; Enter waits a moment before it accepts
 * \brief         Picking a quest on the main menu's quest table: the stone
 *                under the mouse lifts and brightens; a click opens it (the
 *                camera zooms in so the stone sits on the left of the
@@ -35,7 +36,9 @@
 *    Once the open move is briefingRevealAt of the way (Unity: 0.7), the
 *    quest tablet drops in beside the stone (QuestDetails, same entity);
 *    its Accept calls AcceptQuest(), its Decline Close(). Enter accepts too
-*    (Unity's default).
+*    (Unity's default), but Enter is also a skip key: tapping it to hurry a
+*    quest open must not start the mission. So it only accepts once the quest
+*    is fully open and Enter has been left alone for enterAcceptDelay.
 *
 **************************************************************************/
 using System;
@@ -65,6 +68,9 @@ namespace Crucible.Scripts
         public float inspectViewportY = 0.5f;
         public float inspectWidth = 0.17f;
         public float briefingRevealAt = 0.7f; // how far into the open move the tablet starts to fall
+        // Seconds after the quest is open and its tablet lies still before Enter accepts. An Enter
+        // that comes sooner is ignored and starts the wait again, so no run of quick taps gets through.
+        public float enterAcceptDelay = 0.4f;
 
         /// <summary>True from the click until the stone has settled back: Back closes the quest then.</summary>
         public bool IsOpen { get { return state != State.Off && state != State.Browsing; } }
@@ -98,6 +104,9 @@ namespace Crucible.Scripts
         private Camera viewCamera;
         private Slab hovered, picked;
         private float timer;
+        private MenuTween move;                // opening or returning: takes `moved` from 0 to 1
+        private float moved;                   // ...in time; Smootherstep makes the motion of it
+        private float enterQuiet;              // seconds fully open without an Enter (see enterAcceptDelay)
 
         // The current move: the picked stone and the camera, from -> to.
         private Vector3 fromPosition, fromScale, cameraFrom, cameraHome, cameraOpen;
@@ -139,7 +148,26 @@ namespace Crucible.Scripts
             if (details != null) details.Hide();   // Unity's: gone at once as the stone heads home
             CaptureFrom();
             state = State.Returning;
-            timer = 0f;
+            StartMove(returnSeconds);
+        }
+
+        /// <summary>
+        /// A skip press: what is left of a quest opening or closing, and of the tablet's fall, takes
+        /// `seconds`. False when none of them is running.
+        /// </summary>
+        public bool Rush(float seconds)
+        {
+            bool moving = state == State.Opening || state == State.Returning;
+            bool falling = details != null && details.RushFall(seconds);
+            if (moving) move.Rush(seconds);   // OnUpdate poses the stone and camera from it, as when it plays out
+            return moving || falling;
+        }
+
+        // The clock of the open or return move. Linear: OnUpdate eases it (Unity's smootherstep).
+        private void StartMove(float seconds)
+        {
+            moved = 0f;
+            move = MenuTween.Value(0f, 1f, seconds, t => moved = t, Ease.Linear);
         }
 
         // ------------------------------------------------------------------ every frame
@@ -159,7 +187,8 @@ namespace Crucible.Scripts
             {
                 case State.Browsing:
                     hovered = SlabUnderMouse();
-                    if (hovered != null && Input.IsPressed(KeyCode.MouseLeft)) Pick(hovered);
+                    // Not with the click that landed the stones or ended the camera's move here.
+                    if (hovered != null && Input.IsPressed(KeyCode.MouseLeft) && !MenuSkip.Used) Pick(hovered);
                     break;
 
                 case State.Pressing:
@@ -174,7 +203,8 @@ namespace Crucible.Scripts
 
                 case State.Opening:
                 {
-                    float e = Ease(Math.Min(timer / openSeconds, 1f));
+                    move.Update(deltaTime);
+                    float e = Smootherstep(moved);
                     PosePicked(e, picked.restPosition + Vector3.Up * inspectLift, openRotation, picked.restScale * (1f + inspectGrow));
                     cameraEntity.Transform.WorldPosition = Lerp(cameraFrom, cameraOpen, e);
                     // Unity starts the briefing during the approach, once the stone is nearly there.
@@ -184,17 +214,23 @@ namespace Crucible.Scripts
                         float floorY = picked.entity.Transform.Parent != null ? picked.entity.Transform.Parent.Transform.WorldPosition.Y : 0f;
                         details.Show(OpenQuest, cameraEntity, cameraOpen, floorY);   // placed for where the camera ends up
                     }
-                    if (e >= 1f) state = State.Open;
+                    if (e >= 1f) { state = State.Open; enterQuiet = 0f; }
                     break;
                 }
 
                 case State.Open:
-                    if (Input.IsPressed(KeyCode.Enter)) AcceptQuest();   // Unity: Enter accepts
+                    // Unity: Enter accepts. Not a tap meant to skip, though (see enterAcceptDelay).
+                    if (details != null && details.IsFalling) enterQuiet = 0f;
+                    else enterQuiet += deltaTime;
+                    if (!Input.IsPressed(KeyCode.Enter)) break;
+                    if (enterQuiet >= enterAcceptDelay && !MenuSkip.Used) AcceptQuest();
+                    else enterQuiet = 0f;
                     break;
 
                 case State.Returning:
                 {
-                    float e = Ease(Math.Min(timer / returnSeconds, 1f));
+                    move.Update(deltaTime);
+                    float e = Smootherstep(moved);
                     PosePicked(e, picked.restPosition, picked.restRotation, picked.restScale);
                     cameraEntity.Transform.WorldPosition = Lerp(cameraFrom, cameraHome, e);
                     if (e >= 1f) { state = State.Settling; timer = 0f; }
@@ -271,7 +307,7 @@ namespace Crucible.Scripts
             cameraOpen = CameraOpenSpot();
             detailsShown = false;
             state = State.Opening;
-            timer = 0f;
+            StartMove(openSeconds);
         }
 
         /*********************************************************************
@@ -368,8 +404,8 @@ namespace Crucible.Scripts
             }
         }
 
-        // Unity's PreMissionStoneMotion.Ease: smootherstep, no jolt at either end.
-        private static float Ease(float t) { return t * t * t * (t * (t * 6f - 15f) + 10f); }
+        // Unity's PreMissionStoneMotion.Ease: no jolt at either end.
+        private static float Smootherstep(float t) { return t * t * t * (t * (t * 6f - 15f) + 10f); }
 
         private static Vector3 Lerp(Vector3 a, Vector3 b, float t) { return a + (b - a) * t; }
 

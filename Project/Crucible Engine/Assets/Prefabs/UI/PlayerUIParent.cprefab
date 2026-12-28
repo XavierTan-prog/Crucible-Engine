@@ -5641,7 +5641,7 @@
                     "raycastTarget": false
                 },
                 "UIText": {
-                    "text": "WASD move  |  Shift dodge  |  Space jump  |  walk 5 s to auto-run\nLMB / RMB arms  |  Q / E shoulders  |  R reload  |  F lock-on (flick to switch)  |  Tab / Ctrl abilities\nNear parts: 1 left / only slot, 2 right slot, V cycle  |  K damage  |  H heal  |  ` debug  |  Esc free mouse",
+                    "text": "WASD move  |  Shift dodge  |  Space jump  |  walk 5 s to auto-run\nLMB / RMB arms  |  Q / E shoulders  |  R reload  |  Z lock-on mode  |  Tab / Ctrl abilities\nNear parts: 1 left / only slot, 2 right slot, V cycle  |  K damage  |  H heal  |  ` debug  |  Esc free mouse",
                     "colour": {
                         "x": 1.0,
                         "y": 1.0,
@@ -12019,6 +12019,34 @@
                                     "text": "",
                                     "stringIsNull": false,
                                     "entityId": 3370725405737337383,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.GraphicsOptions",
+                                    "name": "cameraMotionSlider",
+                                    "type": "Entity",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 5100107662647607853,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.GraphicsOptions",
+                                    "name": "cameraMotionLabel",
+                                    "type": "Entity",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 13170558194895536755,
                                     "assetId": 0,
                                     "componentType": ""
                                 },
@@ -20134,6 +20162,62 @@
                                     "entityId": 0,
                                     "assetId": 2914654905581083339,
                                     "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "cameraLockButton",
+                                    "type": "Entity",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 17782244213322924701,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "partPickupButton",
+                                    "type": "Entity",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 16629322708716077729,
+                                    "assetId": 0,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "cameraLockInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 5065146429757847861,
+                                    "componentType": ""
+                                },
+                                {
+                                    "declaringType": "Crucible.Scripts.KeyBindOptions",
+                                    "name": "partPickupInput",
+                                    "type": "InputAction",
+                                    "boolean": false,
+                                    "integer": 0,
+                                    "single": 0.0,
+                                    "real": 0.0,
+                                    "text": "",
+                                    "stringIsNull": false,
+                                    "entityId": 0,
+                                    "assetId": 8461448680092659652,
+                                    "componentType": ""
                                 }
                             ]
                         },
@@ -23928,6 +24012,278 @@
                 "PrefabInstance": {
                     "prefabAsset": 681091234067284337,
                     "fileId": 4600205501490160977,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "5EC738E5CC5BC301",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Centre Dot"
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 10.0,
+                        "y": 10.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 0.8999999761581421
+                    },
+                    "textureAsset": 17322599640338691763
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 8993135286659924105,
+                    "fileId": 7840213782053077129,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "B6C738E5CC5BC273",
+            "parent": 167,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Camera Motion Label"
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": -334.00299072265625,
+                        "y": 82.0
+                    },
+                    "size": {
+                        "x": 380.0,
+                        "y": 44.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "Camera Motion 100",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "fontAsset": 11391592331814764547,
+                    "fontSize": 30.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": true,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": true,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10.0,
+                    "maxFontSize": 40.0,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.0,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.8500000238418579,
+                        "z": 0.4000000059604645,
+                        "w": 0.800000011920929
+                    },
+                    "glowWidth": 3.0,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6000000238418579
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 681091234067284337,
+                    "fileId": 11922075903984042549,
+                    "isRoot": false,
+                    "prefabHash": 0,
+                    "overrides": []
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
+        },
+        {
+            "id": "46C738E5CC5BC22D",
+            "parent": 219,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Camera Motion Slider"
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 547.4839477539063,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 598.3875122070313,
+                        "y": 48.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": true
+                },
+                "UISlider": {
+                    "minValue": 0.0,
+                    "maxValue": 100.0,
+                    "value": 100.0,
+                    "wholeNumbers": true,
+                    "interactable": true,
+                    "direction": "LeftToRight",
+                    "trackColour": {
+                        "x": 0.25,
+                        "y": 0.25,
+                        "z": 0.2800000011920929,
+                        "w": 1.0
+                    },
+                    "fillColour": {
+                        "x": 0.30000001192092896,
+                        "y": 0.6000000238418579,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "handleColour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "handleSize": 48.849998474121094,
+                    "trackThickness": 0.75
+                },
+                "PrefabInstance": {
+                    "prefabAsset": 681091234067284337,
+                    "fileId": 7841304494659141785,
                     "isRoot": false,
                     "prefabHash": 0,
                     "overrides": []

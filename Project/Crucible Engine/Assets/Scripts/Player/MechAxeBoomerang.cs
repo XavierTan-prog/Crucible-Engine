@@ -93,7 +93,7 @@ namespace Crucible.Scripts
             {
                 float far = reach + (origin - ray.Origin).Length;
                 RaycastHit hit;
-                aimPoint = Physics.Raycast(ray, out hit, far, Entity) ? hit.Point : ray.Origin + ray.Direction.Normalized * far;
+                aimPoint = cameraObstacles.Look(ray.Origin, ray.Direction, out hit, far, LayerMask.All, origin, Entity) ? hit.Point : ray.Origin + ray.Direction.Normalized * far;
             }
             axeFlights.Add(new AxeFlight
             {

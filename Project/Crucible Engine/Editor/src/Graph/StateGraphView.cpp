@@ -301,7 +301,9 @@ namespace Crucible {
 
         m_canvas.End();
 
-        if (hoveredArrow >= 0 && graph.m_transitions[static_cast<std::size_t>(hoveredArrow)].m_conditions.empty()) {
+        // Delete, handled above, may just have removed the arrow the mouse was over: check it is still there.
+        if (hoveredArrow >= 0 && hoveredArrow < static_cast<int>(graph.m_transitions.size())
+            && graph.m_transitions[static_cast<std::size_t>(hoveredArrow)].m_conditions.empty()) {
             ImGui::SetTooltip(graph.m_transitions[static_cast<std::size_t>(hoveredArrow)].m_from == kAnyState
                 ? "No conditions: from Any State that switches every frame - give it a condition."
                 : "No conditions: switches the moment the enemy enters this state.");

@@ -200,9 +200,17 @@ namespace Crucible.@Scripts
         private const float kPlayerSpacing = 3f;                                    // metres between players at the start
         private int playerSearchFrames;
 
+        // The seed for the next OnCreate, whatever randomSeedOnPlay says. Statics, as they have to outlive the scene.
+        private static bool seedKept;
+        private static int keptSeed;
+
+        /// <summary>For a retry: the next level that starts builds this same map again. Once only.</summary>
+        public void KeepSeedForReload() { keptSeed = seed; seedKept = true; }
+
         public override void OnCreate()
         {
-            if (randomSeedOnPlay) seed = (int)new SeededRandom(System.Environment.TickCount).NextUInt();
+            if (seedKept) { seed = keptSeed; seedKept = false; }
+            else if (randomSeedOnPlay) seed = (int)new SeededRandom(System.Environment.TickCount).NextUInt();
             Generate();
         }
 

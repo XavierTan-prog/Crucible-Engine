@@ -247,6 +247,36 @@
                     "tag": "Untagged"
                 }
             }
+        },
+        {
+            "id": "3D6B0F52C7E84A19",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 2.6,
+                        "z": 0.6
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "EntityName": {
+                    "name": "Set Head Light"
+                },
+                "EntityTag": {
+                    "tag": "Untagged"
+                }
+            }
         }
     ]
 }

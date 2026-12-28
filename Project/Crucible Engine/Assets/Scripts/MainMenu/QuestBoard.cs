@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 November 2026
-* \version       1.0
+* \version       1.1   a completed mission opens the menu on the board
 * \brief         The quests the main menu's quest table offers, and the one
 *                the player accepted. The meeting point between the menu and
 *                level generation.
@@ -19,6 +19,10 @@
 *        QuestBoard.Offers(6)    a fresh board: one QuestInfo per slab;
 *        QuestBoard.Accept(q)    Accept on the quest tablet: remembers q and
 *                                loads q.ScenePath.
+*        QuestBoard.MissionCompleted()   MissionExit, as a completed mission
+*                                goes back to the menu: the menu then opens
+*                                on the quest table (TakeOpenOnBoard) instead
+*                                of the title.
 *
 *    How level generation plugs in later (nothing in the menu changes):
 *        - the generator, once its level loads, reads QuestBoard.Accepted:
@@ -95,6 +99,26 @@ namespace Crucible.Scripts
 
         /// <summary>The quest the player accepted, or null (none yet, or a new board since).</summary>
         public static QuestInfo Accepted { get; private set; }
+
+        // Set by MissionCompleted and OpenOnBoard, read once by the next menu. A static, so it survives Scene.Load.
+        private static bool openOnBoard;
+
+        /// <summary>A mission was completed and the menu is loading: it opens on the quest board, not the title.</summary>
+        public static void MissionCompleted() { openOnBoard = true; }
+
+        /// <summary>The same way back for a quest that was lost (DeathScreen). Apart, so that a reward for completing one can't slip in here.</summary>
+        public static void OpenOnBoard() { openOnBoard = true; }
+
+        /// <summary>
+        /// Should the menu that is starting open on the quest board? Asking clears it: only the menu
+        /// right after the mission does, not every one after that.
+        /// </summary>
+        public static bool TakeOpenOnBoard()
+        {
+            bool open = openOnBoard;
+            openOnBoard = false;
+            return open;
+        }
 
         // Seeded from the clock: a different board, and different level seeds, every run.
         private static readonly Random random = new Random();

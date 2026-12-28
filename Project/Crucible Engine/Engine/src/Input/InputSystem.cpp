@@ -87,6 +87,7 @@ namespace Crucible{
         // Zero initialise both bitsets
         m_previous.reset();
         m_current.reset();
+        m_releaseNext.reset();
         CRU_DEBUG("[Input] successfully initialised!");
     }
 
@@ -129,6 +130,11 @@ namespace Crucible{
 	// Save current state to previous state
     void Input::BeginFrame(){
 		m_previous = m_current;
+
+        // A tap that began and ended inside the last frame (SetButton) is let go now: its press
+        // had that frame, and this one sees the release.
+        m_current &= ~m_releaseNext;
+        m_releaseNext.reset();
 
         // Delta and scroll describe one frame only, so they start every frame at zero and
         // are refilled by the callbacks during PollEvents. That is the whole reason this
@@ -291,6 +297,10 @@ namespace Crucible{
         return !g_instance->m_current.test(index) && g_instance->m_previous.test(index);
 	}
 
+    bool Input::HasFocus() {
+        return g_instance != nullptr && g_instance->m_hasFocus;
+    }
+
     void Input::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods) {
         (void)window; (void)scancode; (void)mods;   // not needed with the g_instance approach
 
@@ -315,17 +325,21 @@ namespace Crucible{
 		if (crucibleKey == KeyCode::Unknown) {
             return; // Ignore unknown keys
         }
-        // If pressed, set bit to true
-        if (glfwAction == GLFW_PRESS) {
-            m_current.set(static_cast<std::size_t>(crucibleKey), true);
-        }
-        else {// If released, set bit to false
-            m_current.set(static_cast<std::size_t>(crucibleKey), false);
-        } 
-
-
+        SetButton(static_cast<std::size_t>(crucibleKey), glfwAction == GLFW_PRESS);
     }
-    
+
+    void Input::SetButton(std::size_t index, bool down) {
+        // Pressed and released inside one PollEvents: after a long frame, or a tap on a touchpad,
+        // which sends both at once. Cleared here, nobody would ever see the press, because the
+        // queries only compare whole frames.
+        if (!down && m_current.test(index) && !m_previous.test(index)) {
+            m_releaseNext.set(index);
+            return;
+        }
+        m_current.set(index, down);
+        m_releaseNext.reset(index);   // down again before the frame ended: it is held after all
+    }
+
     // --- mouse ---------------------------------------------------------------------------- //
     //
     // The buttons live in m_current with the keys, so IsDown / IsPressed / IsReleased already
@@ -461,7 +475,7 @@ namespace Crucible{
         }
 
         // No GLFW_REPEAT exists for buttons, so PRESS or RELEASE is the whole story.
-        m_current.set(static_cast<std::size_t>(crucibleButton), glfwAction == GLFW_PRESS);
+        SetButton(static_cast<std::size_t>(crucibleButton), glfwAction == GLFW_PRESS);
     }
 
     void Input::OnCursorMoved(const double& xPos, const double& yPos) {
@@ -498,6 +512,7 @@ namespace Crucible{
         if (focused) return;
 
 		m_current.reset();  // clear all keys when focus is lost
+        m_releaseNext.reset();
 
         // The cursor can be anywhere by the time focus comes back, so the first event after
         // that would be a teleport-sized delta. Swallow it, exactly like a lock change does.

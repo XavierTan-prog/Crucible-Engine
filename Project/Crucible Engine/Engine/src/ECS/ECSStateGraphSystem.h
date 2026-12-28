@@ -116,7 +116,7 @@ namespace Crucible {
 
         // Frees every enemy's C# trees NOW, while the script runtime still
         // exists: Core destroys the runtime before it destroys the systems.
-        void Shutdown() noexcept override { m_running.clear(); }
+        void Shutdown() noexcept override { m_running.clear(); m_retired.clear(); }
 
     private:
 
@@ -129,6 +129,14 @@ namespace Crucible {
             Entity                              targetOverride = kNullEntity;   // SetTargetOverride; null = the nearest player
 
         };  // RUNNING STRUCT
+
+        // A copy that isn't an enemy's any more, waiting for Update to free it.
+        struct Retired {
+
+            std::unique_ptr<StateGraphInstance> instance;
+            bool                                abort = false;   // end its running nodes first (its graph was changed mid-Play)
+
+        };  // RETIRED STRUCT
 
         // An agent found this frame, collected before any graph runs (see Update).
         struct Found {
@@ -151,7 +159,11 @@ namespace Crucible {
 
         // An enemy's entry, with a fresh copy of `asset` made if it has none
         // yet or its graph was changed. Shared by Update and VariablesOf.
-        Running& Prepare(World& world, Entity entity, std::uint64_t asset);
+        // fromScript: C# is running right now, so its trees are built later (by its first Tick).
+        Running& Prepare(Entity entity, std::uint64_t asset, bool fromScript);
+
+        // Ends and frees the copies put aside since the last frame. From Update only: it calls C#.
+        void FreeRetired();
 
         inline static ECSStateGraphSystem* s_active = nullptr;   // see Active()
 
@@ -161,6 +173,7 @@ namespace Crucible {
         std::uint64_t                               m_session = ~0ull;   // play session the instances belong to (none yet)
         std::uint64_t                               m_frame   = 0;
         std::unordered_map<std::uint64_t, Running>  m_running;
+        std::vector<Retired>                        m_retired;           // after m_host too, for the same reason
         std::vector<Found>                          m_found;             // reused every frame
         std::vector<Entity>                         m_players;           // this frame's players, for Target
         std::vector<Math::vec3>                     m_playerPositions;   // same order

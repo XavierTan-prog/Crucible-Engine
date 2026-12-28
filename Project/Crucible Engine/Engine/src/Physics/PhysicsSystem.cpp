@@ -188,6 +188,8 @@ namespace Crucible {
         // world first, and the member is declared before m_world.
         impl.m_contactFilter = std::make_unique<PhysicsContactListener>();
         impl.m_world->SetContactListener(impl.m_contactFilter.get());
+        impl.m_wreckFilter = new WreckFilter();     // counted: the last Corpse body or Shutdown frees it
+        impl.m_wrecks.clear();
         impl.m_touching.clear();
         impl.m_contactEvents.clear();
         impl.m_stepCount = 0;
@@ -249,6 +251,8 @@ namespace Crucible {
             bodies.DestroyBody(JPH::BodyID(id));    // ...then gone
         }
         impl.m_bodies.clear();
+        impl.m_wrecks.clear();
+        impl.m_wreckFilter = nullptr;
         impl.m_movedBodies.clear();
         impl.m_touching.clear();        // no Ended for these: the whole world is going
         impl.m_contactEvents.clear();
@@ -306,6 +310,10 @@ namespace Crucible {
         // still this step's number. Breaking wakes the bodies, so a crate that
         // just came loose is in the moved list below from the next step on.
         impl.BreakJoints(fixedDt);
+
+        // Pieces of a wreck that overlapped when it fell apart and no longer do.
+        impl.ReleaseApartPairs();
+        impl.CalmWrecks(fixedDt);
 
         // WHAT MOVED -------------------------------------------------------------- //
         // Only awake bodies can have moved. Jolt puts a body to sleep once it has

@@ -101,6 +101,11 @@ namespace Crucible {
         // for one that is carried or animated instead.
         bool         m_isTrigger  = false;
 
+        // Set by ECSRagdollSystem only, so neither shown in the Inspector nor saved: which
+        // wreck this piece belongs to, and which part of it (BodyDesc::m_wreck). 0 = none.
+        std::uint32_t m_wreck     = 0;
+        std::uint32_t m_wreckPart = 0;
+
     };  // COLLIDER STRUCT
 
     CRUCIBLE_COMPONENT(Collider, Collider)

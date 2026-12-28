@@ -3,7 +3,8 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 November 2026
-* \version       1.1   the board's ridge rocks (QuestBoardRocks) rise first;
+* \version       1.2   Rush(): a skipped drop lands every stone together
+*                1.1   the board's ridge rocks (QuestBoardRocks) rise first;
 *                      every stone lies wholly inside the floor oval;
 *                      each stone gets a QuestBoard quest
 * \brief         The main menu's quest table: the first time the camera
@@ -13,7 +14,8 @@
 *
 * \details
 *    Goes on the scene's "manager" entity; MainMenuFlow calls Play(camera)
-*    when the camera reaches the quest view and Skip() when it leaves.
+*    when the camera reaches the quest view, and Rush() when it leaves or
+*    the player skips the drop: the stones still to come fall together.
 *
 *    The stones are slabCount copies of the questSlab prefab ("Quest Slab",
 *    see QuestSlab.cs), spawned as children of `stones` (a "QuestStones"
@@ -108,7 +110,7 @@ namespace Crucible.Scripts
         public bool HasDropped { get; private set; }
 
         /// <summary>True while the rocks rise or a stone is still falling or settling.</summary>
-        public bool IsBusy { get { return waitingForRocks || current >= 0; } }
+        public bool IsBusy { get { return waitingForRocks || current >= 0 || rush != null; } }
 
         /// <summary>The stones (Quest Slab instances), for QuestPicker.</summary>
         public IEnumerable<Entity> Slabs { get { foreach (Stone stone in list) yield return stone.entity; } }
@@ -122,6 +124,8 @@ namespace Crucible.Scripts
             public Vector3 restScale;
             public float height, fall, settle, hop;
             public Vector3 startAngles, contactAngles;
+            public float rushHeight;        // where a rush found it: metres up, and tilted by rushAngles
+            public Vector3 rushAngles;
         }
         private readonly List<Stone> list = new List<Stone>();
         private QuestBoardRocks rocks;      // optional: the ridge rocks that rise before the drop
@@ -133,6 +137,8 @@ namespace Crucible.Scripts
         private int current = -1;           // the stone moving now; -1 = not dropping
         private Phase phase;
         private float timer;
+        private MenuTween rush;             // the skip's fall of every stone left, or null
+        private int rushFirst;              // the first of them in `list`
 
         private bool shaking;
         private float shakeAge;
@@ -174,6 +180,12 @@ namespace Crucible.Scripts
         public override void OnUpdate(float deltaTime)
         {
             UpdateShake(deltaTime);
+            if (rush != null)
+            {
+                rush.Update(deltaTime);
+                if (rush.Done) LandRush();
+                return;
+            }
             if (waitingForRocks)
             {
                 if (rocks.IsRevealing) return;   // still rising
@@ -255,16 +267,61 @@ namespace Crucible.Scripts
             if (!waitingForRocks) Next();
         }
 
-        /// <summary>Leaving mid-drop: the rocks and every stone land at once and the camera stops shaking.</summary>
-        public void Skip()
+        /*********************************************************************
+         \brief  A skip press, or leaving mid-drop: every stone still to land
+                 falls together and lies at rest `seconds` from now, the
+                 rocks coming up meanwhile. False when nothing was dropping;
+                 true, and nothing more, when they are already rushing.
+         *********************************************************************/
+        public bool Rush(float seconds)
         {
-            StopShake();
-            if (rocks != null) rocks.Settle();   // no-op once they are up
-            if (current < 0 && !waitingForRocks) return;
-            // Waiting for the rocks: no stone has fallen yet, so all of them land (from 0).
-            for (int i = Math.Max(current, 0); i < list.Count; i++) Rest(list[i]);
+            StopShake();   // the camera is about to move, or to be aimed with: no jitter in it
+            if (!IsBusy) return false;
+            if (rush != null) return true;
+            if (rocks != null) rocks.Rush(seconds);
+
+            // The stone in the air carries on from where it is. One that has hit the table only had its
+            // wobble left: it lies down now, and the ones after it fall.
+            rushFirst = Math.Max(current, 0);   // still waiting for the rocks: all of them
+            if (current >= 0 && phase != Phase.Fall) Rest(list[rushFirst++]);
+            for (int i = rushFirst; i < list.Count; i++)
+            {
+                Stone stone = list[i];
+                float fallen = i == current ? Math.Min(timer / stone.fall, 1f) : 0f;
+                fallen *= fallen;   // as OnUpdate's Fall
+                stone.rushHeight = stone.height * (1f - fallen);
+                stone.rushAngles = Lerp(stone.startAngles, stone.contactAngles, fallen);
+                stone.entity.SetActive(true);
+                Pose(stone, stone.rushHeight, stone.rushAngles, 1f, 1f);
+            }
             current = -1;
             waitingForRocks = false;
+            // Only the last stone's wobble was left: the drop is over now, nothing to wait for.
+            if (rushFirst < list.Count) rush = MenuTween.Value(0f, 1f, seconds, PoseRush, Ease.Linear);
+            return true;
+        }   // QuestStoneDrop::Rush()
+
+        // The rushed stones `t` (0..1) of the way down: speeding up as they fall, turning flat.
+        private void PoseRush(float t)
+        {
+            float left = 1f - t * t;
+            for (int i = rushFirst; i < list.Count; i++)
+                Pose(list[i], list[i].rushHeight * left, list[i].rushAngles * left, 1f, 1f);
+        }
+
+        // They hit the table together: each one's landing effect, but one thud, not six at once. No
+        // camera shake: the player can pick a stone from the next frame, and QuestPicker would take a
+        // shaking camera's spot as the one to come back to.
+        private void LandRush()
+        {
+            rush = null;
+            for (int i = rushFirst; i < list.Count; i++)
+            {
+                Rest(list[i]);
+                QuestSlab slab = list[i].entity.GetComponent<QuestSlab>();
+                if (slab != null) slab.Landed();
+            }
+            PlayHitSound(list[rushFirst]);   // there is always one: Rush starts nothing without
         }
 
         // ------------------------------------------------------------------ the layout
