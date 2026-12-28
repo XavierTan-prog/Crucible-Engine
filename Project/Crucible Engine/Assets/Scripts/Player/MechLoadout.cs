@@ -61,6 +61,7 @@ namespace Crucible.Scripts
     /// mechanic, ability) is untouched. Ammo and magazine stay whole numbers inside the rolled
     /// bounds, so a one-round magazine stays one round. MeleeWidth is this port's greybox
     /// setting, not a Unity stat, so it is not rolled.
+    /// A part's rarity (WeaponRarity.cs) gives its Damage, Splash Damage and Health a range of their own.
     /// </summary>
     public static class MechPartStatRoll
     {
@@ -69,19 +70,31 @@ namespace Crucible.Scripts
 
         public static int NewSeed() { lock (seeds) return seeds.Next(1, int.MaxValue); }
 
-        public static PartData Create(PartData definition, int seed)
+        /// <summary>
+        /// A drop at this enemy level: a part with damage or health also gets a rarity, likelier to be a high one the
+        /// higher the level. The same seed and level always give the same part.
+        /// </summary>
+        public static PartData CreateDrop(PartData definition, int seed, int level)
+        {
+            RarityTier rarity = WeaponRarity.AppliesTo(definition != null ? definition.Base ?? definition : null)
+                ? WeaponRarity.Current.Pick(level, new Random(seed ^ 0x2F6E2B1).NextDouble()) : null;   // its own draw: the stats' draws stay as they were
+            return Create(definition, seed, rarity);
+        }
+
+        public static PartData Create(PartData definition, int seed, RarityTier rarity = null)
         {
             if (definition == null) return null;
             PartData source = definition.Base ?? definition;   // never roll a roll
             PartData result = source.Copy();
             result.Base = source;
             result.RollSeed = seed;
+            result.Rarity = rarity;
             var random = new Random(seed);
             // Unity rolls its stats list in authored order; the order here is fixed, so a seed
             // always gives the same part.
-            result.Health          = Roll(source.Health, random);
+            result.Health          = RollHealth(source.Health, random, rarity);
             result.Speed           = Roll(source.Speed, random);
-            result.Damage          = Roll(source.Damage, random);
+            result.Damage          = RollDamage(source.Damage, random, rarity);
             result.Magazine        = RollCount(source.Magazine, random);
             result.Ammo            = RollCount(source.Ammo, random);
             result.Reload          = Roll(source.Reload, random);
@@ -90,7 +103,7 @@ namespace Crucible.Scripts
             Factor(random);   // two draws stay so a seed still rolls exactly the same part as before.
             result.SplashRadius    = Roll(source.SplashRadius, random);
             result.FireRate        = Roll(source.FireRate, random);
-            result.SplashDamage    = Roll(source.SplashDamage, random);
+            result.SplashDamage    = RollDamage(source.SplashDamage, random, rarity);
             result.AbilityCooldown = Roll(source.AbilityCooldown, random);
             result.AbilityDuration = Roll(source.AbilityDuration, random);
             result.AbilityPower    = Roll(source.AbilityPower, random);
@@ -102,6 +115,25 @@ namespace Crucible.Scripts
         static float Roll(float value, Random random)
         {
             double factor = Factor(random);   // drawn for zeros too, so every stat's draw is stable
+            if (value == 0f || float.IsNaN(value) || float.IsInfinity(value)) return value;
+            return (float)(value * factor);
+        }
+
+        // In the rarity's range, or the ordinary one without a rarity. One draw either way.
+        static float RollDamage(float value, Random random, RarityTier rarity)
+        {
+            return rarity == null ? Roll(value, random) : RollBetween(value, random, rarity.DamageFrom, rarity.DamageTo);
+        }
+
+        static float RollHealth(float value, Random random, RarityTier rarity)
+        {
+            return rarity == null ? Roll(value, random) : RollBetween(value, random, rarity.HealthFrom, rarity.HealthTo);
+        }
+
+        static float RollBetween(float value, Random random, float a, float b)
+        {
+            double from = Math.Max(0f, Math.Min(a, b)), to = Math.Max(0f, Math.Max(a, b));
+            double factor = from + random.NextDouble() * (to - from);
             if (value == 0f || float.IsNaN(value) || float.IsInfinity(value)) return value;
             return (float)(value * factor);
         }
@@ -122,6 +154,7 @@ namespace Crucible.Scripts
             PartData b = rolled != null ? rolled.Base : null;
             if (b == null) return rolled != null ? rolled.Name + " (authored stats)" : "";
             var text = new System.Text.StringBuilder(rolled.Name);
+            if (rolled.Rarity != null) text.Insert(0, rolled.Rarity.Name.ToUpperInvariant() + " ");
             text.Append(" [seed ").Append(rolled.RollSeed).Append("]");
             Add(text, "HP", b.Health, rolled.Health);
             Add(text, "SPD%", b.Speed, rolled.Speed);

@@ -678,11 +678,23 @@ namespace Crucible.Scripts
             float distance = offset.Length;
             if (distance < 0.01f) return true;
 
+            Vector3 direction = offset * (1f / distance);
             RaycastHit hit;
-            int mask = wallsOnly ? MovementQueryMask : LayerMask.All;
-            if (!Physics.Raycast(origin, offset * (1f / distance), out hit, distance, mask, Entity)) return true;
-            return !wallsOnly && IsPartOf(hit.Entity, victim);
+            if (wallsOnly) return !Physics.Raycast(origin, direction, out hit, distance, MovementQueryMask, Entity);
+
+            // Every body along the line, nearest first: a golem guarding its side (EnemyGuard.cs)
+            // lets the shot through, so it doesn't count.
+            int count = Physics.RaycastNonAlloc(origin, direction, clearPathHits, distance, LayerMask.All, Entity);
+            for (int i = 0; i < count; i++)
+            {
+                Entity body = clearPathHits[i].Entity;
+                if (IsPartOf(body, victim)) return true;
+                if (!LetsAlliedShotsThrough(body)) return false;
+            }
+            return true;
         }
+
+        static readonly RaycastHit[] clearPathHits = new RaycastHit[16];
 
         // Unity's AimPoint: the middle of the victim's collider (collider.bounds.center), so
         // shots go at its chest, not its feet - the line then clears low cover and other

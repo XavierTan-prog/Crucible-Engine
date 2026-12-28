@@ -42,7 +42,7 @@ namespace Crucible.Scripts
         public Prefab Pickup;               // the part lying in the world ("Part X" prefab with a MechPart): drops and loot
 
         // ---- Body (every part)
-        public float Health;                // added to the mech's maximum health
+        public float Health;                // added to the mech's maximum health; a drop's rarity scales it
         public float Speed;                 // legs: m/s (0 = mech default); other parts: percent (-20 = x0.8)
 
         // ---- Weapon (Attack None = not a weapon)
@@ -80,6 +80,7 @@ namespace Crucible.Scripts
         // ---- Loot (a rolled copy; never saved in the asset)
         [NonSerialized] public PartData Base;   // the asset this copy was rolled from; null on the asset itself
         [NonSerialized] public int RollSeed;
+        [NonSerialized] public RarityTier Rarity;   // the rarity this copy rolled (WeaponRarity.cs); null on the asset and on parts without one
         public bool IsRolled { get { return Base != null; } }
 
         /// <summary>A separate copy (not the shared asset), for a loot roll to change.</summary>

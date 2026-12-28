@@ -268,7 +268,10 @@ namespace Crucible {
     }
 
     void AnimatedModelSystem::Describe(SystemDesc& desc) const {
-        desc.Uses<ModelQuery>().Affinity(SystemAffinity::MainThread);
+        // World::TryGetWorldMatrix (foot planting, aimed bones, stride scale) reads the hierarchy.
+        desc.Uses<ModelQuery>()
+            .Reads<Transform, HierarchyNode, SocketAttachment>()
+            .Affinity(SystemAffinity::MainThread);
     }
 
     void AnimatedModelSystem::Update(World& world, SystemContext& ctx) {

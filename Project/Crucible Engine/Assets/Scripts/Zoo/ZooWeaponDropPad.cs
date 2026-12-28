@@ -10,6 +10,8 @@
 *    MechPartStatRoll, Unity's PartStatRoll), lands on the ground and can be
 *    swapped in with 1 / 2. The roll is written to the console and shown on
 *    the pad's label; there is no in-game stat comparison UI yet.
+*    Its rarity is rolled for rarityLevel, the enemy level it pretends to be
+*    at (WeaponRarity.cs): the Zoo has no difficulty clock.
 *
 *        Weapon Drop Pad   Collider (Is Trigger, taller than the button), Script: ZooWeaponDropPad
 *        |- Button         MeshRenderer: the small orange cube to step on (no collider)
@@ -35,6 +37,8 @@ namespace Crucible.Scripts
         public Prefab drop5;
         public Prefab drop6;
         public int maximumLoose = 6;
+        [Min(1)] [Tooltip("The enemy level the drops' rarities are rolled for: 1 = the start of a mission, 8 = minute 12 on normal")]
+        public int rarityLevel = 8;
         public float spawnHeight = 1f;          // above the spawn point; MechPart settles it onto the ground
         public float scatterRadius = 1.5f;      // random offset so drops don't stack on one spot
 
@@ -93,6 +97,7 @@ namespace Crucible.Scripts
             MechPart part = pendingReport != null && pendingReport.IsAlive ? pendingReport.GetComponent<MechPart>() : null;
             if (part == null || part.Def == null) { if (pendingReport == null || !pendingReport.IsAlive) pendingReport = null; return; }
             pendingReport = null;
+            part.RollLootStats(MechPartStatRoll.NewSeed(), Math.Max(1, rarityLevel));
             string roll = MechPartStatRoll.Describe(part.Def);
             Log.Info("[ZooWeaponDropPad] dropped " + roll);
             pad.SetText("Press G to drop a random weapon\n\nLast: " + roll);

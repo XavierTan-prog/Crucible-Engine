@@ -34,11 +34,15 @@
 *      shortcut. The rules themselves are WaveRun / WaveCycle (plain code).
 *    Multiplayer: spawning should run on the host only once networking is
 *      in; nothing here assumes a single player.
+*    HordeScale (set each frame by the LevelManager's difficulty clock;
+*      1 without one) scales every wave's resource per refill and its
+*      most-alive cap, on top of an owner's ScaleWave.
 *
 * \history
 *    -v1.0       ported from Unity; roaming rotates between players
 *    -v1.1       SpawnedFromWave(wave name, enemy) for every spawn, roaming
 *                included (WaveTargeting picks enemies by wave)
+*    -v1.2       HordeScale (LevelManager's difficulty clock)
 *
 **************************************************************************/
 using System;
@@ -69,6 +73,17 @@ namespace Crucible.@Scripts
         private Vector3 roamingCentre;
         private bool roamingWasActive, objectiveWasRefilling, roamingWasRefilling;
         private string pauseReason = "";
+        private float hordeScale = 1f;
+
+        /// <summary>
+        /// x every wave's resource per refill and most-alive cap (the level's difficulty clock;
+        /// 1 = as the waves are authored). A refill already under way keeps what it had.
+        /// </summary>
+        public float HordeScale
+        {
+            get { return hordeScale; }
+            set { hordeScale = float.IsNaN(value) || float.IsInfinity(value) ? 1f : Math.Max(0f, value); }
+        }
 
         /// <summary>Every enemy a wave spawns, with the wave's owner (the director itself for roaming).</summary>
         public event Action<object, Entity> Spawned;
@@ -143,6 +158,8 @@ namespace Crucible.@Scripts
             }
             if (objective != null && objective.Owner != owner) return false;
             objective = new WaveRun<Entity>(settings, sources, owner);
+            ApplyHordeScale(objective);
+            objective.Cycle.Restart();       // its first fill at today's horde scale too
             objectiveWasRefilling = false;
             if (logWaves) Log.Info("SpawnDirector: " + Describe(settings) + " started");
             return true;
@@ -172,6 +189,8 @@ namespace Crucible.@Scripts
             if (deltaTime <= 0f) return;
 
             bool roamingNow = UpdateRoamingActive();
+            ApplyHordeScale(objective);
+            ApplyHordeScale(roaming);
             if (objective != null && objective.Tick(deltaTime)) Spawn(objective);
             if (roamingNow && roaming.Tick(deltaTime)) Spawn(roaming);
 
@@ -185,6 +204,13 @@ namespace Crucible.@Scripts
                 ApplyLeash(roaming);
             }
             LogRefills();
+        }
+
+        private void ApplyHordeScale(WaveRun<Entity> run)
+        {
+            if (run == null) return;
+            run.Cycle.SetHordeScale(hordeScale);
+            run.CapScale = hordeScale;
         }
 
         private void Spawn(WaveRun<Entity> run)
@@ -259,6 +285,8 @@ namespace Crucible.@Scripts
             Wave wave = FindWave(roamingWave);
             if (wave == null) return false;
             roaming = new WaveRun<Entity>(wave.Settings(), new ISpawnSource[] { roamingRing }, this);
+            ApplyHordeScale(roaming);
+            roaming.Cycle.Restart();
             if (logWaves) Log.Info("SpawnDirector: " + Describe(roaming.Settings) + ", " + roamingRadius + " m round the players");
             return true;
         }

@@ -71,7 +71,7 @@ namespace Crucible.Scripts
         public string wakeGroup = "";
         bool asleep;
 
-        enum Intent { Hold, HoldFacing, Wander, Chase, Arrive, Retreat, Position, Pressure, Orbit }
+        enum Intent { Hold, HoldFacing, Wander, Chase, Arrive, Retreat, Position, Pressure, Orbit, Guard }
 
         // Horde pressure (EnemyCoordinationMember's part of it): the ring point the scene's
         // EnemyHordeCoordinator worked out for this golem, and when to work it out again.
@@ -524,6 +524,13 @@ namespace Crucible.Scripts
                 case Intent.Pressure:
                     agent.FaceTarget(target);
                     agent.MoveTo(goal, EnemyHordeCoordinator.StoppingDistance, EnemyHordeCoordinator.SlowingDistance);
+                    break;
+                // Its guard spot in front of an ally (EnemyGuard.cs): full speed until close (the
+                // agent's own SlowingDistance is its Arrive Radius, metres too long for a spot that
+                // keeps moving with the ally), shield side to the player.
+                case Intent.Guard:
+                    agent.FaceTarget(target);
+                    agent.MoveTo(goal, 0.3f, EnemyHordeCoordinator.SlowingDistance);
                     break;
                 case Intent.Retreat:
                 {

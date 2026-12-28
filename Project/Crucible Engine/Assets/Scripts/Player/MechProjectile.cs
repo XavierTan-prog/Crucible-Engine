@@ -299,18 +299,33 @@ namespace Crucible.Scripts
                 for (int i = 0; i < count; i++)
                 {
                     RaycastHit hit = piercingHits[i];
-                    if (WasPierced(hit.Entity)) continue;
+                    if (WasPierced(hit.Entity) || (enemyShot && Enemy.LetsAlliedShotsThrough(hit.Entity))) continue;
                     found = hit.Entity;
                     point = hit.Point;
                     nearest = hit.Distance;
                     break;
                 }
             }
-            else if (Physics.SphereCast(from, radius, direction, out RaycastHit contact, length, LayerMask.All, owner))
+            else
             {
-                found = contact.Entity;
-                point = contact.Point;
-                nearest = contact.Distance;
+                // An enemy's shot goes on through a golem guarding its side (EnemyGuard.cs): cast
+                // again from past that body, a few times at most.
+                float skipped = 0f;
+                for (int pass = 0; pass < 4 && skipped < length; pass++)
+                {
+                    Vector3 start = from + direction * skipped;
+                    if (!Physics.SphereCast(start, radius, direction, out RaycastHit contact, length - skipped, LayerMask.All, owner)) break;
+                    if (enemyShot && Enemy.LetsAlliedShotsThrough(contact.Entity))
+                    {
+                        Enemy guard = CombatHealth.Find(contact.Entity) as Enemy;
+                        skipped = Math.Max(skipped + contact.Distance + 0.05f, guard != null ? guard.PastBody(from, direction) : 0f);
+                        continue;
+                    }
+                    found = contact.Entity;
+                    point = contact.Point;
+                    nearest = skipped + contact.Distance;
+                    break;
+                }
             }
 
             if (enemyTarget != null)

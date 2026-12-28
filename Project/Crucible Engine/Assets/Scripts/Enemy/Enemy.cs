@@ -111,6 +111,7 @@ namespace Crucible.Scripts
         public override void OnCreate()
         {
             ApplyData();                      // EnemyData.cs values in first (maximum health, ranges, weapon...)
+            ApplyDifficultyHealth();          // EnemyStats.cs: the level's difficulty clock, before the health fills
             base.OnCreate();                  // full health first: CombatHealth's Awake
             All.Add(this);
 
@@ -123,6 +124,7 @@ namespace Crucible.Scripts
             MechCombatTargets.Register(Entity, (amount, from) => { hitFrom = from; try { ApplyDamage(amount); } finally { hitFrom = null; } }, aimHeight);
 
             if (elite) ChooseEliteLoadout();   // EnemyElite.cs: before anything looks its parts up
+            ApplyDifficultyDamage();          // EnemyStats.cs: after the elite's weapon numbers are in
             body = Entity.FindChild("Body");
             bar = Entity.FindChild("Health Bar");
             if (hitFlash && (body == null || !body.HasComponent<MaterialParams>()))
@@ -256,7 +258,7 @@ namespace Crucible.Scripts
             // Unity's death particles (CombatFeedback) are not ported.
             if (elite) DropEliteExtras();   // EnemyElite.cs
             dropping.Clear();
-            DropChance.Roll(drops, rareDrops, dropPrefab, dropChancePercent, random, dropping);
+            DropChance.Roll(drops, rareDrops, dropPrefab, dropChancePercent, random, dropping, DropChanceScale);
             for (int i = 0; i < dropping.Count; i++) DropItem(dropping[i], i);
         }
 

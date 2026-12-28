@@ -130,7 +130,7 @@ namespace Crucible.Scripts
 
         void DropEliteExtra(Prefab part, float side)
         {
-            if (part == null || random.NextDouble() * 100.0 >= eliteExtraDropChance) return;
+            if (part == null || random.NextDouble() * 100.0 >= eliteExtraDropChance * DropChanceScale) return;
             Vector3 right = Transform.WorldRotation * new Vector3(1f, 0f, 0f);
             Vector3 position = Transform.WorldPosition + Vector3.Up * dropSpawnHeight + right * (1.5f * side);
             Entity drop = part.Instantiate(position, Quaternion.Euler(0f, (float)(random.NextDouble() * 360.0), 0f));

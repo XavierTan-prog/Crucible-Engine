@@ -2,11 +2,13 @@ param(
     [string]$Probe = "EnemyAIProbe",
     [string]$Scene = "Game/TestFolder/Zoo Scene",
     [string]$Label = "Zoo",
-    [int]$TimeoutSeconds = 180
+    [int]$TimeoutSeconds = 180,
+    # Where under Build it copies the game and writes the log. Give each run its own to run several at once.
+    [string]$Folder = "EnemyAIQA"
 )
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
-$qa = Join-Path $root "Build/EnemyAIQA"
+$qa = Join-Path $root "Build/$Folder"
 $game = Join-Path $qa "Game"
 $assets = Join-Path $qa "Assets"
 $utf8 = New-Object Text.UTF8Encoding($false)

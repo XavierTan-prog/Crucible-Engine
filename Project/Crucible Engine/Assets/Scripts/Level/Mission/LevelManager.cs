@@ -3,14 +3,27 @@
 * \brief         One place to read how a level is going: game time, the
 *                player, objectives and the horde. Port of Unity's
 *                LevelManager (Assets/Scripts/Level/Mission/LevelManager.cs).
+*                Also runs the difficulty clock: enemies scale with time.
 *
 * \details
-*    OBSERVATION ONLY, as in Unity. It reads; it never changes the mission,
-*    the waves, the drops or any enemy. The four tuning multipliers below
-*    are stored for when the team has real numbers, and AppliesTuning is
-*    false: nothing reads them yet. Wire them in where the value is used
-*    (SpawnDirector for horde size, Enemy for HP / damage / drop chance)
-*    once the progression rules are decided.
+*    It reads the mission, the player and the horde and never changes the
+*    mission. It does change the enemies, through the difficulty clock
+*    (DifficultyClock.cs, Risk of Rain 2's, fitted to a 10-12 minute
+*    mission): from the game clock and the player count it works out an
+*    enemy level, and with the four multipliers below:
+*      enemyHealthMultiplier x the level's health   -> each Enemy's maximum
+*                                                      health as it spawns
+*      enemyDamageMultiplier x the level's damage   -> each Enemy's damage
+*                                                      as it spawns
+*      hordeSizeMultiplier x the clock's horde size -> SpawnDirector.HordeScale
+*                                                      (every wave's resource
+*                                                      per refill, its cap)
+*      dropRateMultiplier x the level's drop rate   -> every drop row's chance
+*      the level itself                             -> which weapon rarities
+*                                                      drop (WeaponRarity.cs)
+*    Enemies already out keep the level they spawned at. All 1 and the
+*    clock off = the game as authored. Read Difficulty for where the clock
+*    is (coefficient, level, tier name, the four scales).
 *
 *    Use: drop Prefabs/Level/Level Manager into a level (one per scene; a
 *    second one switches itself off). Other scripts read it with
@@ -47,6 +60,9 @@
 *    logSeconds > 0 writes a one-line summary to the console that often,
 *    since the Inspector shows only the fields below, not these values.
 *
+* \history
+*    -v1.1       the tuning multipliers are applied; the difficulty clock
+*
 **************************************************************************/
 using System;
 using System.Collections.Generic;
@@ -61,13 +77,46 @@ namespace Crucible.Scripts
         public Entity mission;                      // has MissionController ("Sub Level Generator" if empty)
         public Entity spawner;                      // has SpawnDirector (SpawnDirector.Instance if empty)
 
-        // Future tuning - NOT APPLIED. Stored only; see AppliesTuning.
+        // Tuning, on top of the difficulty clock (1 = as authored).
+        [Header("Multipliers"), Min(0f), Tooltip("x every drop row's chance (2 = twice as likely)")]
         public float dropRateMultiplier = 1f;
+        [Min(0f), Tooltip("x the horde: every wave's resource per refill and its most-alive cap")]
         public float hordeSizeMultiplier = 1f;
+        [Min(0f), Tooltip("x every enemy's damage, as it spawns")]
         public float enemyDamageMultiplier = 1f;
+        [Min(0.01f), Tooltip("x every enemy's maximum health, as it spawns")]
         public float enemyHealthMultiplier = 1f;
 
-        public float logSeconds = 0f;               // > 0: console summary every this many seconds
+        // The difficulty clock (DifficultyClock.cs). Defaults: a normal mission is Impossible by minute 10.
+        [Section("Scale With Time"), Tooltip("Enemies get stronger and more numerous the longer the mission runs (Risk of Rain 2's clock)")]
+        public bool scaleWithTime = true;
+        [Min(0f), Tooltip("1 easy, 2 normal, 3 hard: how fast the clock climbs")]
+        public float difficulty = 2f;
+        [Min(0f), Tooltip("Coefficient gained per minute per difficulty point (Risk of Rain 2: 0.0506, over much longer runs)")]
+        public float scalingPerMinute = 0.1f;
+        [Min(0f), Tooltip("The clock starts this many minutes in (a later mission in a run can start harder)")]
+        public float startMinutes = 0f;
+        [Min(0f), Tooltip("The clock stops climbing at this many minutes; 0 = never")]
+        public float maxMinutes = 0f;
+        [Min(0.01f), Tooltip("The enemy level goes up 1 each time the coefficient rises this much (Risk of Rain 2: 0.33)")]
+        public float coefficientPerLevel = 0.33f;
+        [Min(0f), Tooltip("+ this fraction of maximum health per enemy level above 1 (Risk of Rain 2: 0.3)")]
+        public float healthPerLevel = 0.15f;
+        [Min(0f), Tooltip("+ this fraction of damage per enemy level above 1 (Risk of Rain 2: 0.2)")]
+        public float damagePerLevel = 0.1f;
+        [Min(0f), Tooltip("+ this fraction of every drop chance per enemy level above 1. Which rarities drop at each level is in Data/Weapon Rarity")]
+        public float dropRatePerLevel = 0.05f;
+        [Min(0f), Tooltip("How fast the horde grows with the coefficient (Risk of Rain 2's spawn credits: 0.4)")]
+        public float hordePerCoefficient = 0.4f;
+        [Min(0f), Tooltip("Each player after the first adds this to the coefficient (Risk of Rain 2: 0.3)")]
+        public float extraPlayerScaling = 0.3f;
+        [Min(0.01f), Tooltip("The tier name (Easy, Medium, Hard ...) changes each time the coefficient rises this much")]
+        public float coefficientPerTier = 0.4f;
+        [Tooltip("The difficulty bar in the top right (Prefabs/UI/Difficulty Bar); none = no bar")]
+        public Prefab difficultyBar;
+
+        [EndSection, Min(0f), Tooltip("> 0: a console summary every this many seconds")]
+        public float logSeconds = 0f;
 
         /// <summary>A living enemy as the level manager last read it.</summary>
         public struct EnemyInfo
@@ -92,11 +141,13 @@ namespace Crucible.Scripts
             get { return active != null && active.Entity != null && active.Entity.IsAlive ? active : null; }
         }
 
-        /// <summary>Always false: the tuning multipliers are not used by anything yet.</summary>
-        public bool AppliesTuning { get { return false; } }
+        /// <summary>True: the multipliers and the difficulty clock change the enemies and the waves.</summary>
+        public bool AppliesTuning { get { return true; } }
 
         // Level
         public float ElapsedGameSeconds { get; private set; }
+        /// <summary>The difficulty clock now: coefficient, enemy level, tier and the four scales.</summary>
+        public DifficultyState Difficulty { get; private set; }
         public bool Paused { get; private set; }
         public MissionState MissionState { get; private set; }
         public bool MissionFailed { get; private set; }
@@ -162,6 +213,7 @@ namespace Crucible.Scripts
         SubLevelGenerator generator;
         SpawnDirector director;
         UICanvas pauseCanvas;
+        Entity bar;
         float nextSearch, nextLog;
         bool duplicate;
 
@@ -176,11 +228,30 @@ namespace Crucible.Scripts
             active = this;
             CurrentWave = "";
             CurrentObjective = "";
+            Difficulty = DifficultyClock.Evaluate(Settings(), 0f, 1);
+            if (difficultyBar != null) bar = difficultyBar.Instantiate();
         }
 
         public override void OnDestroy()
         {
-            if (active == this) active = null;
+            if (active != this) return;
+            active = null;
+            if (bar != null && bar.IsAlive) Entity.Destroy(bar);
+            if (director != null && director.Entity != null && director.Entity.IsAlive) director.HordeScale = 1f;
+        }
+
+        /// <summary>The Inspector fields as the difficulty clock reads them.</summary>
+        public DifficultySettings Settings()
+        {
+            return new DifficultySettings
+            {
+                ScaleWithTime = scaleWithTime, Difficulty = difficulty, PerMinute = scalingPerMinute,
+                StartMinutes = startMinutes, MaxMinutes = maxMinutes, ExtraPlayerScaling = extraPlayerScaling,
+                CoefficientPerLevel = coefficientPerLevel, HealthPerLevel = healthPerLevel, DamagePerLevel = damagePerLevel, DropPerLevel = dropRatePerLevel,
+                HordePerCoefficient = hordePerCoefficient, CoefficientPerTier = coefficientPerTier,
+                HealthMultiplier = enemyHealthMultiplier, DamageMultiplier = enemyDamageMultiplier,
+                HordeMultiplier = hordeSizeMultiplier, DropMultiplier = dropRateMultiplier,
+            };
         }
 
         public override void OnUpdate(float deltaTime)
@@ -204,6 +275,9 @@ namespace Crucible.Scripts
                 ElapsedGameSeconds += deltaTime;
 
             ReadPlayers();
+            // The clock (Inspector changes in Play apply at once), then the waves follow it.
+            Difficulty = DifficultyClock.Evaluate(Settings(), ElapsedGameSeconds / 60f, PlayerCount);
+            if (director != null) director.HordeScale = Difficulty.HordeScale;
             ReadObjectives();
             ReadHorde();
 
@@ -387,7 +461,11 @@ namespace Crucible.Scripts
         /// <summary>One line with the main values, as logSeconds prints it.</summary>
         public string Summary()
         {
+            DifficultyState d = Difficulty;
             return "LevelManager: " + ElapsedGameSeconds.ToString("0.0") + " s" + (Paused ? " (paused)" : "")
+                + " | difficulty " + d.TierName + ", level " + d.Level + " (coefficient " + d.Coefficient.ToString("0.00")
+                + ": health x" + d.HealthScale.ToString("0.00") + ", damage x" + d.DamageScale.ToString("0.00")
+                + ", horde x" + d.HordeScale.ToString("0.00") + ")"
                 + " | mission " + MissionState + (MissionFailed ? " FAILED" : "")
                 + " | objectives " + ObjectivesCompleted + "/" + ObjectivesTotal + " (steps " + StepsCompleted + "/" + StepsTotal + ")"
                 + (CurrentObjective.Length > 0 ? " '" + CurrentObjective + "' " + (CurrentObjectiveProgress * 100f).ToString("0") + "%" : "")

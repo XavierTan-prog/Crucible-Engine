@@ -138,22 +138,25 @@ namespace Crucible.Scripts
         /// <summary>
         /// What drops: the rare rows first, each on its own chance; if none of them dropped, the usual
         /// rows, each on its own chance (or overrideChance, when it is 0 or more). A row with no item
-        /// drops weaponPickup. Adds to `result`.
+        /// drops weaponPickup. Adds to `result`. chanceScale multiplies every row's own chance
+        /// (the level's drop rate multiplier), not overrideChance.
         /// </summary>
-        public static void Roll(DropChance[] drops, DropChance[] rareDrops, Prefab weaponPickup, float overrideChance, Random random, List<Prefab> result)
+        public static void Roll(DropChance[] drops, DropChance[] rareDrops, Prefab weaponPickup, float overrideChance, Random random, List<Prefab> result,
+                                float chanceScale = 1f)
         {
+            if (float.IsNaN(chanceScale) || float.IsInfinity(chanceScale) || chanceScale < 0f) chanceScale = 1f;
             int before = result.Count;
             if (rareDrops != null)
                 foreach (DropChance row in rareDrops)
                 {
                     Prefab item = row.Item ?? weaponPickup;
-                    if (item != null && random.NextDouble() * 100.0 < row.ChancePercent) result.Add(item);
+                    if (item != null && random.NextDouble() * 100.0 < row.ChancePercent * chanceScale) result.Add(item);
                 }
             if (result.Count > before || drops == null) return;
             foreach (DropChance row in drops)
             {
                 Prefab item = row.Item ?? weaponPickup;
-                float chance = overrideChance >= 0f ? overrideChance : row.ChancePercent;
+                float chance = overrideChance >= 0f ? overrideChance : row.ChancePercent * chanceScale;
                 if (item != null && random.NextDouble() * 100.0 < chance) result.Add(item);
             }
         }
