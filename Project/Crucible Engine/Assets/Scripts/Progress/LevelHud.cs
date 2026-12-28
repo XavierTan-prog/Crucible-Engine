@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
+* \version       1.7
 * \brief         The level, the EXP bar and the Upgrade menu with its three
 *                cards. On the root of Prefabs/UI/Level HUD, which
 *                MechPlayer.Progress.cs puts in the scene.
@@ -26,9 +26,9 @@
 *    level gives a point (PlayerProgress.cs) and the bar goes on filling. The
 *    pull tab at the right edge counts the points and names the key. The
 *    player presses it (levelUpInput, Player/LevelUp, C) and then spends a
-*    point with 1, 2 or 3. That closes the menu, also with points left: the
-*    next card is another press. The same key puts it away without choosing,
-*    and the point stays.
+*    point with 1, 2 or 3. The menu stays open: it shows the cards for the
+*    next point, or without one the choice that was just made. Only the same
+*    key puts it away, and points that are left stay.
 *
 *    Without points the same key shows the cards of the last choice, to look
 *    at: no numbers, the taken one lit up and marked PURCHASED, the others
@@ -64,6 +64,7 @@
 *    -v1.5 Unique passives: their cards, which one to replace, and their names
 *          over the EXP bar.
 *    -v1.6 The menu also opens without points and shows the last choice.
+*    -v1.7 The menu stays open after a choice.
 *
 **************************************************************************/
 using System;
@@ -82,6 +83,7 @@ namespace Crucible.Scripts
         const float LevelPopSeconds = 0.3f;
         const float CardsSlideSeconds = 0.35f;   // the whole way, in or out
         const float CardsReadyAt = 0.5f;       // how far in they have to be before one can be picked: nobody has read them earlier
+        const float NewCardsSeconds = 0.4f;    // new cards in the open menu: a number pressed twice must not pick one of them
 
         static readonly Color ExpColour = new Color(0.25f, 0.7f, 1f);
         static readonly Color ReadyColour = new Color(1f, 0.82f, 0.25f);
@@ -111,9 +113,9 @@ namespace Crucible.Scripts
         readonly CardPieces[] pieces = new CardPieces[PlayerProgress.CardCount];
 
         bool boxShown = true, cardsShown;
-        bool wantsCards;             // the player opened the cards, and has not chosen or put them away
+        bool wantsCards;             // the player opened the cards, and has not put them away
         float cardsIn;               // 0 = past the edge, 1 = open
-        bool cardsSpent;             // one was chosen: these go all the way out before new ones come in
+        float newCardsLeft;          // seconds until one of the new cards can be picked
         int shownLevel = -1, shownExp = -1;
         int shownWorn = -1, shownActive;    // PlayerProgress.WornVersion, and a bit for each lit name
         UpgradeCard shownReplacing;
@@ -262,29 +264,29 @@ namespace Crucible.Scripts
         {
             bool canPress = visible && mech.GameplayInputActive;
             bool chosen = false;
+            if (visible && newCardsLeft > 0f) newCardsLeft -= deltaTime;
             // Cards that slide out are no longer on offer, and those of the last choice never are.
-            if (canPress && wantsCards && !cardsSpent && shownToPick && cardsIn >= CardsReadyAt)
+            if (canPress && wantsCards && shownToPick && cardsIn >= CardsReadyAt && newCardsLeft <= 0f)
                 for (int i = 0; i < Keys.Length && !chosen; i++)
                     chosen = Input.IsPressed(Keys[i]) && PlayerProgress.Choose(i, mech);
 
-            // A choice closes them, also with points left, and with the key pressed in the same frame too.
-            if (chosen) { wantsCards = false; cardsSpent = true; }
-            else if (canPress && levelUp != null && levelUp.WasPressedThisFrame())
+            if (chosen) ChangeCards(mech);
+            if (canPress && levelUp != null && levelUp.WasPressedThisFrame())
             {
                 if (wantsCards && PlayerProgress.Replacing != null) PlayerProgress.StopReplacing();
                 else wantsCards = !wantsCards;
             }
             if (mech == null || mech.IsDead) wantsCards = false;
             if (!wantsCards) PlayerProgress.StopReplacing();
-            else if (visible && cardsShown && !cardsSpent)   // cards on their way out stay as they are
+            else if (visible && cardsShown)   // cards on their way out stay as they are
             {
                 // The step between the cards and the worn passives, either way, or a point comes in while the last choice
                 // is on the screen: not before the orb has landed. Cards on offer stay until there is no point at all.
                 bool toPick = (shownToPick ? PlayerProgress.Points : PointsOnTab) > 0;
-                if (PlayerProgress.Replacing != shownReplacing || toPick != shownToPick) FillCards(mech);
+                if (PlayerProgress.Replacing != shownReplacing || toPick != shownToPick) ChangeCards(mech);
             }
 
-            SlideCards(mech, visible, canPress && wantsCards && !cardsSpent, deltaTime);
+            SlideCards(mech, visible, canPress && wantsCards, deltaTime);
         }
 
         // Moves them one frame in or out from wherever they are, so turning round halfway needs nothing extra. The tab
@@ -293,7 +295,6 @@ namespace Crucible.Scripts
         {
             float before = cardsIn;
             cardsIn = visible ? MechMath.Clamp01(cardsIn + (open ? deltaTime : -deltaTime) / CardsSlideSeconds) : 0f;
-            if (cardsIn <= 0f) cardsSpent = false;   // out of sight: new ones may come in
             if (cardsIn == before) return;
 
             bool show = cardsIn > 0f;
@@ -301,6 +302,13 @@ namespace Crucible.Scripts
             cardsShown = show;
             tab.ShowCards(show);
             if (show) FillCards(mech);   // after it, or a card place that stays empty would be switched on with the rest
+        }
+
+        // Other cards in the menu while it is open.
+        void ChangeCards(MechPlayer mech)
+        {
+            FillCards(mech);
+            newCardsLeft = NewCardsSeconds;
         }
 
         void FillCards(MechPlayer mech)
