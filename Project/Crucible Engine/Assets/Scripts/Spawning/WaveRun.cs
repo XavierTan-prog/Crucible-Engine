@@ -14,7 +14,7 @@
 *    which waves run and does the engine work through the delegates.
 *    TrySpawn, in Unity's order:
 *      1. drop members that died
-*      2. at MaxConcurrent: skip this turn
+*      2. at MaxConcurrent (x CapScale, the difficulty clock): skip this turn
 *      3. weighted pick among affordable enemies; none: OutOfResource
 *      4. a spot from a random usable source; none: skip
 *      5. over the owner's budget (Liberation): skip
@@ -23,6 +23,7 @@
 *
 * \history
 *    -v1.0       ported from Unity's SpawnDirector
+*    -v1.1       CapScale: the difficulty clock raises MaxConcurrent
 *
 **************************************************************************/
 using System;
@@ -37,6 +38,13 @@ namespace Crucible.@Scripts
         public WaveRoster<T> Roster { get; private set; }
         public object Owner { get; private set; }
         public int Budget = -1;     // most spawn cost alive at once (-1 = no limit), set by the owner
+        public float CapScale = 1f; // x MaxConcurrent (the difficulty clock's horde scale)
+
+        /// <summary>Most of this wave's enemies alive at once: MaxConcurrent x CapScale (0 = no limit).</summary>
+        public int MaxAlive
+        {
+            get { return Settings.MaxConcurrent > 0 ? Math.Max(1, (int)Math.Round(Settings.MaxConcurrent * Math.Max(0f, CapScale))) : 0; }
+        }
         public int TotalSpawned { get; private set; }
 
         readonly ISpawnSource[] sources;
@@ -68,7 +76,8 @@ namespace Crucible.@Scripts
         public T TrySpawn(Random random, Func<T, bool> alive, Func<WaveEnemy, Vector3, Quaternion, T> spawn)
         {
             Roster.Prune(alive);
-            if (Settings.MaxConcurrent > 0 && Roster.Count >= Settings.MaxConcurrent) { Cycle.Skipped(); return null; }
+            int cap = MaxAlive;
+            if (cap > 0 && Roster.Count >= cap) { Cycle.Skipped(); return null; }
             int pick = WaveCycle.Pick(costs, weights, Cycle.Resource, (float)random.NextDouble());
             if (pick < 0) { Cycle.OutOfResource(); return null; }
             Vector3 position; Quaternion rotation;

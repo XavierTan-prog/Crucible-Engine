@@ -209,7 +209,22 @@ namespace Crucible.Scripts
             selectionIndex = selectionCount = -1;   // the counter went with the old text: ShowSelection redraws it
         }
 
-        public void SetPartName(PartData def) { SetPartName(def != null ? def.Id : null); }
+        /// <summary>The part's name, in its rarity's colour (WeaponRarity.cs).</summary>
+        public void SetPartName(PartData def)
+        {
+            SetPartName(def != null ? def.Id : null);
+            shownName = InRarityColour(WeaponRarity.Of(def), shownName);
+            if (nameText != null) nameText.Text = shownName;
+        }
+
+        static string InRarityColour(RarityTier rarity, string text)
+        {
+            if (rarity == null) return text;
+            Color c = rarity.Colour;
+            return "<color=#" + Hex(c.R) + Hex(c.G) + Hex(c.B) + ">" + text + "</color>";
+        }
+
+        static string Hex(float channel) { return ((int)Math.Round(MechMath.Clamp01(channel) * 255f)).ToString("X2"); }
 
         /// <summary>PartType: any text, e.g. "SHOULDER".</summary>
         public void SetPartType(string type)
@@ -470,8 +485,11 @@ namespace Crucible.Scripts
                 v.Append(value);
             };
 
+            RarityTier rarity = WeaponRarity.Of(def);
+            if (rarity != null) add("Rarity", InRarityColour(rarity, rarity.Name));
             if (def.IsWeapon)
             {
+                if (def.Health > 0f) add("Health", "+" + Num(def.Health));
                 if (def.Damage > 0f)
                 {
                     // Per bullet; an attack that fires several says how many ("25 x 6": a shotgun's pellets).

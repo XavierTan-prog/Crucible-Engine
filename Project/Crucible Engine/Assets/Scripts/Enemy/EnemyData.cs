@@ -74,9 +74,9 @@ namespace Crucible.Scripts
         public EnemyPhase[] Phases;
 
         [Section("Drops")]
-        [Inline] [Tooltip("What it may drop when it dies. Each row rolls its own chance; every row that rolls drops. An empty item = its weapon's pickup")]
+        [Inline] [Tooltip("What it may drop when it dies: one item at most. Each row rolls its own chance; if several succeed, one of them is picked at random. An empty item = its weapon's pickup")]
         public DropChance[] Drops = { new DropChance { ChancePercent = 25f } };
-        [Inline] [Tooltip("Rolled first, each on its own chance. If any of these drop, the Drops above don't")]
+        [Inline] [Tooltip("Rolled first, each on its own chance. If any of these succeed, one of them drops and the Drops above don't")]
         public DropChance[] RareDrops;
 
         [Section("Preview")]
@@ -136,26 +136,38 @@ namespace Crucible.Scripts
         [Min(0f)] [Tooltip("% chance it drops, 0 to 100")] public float ChancePercent;
 
         /// <summary>
-        /// What drops: the rare rows first, each on its own chance; if none of them dropped, the usual
+        /// Which rows succeed: the rare rows first, each on its own chance; if none of them did, the usual
         /// rows, each on its own chance (or overrideChance, when it is 0 or more). A row with no item
-        /// drops weaponPickup. Adds to `result`.
+        /// means weaponPickup. Adds to `result`; an enemy drops only one of them (PickOne). True if a
+        /// rare row succeeded. chanceScale multiplies every row's own chance
+        /// (the level's drop rate multiplier), not overrideChance.
         /// </summary>
-        public static void Roll(DropChance[] drops, DropChance[] rareDrops, Prefab weaponPickup, float overrideChance, Random random, List<Prefab> result)
+        public static bool Roll(DropChance[] drops, DropChance[] rareDrops, Prefab weaponPickup, float overrideChance, Random random, List<Prefab> result,
+                                float chanceScale = 1f)
         {
+            if (float.IsNaN(chanceScale) || float.IsInfinity(chanceScale) || chanceScale < 0f) chanceScale = 1f;
             int before = result.Count;
             if (rareDrops != null)
                 foreach (DropChance row in rareDrops)
                 {
                     Prefab item = row.Item ?? weaponPickup;
-                    if (item != null && random.NextDouble() * 100.0 < row.ChancePercent) result.Add(item);
+                    if (item != null && random.NextDouble() * 100.0 < row.ChancePercent * chanceScale) result.Add(item);
                 }
-            if (result.Count > before || drops == null) return;
+            if (result.Count > before) return true;
+            if (drops == null) return false;
             foreach (DropChance row in drops)
             {
                 Prefab item = row.Item ?? weaponPickup;
-                float chance = overrideChance >= 0f ? overrideChance : row.ChancePercent;
+                float chance = overrideChance >= 0f ? overrideChance : row.ChancePercent * chanceScale;
                 if (item != null && random.NextDouble() * 100.0 < chance) result.Add(item);
             }
+            return false;
+        }
+
+        /// <summary>The one item that drops: any of those that succeeded, equally likely; null if none did.</summary>
+        public static Prefab PickOne(List<Prefab> succeeded, Random random)
+        {
+            return succeeded.Count > 0 ? succeeded[random.Next(succeeded.Count)] : null;
         }
     }
 

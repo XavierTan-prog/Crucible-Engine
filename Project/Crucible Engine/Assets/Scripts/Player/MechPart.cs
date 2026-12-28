@@ -38,6 +38,9 @@
 *          on the ground below it.
 *    v1.3  rollLootStats: a part that starts loose rolls its stats +-10%
 *          (MechPartStatRoll, Unity's PartStatRoll); mounted parts don't.
+*          It rolls a rarity with it (WeaponRarity.cs): a higher damage or
+*          health range, likelier the higher the enemy level when it appears.
+*          A loose part glows in its rarity's colour (Parts/DropGlow.cs).
 *    v1.4  hitSound: played (3D, SFX bus) where one of the player's attacks with
 *          this weapon lands, once per attack. equipSound / unequipSound for
 *          part swaps (2D).
@@ -129,7 +132,7 @@ namespace Crucible.Scripts
             Def = PartData.Find(partId);
             Entity parent = Transform.Parent;
             bool startsMounted = parent != null && parent.Name.StartsWith("Mount ");
-            if (rollLootStats && !startsMounted && Def != null) Def = MechPartStatRoll.Create(Def, MechPartStatRoll.NewSeed());
+            if (rollLootStats && !startsMounted && Def != null) Def = MechPartStatRoll.CreateDrop(Def, MechPartStatRoll.NewSeed(), WeaponRarity.CurrentLevel);
             if (Def != null && Def.IsWeapon) Weapon = new MechWeapon(Def);
             Entity labelEntity = Entity.FindChild("Label");
             label = labelEntity != null ? labelEntity.GetComponent<WorldText>() : null;
@@ -140,16 +143,19 @@ namespace Crucible.Scripts
         /// <summary>
         /// Re-rolls this loose part's stats from a known seed (Unity: Part.RollLootStats(seed), for
         /// loot spawners or saves). Refused once the part is mounted. A fresh weapon state comes
-        /// with it (full ammo for the rolled magazine and reserve).
+        /// with it (full ammo for the rolled magazine and reserve). Its rarity is rolled for
+        /// this enemy level (WeaponRarity.cs).
         /// </summary>
-        public bool RollLootStats(int seed)
+        public bool RollLootStats(int seed, int level)
         {
             if (IsMounted || Def == null) return false;
-            Def = MechPartStatRoll.Create(Def, seed);
+            Def = MechPartStatRoll.CreateDrop(Def, seed, level);
             Weapon = Def.IsWeapon ? new MechWeapon(Def) : null;
             RefreshLabel();
             return true;
         }
+
+        public bool RollLootStats(int seed) { return RollLootStats(seed, WeaponRarity.CurrentLevel); }
 
         /// <summary>Back to the catalogue's authored stats (Unity: KeepAuthoredStats). Loose parts only.</summary>
         public bool KeepAuthoredStats()
@@ -179,6 +185,7 @@ namespace Crucible.Scripts
         public override void OnDestroy()
         {
             MechPlayer.ForgetPart(this);
+            RemoveGlow();
         }
 
         /// <summary>
@@ -409,13 +416,39 @@ namespace Crucible.Scripts
             RefreshLabel();
         }
 
+        DropGlow glow;          // on the ground under a loose part (WeaponRarity's Glow prefab)
+
+        /// <summary>The glow under this part, or null: it is mounted, or its rarity has none.</summary>
+        public DropGlow Glow { get { return glow != null && glow.IsAlive ? glow : null; } }
+
+        // A root entity, not a child: the part lies turned (mountFrame) and scaled, and the shaft must stand upright.
+        void RefreshGlow()
+        {
+            RarityTier rarity = IsMounted ? null : WeaponRarity.Of(Def);
+            Prefab prefab = WeaponRarity.Current.Glow;
+            if (rarity == null || rarity.Glow <= 0f || prefab == null) { RemoveGlow(); return; }
+            Vector3 ground = Transform.WorldPosition - Vector3.Up * groundLift;
+            if (Glow == null) glow = DropGlow.Spawn(prefab, ground);
+            if (glow != null) glow.Set(ground, rarity.Colour, rarity.Glow);
+        }
+
+        void RemoveGlow()
+        {
+            if (glow != null) glow.Remove();
+            glow = null;
+        }
+
+        // Whatever changed what this part is or where it lies: its glow and its label follow.
         void RefreshLabel()
         {
+            RefreshGlow();
             if (label == null) return;
             string name = Def != null ? Def.Name : partId;
+            RarityTier rarity = WeaponRarity.Of(Def);
+            if (rarity != null) name = rarity.Name.ToUpperInvariant() + " " + name;
             if (IsMounted) label.Text = string.Empty;
             else if (highlighted) { label.Text = name + "\n" + prompt; label.Color = new Color(1f, 0.85f, 0.25f); }
-            else { label.Text = name; label.Color = Color.White; }
+            else { label.Text = name; label.Color = rarity != null ? rarity.Colour : Color.White; }
         }
     }
 }

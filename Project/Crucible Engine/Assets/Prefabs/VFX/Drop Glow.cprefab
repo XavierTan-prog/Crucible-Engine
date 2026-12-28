@@ -1,0 +1,124 @@
+{
+    "version": 3,
+    "name": "Drop Glow",
+    "entities": [
+        {
+            "id": "D209610000000012",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "EntityName": {
+                    "name": "Drop Glow"
+                }
+            }
+        },
+        {
+            "id": "D209610000000013",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "Beam": {
+                    "on": true,
+                    "start": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "end": {
+                        "x": 0,
+                        "y": 5,
+                        "z": 0
+                    },
+                    "width": 0.7,
+                    "endWidth": 0.0,
+                    "segments": 8,
+                    "uvLength": 0,
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    },
+                    "materialAsset": 3135895594118051130
+                },
+                "EntityName": {
+                    "name": "Shaft"
+                }
+            }
+        },
+        {
+            "id": "D209610000000014",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0.9,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "Light": {
+                    "type": "Point",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    },
+                    "intensity": 6,
+                    "range": 5,
+                    "innerConeDeg": 20,
+                    "outerConeDeg": 30,
+                    "enabled": true,
+                    "castShadows": false
+                },
+                "EntityName": {
+                    "name": "Light"
+                }
+            }
+        }
+    ]
+}

@@ -17,6 +17,11 @@ namespace Crucible.Scripts
     // takes the most recent live suggestion and tells its brain. Clearing a suggestion
     // (null) sends it back to the nearest player.
     //
+    // Difficulty: the level's difficulty clock (LevelManager, Level/Mission/DifficultyClock.cs) is read
+    // once, as it spawns - maximum health right after ApplyData, damage once an elite has its weapon -
+    // so an enemy keeps the level it came at. No level manager (the zoo, the enemy editor) = level 1.
+    // Drops read the drop multiplier when it dies.
+    //
     // As a weapon wielder (IWeaponUser, Weapons/WeaponMechanic.cs) an enemy fires the shared
     // projectile mechanics (pellets, salvos, arcs) and heals from lifesteal; it has no mech body
     // for a hook pull, a shield block, a rock sweep or punch combos, so weapons that need them
@@ -61,6 +66,37 @@ namespace Crucible.Scripts
                 legs.Acceleration = data.Acceleration;
                 legs.AngularSpeed = data.TurnSpeed;
             }
+        }
+
+        // ---- Difficulty -----------------------------------------------------------------------
+
+        DifficultyState spawnDifficulty = DifficultyState.Neutral;
+
+        /// <summary>The difficulty clock as it was when this enemy spawned (its level, health and damage scales).</summary>
+        public DifficultyState SpawnDifficulty { get { return spawnDifficulty; } }
+        /// <summary>The enemy level it spawned at, 1 without a level manager.</summary>
+        public int Level { get { return spawnDifficulty.Level; } }
+
+        void ApplyDifficultyHealth()
+        {
+            LevelManager level = LevelManager.Active;
+            spawnDifficulty = level != null ? level.Difficulty : DifficultyState.Neutral;
+            maximumHealth *= spawnDifficulty.HealthScale;
+        }
+
+        // Every way it deals damage: weapon hits and shots, unarmed hits, a prefab-only spinner's charge.
+        void ApplyDifficultyDamage()
+        {
+            float scale = spawnDifficulty.DamageScale;
+            weaponDamageMultiplier *= scale;
+            damage *= scale;
+            chargeDamage *= scale;
+        }
+
+        // x every drop row's chance when it dies (the difficulty clock's drop rate).
+        static float DropChanceScale
+        {
+            get { LevelManager level = LevelManager.Active; return level != null ? level.Difficulty.DropScale : 1f; }
         }
 
         // ---- Target ---------------------------------------------------------------------------
