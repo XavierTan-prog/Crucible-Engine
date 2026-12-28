@@ -5,7 +5,7 @@
 * \date          2 November 2026
 * \version       1.0
 * \brief         Internal calls behind the C# UI classes (UIText, UIImage,
-*                UISlider, UIButton, UIRect, UICanvas incl. its world-space
+*                UISlider, UIButton, UIRect, UIScrollView, UICanvas incl. its world-space
 *                settings, the static UI, and WorldText) -
 *                ManagedScripts/Runtime/UI.cs, WorldText.cs.
 *
@@ -37,6 +37,7 @@
 #include "UI/UIComponents.h"
 #include "UI/UIEvents.h"
 #include "UI/UISystem.h"
+#include "Graphics/RenderSystem.h"   // the game screen size (UIScrollView)
 #include "AssetPipe/Assetmanager.h"
 #if CRUCIBLE_WITH_MONO
 #include <algorithm>
@@ -66,6 +67,9 @@ namespace Crucible::ScriptBindings
 		static_assert(static_cast<int>(UICanvas::RenderMode::ScreenSpace) == 0 &&
 		                  static_cast<int>(UICanvas::RenderMode::WorldSpace) == 1,
 		              "UICanvas::RenderMode changed - update CanvasRenderMode in ManagedScripts/Runtime/UI.cs");
+		static_assert(static_cast<int>(UIScrollView::Scrollbars::Auto) == 0 &&
+		                  static_cast<int>(UIScrollView::Scrollbars::Hidden) == 2,
+		              "UIScrollView::Scrollbars changed - update ScrollbarMode in ManagedScripts/Runtime/UI.cs");
 
 		// ======================================================================
 		// This frame's UI events (main thread)
@@ -528,6 +532,135 @@ namespace Crucible::ScriptBindings
 		}
 
 		// ======================================================================
+		// UIScrollView (offsets cross in reference pixels, within the content).
+		// Laid out on the spot, so children added or resized earlier in the
+		// same frame already count.
+		// ======================================================================
+
+		/*********************************************************************
+		 \brief  Lays out a UI element for the current game screen.
+		 \return False if it is not on a canvas or is switched off.
+		 *********************************************************************/
+		bool LayoutNow(Entity entity, UI::LayoutItem& out)
+		{
+			const Renderer* renderer = CurrentRenderer();
+			const Math::vec2 screen = renderer ? Math::vec2(renderer->GetGameScreenSize()) : Math::vec2(0.0f);
+			return UI::LayoutElement(*EntityContext::GetWorld(), entity, out, screen) &&
+			       out.scale > 0.0f;
+		}
+
+		bool LayoutScrollViewNow(int32_t index, int32_t generation, Entity& entity, UI::LayoutItem& out)
+		{
+			return EntityContext::ResolveEntity(index, generation, entity) && LayoutNow(entity, out) && out.scrollView;
+		}
+
+		int32_t ManagedScrollViewGetOffset(int32_t index, int32_t generation, ScriptVec2* out) noexcept
+		{
+			try
+			{
+				Entity entity;
+				UI::LayoutItem view;
+				if (!out || !LayoutScrollViewNow(index, generation, entity, view))
+					return GetVec2<UIScrollView, &UIScrollView::scrollOffset>(index, generation, out);
+				const Math::vec2 offset = view.ScrollOffset() / view.scale;
+				*out = {offset.x, offset.y};
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		/*********************************************************************
+		 \brief  UIScrollView.ScrollOffset = and ScrollTo(offset, smooth).
+		 *********************************************************************/
+		int32_t ManagedScrollViewSetOffset(int32_t index, int32_t generation, const ScriptVec2* value,
+		                                   int32_t smooth) noexcept
+		{
+			try
+			{
+				if (!value || !std::isfinite(value->x) || !std::isfinite(value->y))
+					return 0;
+				Entity entity;
+				UI::LayoutItem view;
+				const bool shown = LayoutScrollViewNow(index, generation, entity, view);
+				UIScrollView* scroll = WriteUI<UIScrollView>(index, generation);
+				if (!scroll)
+					return 0;
+				Math::vec2 offset(value->x, value->y);
+				// Not laid out (switched off): stored as given, and kept within the content when it shows.
+				if (shown)
+					offset = glm::clamp(offset, Math::vec2(0.0f), glm::max(view.ScrollRange() / view.scale, Math::vec2(0.0f)));
+				if (shown && smooth != 0)
+					scroll->GlideTo(view.ScrollOffset() / view.scale, offset);
+				else
+					scroll->JumpTo(offset);
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		int32_t ManagedScrollViewGetMaxOffset(int32_t index, int32_t generation, ScriptVec2* out) noexcept
+		{
+			try
+			{
+				Entity entity;
+				UI::LayoutItem view;
+				if (!out || !LayoutScrollViewNow(index, generation, entity, view))
+					return 0;
+				const Math::vec2 most = glm::max(view.ScrollRange() / view.scale, Math::vec2(0.0f));
+				*out = {most.x, most.y};
+				return 1;
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		int32_t ManagedScrollViewSetContentSize(int32_t index, int32_t generation, const ScriptVec2* value) noexcept
+		{
+			if (!value || value->x < 0.0f || value->y < 0.0f)
+				return 0;
+			return SetVec2<UIScrollView, &UIScrollView::contentSize>(index, generation, value);
+		}
+
+		/*********************************************************************
+		 \brief  UIScrollView.ScrollTo: scrolls just far enough to show a UI
+		         element somewhere inside the view.
+		 \return 1, or 0 if it is not inside this view or not laid out.
+		 *********************************************************************/
+		int32_t ManagedScrollViewScrollTo(int32_t index, int32_t generation, int32_t targetIndex,
+		                                  int32_t targetGeneration, int32_t smooth) noexcept
+		{
+			try
+			{
+				Entity entity, target;
+				UI::LayoutItem view, element;
+				if (!LayoutScrollViewNow(index, generation, entity, view) ||
+				    !EntityContext::ResolveEntity(targetIndex, targetGeneration, target))
+					return 0;
+				const World& world = *EntityContext::GetWorld();
+				Entity parent = world.GetParent(target);
+				while (parent.IsValid() && parent != entity)
+					parent = world.GetParent(parent);
+				if (!parent.IsValid() || !LayoutNow(target, element))
+					return 0;
+				const Math::vec2 offset = UI::ScrollOffsetToShow(view, element) / view.scale;
+				const ScriptVec2 value{offset.x, offset.y};
+				return ManagedScrollViewSetOffset(index, generation, &value, smooth);
+			}
+			catch (...)
+			{
+				return 0;
+			}
+		}
+
+		// ======================================================================
 		// UIImage.Texture / UIText.Font (asset guids; UISystem resolves them
 		// every frame, so a change shows the same frame)
 		// ======================================================================
@@ -773,6 +906,42 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.UICanvas::SetFadeStartInternal", &SetFloat<UICanvas, &UICanvas::fadeStart, false>);
 		Add("Crucible.UICanvas::GetFadeEndInternal", &GetFloat<UICanvas, &UICanvas::fadeEnd>);
 		Add("Crucible.UICanvas::SetFadeEndInternal", &SetFloat<UICanvas, &UICanvas::fadeEnd, false>);
+
+		// UIScrollView
+		Add("Crucible.UIScrollView::GetVerticalInternal", &GetFlag<UIScrollView, &UIScrollView::vertical>);
+		Add("Crucible.UIScrollView::SetVerticalInternal", &SetFlag<UIScrollView, &UIScrollView::vertical>);
+		Add("Crucible.UIScrollView::GetHorizontalInternal", &GetFlag<UIScrollView, &UIScrollView::horizontal>);
+		Add("Crucible.UIScrollView::SetHorizontalInternal", &SetFlag<UIScrollView, &UIScrollView::horizontal>);
+		Add("Crucible.UIScrollView::GetAutoContentSizeInternal", &GetFlag<UIScrollView, &UIScrollView::autoContentSize>);
+		Add("Crucible.UIScrollView::SetAutoContentSizeInternal", &SetFlag<UIScrollView, &UIScrollView::autoContentSize>);
+		Add("Crucible.UIScrollView::GetContentSizeInternal", &GetVec2<UIScrollView, &UIScrollView::contentSize>);
+		Add("Crucible.UIScrollView::SetContentSizeInternal", &ManagedScrollViewSetContentSize);
+		Add("Crucible.UIScrollView::GetScrollOffsetInternal", &ManagedScrollViewGetOffset);
+		Add("Crucible.UIScrollView::SetScrollOffsetInternal", &ManagedScrollViewSetOffset);
+		Add("Crucible.UIScrollView::GetMaxScrollOffsetInternal", &ManagedScrollViewGetMaxOffset);
+		Add("Crucible.UIScrollView::ScrollToInternal", &ManagedScrollViewScrollTo);
+		Add("Crucible.UIScrollView::GetWheelSpeedInternal", &GetFloat<UIScrollView, &UIScrollView::wheelSpeed>);
+		Add("Crucible.UIScrollView::SetWheelSpeedInternal", &SetFloat<UIScrollView, &UIScrollView::wheelSpeed, true>);
+		Add("Crucible.UIScrollView::GetSmoothScrollingInternal", &GetFlag<UIScrollView, &UIScrollView::smoothScrolling>);
+		Add("Crucible.UIScrollView::SetSmoothScrollingInternal", &SetFlag<UIScrollView, &UIScrollView::smoothScrolling>);
+		Add("Crucible.UIScrollView::GetSmoothSpeedInternal", &GetFloat<UIScrollView, &UIScrollView::smoothSpeed>);
+		Add("Crucible.UIScrollView::SetSmoothSpeedInternal", &SetFloat<UIScrollView, &UIScrollView::smoothSpeed, false>);
+		Add("Crucible.UIScrollView::GetDragToScrollInternal", &GetFlag<UIScrollView, &UIScrollView::dragToScroll>);
+		Add("Crucible.UIScrollView::SetDragToScrollInternal", &SetFlag<UIScrollView, &UIScrollView::dragToScroll>);
+		Add("Crucible.UIScrollView::GetMomentumInternal", &GetFlag<UIScrollView, &UIScrollView::momentum>);
+		Add("Crucible.UIScrollView::SetMomentumInternal", &SetFlag<UIScrollView, &UIScrollView::momentum>);
+		Add("Crucible.UIScrollView::GetMomentumSlowdownInternal", &GetFloat<UIScrollView, &UIScrollView::momentumSlowdown>);
+		Add("Crucible.UIScrollView::SetMomentumSlowdownInternal", &SetFloat<UIScrollView, &UIScrollView::momentumSlowdown, false>);
+		Add("Crucible.UIScrollView::GetScrollbarsInternal",
+		    &GetEnum<UIScrollView, UIScrollView::Scrollbars, &UIScrollView::scrollbars>);
+		Add("Crucible.UIScrollView::SetScrollbarsInternal",
+		    &SetEnum<UIScrollView, UIScrollView::Scrollbars, &UIScrollView::scrollbars, UIScrollView::Scrollbars::Hidden>);
+		Add("Crucible.UIScrollView::GetScrollbarSizeInternal", &GetFloat<UIScrollView, &UIScrollView::scrollbarSize>);
+		Add("Crucible.UIScrollView::SetScrollbarSizeInternal", &SetFloat<UIScrollView, &UIScrollView::scrollbarSize, false>);
+		Add("Crucible.UIScrollView::GetTrackColorInternal", &GetColor<UIScrollView, &UIScrollView::trackColour>);
+		Add("Crucible.UIScrollView::SetTrackColorInternal", &SetColor<UIScrollView, &UIScrollView::trackColour>);
+		Add("Crucible.UIScrollView::GetHandleColorInternal", &GetColor<UIScrollView, &UIScrollView::handleColour>);
+		Add("Crucible.UIScrollView::SetHandleColorInternal", &SetColor<UIScrollView, &UIScrollView::handleColour>);
 
 		// WorldText (Text/WorldText.h; WorldTextSystem reads it every frame and only lays the
 		// text out again when the text or a layout setting changes)

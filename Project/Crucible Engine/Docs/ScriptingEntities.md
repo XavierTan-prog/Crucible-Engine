@@ -171,7 +171,7 @@ public override void OnUpdate(float deltaTime)
   `MeshRenderer`, `PlayerController`, `WorldText`, `MaterialParams`,
   `FlowFieldAgent`, `FlowFieldSurface`, `StateGraphAgent`, `Terrain`, and the
   UI components (`UIText`, `UIImage`, `UISlider`, `UIButton`, `UIRect`,
-  `UICanvas`). The list lives in `kScriptComponentTypes` (ScriptTypes.h).
+  `UICanvas`, `UIScrollView`). The list lives in `kScriptComponentTypes` (ScriptTypes.h).
 - The Inspector refuses an entity without the component (no highlight, and a
   tooltip such as "Barrel has no RigidBody"). The field reads
   `Door (RigidBody)`, or `Door (no RigidBody)` if the component was removed
@@ -329,6 +329,17 @@ Get them with `GetComponent<T>()` on the UI entity (`ManagedScripts/Runtime/UI.c
 - `UIRect`: `Position`, `Size` (reference pixels, **+y down**), `Rotation`,
   `GetScreenRect(out min, out max)` (last frame's box in screen pixels).
 - `UICanvas`: `Enabled` (show / hide a whole HUD or menu).
+- `UIScrollView`: `ScrollOffset` (reference pixels from the top-left, **+y
+  down**; setting it stays within the content), `MaxScrollOffset`,
+  `ScrollTo(element)` (scrolls just far enough to show something inside it),
+  `ScrollTo(offset)`; both take `smooth: true` to glide there; pressing the
+  content or setting `ScrollOffset` ends a glide. `SmoothScrolling` (the wheel glides),
+  `SmoothSpeed` (both; higher is faster), `Momentum` (slides on after a drag),
+  `MomentumSlowdown` (higher stops sooner),
+  `ContentSize`, `AutoContentSize`, `Vertical`, `Horizontal`, `WheelSpeed`,
+  `DragToScroll`, `Scrollbars` (`ScrollbarMode`: Auto, Always, Hidden),
+  `ScrollbarSize`, `TrackColor`, `HandleColor`. While the player is dragging, the
+  drag wins over a script setting `ScrollOffset`. Test script: `ScrollViewTest.cs`.
 - Static `UI`: `MenuOpen` (the Escape menu; applied next frame),
   `WasActionTriggered("Id")` for buttons whose On Click is Custom.
 

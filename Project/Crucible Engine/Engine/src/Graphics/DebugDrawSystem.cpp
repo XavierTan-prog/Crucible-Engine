@@ -149,7 +149,7 @@ namespace Crucible {
 	void DebugDrawSystem::Describe(SystemDesc& desc) const {
 
 		desc.Reads<Transform, WorldTransform, Collider, RigidBody, CharacterController, Light, MeshRenderer, CameraComponent,
-		           UICanvas, UIRect, HierarchyNode, AudioSource, AudioListener, ParticleEmitter, SceneHidden>()   // world canvases' pages and the selected element's rect
+		           UICanvas, UIRect, UIScrollView, HierarchyNode, AudioSource, AudioListener, ParticleEmitter, SceneHidden>()   // world canvases' pages and the selected element's rect
 			.RunAfter<HierarchyTransformSystem>()        // WorldTransform must be this frame's
 			.Affinity(SystemAffinity::MainThread);       // Renderer/ResourceManager aren't thread-safe
 
@@ -217,6 +217,12 @@ namespace Crucible {
 			std::array<glm::vec3, 4> corners;
 			for (int i = 0; i < 4; ++i) { corners[i] = WorldUIPlanePoint(plane, WorldCanvasToPlane(*canvas, page[i])); }
 			outline(corners, kWorldUISelected);
+			// A scroll view: also its whole content, in blue (the selection outline is the window onto it).
+			if (item.scrollView) {
+				const auto content = item.CornersOf(item.content);
+				for (int i = 0; i < 4; ++i) { corners[i] = WorldUIPlanePoint(plane, WorldCanvasToPlane(*canvas, content[i])); }
+				outline(corners, glm::vec4(0.25f, 0.45f, 1.0f, 1.0f));
+			}
 			break;
 		}
 	}   // DebugDrawSystem::DrawWorldUI()

@@ -1,7 +1,8 @@
 /*************************************************************************
   \file       UIComponents.h
   \brief
-    The UI components (UICanvas, UIRect, UIImage, UIButton, UIText, UISlider): the
+    The UI components (UICanvas, UIRect, UIImage, UIButton, UIText, UISlider,
+    UIScrollView): the
     structs, their ECS bindings and their RTTR registration, in one file.
   \details
     ECS: ComponentKind.h gives them kinds 17-21 and lists them in
@@ -267,6 +268,92 @@ namespace Crucible {
 	};
 	CRUCIBLE_COMPONENT(UISlider, UISlider)
 
+	/*************************************************************************
+	 \brief  A window onto a larger area. The entity's UIRect is the window;
+			 its child elements lie on the content behind it, which slides as
+			 the player scrolls. Whatever is outside the window is not drawn
+			 and can't be clicked.
+	 \details
+		- Children: any UI elements, nested as usual (scroll views too).
+		  Their anchors are relative to the content, so (0, 0) is its top-left.
+		- The content is contentSize, but never smaller than the window, and
+		  exactly the window's size along an axis that doesn't scroll.
+		- autoContentSize: the content reaches as far right / down as the
+		  children do. Their anchors are then relative to the window's size
+		  (the content's depends on them); text past its own rect isn't counted.
+		- Play mode: mouse wheel (Shift, or a view that only scrolls
+		  sideways: horizontal), dragging the content, or the scrollbars. A
+		  view already at its end passes the wheel to the one it is inside.
+		- The scrollbars are drawn over the content, on the window's right and
+		  bottom edges - no child entities needed.
+		- The window is always cut as an upright rectangle: don't rotate a
+		  scroll view (or what it is in). Its children can be rotated.
+		- On a world-space canvas it is shown and cut, but, like all UI
+		  there, doesn't react to the mouse.
+	 *************************************************************************/
+	struct UIScrollView {
+		enum class Scrollbars : std::uint8_t {
+			Auto,     // shown along an axis when there is something to scroll
+			Always,   // shown along every axis that is switched on
+			Hidden,
+		};
+
+		bool       vertical        = true;
+		bool       horizontal      = false;
+		bool       autoContentSize = false;                  // fit the content to the children
+		Math::vec2 contentSize{ 800.0f, 800.0f };            // the whole scrollable area, reference pixels
+		Math::vec2 scrollOffset{ 0.0f };                     // how far it is scrolled, reference pixels: (0, 0) = top-left.
+		                                                     //   Saved: where the view starts. Clamped to the content when used
+		float      wheelSpeed      = 60.0f;                  // reference pixels per wheel notch
+		bool       smoothScrolling = false;                  // the wheel glides instead of jumping (scripts choose per call)
+		float      smoothSpeed     = 12.0f;                  // how quickly a glide gets there: higher = faster, 0 = jump
+		bool       dragToScroll    = true;                   // press anywhere on the content and drag
+		bool       momentum        = false;                  // let go of a drag while moving: the content slides on
+		float      momentumSlowdown = 4.0f;                  // how quickly that slide stops: higher = sooner
+
+		Scrollbars scrollbars      = Scrollbars::Auto;
+		float      scrollbarSize   = 12.0f;                  // a bar's thickness, reference pixels
+		Math::vec4 trackColour { 0.0f, 0.0f, 0.0f, 0.35f };  // sRGB, 0-1
+		Math::vec4 handleColour{ 0.75f, 0.75f, 0.78f, 0.9f };
+
+		// Runtime only (not registered): set by the UI input system, tints the handles like a slider's.
+		UIButton::State verticalBarState   = UIButton::State::Normal;
+		UIButton::State horizontalBarState = UIButton::State::Normal;
+		Math::vec2      glideTo{ 0.0f };   // where a glide is heading, reference pixels (only while gliding)
+		float           glideSpeed = 0.0f; // this glide's speed, like smoothSpeed
+		bool            gliding = false;
+
+		// Offsets below: reference pixels, already within the content.
+
+		/// Scrolls there at once, ending any glide.
+		void JumpTo(Math::vec2 offset) { scrollOffset = offset; gliding = false; }
+
+		/// Glides from `from` (where it shows now) to `to`; the UI input system moves it each frame.
+		void GlideTo(Math::vec2 from, Math::vec2 to) { GlideTo(from, to, smoothSpeed); }
+		void GlideTo(Math::vec2 from, Math::vec2 to, float speed) {
+			gliding      = speed > 0.0f && from != to;
+			glideSpeed   = speed;
+			glideTo      = to;
+			scrollOffset = gliding ? from : to;
+		}
+
+		/// Momentum: slides on from `from`, which was moving at `velocity` (per second), slowing to a
+		/// stop within 0..range. A slide that keeps losing speed is a glide to where it would end.
+		void SlideFrom(Math::vec2 from, Math::vec2 velocity, Math::vec2 range) {
+			const float slowdown = glm::max(momentumSlowdown, 0.5f);   // 0 would never stop
+			if (glm::length(velocity) < 50.0f) { velocity = Math::vec2(0.0f); }   // as good as still
+			GlideTo(from, glm::clamp(from + velocity / slowdown, Math::vec2(0.0f), glm::max(range, Math::vec2(0.0f))), slowdown);
+		}
+
+		/// One frame of the glide: fast at first, slowing into place, the same at any frame rate.
+		void StepGlide(float deltaTime) {
+			const Math::vec2 left = glideTo - scrollOffset;
+			if (glm::length(left) < 0.5f || !(glideSpeed > 0.0f)) { JumpTo(glideTo); return; }
+			scrollOffset += left * (1.0f - glm::exp(-glideSpeed * glm::max(deltaTime, 0.0f)));
+		}
+	};
+	CRUCIBLE_COMPONENT(UIScrollView, UIScrollView)
+
 }   // NAMESPACE CRUCIBLE
 
 #endif // CRUCIBLE_UI_COMPONENTS_H
@@ -411,6 +498,36 @@ RTTR_REGISTRATION
 		.property("state",          &UISlider::state)
 			(rttr::metadata(MetaDataTypes::DO_NOT_SERIALIZE, true),
 			 rttr::metadata(MetaDataTypes::DISABLED_ON_IMGUI, true))
+	;
+
+	rttr::registration::enumeration<UIScrollView::Scrollbars>("UIScrollbars")
+	(
+		rttr::value("Auto",   UIScrollView::Scrollbars::Auto),
+		rttr::value("Always", UIScrollView::Scrollbars::Always),
+		rttr::value("Hidden", UIScrollView::Scrollbars::Hidden)
+	);
+
+	rttr::registration::class_<UIScrollView>("UIScrollView")
+		.constructor<>()
+		.property("vertical",        &UIScrollView::vertical)
+		.property("horizontal",      &UIScrollView::horizontal)
+		.property("autoContentSize", &UIScrollView::autoContentSize)
+		// Drawn by the Inspector (DrawComponentExtras(UIScrollView&)): greyed out where they do
+		// nothing, and the offset as sliders over what there is to scroll.
+		.property("contentSize",     &UIScrollView::contentSize)  (rttr::metadata(MetaDataTypes::NOT_ON_IMGUI, true))
+		.property("scrollOffset",    &UIScrollView::scrollOffset) (rttr::metadata(MetaDataTypes::NOT_ON_IMGUI, true))
+		.property("wheelSpeed",      &UIScrollView::wheelSpeed)
+		.property("smoothScrolling", &UIScrollView::smoothScrolling)
+		.property("smoothSpeed",     &UIScrollView::smoothSpeed)
+		.property("dragToScroll",    &UIScrollView::dragToScroll)
+		.property("momentum",         &UIScrollView::momentum)
+		.property("momentumSlowdown", &UIScrollView::momentumSlowdown)
+		.property("scrollbars",      &UIScrollView::scrollbars)
+		.property("scrollbarSize",   &UIScrollView::scrollbarSize)
+		.property("trackColour",     &UIScrollView::trackColour)
+			(rttr::metadata(MetaDataTypes::COLOUR, true))
+		.property("handleColour",    &UIScrollView::handleColour)
+			(rttr::metadata(MetaDataTypes::COLOUR, true))
 	;
 
 	rttr::registration::enumeration<TextAlignH>("UITextAlignH")

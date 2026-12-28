@@ -157,6 +157,7 @@ namespace Crucible::ScriptBindings
 			FlowFieldSurface = 22,
 			StateGraphAgent = 23,
 			Terrain = 24,      // Jean David, 10 Nov 2026: generated ground
+			UIScrollView = 25,
 		};
 
 		/*********************************************************************
@@ -206,6 +207,9 @@ namespace Crucible::ScriptBindings
 					return 1;
 				case ScriptComponentKind::UICanvas:
 					*out = world.HasComponent<Crucible::UICanvas>(entity) ? 1 : 0;
+					return 1;
+				case ScriptComponentKind::UIScrollView:
+					*out = world.HasComponent<Crucible::UIScrollView>(entity) ? 1 : 0;
 					return 1;
 				case ScriptComponentKind::ParticleEmitter:
 					*out = world.HasComponent<Crucible::ParticleEmitter>(entity) ? 1 : 0;

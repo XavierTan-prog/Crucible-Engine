@@ -125,8 +125,9 @@ namespace Crucible
 		NetData = 49,            // Network: a network object's replicated byte block (Network/NetComponents.h)
 		Trail = 50,              // Graphics: a ribbon left behind a moving entity - a slash line, a streak - Components.h
 		Beam = 51,               // Graphics: a strip of light between two points that faces the camera - a laser, a tether - Components.h
+		UIScrollView = 52,       // UI: a window onto a larger, scrollable area of child elements (UI/UIComponents.h)
 
-		MAXCOMPONENT = 52
+		MAXCOMPONENT = 53
 	};
 
 
@@ -325,6 +326,7 @@ namespace Crucible
  X(UIButton)																   \
  X(UIText)																	   \
  X(UISlider)														           \
+ X(UIScrollView)                                                               \
  X(Water)                                                                      \
  X(AnimatedModel)                                                              \
  X(SocketAttachment)                                                           \
