@@ -1225,6 +1225,7 @@ namespace Crucible
 	template <> struct RequiresComponents<UIImage>          { using type = ComponentTypeList<UIRect>; };
 	template <> struct RequiresComponents<UIText>           { using type = ComponentTypeList<UIRect>; };
 	template <> struct RequiresComponents<UISlider>         { using type = ComponentTypeList<UIRect>; };
+	template <> struct RequiresComponents<UIScrollView>     { using type = ComponentTypeList<UIRect>; };
 	template <> struct RequiresComponents<UIButton>         { using type = ComponentTypeList<UIImage>; };
 
 

@@ -122,6 +122,7 @@ namespace Crucible {
 		bool DrawComponentExtras(UIRect& rect);             // position (+y up or down, per user), size, rotation; a warning when not under a canvas
 		bool DrawComponentExtras(UIButton& button);         // scene dropdown for onClick = LoadScene
 		bool DrawComponentExtras(UISlider& slider);         // direction dropdown that also turns the UIRect
+		bool DrawComponentExtras(UIScrollView& scroll);     // content size, scroll position sliders, warnings
 		bool DrawComponentExtras(UIText& text);             // multi-line text box, 3 x 3 alignment grid, font status
 		bool DrawComponentExtras(NetworkObjectAuthoring& authoring);   // the networking policy table (Editor/src/Network/NetworkAuthoringInspector.h)
 		bool DrawComponentExtras(WorldText& text);          // the same as UIText, in metres, plus the distance fade

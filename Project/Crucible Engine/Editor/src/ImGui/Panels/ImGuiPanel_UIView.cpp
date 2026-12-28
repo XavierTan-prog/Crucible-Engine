@@ -16,6 +16,7 @@
 #include "Undo/UndoHistory.h"   // GroupCommand: a multi-element drag is one undo step
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 
@@ -54,6 +55,11 @@ namespace {
 	constexpr ImU32 kGizmoY    = IM_COL32(110, 200, 90, 255);
 	constexpr ImU32 kGizmoFree = IM_COL32(80, 140, 255, 255);
 	constexpr ImU32 kGizmoHot  = IM_COL32(255, 220, 0, 255);
+
+	// Scroll views: the whole content, the window the player sees, and the part outside it.
+	constexpr ImU32 kScrollContent = IM_COL32(64, 90, 230, 255);
+	constexpr ImU32 kScrollWindow  = IM_COL32(255, 140, 0, 255);
+	constexpr ImU32 kScrollDim     = IM_COL32(18, 18, 22, 150);
 
 	float DistanceToSegment(glm::vec2 p, glm::vec2 a, glm::vec2 b) {
 		glm::vec2 const ab = b - a;
@@ -273,7 +279,8 @@ void Crucible::UIView::HandleSelection(bool hovered, bool active) {
 
 	// Which gizmo handle is under the mouse (frozen while a drag is running).
 	if (!m_dragEntity.IsValid()) {
-		m_hotHandle = (hovered && selectedItem) ? HitTestGizmo(*selectedItem, io.MousePos) : GizmoHandle::None;
+		m_hotHandle = (hovered && selectedItem) ? HitTestContentHandles(*selectedItem, io.MousePos) : GizmoHandle::None;
+		if (m_hotHandle == GizmoHandle::None && hovered && selectedItem) { m_hotHandle = HitTestGizmo(*selectedItem, io.MousePos); }
 	}
 
 	if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
@@ -348,6 +355,13 @@ void Crucible::UIView::HandleSelection(bool hovered, bool active) {
 						ImGui::SetTooltip("Rotation %.1f", rect->rotation); break;
 					case GizmoHandle::ScaleX: case GizmoHandle::ScaleY: case GizmoHandle::ScaleUniform:
 						ImGui::SetTooltip("Size %.0f x %.0f", rect->size.x, rect->size.y); break;
+					case GizmoHandle::ContentX: case GizmoHandle::ContentY: case GizmoHandle::ContentXY:
+						if (UIScrollView const* scroll = m_world.Read<UIScrollView>(m_dragEntity)) {
+							if (m_dragHandle == GizmoHandle::ContentX)      { ImGui::SetTooltip("Content width %.0f", scroll->contentSize.x); }
+							else if (m_dragHandle == GizmoHandle::ContentY) { ImGui::SetTooltip("Content height %.0f", scroll->contentSize.y); }
+							else                                            { ImGui::SetTooltip("Content %.0f x %.0f", scroll->contentSize.x, scroll->contentSize.y); }
+						}
+						break;
 					default:
 						ImGui::SetTooltip("Position %.0f, %.0f", rect->position.x,   // y as the Inspector shows it (+y up, display only)
 							EditorManager::GetInstance().GetUIPositionYUp() ? -rect->position.y : rect->position.y); break;
@@ -381,6 +395,7 @@ void Crucible::UIView::BeginDrag(Entity lead, GizmoHandle handle) {
 	m_dragStartMouse = ImGui::GetIO().MousePos;
 	m_dragStartRect = *leadRect;
 	m_dragStartPivot = leadItem->ToScreen(leadItem->pivot);
+	m_dragStartContent = glm::vec2(leadItem->content.z - leadItem->content.x, leadItem->content.w - leadItem->content.y) / std::max(leadItem->scale, 1.0e-6f);
 
 	// Movers: every selected element laid out on this page, minus those with a selected ancestor
 	// (the parent carries them; moving both would move the child twice). SceneView's GizmoMovers.
@@ -417,6 +432,7 @@ void Crucible::UIView::EndDrag() {
 		std::string verb = "Move";
 		if (m_dragHandle == GizmoHandle::Rotate) { verb = "Rotate"; }
 		if (m_dragHandle == GizmoHandle::ScaleX || m_dragHandle == GizmoHandle::ScaleY || m_dragHandle == GizmoHandle::ScaleUniform) { verb = "Scale"; }
+		if (m_dragHandle == GizmoHandle::ContentX || m_dragHandle == GizmoHandle::ContentY || m_dragHandle == GizmoHandle::ContentXY) { verb = "Resize"; noun = "Scroll Content"; }
 
 		// One EntityStateCommand per element that changed, pushed as one undo step.
 		UndoHistory& history = EditorManager::GetInstance().GetHistory();
@@ -485,6 +501,63 @@ Crucible::UIView::GizmoHandle Crucible::UIView::HitTestGizmo(UI::LayoutItem cons
 			break;
 	}
 	return GizmoHandle::None;
+}
+
+template <typename Visit>
+void Crucible::UIView::ForEachContentHandle(UI::LayoutItem const& item, Visit&& visit) const {
+	UIScrollView const* scroll = item.scrollView ? m_world.Read<UIScrollView>(item.entity) : nullptr;
+	if (!scroll || scroll->autoContentSize) { return; }   // fitted to the children: nothing to drag
+	// On the content's far edges: the middle of the one(s) that can move, and their corner.
+	glm::vec4 const& c = item.content;
+	if (scroll->horizontal) { visit(GizmoHandle::ContentX, item.ToScreen({ c.z, (c.y + c.w) * 0.5f })); }
+	if (scroll->vertical)   { visit(GizmoHandle::ContentY, item.ToScreen({ (c.x + c.z) * 0.5f, c.w })); }
+	if (scroll->horizontal && scroll->vertical) { visit(GizmoHandle::ContentXY, item.ToScreen({ c.z, c.w })); }
+}
+
+Crucible::UIView::GizmoHandle Crucible::UIView::HitTestContentHandles(UI::LayoutItem const& item, ImVec2 mouse) const {
+	GizmoHandle hit = GizmoHandle::None;
+	ForEachContentHandle(item, [&](GizmoHandle handle, glm::vec2 at) {
+		ImVec2 const p = CanvasToScreen(at);
+		if (std::abs(mouse.x - p.x) <= kScaleBoxHalf + 3.0f && std::abs(mouse.y - p.y) <= kScaleBoxHalf + 3.0f) { hit = handle; }
+	});
+	return hit;
+}
+
+void Crucible::UIView::DrawScrollViews(ImDrawList* drawList) const {
+	auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
+	Entity const active = inspector ? inspector->GetSelectedEntity() : kNullEntity;
+
+	for (Entity const entity : m_editedScrollViews) {
+		UI::LayoutItem const* item = FindItem(entity);
+		if (!item || !item->scrollView) { continue; }
+
+		auto points = [&](glm::vec4 const& box) {
+			std::array<ImVec2, 4> out;
+			auto const corners = item->CornersOf(box);
+			for (int i = 0; i < 4; ++i) { out[i] = CanvasToScreen(corners[i]); }
+			return out;
+		};
+		// The content outside the window: above, below, left and right of it.
+		glm::vec4 const& c = item->content;
+		glm::vec4 const& w = item->rect;
+		for (glm::vec4 const& band : { glm::vec4(c.x, c.y, c.z, w.y), glm::vec4(c.x, w.w, c.z, c.w), glm::vec4(c.x, w.y, w.x, w.w), glm::vec4(w.z, w.y, c.z, w.w) }) {
+			if (band.z - band.x < 0.01f || band.w - band.y < 0.01f) { continue; }
+			auto const p = points(band);
+			drawList->AddQuadFilled(p[0], p[1], p[2], p[3], kScrollDim);
+		}
+		drawList->AddPolyline(points(c).data(), 4, kScrollContent, ImDrawFlags_Closed, 2.5f);
+		drawList->AddPolyline(points(w).data(), 4, kScrollWindow, ImDrawFlags_Closed, 2.0f);
+
+		if (entity == active) {
+			ForEachContentHandle(*item, [&](GizmoHandle handle, glm::vec2 at) {
+				bool const lit = m_dragEntity.IsValid() ? m_dragHandle == handle : m_hotHandle == handle;
+				ImVec2 const p = CanvasToScreen(at);
+				ImVec2 const lo(p.x - kScaleBoxHalf, p.y - kScaleBoxHalf), hi(p.x + kScaleBoxHalf, p.y + kScaleBoxHalf);
+				drawList->AddRectFilled(lo, hi, lit ? kGizmoHot : kScrollContent);
+				drawList->AddRect(lo, hi, IM_COL32(255, 255, 255, 200));
+			});
+		}
+	}
 }
 
 void Crucible::UIView::ApplyDrag(ImVec2 mouse) {
@@ -574,6 +647,22 @@ void Crucible::UIView::ApplyDrag(ImVec2 mouse) {
 			}
 			break;
 		}
+		case GizmoHandle::ContentX:
+		case GizmoHandle::ContentY:
+		case GizmoHandle::ContentXY: {
+			// Only the lead: how long a scroll view's content is says nothing about the others'.
+			glm::mat2 const linear(item->toScreen);
+			UIScrollView* scroll = std::abs(glm::determinant(linear)) > 1.0e-9f ? m_world.Write<UIScrollView>(m_dragEntity) : nullptr;
+			if (!scroll) { break; }
+			glm::vec2 const scale(std::max(item->scale, 1.0e-6f));
+			glm::vec2 const window = glm::vec2(item->rect.z - item->rect.x, item->rect.w - item->rect.y) / scale;
+			glm::vec2 size = m_dragStartContent + glm::inverse(linear) * (drag / m_zoom) / scale;
+			if (snap) { size = { SnapTo(size.x, kMoveSnap), SnapTo(size.y, kMoveSnap) }; }
+			size = glm::max(size, window);   // it is never shown smaller than the window
+			if (m_dragHandle != GizmoHandle::ContentY) { scroll->contentSize.x = size.x; }
+			if (m_dragHandle != GizmoHandle::ContentX) { scroll->contentSize.y = size.y; }
+			break;
+		}
 		case GizmoHandle::None:
 			break;
 	}
@@ -636,6 +725,8 @@ void Crucible::UIView::DrawOverlay(ImDrawList* drawList) {
 	ImVec2 const pageMin = CanvasToScreen(glm::vec2(0.0f));
 	ImVec2 const pageMax = CanvasToScreen(GetDesignResolution());
 	drawList->AddRect(pageMin, pageMax, IM_COL32(255, 255, 255, 110));
+
+	DrawScrollViews(drawList);
 
 	// Selected elements. Editor-only lines, so plain ImGui on top of the image is enough.
 	auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR);
@@ -753,7 +844,20 @@ void Crucible::UIView::BuildCanvasContent() {
 	// The same layout and drawing UIRenderSystem uses for the Game view, against the design
 	// resolution instead of the game screen - which is what keeps this tab and the Game view alike.
 	// writeComputed = false: UIRect::computed stays the game screen's numbers.
-	UI::LayoutScreenCanvases(m_world, GetDesignResolution(), m_layout, false);
+	// The scroll views being edited show everything on them, so what is scrolled out of view can be
+	// seen and moved; DrawScrollViews marks the part the player sees.
+	m_editedScrollViews.clear();
+	if (auto inspector = EditorManager::GetInstance().GetPanel<Inspector>(ImguiPanels::INSPECTOR)) {
+		for (Entity const selected : inspector->GetSelection()) {
+			if (!m_world.IsAlive(selected)) { continue; }
+			for (Entity e = selected; e.IsValid(); e = m_world.GetParent(e)) {
+				if (m_world.HasComponent<UIScrollView>(e) && std::find(m_editedScrollViews.begin(), m_editedScrollViews.end(), e) == m_editedScrollViews.end()) {
+					m_editedScrollViews.push_back(e);
+				}
+			}
+		}
+	}
+	UI::LayoutScreenCanvases(m_world, GetDesignResolution(), m_layout, false, m_editedScrollViews);
 	// Scene visibility: this tab is the Scene view of screen-space UI, so elements hidden with the
 	// Hierarchy's eye are not drawn here (the Game view, laid out by UIRenderSystem, still shows them).
 	m_drawLayout.clear();

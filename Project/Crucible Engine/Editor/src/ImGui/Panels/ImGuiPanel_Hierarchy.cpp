@@ -13,6 +13,7 @@
 #include <ECS/World.h>
 #include <ECS/Components/Components.h>
 #include "Resources/ResourceManager.h"
+#include "UI/UISystem.h"   // UI::LayoutElement: where a scroll view is scrolled to
 #include <Scene/SceneManager.h>
 
 #include "ImGui/Panels/ImGuiPanel_Hierarchy.h"
@@ -163,6 +164,10 @@ void Crucible::Hierarchy::Update(float dt) {
 					if (ImGui::MenuItem("Create Text")) {
 						CreateUIElement("Text");
 					}
+					if (ImGui::MenuItem("Create Scroll View")) {
+						CreateUIElement("Scroll View");
+					}
+					ImGui::SetItemTooltip("A window onto a larger area: put any UI elements under it to scroll them.");
 					ImGui::EndMenu();
 				}
 				// UI that lives in the 3D world (placed by its Transform, drawn with the scene).
@@ -185,6 +190,9 @@ void Crucible::Hierarchy::Update(float dt) {
 					}
 					if (ImGui::MenuItem("Text")) {
 						CreateUIElement("Text", true);
+					}
+					if (ImGui::MenuItem("Scroll View")) {
+						CreateUIElement("Scroll View", true);
 					}
 					ImGui::EndMenu();
 				}
@@ -1370,7 +1378,7 @@ void Crucible::Hierarchy::CreateWorldCanvasObject() {
 
 void Crucible::Hierarchy::CreateUIElement(const std::string& kind, bool worldSpace) {
 
-	if (kind != "Image" && kind != "Button" && kind != "Slider" && kind != "Text") {
+	if (kind != "Image" && kind != "Button" && kind != "Slider" && kind != "Text" && kind != "Scroll View") {
 		CRU_USER_WARN("Unknown UI element: {}", kind);
 		return;
 	}
@@ -1411,7 +1419,29 @@ void Crucible::Hierarchy::CreateUIElement(const std::string& kind, bool worldSpa
 	if (kind == "Button") { rect.size = { 160.0f, 40.0f }; }
 	if (kind == "Slider") { rect.size = { 240.0f, 24.0f }; }
 	if (kind == "Text")   { rect.size = { 200.0f, 50.0f }; rect.raycastTarget = false; }   // a label never blocks a click (e.g. on a button under it)
+	// A world canvas's default page is only 400 x 100, so a scroll view there starts smaller.
+	if (kind == "Scroll View") { rect.size = worldSpace ? Math::vec2(300.0f, 80.0f) : Math::vec2(400.0f, 300.0f); }
+
+	// Straight into a scroll view: in the middle of what its window shows now. Centred on the content,
+	// like everywhere else, it would often start out of sight. Along an axis that scrolls it is
+	// anchored to the content's start, so it stays put when the content is made longer.
+	if (UIScrollView const* scroll = m_world.Read<UIScrollView>(parent)) {
+		UI::LayoutItem view;
+		if (UI::LayoutElement(m_world, parent, view) && view.scrollView) {
+			for (int axis = 0; axis < 2; ++axis) {
+				if (!(axis == 0 ? scroll->horizontal : scroll->vertical)) { continue; }
+				rect.anchorMin[axis] = rect.anchorMax[axis] = 0.0f;
+				rect.position[axis] = view.ScrollOffset()[axis] + (view.rect[axis + 2] - view.rect[axis]) * 0.5f;
+			}
+		}
+	}
 	m_world.AddComponent<UIRect>(element, rect);
+	if (kind == "Scroll View") {
+		m_world.AddComponent<UIImage>(element, UIImage{ .colour = { 0.12f, 0.12f, 0.14f, 0.85f } });   // a backdrop, so the window is visible
+		UIScrollView scroll{};
+		scroll.contentSize = worldSpace ? Math::vec2(300.0f, 240.0f) : Math::vec2(400.0f, 900.0f);
+		m_world.AddComponent<UIScrollView>(element, scroll);
+	}
 	if (kind == "Image" || kind == "Button") { m_world.AddComponent<UIImage>(element, UIImage{}); }
 	if (kind == "Button") { m_world.AddComponent<UIButton>(element, UIButton{}); }
 	if (kind == "Slider") { m_world.AddComponent<UISlider>(element, UISlider{}); }

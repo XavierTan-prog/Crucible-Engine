@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -50,11 +51,28 @@ namespace Crucible {
 			return m;
 		}
 
+		// The overlap of two boxes (min x, min y, max x, max y). Empty when max <= min.
+		Math::vec4 Overlap(const Math::vec4& a, const Math::vec4& b) {
+			return { std::max(a.x, b.x), std::max(a.y, b.y), std::min(a.z, b.z), std::min(a.w, b.w) };
+		}
+		bool IsEmpty(const Math::vec4& box) { return !(box.z > box.x) || !(box.w > box.y); }
+
+		// What stays the same for every element of a canvas.
+		struct LayoutContext {
+			float                        scale;           // reference -> screen pixels
+			std::vector<UI::LayoutItem>& out;
+			bool                         writeComputed;
+			std::span<const Entity>      unclipped;       // scroll views whose content isn't cut (editing)
+		};
+
+		void LayoutScrollView(World& world, UI::LayoutItem item, const UIScrollView& scroll, const LayoutContext& ctx);
+
 		// One element and everything under it. Returns early for an entity without a UIRect:
 		// its subtree is not part of the UI (see the file header). parentRect is in the parent's
-		// own space, and parentToScreen maps that space to the screen.
-		void LayoutNode(World& world, Entity entity, const Math::vec4& parentRect, const glm::mat3& parentToScreen, float scale,
-		                std::vector<UI::LayoutItem>& out, bool writeComputed) {
+		// own space, and parentToScreen maps that space to the screen. clip: LayoutItem::clip.
+		void LayoutNode(World& world, Entity entity, const Math::vec4& parentRect, const glm::mat3& parentToScreen,
+		                const Math::vec4& clip, const LayoutContext& ctx) {
+			const float scale = ctx.scale;
 			const UIRect* rect = ReadActive<UIRect>(world, entity);   // switched off: hidden, with its subtree
 			if (rect == nullptr) { return; }
 
@@ -77,18 +95,94 @@ namespace Crucible {
 				: parentToScreen * Translate(pivotAt) * RotateOnScreen(rect->rotation) * Translate(-pivotAt);
 
 			UI::LayoutItem item{ .entity = entity, .rect = placed, .pivot = pivotAt, .toScreen = toScreen,
-			                     .parentToScreen = parentToScreen, .scale = scale };
+			                     .parentToScreen = parentToScreen, .scale = scale, .clip = clip };
 
 			// Only when it changed: a mutable access stamps the component as changed.
-			if (writeComputed) {
+			if (ctx.writeComputed) {
 				const Math::vec4 bounds = item.Bounds();
 				if (rect->computed != bounds) {
 					if (UIRect* writable = world.Write<UIRect>(entity)) { writable->computed = bounds; }
 				}
 			}
+			if (const UIScrollView* scroll = ReadActive<UIScrollView>(world, entity)) {
+				LayoutScrollView(world, item, *scroll, ctx);
+				return;
+			}
+			ctx.out.push_back(item);
+
+			world.ForEachChild(entity, [&](Entity child) { LayoutNode(world, child, placed, toScreen, clip, ctx); });
+		}
+
+		// A scroll view (item: already placed): its content behind the window, the children on it,
+		// then its scrollbars on top.
+		void LayoutScrollView(World& world, UI::LayoutItem item, const UIScrollView& scroll, const LayoutContext& ctx) {
+			std::vector<UI::LayoutItem>& out = ctx.out;
+			const float      scale = ctx.scale;
+			const Math::vec2 origin(item.rect.x, item.rect.y);
+			const Math::vec2 window = glm::max(Math::vec2(item.rect.z, item.rect.w) - origin, Math::vec2(0.0f));
+
+			Math::vec2 wanted = scroll.contentSize * scale;
+			if (scroll.autoContentSize) {
+				// Lay the children out unscrolled in the view's own space, see how far they reach,
+				// and take them off the list again.
+				const std::size_t first = out.size();
+				const LayoutContext measure{ .scale = scale, .out = out, .writeComputed = false, .unclipped = {} };
+				world.ForEachChild(item.entity, [&](Entity child) { LayoutNode(world, child, item.rect, glm::mat3(1.0f), UI::kNoClip, measure); });
+				wanted = Math::vec2(0.0f);
+				for (std::size_t i = first; i < out.size(); ++i) {
+					const Math::vec4 shown = Overlap(out[i].Bounds(), out[i].clip);   // a nested view counts as its window
+					if (!IsEmpty(shown)) { wanted = glm::max(wanted, Math::vec2(shown.z, shown.w) - origin); }
+				}
+				out.erase(out.begin() + static_cast<std::ptrdiff_t>(first), out.end());
+			}
+
+			// Never smaller than the window; an axis that doesn't scroll is exactly the window.
+			const Math::vec2 size(scroll.horizontal ? std::max(wanted.x, window.x) : window.x,
+			                      scroll.vertical   ? std::max(wanted.y, window.y) : window.y);
+			const Math::vec2 range  = size - window;
+			const Math::vec2 offset = glm::clamp(scroll.scrollOffset * scale, Math::vec2(0.0f), range);
+			const Math::vec2 start  = origin - offset;
+			item.scrollView = true;
+			item.content    = Math::vec4(start, start + size);
 			out.push_back(item);
 
-			world.ForEachChild(entity, [&](Entity child) { LayoutNode(world, child, placed, toScreen, scale, out, writeComputed); });
+			const bool       cut        = std::find(ctx.unclipped.begin(), ctx.unclipped.end(), item.entity) == ctx.unclipped.end();
+			const Math::vec4 clip       = cut ? Overlap(item.clip, item.Bounds()) : item.clip;
+			const Math::vec4 parentRect = scroll.autoContentSize ? Math::vec4(start, start + window) : item.content;
+			world.ForEachChild(item.entity, [&](Entity child) { LayoutNode(world, child, parentRect, item.toScreen, clip, ctx); });
+
+			// ---- Scrollbars, along the right and bottom edges; both: the corner is left free.
+			const auto shown = [&](bool on, float length) {
+				return on && scroll.scrollbars != UIScrollView::Scrollbars::Hidden &&
+				       (scroll.scrollbars == UIScrollView::Scrollbars::Always || length > 0.5f);
+			};
+			const bool  verticalBar   = shown(scroll.vertical, range.y);
+			const bool  horizontalBar = shown(scroll.horizontal, range.x);
+			const float thickness     = std::clamp(scroll.scrollbarSize * scale, 0.0f, std::min(window.x, window.y) * 0.5f);
+			if (!(thickness > 0.0f)) { return; }
+
+			// The handle is as much of the track as the window is of the content, but always big enough to grab.
+			const auto handleSpan = [&](float trackStart, float track, float visible, float total, float at, float most) {
+				const float length = std::min(std::max(track * visible / total, 20.0f * scale), track);
+				const float from   = trackStart + (most > 0.0f ? (track - length) * at / most : 0.0f);
+				return Math::vec2(from, from + length);
+			};
+			UI::LayoutItem bar = item;
+			bar.scrollView = false;
+			if (verticalBar) {
+				bar.part = UI::LayoutItem::Part::VerticalBar;
+				bar.rect = { item.rect.z - thickness, item.rect.y, item.rect.z, item.rect.w - (horizontalBar ? thickness : 0.0f) };
+				const Math::vec2 h = handleSpan(bar.rect.y, bar.rect.w - bar.rect.y, window.y, size.y, offset.y, range.y);
+				bar.handle = { bar.rect.x, h.x, bar.rect.z, h.y };
+				out.push_back(bar);
+			}
+			if (horizontalBar) {
+				bar.part = UI::LayoutItem::Part::HorizontalBar;
+				bar.rect = { item.rect.x, item.rect.w - thickness, item.rect.z - (verticalBar ? thickness : 0.0f), item.rect.w };
+				const Math::vec2 h = handleSpan(bar.rect.x, bar.rect.z - bar.rect.x, window.x, size.x, offset.x, range.x);
+				bar.handle = { h.x, bar.rect.y, h.y, bar.rect.w };
+				out.push_back(bar);
+			}
 		}
 
 		// ---- Sliders ------------------------------------------------------------------------------ //
@@ -172,8 +266,8 @@ namespace Crucible {
 		}
 
 		// Handle tint for hover / drag, like a button's; a disabled slider fades as a whole.
-		Math::vec4 SliderHandleTint(const UISlider& slider) {
-			switch (slider.state) {
+		Math::vec4 HandleTint(UIButton::State state) {
+			switch (state) {
 				case UIButton::State::Hovered: return Math::vec4(0.9f, 0.9f, 0.9f, 1.0f);
 				case UIButton::State::Pressed: return Math::vec4(0.75f, 0.75f, 0.75f, 1.0f);
 				default:                       return Math::vec4(1.0f);
@@ -213,7 +307,8 @@ namespace Crucible {
 		return std::min(screenSize.x / canvas.referenceResolution.x, screenSize.y / canvas.referenceResolution.y);
 	}
 
-	void UI::LayoutScreenCanvases(World& world, Math::vec2 screenSize, std::vector<LayoutItem>& out, bool writeComputed) {
+	void UI::LayoutScreenCanvases(World& world, Math::vec2 screenSize, std::vector<LayoutItem>& out, bool writeComputed,
+	                              std::span<const Entity> unclipped) {
 		out.clear();
 		if (screenSize.x <= 0.0f || screenSize.y <= 0.0f) { return; }
 
@@ -235,7 +330,8 @@ namespace Crucible {
 
 		const Math::vec4 screenRect(0.0f, 0.0f, screenSize.x, screenSize.y);
 		for (const Root& root : roots) {
-			world.ForEachChild(root.entity, [&](Entity child) { LayoutNode(world, child, screenRect, glm::mat3(1.0f), root.scale, out, writeComputed); });
+			const LayoutContext ctx{ .scale = root.scale, .out = out, .writeComputed = writeComputed, .unclipped = unclipped };
+			world.ForEachChild(root.entity, [&](Entity child) { LayoutNode(world, child, screenRect, glm::mat3(1.0f), kNoClip, ctx); });
 		}
 	}
 
@@ -245,7 +341,24 @@ namespace Crucible {
 		if (page.x <= 0.0f || page.y <= 0.0f) { return; }
 
 		const Math::vec4 pageRect(0.0f, 0.0f, page.x, page.y);
-		world.ForEachChild(canvas, [&](Entity child) { LayoutNode(world, child, pageRect, glm::mat3(1.0f), 1.0f, out, false); });
+		const LayoutContext ctx{ .scale = 1.0f, .out = out, .writeComputed = false, .unclipped = {} };
+		world.ForEachChild(canvas, [&](Entity child) { LayoutNode(world, child, pageRect, glm::mat3(1.0f), kNoClip, ctx); });
+	}
+
+	bool UI::LayoutElement(World& world, Entity element, LayoutItem& out) {
+		Entity canvas = kNullEntity;   // the topmost canvas owns the tree
+		for (Entity p = world.GetParent(element); p.IsValid(); p = world.GetParent(p)) {
+			if (world.HasComponent<UICanvas>(p)) { canvas = p; }
+		}
+		const UICanvas* settings = canvas.IsValid() ? world.Read<UICanvas>(canvas) : nullptr;
+		if (settings == nullptr) { return false; }
+
+		std::vector<LayoutItem> items;
+		LayoutWorldCanvas(world, canvas, *settings, items);
+		for (const LayoutItem& item : items) {
+			if (item.entity == element) { out = item; return true; }   // the element itself comes before its scrollbars
+		}
+		return false;
 	}
 
 	float UI::BuildWorldCanvasPanel(const UICanvas& settings, std::span<const UIVertex> vertices, std::span<const std::uint32_t> indices,
@@ -290,13 +403,27 @@ namespace Crucible {
 					emit(b.position, b.uv, b.colour);
 				}
 			} else {
-				// Clip rects are only set on upright quads (AppendDrawList: top-left, top-right,
-				// bottom-right, bottom-left; indices 0 1 2 0 2 3), so each quad is an axis-aligned
-				// box: cut it to the clip rect, and its atlas rect by the same share.
+				// Quads from AppendDrawList: top-left, top-right, bottom-right, bottom-left; indices
+				// 0 1 2 0 2 3. An upright one is an axis-aligned box: cut it to the clip rect, and its
+				// atlas rect by the same share.
 				const Math::vec4& clip = command.clipRect;
 				for (uint32_t i = 0; i < count; i += 6) {
 					const UIVertex& tl = at(i);
+					const UIVertex& tr = at(i + 1);
 					const UIVertex& br = at(i + 2);
+					const UIVertex& bl = at(i + 5);
+					const bool upright = std::fabs(tl.position.y - tr.position.y) < 1.0e-3f && std::fabs(tl.position.x - bl.position.x) < 1.0e-3f &&
+					                     tr.position.x >= tl.position.x && bl.position.y >= tl.position.y;
+					if (!upright) {
+						// Turned (an element in a scroll view): whole if it is all inside, else left out.
+						bool inside = true;
+						for (const UIVertex* v : { &tl, &tr, &br, &bl }) {
+							inside = inside && v->position.x >= clip.x && v->position.x <= clip.z && v->position.y >= clip.y && v->position.y <= clip.w;
+						}
+						if (!inside) { continue; }
+						for (const UIVertex* v : { &tl, &br, &tr, &tl, &bl, &br }) { emit(v->position, v->uv, v->colour); }
+						continue;
+					}
 					const Math::vec2 p0 = tl.position, p1 = br.position;
 					if (!(p1.x > p0.x) || !(p1.y > p0.y)) { continue; }
 					const Math::vec2 c0(std::max(p0.x, clip.x), std::max(p0.y, clip.y));
@@ -343,12 +470,22 @@ namespace Crucible {
 		// One quad: `local` is a rect in the element's own (upright) space, so it goes through the
 		// element's transform and a turned element draws turned. Merged into the previous draw when
 		// the texture, mode, clip and range match and it follows straight on - so a whole label is
-		// one draw. `uv` is the texture rect (0,0 = top-left); `clip` is in screen (canvas) pixels.
+		// one draw. `uv` is the texture rect (0,0 = top-left); `clip` is in screen (canvas) pixels, on
+		// top of the element's own (the scroll views it is in).
 		const Math::vec4 noClip = UIDrawCommand{}.clipRect;
 		auto quad = [&](const LayoutItem& item, const Math::vec4& local, const Math::vec4& colour, TextureHandle texture,
 		                const Math::vec4& uv = Math::vec4(0.0f, 0.0f, 1.0f, 1.0f), UIDrawMode mode = UIDrawMode::Image,
 		                const Math::vec4* clip = nullptr, float pixelRange = 0.0f, const UITextEffects& effects = UITextEffects{}) {
 			if (colour.a <= 0.0f || local.z <= local.x || local.w <= local.y) { return; }   // invisible / empty
+
+			const Math::vec4 cut = clip ? Overlap(item.clip, *clip) : item.clip;
+			if (item.clip != noClip) {
+				// Scrolled out of view: nothing to send. A long list only costs what shows.
+				const auto c = item.CornersOf(local);
+				const Math::vec2 lo = glm::min(glm::min(c[0], c[1]), glm::min(c[2], c[3]));
+				const Math::vec2 hi = glm::max(glm::max(c[0], c[1]), glm::max(c[2], c[3]));
+				if (IsEmpty(Overlap(cut, Math::vec4(lo, hi)))) { return; }
+			}
 
 			const std::uint32_t packed = PackUIColour(colour);
 			const std::uint32_t base   = static_cast<std::uint32_t>(vertices.size());
@@ -360,7 +497,7 @@ namespace Crucible {
 			const std::uint32_t first = static_cast<std::uint32_t>(indices.size());
 			for (std::uint32_t i : { 0u, 1u, 2u, 0u, 2u, 3u }) { indices.push_back(base + i); }
 
-			const UIDrawCommand fresh{ .texture = texture, .mode = mode, .clipRect = clip ? *clip : noClip,
+			const UIDrawCommand fresh{ .texture = texture, .mode = mode, .clipRect = cut,
 			                           .firstIndex = first, .indexCount = 6, .pixelRange = pixelRange, .effects = effects };
 			if (!commands.empty()) {
 				UIDrawCommand& last = commands.back();
@@ -375,6 +512,18 @@ namespace Crucible {
 		};
 
 		for (const LayoutItem& item : items) {
+			if (IsEmpty(item.clip)) { continue; }   // inside a scroll view that is itself out of view
+
+			// A scroll view's bar: the track and the handle, nothing else of the entity.
+			if (item.part != LayoutItem::Part::Element) {
+				if (const UIScrollView* scroll = ReadActive<UIScrollView>(world, item.entity)) {
+					const UIButton::State state = item.part == LayoutItem::Part::VerticalBar ? scroll->verticalBarState : scroll->horizontalBarState;
+					quad(item, item.rect,   scroll->trackColour, TextureHandle{});
+					quad(item, item.handle, scroll->handleColour * HandleTint(state), TextureHandle{});
+				}
+				continue;
+			}
+
 			// The image (also a button's picture, or a background behind a slider).
 			if (const UIImage* image = ReadActive<UIImage>(world, item.entity)) {
 				Math::vec4 colour = image->colour;
@@ -401,7 +550,7 @@ namespace Crucible {
 				const Math::vec4 fade = SliderFade(*slider);   // whole slider, when disabled
 				quad(item, parts.track,  slider->trackColour * fade, TextureHandle{});
 				quad(item, parts.fill,   slider->fillColour * fade, TextureHandle{});
-				quad(item, parts.handle, slider->handleColour * fade * SliderHandleTint(*slider), TextureHandle{});
+				quad(item, parts.handle, slider->handleColour * fade * HandleTint(slider->state), TextureHandle{});
 			}
 
 			// Text last, so a button's label sits on its picture.
@@ -489,7 +638,7 @@ namespace Crucible {
 	// ------------------------------------------------------------------------------------------- //
 
 	void UIRenderSystem::Describe(SystemDesc& desc) const {
-		desc.Reads<UICanvas, UIButton, UISlider, UIText, HierarchyNode>()   // canvases, button / slider states, text, the tree
+		desc.Reads<UICanvas, UIButton, UISlider, UIScrollView, UIText, HierarchyNode>()   // canvases, button / slider / scroll states, text, the tree
 			.Writes<UIRect, UIImage>()                      // UIRect::computed, UIImage::texture
 			.Affinity(SystemAffinity::MainThread);          // touches the Renderer
 	}
@@ -518,7 +667,7 @@ namespace Crucible {
 		// UIRect: every element's layout box and its on/off state (ReadActive / IsComponentActive -
 		// also read when checking UIImage, UIText and UISlider, which require it). Left out, the first
 		// canvas with an element raised an access violation and the system was switched off.
-		desc.Reads<UICanvas, UIRect, UIButton, UISlider, UIText, HierarchyNode, WorldTransform, SceneHidden>()   // canvases, layout, element states, text, the tree, placement, editor scene visibility
+		desc.Reads<UICanvas, UIRect, UIButton, UISlider, UIScrollView, UIText, HierarchyNode, WorldTransform, SceneHidden>()   // canvases, layout, element states, text, the tree, placement, editor scene visibility
 			.Writes<UIImage>()                              // UIImage::texture (AppendDrawList resolves it)
 			.RunAfter<HierarchyTransformSystem>()           // the canvases' world matrices must be this frame's
 			.Affinity(SystemAffinity::MainThread);          // touches the Renderer
@@ -675,7 +824,7 @@ namespace Crucible {
 
 	void UIInputSystem::Describe(SystemDesc& desc) const {
 		desc.Reads<UICanvas, UIRect, HierarchyNode>()   // the layout and the tree
-			.Writes<UIButton, UISlider>()                 // states, UISlider::value
+			.Writes<UIButton, UISlider, UIScrollView>()   // states, UISlider::value, UIScrollView::scrollOffset
 			.SimulationOnly()                             // Edit-mode clicks belong to the editor
 			.Affinity(SystemAffinity::MainThread);        // reads the Renderer and Input
 	}
@@ -686,6 +835,120 @@ namespace Crucible {
 	void UIInputSystem::OnComponentDeactivated([[maybe_unused]] World& world, Entity entity, ComponentId component) {
 		if (component == ComponentTypeId<UIButton>() && entity == m_pressed)    { m_pressed = kNullEntity; }
 		if (component == ComponentTypeId<UISlider>() && entity == m_dragSlider) { m_dragSlider = kNullEntity; }
+		if (component == ComponentTypeId<UIScrollView>() && entity == m_scrollDrag) { m_scrollDrag = kNullEntity; }
+	}
+
+	// Wheel, scrollbar and content dragging. Uses this frame's m_layout; the new offsets show when
+	// UIRenderSystem lays out, later this frame. `target`: the topmost item under the mouse, or null.
+	void UIInputSystem::UpdateScrolling(World& world, bool onScreen, Math::vec2 pointer, const UI::LayoutItem* target, bool down) {
+		using Part = UI::LayoutItem::Part;
+		constexpr float kDragThreshold = 8.0f;   // screen pixels before a press becomes a scroll
+
+		const auto find = [&](Entity entity, Part part) -> const UI::LayoutItem* {
+			for (const UI::LayoutItem& item : m_layout) { if (item.entity == entity && item.part == part) { return &item; } }
+			return nullptr;
+		};
+		// The innermost scroll view around `from` (itself included) that `accept`s.
+		const auto findView = [&](Entity from, auto&& accept) -> const UI::LayoutItem* {
+			for (Entity e = from; e.IsValid() && world.IsAlive(e); e = world.GetParent(e)) {
+				const UIScrollView* scroll = ReadActive<UIScrollView>(world, e);
+				const UI::LayoutItem* item = scroll ? find(e, Part::Element) : nullptr;
+				if (item && item->scale > 0.0f && accept(*scroll, *item)) { return item; }
+			}
+			return nullptr;
+		};
+		// `offset`: screen pixels. Stored in reference pixels, only when it changed.
+		const auto scrollTo = [&](const UI::LayoutItem& item, Math::vec2 offset) {
+			const Math::vec2 value = glm::clamp(offset, Math::vec2(0.0f), glm::max(item.ScrollRange(), Math::vec2(0.0f))) / item.scale;
+			const UIScrollView* scroll = world.Read<UIScrollView>(item.entity);
+			if (scroll && scroll->scrollOffset != value) {
+				if (UIScrollView* writable = world.Write<UIScrollView>(item.entity)) { writable->scrollOffset = value; }
+			}
+		};
+		const auto local = [&](const UI::LayoutItem& item, Math::vec2 p) { return Math::vec2(glm::inverse(item.toScreen) * glm::vec3(p, 1.0f)); };
+
+		if (!down || (m_scrollDrag.IsValid() && !world.IsAlive(m_scrollDrag))) { m_scrollDrag = kNullEntity; }
+		if (!down) { m_scrollPress = kNullEntity; }
+
+		// ---- A new press: on a scrollbar, or on content that may turn into a drag.
+		if (Input::IsPressed(KeyCode::MouseLeft)) {
+			m_scrollDrag = m_scrollPress = kNullEntity;
+			if (target && target->part != Part::Element) {
+				const int axis = target->part == Part::VerticalBar ? 1 : 0;
+				const float at = local(*target, pointer)[axis], from = target->handle[axis], to = target->handle[axis + 2];
+				m_scrollDrag = target->entity;
+				m_scrollPart = target->part;
+				m_scrollGrab = at >= from && at < to ? (at - from) / (to - from) : 0.5f;   // on the track: the handle's middle jumps there
+			} else if (target && !m_dragSlider.IsValid()) {
+				m_scrollPress = target->entity;
+				m_scrollFrom  = pointer;
+			}
+		}
+
+		// ---- Far enough: scroll the innermost view that can move that way, and drop the click.
+		if (m_scrollPress.IsValid() && onScreen && glm::length(pointer - m_scrollFrom) >= kDragThreshold) {
+			const UI::LayoutItem* view = findView(m_scrollPress, [&](const UIScrollView& scroll, const UI::LayoutItem& item) {
+				const Math::vec2 moved = glm::abs(local(item, pointer) - local(item, m_scrollFrom));
+				return scroll.dragToScroll && item.ScrollRange()[moved.y >= moved.x ? 1 : 0] > 0.5f;
+			});
+			if (view) {
+				m_scrollDrag  = view->entity;
+				m_scrollPart  = Part::Element;
+				m_scrollStart = view->ScrollOffset() / view->scale;
+				m_scrollPress = kNullEntity;
+				m_pressed     = kNullEntity;
+			}
+		}
+
+		// ---- The drag. Off the game screen, or switched off, it holds still.
+		if (m_scrollDrag.IsValid() && onScreen && ReadActive<UIScrollView>(world, m_scrollDrag)) {
+			const UI::LayoutItem* view = find(m_scrollDrag, Part::Element);
+			const UI::LayoutItem* bar  = m_scrollPart != Part::Element ? find(m_scrollDrag, m_scrollPart) : nullptr;
+			if (view && view->scale > 0.0f && m_scrollPart == Part::Element) {
+				scrollTo(*view, m_scrollStart * view->scale - (local(*view, pointer) - local(*view, m_scrollFrom)));
+			} else if (view && view->scale > 0.0f && bar) {
+				const int   axis   = m_scrollPart == Part::VerticalBar ? 1 : 0;
+				const float length = bar->handle[axis + 2] - bar->handle[axis];
+				const float travel = bar->rect[axis + 2] - bar->rect[axis] - length;
+				Math::vec2 offset = view->ScrollOffset();
+				if (travel > 1.0e-3f) { offset[axis] = (local(*bar, pointer)[axis] - m_scrollGrab * length - bar->rect[axis]) / travel * view->ScrollRange()[axis]; }
+				scrollTo(*view, offset);
+			}
+		}
+
+		// ---- Wheel (not during a drag, which sets the offset itself).
+		const Math::vec2 wheel = Input::GetMouseScroll();
+		if (target && !m_scrollDrag.IsValid() && (wheel.x != 0.0f || wheel.y != 0.0f)) {
+			const bool shift = Input::IsDown(KeyCode::LeftShift) || Input::IsDown(KeyCode::RightShift);
+			Math::vec2 offset(0.0f);
+			const UI::LayoutItem* view = findView(target->entity, [&](const UIScrollView& scroll, const UI::LayoutItem& item) {
+				Math::vec2 notches = wheel;
+				if (shift || !scroll.vertical) { notches = { wheel.x + wheel.y, 0.0f }; }
+				const Math::vec2 now = item.ScrollOffset();
+				offset = glm::clamp(now - notches * scroll.wheelSpeed * item.scale, Math::vec2(0.0f), glm::max(item.ScrollRange(), Math::vec2(0.0f)));
+				return glm::length(offset - now) > 0.01f;   // already at that end: the view around it
+			});
+			if (view) { scrollTo(*view, offset); }
+		}
+
+		// ---- The handles' tints. Collected first, written after, only where they changed.
+		struct BarStates { Entity entity; UIButton::State vertical, horizontal; };
+		std::vector<BarStates> changes;
+		world.CreateQuery<const UIScrollView>().ForEach([&](Entity entity, const UIScrollView& scroll) {
+			const auto stateOf = [&](Part part) {
+				if (entity == m_scrollDrag && m_scrollPart == part)                { return UIButton::State::Pressed; }
+				if (target && target->entity == entity && target->part == part)    { return UIButton::State::Hovered; }
+				return UIButton::State::Normal;
+			};
+			const BarStates now{ entity, stateOf(Part::VerticalBar), stateOf(Part::HorizontalBar) };
+			if (now.vertical != scroll.verticalBarState || now.horizontal != scroll.horizontalBarState) { changes.push_back(now); }
+		});
+		for (const BarStates& change : changes) {
+			if (UIScrollView* scroll = world.Write<UIScrollView>(change.entity)) {
+				scroll->verticalBarState   = change.vertical;
+				scroll->horizontalBarState = change.horizontal;
+			}
+		}
 	}
 
 	void UIInputSystem::Update(World& world, SystemContext& ctx) {
@@ -696,26 +959,31 @@ namespace Crucible {
 		const bool onScreen = !Input::IsMouseLocked() && m_renderer.WindowToGameScreen(Input::GetMousePosition(), pointer);
 
 		// The topmost raycast target under it: the draw order backwards (last drawn = on top).
+		// A scrollbar counts as the scroll view, whether or not that is a raycast target itself.
 		Entity target = kNullEntity;
+		const UI::LayoutItem* targetItem = nullptr;
 		if (onScreen) {
 			const glm::uvec2 screen = m_renderer.GetGameScreenSize();
 			UI::LayoutScreenCanvases(world, Math::vec2(screen), m_layout, false);
 			for (auto it = m_layout.rbegin(); it != m_layout.rend(); ++it) {
 				const UIRect* rect = world.Read<UIRect>(it->entity);
-				if (rect && rect->raycastTarget && it->Contains(pointer)) { target = it->entity; break; }
+				const bool bar = it->part != UI::LayoutItem::Part::Element;
+				if (rect && (rect->raycastTarget || bar) && it->Contains(pointer)) { target = it->entity; targetItem = &*it; break; }
 			}
 		}
+
+		const bool onElement = targetItem && targetItem->part == UI::LayoutItem::Part::Element;   // not on a scrollbar
 
 		// The button under the mouse, if the target is one that can be used. A covering panel or a
 		// disabled button still blocks (target stays set for IsPointerOverUI), but presses nothing.
 		Entity hoveredButton = kNullEntity;
-		if (target.IsValid()) {
+		if (onElement) {
 			if (const UIButton* button = ReadActive<UIButton>(world, target); button && button->interactable) { hoveredButton = target; }
 		}
 
 		// The slider under the mouse, if it can be used.
 		Entity hoveredSlider = kNullEntity;
-		if (target.IsValid()) {
+		if (onElement) {
 			if (const UISlider* slider = ReadActive<UISlider>(world, target); slider && slider->interactable) { hoveredSlider = target; }
 		}
 
@@ -723,6 +991,8 @@ namespace Crucible {
 		const bool down = Input::IsDown(KeyCode::MouseLeft);
 		if (Input::IsPressed(KeyCode::MouseLeft)) { m_pressed = hoveredButton; m_dragSlider = hoveredSlider; }
 		if (m_dragSlider.IsValid() && (!down || !world.IsAlive(m_dragSlider))) { m_dragSlider = kNullEntity; }   // released / destroyed
+
+		UpdateScrolling(world, onScreen, pointer, targetItem, down);   // before the click: a drag that scrolls cancels it
 
 		// Slider drag: the value follows the mouse - from the press (a jump to where it landed) until
 		// release, even outside the slider. Off the game screen it just holds its value.
@@ -788,7 +1058,7 @@ namespace Crucible {
 		}
 
 		// Gameplay asks this before acting on a click (Input::IsPointerOverUI).
-		Input::SetPointerOverUI(target.IsValid() || (m_pressed.IsValid() && down) || m_dragSlider.IsValid());
+		Input::SetPointerOverUI(target.IsValid() || (m_pressed.IsValid() && down) || m_dragSlider.IsValid() || m_scrollDrag.IsValid());
 	}
 
 	void UIInputSystem::RunClickAction(World& world, Entity entity) {

@@ -505,7 +505,7 @@ namespace Crucible {
         m_systems.RegisterSystem<EntityScriptSystem>(*m_scriptRuntime, *m_world, *m_playMode, *m_scenes);
         m_systems.RegisterSystem<UIMenuSystem>();                                        // PreUpdate, Playing only: Escape opens / closes UICanvas::toggleWithEscape menus and frees / locks the cursor
         m_systems.RegisterSystem<UIInputSystem>(*m_renderer, m_scenes.get())                             // PreUpdate, Playing only: mouse -> UI buttons (states, UIEvents::ButtonClicked, Input::IsPointerOverUI) before gameplay reads input
-            .ReactiveTo<UIButton, UISlider>();                                           // switched off mid-press / drag: cancelled
+            .ReactiveTo<UIButton, UISlider, UIScrollView>();                             // switched off mid-press / drag: cancelled
         // PreUpdate, after the UI, every state: this machine's keys, mouse and pad -> its players' PlayerInput,
         // cursor lock, camera pivot. Neutral input while Paused, and while the last argument says something
         // else owns the input: the in-game menu (drop it to let players walk with the menu open).

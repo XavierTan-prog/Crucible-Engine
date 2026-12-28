@@ -66,21 +66,38 @@ namespace Crucible {
 
 	namespace UI {
 
-		/// One laid-out UI element.
+		/// No clipping: UIDrawCommand's default clip rectangle.
+		inline const Math::vec4 kNoClip = UIDrawCommand{}.clipRect;
+
+		/// One laid-out UI element, or a scroll view's scrollbar (an extra item with the scroll
+		/// view's entity, after its children because it is drawn over them).
 		struct LayoutItem {
+			enum class Part : std::uint8_t { Element, VerticalBar, HorizontalBar };
+
 			Entity     entity{};
 			Math::vec4 rect{ 0.0f };          // min x, min y, max x, max y, upright, in the element's own space
 			Math::vec2 pivot{ 0.0f };         // the pivot point, in the same space
 			glm::mat3  toScreen{ 1.0f };      // the element's own space -> screen (canvas) pixels; includes its rotation
 			glm::mat3  parentToScreen{ 1.0f };// its parent's space -> screen: turns a screen drag into a UIRect::position change
 			float      scale = 1.0f;          // its canvas's reference -> screen scale (CanvasScale)
+			Math::vec4 clip = kNoClip;        // the part of the screen it can show in: the scroll views it is inside
+
+			Part       part = Part::Element;
+			bool       scrollView = false;    // an element with an active UIScrollView: content is set
+			Math::vec4 content{ 0.0f };       // scroll view: its whole content as scrolled now, in its own space (rect = the window)
+			Math::vec4 handle{ 0.0f };        // scrollbar: the handle, in the same space (rect = the track)
 
 			/// A point in the element's own space, on the screen.
 			Math::vec2 ToScreen(Math::vec2 p) const { return Math::vec2(toScreen * glm::vec3(p, 1.0f)); }
 			/// The four corners on the screen: top-left, top-right, bottom-right, bottom-left (before turning).
-			std::array<Math::vec2, 4> Corners() const {
-				return { ToScreen({ rect.x, rect.y }), ToScreen({ rect.z, rect.y }), ToScreen({ rect.z, rect.w }), ToScreen({ rect.x, rect.w }) };
+			std::array<Math::vec2, 4> Corners() const { return CornersOf(rect); }
+			/// The same for any rectangle in the element's own space.
+			std::array<Math::vec2, 4> CornersOf(const Math::vec4& r) const {
+				return { ToScreen({ r.x, r.y }), ToScreen({ r.z, r.y }), ToScreen({ r.z, r.w }), ToScreen({ r.x, r.w }) };
 			}
+			/// Scroll view: how far it is scrolled, and the furthest it can be, in screen pixels.
+			Math::vec2 ScrollOffset() const { return { rect.x - content.x, rect.y - content.y }; }
+			Math::vec2 ScrollRange() const { return { (content.z - content.x) - (rect.z - rect.x), (content.w - content.y) - (rect.w - rect.y) }; }
 			/// The upright screen box around the (possibly turned) corners: min x, min y, max x, max y.
 			Math::vec4 Bounds() const {
 				const auto c = Corners();
@@ -88,8 +105,9 @@ namespace Crucible {
 				for (const Math::vec2& p : c) { b.x = std::min(b.x, p.x); b.y = std::min(b.y, p.y); b.z = std::max(b.z, p.x); b.w = std::max(b.w, p.y); }
 				return b;
 			}
-			/// True when a screen point is inside the (possibly turned) rect.
+			/// True when a screen point is inside the (possibly turned) rect, where it isn't scrolled out of view.
 			bool Contains(Math::vec2 screenPoint) const {
+				if (screenPoint.x < clip.x || screenPoint.x >= clip.z || screenPoint.y < clip.y || screenPoint.y >= clip.w) { return false; }
 				const Math::vec2 p = Math::vec2(glm::inverse(toScreen) * glm::vec3(screenPoint, 1.0f));
 				return p.x >= rect.x && p.x < rect.z && p.y >= rect.y && p.y < rect.w;
 			}
@@ -112,8 +130,11 @@ namespace Crucible {
 		 \param[in] writeComputed Also store each rect in UIRect::computed
 								  (only where it changed). The game does;
 								  editor previews don't.
+		 \param[in] unclipped     Scroll views that don't cut off their content
+								  (the UI Editor tab, for the ones being edited).
 		 *********************************************************************/
-		ENGINE_API void LayoutScreenCanvases(World& world, Math::vec2 screenSize, std::vector<LayoutItem>& out, bool writeComputed);
+		ENGINE_API void LayoutScreenCanvases(World& world, Math::vec2 screenSize, std::vector<LayoutItem>& out, bool writeComputed,
+		                                     std::span<const Entity> unclipped = {});
 
 		/*********************************************************************
 		 \brief  Lays out one world-space canvas's tree on its own page:
@@ -127,13 +148,22 @@ namespace Crucible {
 		ENGINE_API void LayoutWorldCanvas(World& world, Entity canvas, const UICanvas& settings, std::vector<LayoutItem>& out);
 
 		/*********************************************************************
+		 \brief  One element's layout on its canvas's reference page (scale 1,
+				 so sizes are reference pixels), screen- or world-space, shown
+				 or not. For editor tools; lays out the whole canvas.
+		 \return False if it isn't laid out (no canvas, a switched-off rect).
+		 *********************************************************************/
+		ENGINE_API bool LayoutElement(World& world, Entity element, LayoutItem& out);
+
+		/*********************************************************************
 		 \brief  Turns a world-space canvas's draw list (AppendDrawList, in page
 				 pixels) into a world UI panel (Graphics/WorldUITypes.h): six
 				 corners per triangle pair in the canvas's plane - metres from
 				 the canvas entity, +y up, the page placed by settings.pivot and
 				 sized by pixelsPerUnit.
 		 \details Clip rects (Truncate / Ellipsis text) become exact cuts, the
-				 atlas rect cut by the same share. Draw order is kept, so the
+				 atlas rect cut by the same share. A turned quad can't be cut
+				 that way: it is left out unless it is wholly inside. Draw order is kept, so the
 				 canvas's layering holds. Triangles are wound counter-clockwise
 				 seen from the front (+z), like WorldText's.
 		 \param[out] vertices, runs  Cleared first.
@@ -306,6 +336,10 @@ namespace Crucible {
 		  - Switched off (World::SetComponentEnabled on the UIButton / UISlider
 			or a component it requires): its press or drag is cancelled, so
 			switching it back on before release neither clicks nor drags.
+		Scroll views: the wheel scrolls the innermost one under the mouse that
+		can still move that way. Dragging its content scrolls too: past a few
+		pixels the press stops being a click, so a list of buttons can be
+		dragged. Pressing a scrollbar's track jumps there.
 		Sliders: pressing one jumps its value to the mouse, dragging follows
 		it until release (even outside), each change sends
 		UIEvents::SliderChanged; Pressed while dragged, Hovered under the mouse.
@@ -333,7 +367,8 @@ namespace Crucible {
 
 	private:
 		void RunClickAction(World& world, Entity button);   // UIButton::onClick, after the event is sent
-		// ReactiveTo<UIButton, UISlider> (Core.cpp): a control switched off drops its press / drag.
+		void UpdateScrolling(World& world, bool onScreen, Math::vec2 pointer, const UI::LayoutItem* target, bool down);
+		// ReactiveTo<UIButton, UISlider, UIScrollView> (Core.cpp): a control switched off drops its press / drag.
 		void OnComponentDeactivated(World& world, Entity entity, ComponentId component) override;
 
 		Renderer&                   m_renderer;
@@ -341,6 +376,15 @@ namespace Crucible {
 		std::vector<UI::LayoutItem> m_layout;     // this frame's layout at the game screen's size (reused)
 		Entity                      m_pressed{};  // the button the current press started on (none: kNullEntity)
 		Entity                      m_dragSlider{};  // the slider being dragged (none: kNullEntity)
+
+		// Scrolling. A press on content remembers what it was on; the view it scrolls is picked once
+		// the mouse has moved far enough to say which way.
+		Entity                      m_scrollPress{};   // the element a possible content drag started on
+		Entity                      m_scrollDrag{};    // the scroll view being dragged (none: kNullEntity)
+		UI::LayoutItem::Part        m_scrollPart = UI::LayoutItem::Part::Element;   // its content, or which scrollbar
+		Math::vec2                  m_scrollFrom{ 0.0f };     // content: where the press was, on the screen
+		Math::vec2                  m_scrollStart{ 0.0f };    // content: the offset then, reference pixels
+		float                       m_scrollGrab = 0.0f;      // scrollbar: the mouse's distance from the handle's start, as a share of its length
 		std::vector<std::pair<Entity, UIButton::State>> m_stateChanges;   // collected, then written
 	};
 

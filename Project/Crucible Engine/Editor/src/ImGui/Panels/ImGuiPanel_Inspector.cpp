@@ -297,7 +297,7 @@ namespace {
 	}
 
 	// ---- UI rules (UI/UIComponents.h): Unity's [RequireComponent] for the UI types ----
-	//   - UIImage, UIText, UISlider -> need a UIRect: it is where they sit and how big they are.
+	//   - UIImage, UIText, UISlider, UIScrollView -> need a UIRect: it is where they sit and how big they are.
 	//   - UIButton          -> needs a UIRect, and a UIImage: the button's picture, which its
 	//                          state colours tint.
 	//   - All of them (UIRect too) are only drawn under an entity with a UICanvas. That is a
@@ -346,6 +346,11 @@ namespace {
 	}
 
 	template <>
+	void AddRequiredComponents<Crucible::UIScrollView>(Crucible::World& world, Crucible::Entity entity) {
+		EnsureUIRect(world, entity, "UIScrollView");
+	}
+
+	template <>
 	void AddRequiredComponents<Crucible::UIButton>(Crucible::World& world, Crucible::Entity entity) {
 		EnsureUIRect(world, entity, "UIButton");
 		if (!world.HasComponent<Crucible::UIImage>(entity)) {
@@ -367,6 +372,7 @@ namespace {
 		if (world.HasComponent<Crucible::UIImage>(entity))  return "The UIImage on this entity needs it for its position and size.\nRemove the UIImage first.";
 		if (world.HasComponent<Crucible::UIText>(entity))   return "The UIText on this entity needs it for its position and size.\nRemove the UIText first.";
 		if (world.HasComponent<Crucible::UISlider>(entity)) return "The UISlider on this entity needs it for its position and size.\nRemove the UISlider first.";
+		if (world.HasComponent<Crucible::UIScrollView>(entity)) return "The UIScrollView on this entity needs it for its position and size.\nRemove the UIScrollView first.";
 		return nullptr;
 	}
 
@@ -2711,6 +2717,57 @@ bool Crucible::Inspector::DrawComponentExtras(UISlider& slider) {
 		}
 		ImGui::EndCombo();
 	}
+	return changed;
+}
+
+bool Crucible::Inspector::DrawComponentExtras(UIScrollView& scroll) {
+	bool changed = false;
+	Entity const entity = GetSelectedEntity();
+
+	// ---- The whole scrollable area. Along an axis that doesn't scroll it is always the window's size.
+	ImGui::SeparatorText("Content");
+	auto size = [&](char const* label, float& value, bool on) {
+		ImGui::BeginDisabled(!on || scroll.autoContentSize);
+		changed |= ImGui::DragFloat(label, &value, 1.0f, 0.0f, 100000.0f, "%.0f px", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::EndDisabled();
+	};
+	size("content width", scroll.contentSize.x, scroll.horizontal);
+	size("content height", scroll.contentSize.y, scroll.vertical);
+	if (scroll.autoContentSize) { ImGui::TextDisabled("Fitted to the children (autoContentSize)."); }
+
+	// ---- Where it is scrolled to: slides the content behind the window, and is where the game starts.
+	ImGui::SeparatorText("Scroll position");
+	UI::LayoutItem view;
+	bool const laidOut = UI::LayoutElement(m_world, entity, view) && view.scrollView;   // on the reference page: reference pixels
+	glm::vec2 const range = laidOut ? view.ScrollRange() : glm::vec2(0.0f);
+	auto position = [&](char const* label, float& stored, float most, bool on) {
+		bool const scrolls = on && most > 0.5f;
+		float value = std::clamp(stored, 0.0f, scrolls ? most : 0.0f);
+		ImGui::BeginDisabled(!scrolls);
+		if (ImGui::SliderFloat(label, &value, 0.0f, scrolls ? most : 1.0f, "%.0f px", ImGuiSliderFlags_AlwaysClamp)) { stored = value; changed = true; }
+		ImGui::EndDisabled();
+	};
+	position("scroll x", scroll.scrollOffset.x, range.x, scroll.horizontal);
+	position("scroll y", scroll.scrollOffset.y, range.y, scroll.vertical);
+	ImGui::TextDisabled("Preview the scrolling here. Saved: it is where the view starts.");
+
+	// ---- Why it may not do what was expected.
+	ImVec4 const warning = EditorTheme::GetPalette().warning;
+	if (!scroll.vertical && !scroll.horizontal) {
+		ImGui::TextColored(warning, "Neither axis is on: nothing scrolls.");
+	} else if (laidOut && range.x <= 0.5f && range.y <= 0.5f) {
+		ImGui::TextDisabled("Nothing to scroll: the content fits the window.");
+	}
+	bool turned = false, world = false;
+	for (Entity e = entity; e.IsValid(); e = m_world.GetParent(e)) {
+		if (UIRect const* rect = m_world.Read<UIRect>(e); rect && rect->rotation != 0.0f) { turned = true; }
+		if (UICanvas const* canvas = m_world.Read<UICanvas>(e)) { world = canvas->renderMode == UICanvas::RenderMode::WorldSpace; }
+	}
+	if (turned) {
+		ImGui::TextColored(warning, "Rotated (or inside something rotated):");
+		ImGui::TextColored(warning, "the content is cut as an upright box.");
+	}
+	if (world) { ImGui::TextDisabled("On a world-space canvas: doesn't react to the mouse."); }
 	return changed;
 }
 
