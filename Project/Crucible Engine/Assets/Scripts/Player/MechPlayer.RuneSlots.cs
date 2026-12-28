@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechPlayer.RuneSlots.cs
 * \date          27 December 2026
-* \version       1.4
+* \version       1.6
 * \brief         MechPlayer, part: runes sit in slots of the torso and work
 *                on the weapons those slots are linked to.
 *
@@ -39,6 +39,7 @@
 *    -v1.3 Runes are found in the game, and a text says where they went.
 *    -v1.4 The test key also goes through Overcharge.
 *    -v1.5 What the slot screen asks for.
+*    -v1.6 A rune on the ground is taken with the pickup key.
 *
 **************************************************************************/
 using System;
@@ -174,7 +175,7 @@ namespace Crucible.Scripts
         /// <summary>The mech gets this rune: into the best free slot, or to the spares. Returns the slot, or -1 for a spare.</summary>
         public int FindRune(WeaponEffect rune)
         {
-            // Owned already: the test key gave it while the same one was on its way here.
+            // Owned already: the test key gave it while the same one lay here.
             if (HasRune(rune)) return SlotOf(rune);
             int slot = BestSlotFor(rune);
             if (slot >= 0) slotRunes[slot] = rune;
@@ -286,13 +287,34 @@ namespace Crucible.Scripts
             }
         }
 
+        // ---- Taking one from the ground ------------------------------------------------------
+
+        float nextRuneKey;
+        string runeKey;        // the pickup key's name, null if it is not bound
+
+        // UpdatePickups calls it before it looks at the parts. True while a rune is in reach: the pickup key is the rune's
+        // then, and no part sees the press. The part's card is hidden meanwhile, so only one thing names the key.
+        bool OfferRune(bool gameplay)
+        {
+            if (swapOpen) { ExpShards.StopOffering(); return false; }   // there the key closes the cards
+            if (Time.ElapsedTime >= nextRuneKey)   // twice a second: the key can be changed
+            {
+                nextRuneKey = Time.ElapsedTime + 0.5f;
+                runeKey = PartSwapWindow.KeyLabel(interactInput, "F");
+            }
+            if (!ExpShards.OfferRune(Transform.WorldPosition, runeKey)) return false;
+            LetGoOfPart();   // a key held for a part must not go on to scrap it
+            if (gameplay && interactAction.WasPressedThisFrame() && !MechInputClaims.IsClaimed(interactAction)) ExpShards.TakeRune();
+            return true;
+        }
+
         // The first frame of a scene (StartProgress).
         void MakeRuneHud()
         {
             Entity hud = RuneRules.Current.Hud != null ? RuneRules.Current.Hud.Instantiate() : null;
             if (hud == null) { Log.Warning("MechPlayer: no rune display (Hud in Assets/Data/Rune Rules.asset), so nothing says where a found rune went."); return; }
             // Its own script only runs from the next frame on, and would show the empty text and the slot screen for one frame.
-            foreach (string part in new[] { "Notice", "Screen" })
+            foreach (string part in new[] { "Notice", "Row", "Screen" })
             {
                 Entity hidden = hud.FindChild(part);
                 if (hidden != null) hidden.SetEnabled<UIRect>(false);

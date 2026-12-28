@@ -733,6 +733,7 @@ namespace Crucible.Scripts
             // menu needs, so they wait until it is closed.
             if (swapOpen && MenuOverSwap()) return;
             if (swapOpen && !SwapPartInReach()) CloseSwap();   // walked off, or the part is gone
+            if (OfferRune(gameplay)) { UpdateWorldCard(null); return; }   // a rune in reach comes before the parts (MechPlayer.RuneSlots.cs)
             if (nearbyParts.Count == 0)
             {
                 selectedPart = 0;

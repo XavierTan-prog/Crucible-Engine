@@ -10,7 +10,8 @@
 * \details
 *    The calls in MechPlayer.cs, both in UpdatePickups:
 *      - ShowScrapPrompt, before the part's card is drawn: its two lines;
-*      - UseInteractKey, every frame with a part in reach and no swap open.
+*      - UseInteractKey, every frame with a part in reach, no swap open
+*        and no rune in reach (OfferRune, MechPlayer.RuneSlots.cs).
 *
 *    A press alone does not say yet which of the two it will be. So the swap
 *    opens when the key is let go, and not when it goes down as before.

@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         RuneRules.cs
 * \date          27 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         The numbers behind finding runes and how each rune looks on
 *                the ground and in texts, as one data asset:
 *                Assets/Data/Rune Rules.asset.
@@ -22,6 +22,7 @@
 * \history
 *    -v1.0 First version.
 *    -v1.1 The pieces of the slot screen.
+*    -v1.2 A rune waits for the pickup key, with a label.
 *
 **************************************************************************/
 using System;
@@ -44,8 +45,9 @@ namespace Crucible.Scripts
         [Range(0f, 100f)] [Tooltip("The chance never gets higher than this, in %")] public float MostPercent = 25f;
 
         [Header("On the ground")]
-        [Min(0f)] [Tooltip("A rune this close flies to the mech, metres. The pickup range boost is for EXP only")] public float PickupRange = 12f;
+        [Min(0f)] [Tooltip("How near the mech has to be to take a rune with the pickup key, metres on the ground. The pickup range boost is for EXP only")] public float PickupRange = 3f;
         [Min(0.01f)] [Tooltip("Size of a rune, metres. EXP worth 1 is 0.4")] public float ShardSize = 0.9f;
+        [Tooltip("The name over a rune, and the key that takes it (Prefabs/VFX/Rune Label). Empty = none")] public Prefab Label;
 
         [Header("Display")]
         [Min(0.5f)] [Tooltip("How long the text about a found rune stays, seconds")] public float NoticeSeconds = 3.5f;

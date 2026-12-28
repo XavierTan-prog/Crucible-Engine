@@ -3,9 +3,9 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.1
-* \brief         The EXP and the runes lying on the ground: dropped by golems,
-*                flying to the mech when it comes near.
+* \version       1.2
+* \brief         The EXP and the runes lying on the ground: dropped by golems.
+*                EXP flies to the mech when it comes near, a rune is taken with a key.
 *
 * \details
 *    One list and one update for all of them (MechPlayer.Progress.cs calls
@@ -20,16 +20,19 @@
 *    if levels restart each mission (Level Rules). If they carry over it is
 *    given to the player, so nobody has to sweep the map before leaving.
 *
-*    A rune is a larger shard in its own colour, in the same list. It never
-*    merges with EXP and does not count for the limit on the ground. Only a
-*    rune drops that is neither owned nor lying here already. One that still
-*    lies here when the scene ends is lost.
+*    A rune is a larger shard in its own colour, in the same list. It does
+*    not fly: it lies there with its name over it until the mech is near and
+*    the pickup key is pressed. It never merges with EXP and does not count
+*    for the limit on the ground. Only a rune drops that is neither owned nor
+*    lying near the mech already. If it lies further off, it comes here from
+*    there. One that still lies here when the scene ends is lost.
 *
 *    The numbers are in Level Rules, those of the runes in Rune Rules.
 *
 * \history
 *    -v1.0 First version.
 *    -v1.1 Runes.
+*    -v1.2 A rune waits for the pickup key.
 *
 **************************************************************************/
 using System;
@@ -45,6 +48,10 @@ namespace Crucible.Scripts
             public Vector3 Position;
             public int Worth;
             public WeaponEffect Rune;   // null = EXP
+            public WorldText Label;     // of a rune; null = none
+            public bool Written;        // the label has its own text and not the prefab's
+            public string Key;          // the key the label names now, null = none
+            public bool High;           // the label is over the mech's head
             public float Speed;      // m/s towards the mech; 0 = still lying there
             public float Turn;       // degrees, so they don't all turn in step
         }
@@ -54,6 +61,12 @@ namespace Crucible.Scripts
         const float GroundSearch = 12f;      // how far under a golem the ground is looked for: one may die in the air
         const float LargestGrowth = 2.5f;    // merged shards stop growing here
 
+        const float Ledge = 2f;              // metres: a bigger step beside the golem counts as a ledge
+        const float ReachUp = 4f;            // metres up or down: no rune from another floor
+        const float FarAway = 40f;           // metres from the mech: a rune further off can drop again
+        const float LabelFar = 1.4f, LabelNear = 3.1f;   // metres over a rune
+
+        static Shard offered;                // the rune the pickup key takes now, or null
         static readonly List<Shard> shards = new List<Shard>();
         static readonly Random random = new Random();
         // The cube stands on a corner, so it reads as a crystal and not as a box.
@@ -82,19 +95,28 @@ namespace Crucible.Scripts
             if (missing.Count > 0) DropRune(position, missing[random.Next(missing.Count)]);
         }
 
-        /// <summary>This rune lies or flies here now.</summary>
+        /// <summary>This rune lies near the mech now. One further off may be out of reach for good, so it does not stop another drop.</summary>
         public static bool HasRune(WeaponEffect rune)
         {
-            foreach (Shard shard in shards) if (ReferenceEquals(shard.Rune, rune)) return true;
-            return false;
+            Shard shard = Lying(rune);
+            return shard != null && MechPlayer.Active != null && (shard.Position - MechPlayer.Active.Transform.WorldPosition).Length <= FarAway;
+        }
+
+        static Shard Lying(WeaponEffect rune)
+        {
+            foreach (Shard shard in shards) if (ReferenceEquals(shard.Rune, rune)) return shard;
+            return null;
         }
 
         /// <summary>This rune comes out of something here. The mech has it at once if it can't be shown.</summary>
         public static void DropRune(Vector3 position, WeaponEffect rune)
         {
             if (rune == null || MechPlayer.Active == null) return;
+            Shard old = Lying(rune);
+            if (old != null) { Remove(old); Entity.Destroy(old.Entity); }   // there is only one of each
             LevelRules rules = LevelRules.Current;
-            Vector3 place = Beside(position, rules);
+            Vector3 place = Beside(position, rules), under = Floating(position, position, rules.ShardHeight);
+            if (Math.Abs(place.Y - under.Y) > Ledge) place = under;   // it does not fly, so it must not lie out of reach
             Entity entity = rules.ShardPrefab != null ? rules.ShardPrefab.Instantiate(place, OnCorner) : null;
             if (entity == null) { MechPlayer.Active.FindRune(rune); return; }
             float size = RuneRules.Current.ShardSize;
@@ -102,7 +124,10 @@ namespace Crucible.Scripts
             Material material = RuneRules.Current.LookOf(rune).Shard;
             MeshRenderer mesh = entity.GetComponent<MeshRenderer>();
             if (material != null && mesh != null) mesh.Material = material;
-            shards.Add(new Shard { Entity = entity, Position = place, Rune = rune });
+            Entity label = RuneRules.Current.Label != null ? RuneRules.Current.Label.Instantiate(place, Quaternion.Identity) : null;
+            var shard = new Shard { Entity = entity, Position = place, Rune = rune, Label = label != null ? label.GetComponent<WorldText>() : null };
+            shards.Add(shard);
+            Write(shard, null);
             Log.Info("ExpShards: a rune dropped, " + rune.Name + ".");
         }
 
@@ -132,18 +157,18 @@ namespace Crucible.Scripts
         /// <summary>Once a frame. mech is its middle; collecting false (it is destroyed) leaves everything lying.</summary>
         public static void Update(Vector3 mech, bool collecting, float deltaTime)
         {
+            if (!collecting) StopOffering();   // nobody can take one
             if (shards.Count == 0) return;
             LevelRules rules = LevelRules.Current;
-            float expRange = MechStats.Apply(MechStat.PickupRange, rules.PickupRange), runeRange = RuneRules.Current.PickupRange;
+            float expRange = MechStats.Apply(MechStat.PickupRange, rules.PickupRange);
             for (int i = shards.Count - 1; i >= 0; i--)   // backwards, because collected ones are taken out on the way
             {
                 Shard shard = shards[i];
-                if (!shard.Entity.IsAlive) { shards.RemoveAt(i); Collect(shard); continue; }
-                float range = shard.Rune != null ? runeRange : expRange;
+                if (!shard.Entity.IsAlive) { Remove(shard); Collect(shard); continue; }
 
                 Vector3 way = mech - shard.Position;
                 // Lying: the flat distance, so the range on the ground is the number in Level Rules.
-                if (shard.Speed <= 0f && collecting && MechMath.Flat(way).Length <= range) shard.Speed = Math.Max(1f, rules.FlySpeed);
+                if (shard.Rune == null && shard.Speed <= 0f && collecting && MechMath.Flat(way).Length <= expRange) shard.Speed = Math.Max(1f, rules.FlySpeed);
                 if (shard.Speed > 0f && collecting)
                 {
                     float step = shard.Speed * deltaTime, distance = way.Length;
@@ -163,6 +188,65 @@ namespace Crucible.Scripts
             }
         }
 
+        // ---- Taking a rune: MechPlayer.RuneSlots.cs calls these ------------------------------
+
+        /// <summary>Marks the nearest rune in reach as the one TakeRune takes, and names the key on it (null = not bound). False if there is none.</summary>
+        public static bool OfferRune(Vector3 mech, string key)
+        {
+            Shard near = null;
+            float nearest = RuneRules.Current.PickupRange;
+            foreach (Shard shard in shards)
+            {
+                Vector3 way = shard.Position - mech;
+                float distance = MechMath.Flat(way).Length;
+                if (shard.Rune == null || !shard.Entity.IsAlive || Math.Abs(way.Y) > ReachUp || distance > nearest) continue;
+                near = shard;
+                nearest = distance;
+            }
+            if (near != offered) StopOffering();
+            offered = near;
+            if (near != null) Write(near, key);
+            return near != null;
+        }
+
+        /// <summary>No rune can be taken now.</summary>
+        public static void StopOffering()
+        {
+            Shard before = offered;
+            offered = null;   // first: Write asks for it
+            if (before != null) Write(before, null);
+        }
+
+        /// <summary>The mech gets the rune that is offered.</summary>
+        public static void TakeRune()
+        {
+            Shard taken = offered;
+            if (taken == null) return;
+            Remove(taken);
+            Entity.Destroy(taken.Entity);
+            Collect(taken);
+        }
+
+        static void Remove(Shard shard)
+        {
+            shards.Remove(shard);
+            if (shard == offered) offered = null;
+            if (shard.Label != null && shard.Label.Entity.IsAlive) Entity.Destroy(shard.Label.Entity);
+        }
+
+        // The name, and with a key also that. In reach it goes over the mech's head, or the mech would hide it.
+        static void Write(Shard shard, string key)
+        {
+            if (shard.Label == null || !shard.Label.Entity.IsAlive) return;
+            bool high = shard == offered;
+            if (shard.Written && shard.Key == key && shard.High == high) return;
+            shard.Written = true;
+            shard.Key = key;
+            shard.High = high;
+            shard.Label.Text = RuneHud.Coloured(shard.Rune.Name + " rune", RuneRules.Current.LookOf(shard.Rune).Colour) + (key != null ? "\n[" + key + "] Take" : "");
+            shard.Label.Entity.Transform.Position = shard.Position + Vector3.Up * (high ? LabelNear : LabelFar);
+        }
+
         // The mech gets what it held.
         static void Collect(Shard shard)
         {
@@ -175,6 +259,7 @@ namespace Crucible.Scripts
         {
             int left = 0;
             foreach (Shard shard in shards) left += shard.Worth;
+            offered = null;
             shards.Clear();   // the list is static: old shards would else be waiting in the next mission
             if (give) PlayerProgress.AddExp(left);
         }

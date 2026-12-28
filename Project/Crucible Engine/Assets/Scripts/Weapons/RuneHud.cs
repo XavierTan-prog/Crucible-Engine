@@ -1,9 +1,10 @@
 /*************************************************************************
 * \file:         RuneHud.cs
 * \date          27 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         The short text about a rune that was just found: which rune,
-*                and which slot it went to. Also runs the slot screen
+*                and which slot it went to, and a row with the runes the mech
+*                has, which stays. Also runs the slot screen
 *                (RuneScreen.cs). On the root of Prefabs/UI/Rune HUD, which
 *                MechPlayer.RuneSlots.cs puts in the scene.
 *
@@ -11,7 +12,8 @@
 *    The layout is the prefab's and can be changed in the UI Editor. This
 *    script finds the pieces by name; a missing one is skipped:
 *
-*        Notice / Notice Title, Notice Detail
+*        Notice / Notice Title, Notice Detail, Notice Keys
+*        Row / Row Text
 *        Screen: see RuneScreen.cs
 *
 *    The texts come one after the other, or the second of two runes would
@@ -26,6 +28,7 @@
 * \history
 *    -v1.0 First version.
 *    -v1.1 The slot screen, and the text about a spare rune names its key.
+*    -v1.2 The row, and every text names the key.
 *
 **************************************************************************/
 using System.Collections.Generic;
@@ -40,19 +43,24 @@ namespace Crucible.Scripts
         /// <summary>The display in the scene, or null.</summary>
         public static RuneHud Active { get; private set; }
 
-        Entity notice;
-        UIText title, detail;
+        Entity notice, row;
+        UIText title, detail, keys, rowText;
         readonly Queue<WeaponEffect> waiting = new Queue<WeaponEffect>();
         float left;        // seconds the text stays; 0 = there is none
-        bool shown;        // the prefab's Notice is switched off when it is put in the scene
+        bool shown, rowShown;         // the prefab's Notice and Row are switched off when it is put in the scene
+        int rowRunes;                 // MechPlayer.RunesVersion the row was written for
+        bool rowPad;                  // and whether it names the gamepad's button
         RuneScreen screen;
 
         public override void OnCreate()
         {
             Active = this;
             notice = Entity.FindChild("Notice");
-            title = Text("Notice Title");
-            detail = Text("Notice Detail");
+            row = Entity.FindChild("Row");
+            title = Text(notice, "Notice Title");
+            detail = Text(notice, "Notice Detail");
+            keys = Text(notice, "Notice Keys");
+            rowText = Text(row, "Row Text");
             if (notice == null) Log.Warning("RuneHud: the prefab needs a 'Notice', so nothing says where a found rune went.");
             screen = new RuneScreen(Entity, runeScreenInput);
         }
@@ -81,31 +89,60 @@ namespace Crucible.Scripts
                     if (mech.HasRune(rune)) Fill(mech, rune);   // it can be gone by now: another torso, or the test key
                 }
             }
-            Show(visible && left > 0f);
+            Show(notice, ref shown, visible && left > 0f);
+
+            bool showRow = visible && mech.RuneSlotCount > 0;
+            // Written again each time it appears: the key can have been changed in the options.
+            if (showRow && (!rowShown || rowRunes != mech.RunesVersion || rowPad != Pad)) FillRow(mech);
+            Show(row, ref rowShown, showRow);
         }
+
+        static bool Pad { get { return InputActions.CurrentControlScheme == "Gamepad"; } }
 
         void Fill(MechPlayer mech, WeaponEffect rune)
         {
             left = RuneRules.Current.NoticeSeconds;
             if (title != null) { title.Text = rune.Name.ToUpperInvariant() + " RUNE"; title.Color = RuneRules.Current.LookOf(rune).Colour; }
-            if (detail == null) return;
             int slot = mech.SlotOf(rune);
-            string key = slot < 0 ? screen.KeyName(InputActions.CurrentControlScheme == "Gamepad") : "";
-            detail.Text = slot >= 0 ? mech.Runes.Slots[slot].Name + " slot: " + mech.RuneReach(slot)
-                                    : "In the bag: no free slot for it" + (key.Length > 0 ? ". " + key + ": change slots" : "");
+            if (detail != null) detail.Text = slot >= 0 ? mech.Runes.Slots[slot].Name + " slot: " + mech.RuneReach(slot) : "In the bag: no free slot for it";
+            string key = screen.KeyName(Pad);
+            if (keys != null) keys.Text = key.Length > 0 ? key + ": see your runes and move them" : "";
         }
 
-        // The rect and not SetActive: with it off, the whole text is off.
-        void Show(bool show)
+        // The key, then the runes in the slots and, darker, those in the bag.
+        void FillRow(MechPlayer mech)
+        {
+            rowRunes = mech.RunesVersion;
+            rowPad = Pad;
+            if (rowText == null) return;
+            string key = screen.KeyName(rowPad), text = "";
+            for (int i = 0; i < mech.RuneSlotCount + mech.SpareRunes.Count; i++)
+            {
+                WeaponEffect rune = mech.RuneAt(i);
+                if (rune != null) text += "   " + Coloured(rune.Name, RuneRules.Current.LookOf(rune).Colour, i < mech.RuneSlotCount ? 1f : 0.55f);
+            }
+            rowText.Text = (key.Length > 0 ? "[" + key + "] " : "") + "Runes:" + (text.Length > 0 ? text : "   none yet");
+        }
+
+        /// <summary>Rich text in this colour; light below 1 makes it darker.</summary>
+        public static string Coloured(string words, Color colour, float light = 1f)
+        {
+            return "<color=#" + Hex(colour.R * light) + Hex(colour.G * light) + Hex(colour.B * light) + ">" + words + "</color>";
+        }
+
+        static string Hex(float part) { return ((int)(MechMath.Clamp01(part) * 255f + 0.5f)).ToString("X2"); }
+
+        // The rect and not SetActive: with it off, everything on it is off.
+        static void Show(Entity part, ref bool shown, bool show)
         {
             if (show == shown) return;
             shown = show;
-            if (notice != null) notice.SetEnabled<UIRect>(show);
+            if (part != null) part.SetEnabled<UIRect>(show);
         }
 
-        UIText Text(string name)
+        static UIText Text(Entity parent, string name)
         {
-            Entity child = notice != null ? notice.FindChild(name) : null;
+            Entity child = parent != null ? parent.FindChild(name) : null;
             return child != null ? child.GetComponent<UIText>() : null;
         }
     }
