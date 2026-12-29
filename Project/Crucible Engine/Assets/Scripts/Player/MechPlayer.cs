@@ -867,7 +867,8 @@ namespace Crucible.Scripts
         }
 
         // F on a highlighted part. Two-socket parts (arms, shoulders) fill the left card with the left socket and
-        // the right card with the right one; head, torso and legs have one socket, shown on the right card.
+        // the right card with the right one; head, torso and legs have one socket, shown on the right card. A torso
+        // rig without one of the two sockets (the Spinner has one shoulder) shows only the card Equip would accept.
         bool OpenSwap(MechPart part)
         {
             BindSwapUi();
@@ -879,8 +880,8 @@ namespace Crucible.Scripts
             HideSwapCards();
             if (twoSockets)
             {
-                ShowSocketCard(hudLeft, first, part.Def.Kind);
-                ShowSocketCard(hudRight, second, part.Def.Kind);
+                if (torsoRig == null || mounts[(int)first] != null) ShowSocketCard(hudLeft, first, part.Def.Kind);
+                if (torsoRig == null || mounts[(int)second] != null) ShowSocketCard(hudRight, second, part.Def.Kind);
             }
             else ShowSocketCard(single, first, part.Def.Kind);
 
@@ -1276,35 +1277,37 @@ namespace Crucible.Scripts
             if (!gameplay || Input.IsPointerOverUI) { attacksArmed = false; bufferedMelee = null; return; }
             // The click that captures the mouse must not also attack: arm once everything is released.
             if (!attacksArmed) { attacksArmed = !left && !right && !q && !e; return; }
-            if (MechHitStop.BlocksNewActions(Entity)) return;   // Unity's MechCombat.TryAttack during a hit stop
-            UpdateBufferedMelee(now);   // an attack kept until the body was free (MechBodyAnimation.cs)
+            // During a hit stop nothing starts (Unity's MechCombat.TryAttack), but a sword, mace or axe press is still kept.
+            bool stopped = MechHitStop.BlocksNewActions(Entity);
+            if (!stopped) UpdateBufferedMelee(now);   // an attack kept until the body was free (MechBodyAnimation.cs)
             foreach (var weapon in Weapons)
             {
                 if (weapon == null) continue;
                 InputAction attack = AttackAction(weapon.Socket);   // MechPlayerInput.cs
                 if (attack == null) continue;
-                bool requested = weapon.RepeatWhileHeld ? attack.IsPressed() : attack.WasPressedThisFrame();
-                if (requested) TryUseWeapon(weapon, now);
+                bool pressed = attack.WasPressedThisFrame();
+                bool requested = pressed || (weapon.RepeatWhileHeld && !stopped && attack.IsPressed() && !YieldsToKeptPress(weapon));
+                if (requested) TryUseWeapon(weapon, now, true, pressed);
             }
         }
 
         // buffer: an attack that must wait for the body (MechBodyAnimation.cs) is kept and started when it is
-        // free. False when it is that kept attack being started.
-        internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true)
+        // free. False when it is that kept attack being started. pressed: the button went down this frame (BufferMelee).
+        internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true, bool pressed = false)
         {
             if (!IsStillEquipped(weapon) || Health.IsDead) return false;
             if (MechHitStop.BlocksNewActions(Entity))
             {
                 // A sword, mace or axe press during a hit stop is kept, like one during a swing: a combo's own hit
                 // stops it, and a press lost here could let the combo go (UpdateBufferedMelee starts it after).
-                if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon);
+                if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon, pressed);
                 return false;
             }
             // No melee in a dash or just after it (MechPlayer.DashAttacks.cs). The click is kept from the last frame it was
             // pressed, not the first: of two clicks in a dash, the later one is the one that still counts at its end.
             if (weapon.IsMelee && DashBlocksMelee)
             {
-                if (buffer) { BufferMelee(weapon); bufferedMeleeAt = bodyClock; }
+                if (buffer) { BufferMelee(weapon, pressed); bufferedMeleeAt = bodyClock; }
                 return false;
             }
             // An assisted swing or a punch sequence occupies the mech's melee attack slot.
@@ -1313,7 +1316,7 @@ namespace Crucible.Scripts
             // cancel frame, from either arm, so it cannot cut a swing whose hit is still to land.
             if (IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f))
             {
-                if (buffer) BufferMelee(weapon);
+                if (buffer) BufferMelee(weapon, pressed);
                 return false;
             }
 

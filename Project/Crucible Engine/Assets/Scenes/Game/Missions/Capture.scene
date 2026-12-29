@@ -12423,7 +12423,7 @@
                         "y": 100.0
                     },
                     "rotation": 0.0,
-                    "raycastTarget": true
+                    "raycastTarget": false
                 },
                 "UIImage": {
                     "colour": {
@@ -21668,7 +21668,7 @@
                         "y": 100.0
                     },
                     "rotation": 0.0,
-                    "raycastTarget": true
+                    "raycastTarget": false
                 },
                 "UIImage": {
                     "colour": {

@@ -68,9 +68,10 @@ namespace Crucible.Scripts
             if (Time.FrameCount - heldFrame > 1) LetGoOfPart();
             heldFrame = Time.FrameCount;
             if (!GameplayInputActive || part.Def == null) { LetGoOfPart(); return false; }
-            if (!gameplay) return false;   // a hit stop: a hold waits for its end, or firing would cancel it
+            // Noted before the hit stop check: a press is seen for one frame only, and one during a hit stop was lost.
             if (interactAction.WasPressedThisFrame()) { heldPart = part; heldFor = 0f; }
             else if (heldPart != part) LetGoOfPart();   // another part's card now, or a key that was already down
+            if (!gameplay) return false;   // a hit stop: a hold waits for its end, or firing would cancel it
             if (heldPart == null) return false;
 
             // Not WasReleasedThisFrame: a very short tap goes down and up within one frame.
