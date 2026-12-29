@@ -234,6 +234,18 @@
               "key": "GamepadRightStick"
             }
           ]
+        },
+        {
+          "name": "LevelUp",
+          "id": "3d8a51c7e20f964b",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "71f4c09be8d52a36",
+              "scheme": "Keyboard&Mouse",
+              "key": "C"
+            }
+          ]
         }
       ]
     },

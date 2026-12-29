@@ -596,6 +596,9 @@ namespace Crucible.Scripts
         // lies on the ground; a hit high up bursts where it is.
         void SpawnExplosion(Vector3 point)
         {
+            // A weapon with a rune may show its own (the Fire rune's column of fire).
+            MechPlayer shooter = !enemyShot && owner != null && owner.IsAlive ? owner.GetComponent<MechPlayer>() : null;
+            if (shooter != null && shooter.ShowRuneBlast(hitSoundPart, point, definition.SplashRadius, explosionGroundSnap)) return;
             // (CombatVfx.BlastLanded: by who fired, on the ground under it, sized to the damage.)
             CombatVfx.BlastLanded(playerExplosion, enemyExplosion, point, definition.SplashRadius, explosionFit, enemyShot, explosionGroundSnap, Entity);
         }

@@ -119,14 +119,16 @@ namespace Crucible.Scripts
             if (spawned != null) Entity.Destroy(spawned, Math.Max(0.1f, burstVfxSeconds));
         }
 
-        // UpdateBodyAnimation, every frame: the Damage Amp glow.
+        // UpdateBodyAnimation, every frame: the Damage Amp glow, and the short flash when a level is ready (the same
+        // gold; the stronger of the two shows).
         void UpdateBuffGlow(float now)
         {
-            bool want = false;
+            bool amp = false;
             if (buffGlow && buffGlowStrength > 0f && !Health.IsDead)
                 foreach (var ability in Abilities)
-                    if (ability != null && ability.Kind == MechAbilityKind.DamageAmp && ability.IsActive(now)) { want = true; break; }
-            if (!want) { EndBuffGlow(); return; }
+                    if (ability != null && ability.Kind == MechAbilityKind.DamageAmp && ability.IsActive(now)) { amp = true; break; }
+            float flash = Health.IsDead ? 0f : ReadyFlash;
+            if (!amp && !(flash > 0f)) { EndBuffGlow(); return; }
             if (!glowing)
             {
                 glowing = true;
@@ -136,7 +138,7 @@ namespace Crucible.Scripts
                     if (mountedParts[s] != null && mountedParts[s].Entity.IsAlive) AddGlowPiece(mountedParts[s].Entity.FindChild("Model"));
             }
             float pulse = 0.5f + 0.5f * (float)Math.Sin(now * Math.PI * 2.0 * Math.Max(0.1f, buffGlowPulses));
-            float k = buffGlowStrength * (0.45f + 0.55f * pulse);
+            float k = Math.Max(flash, amp ? buffGlowStrength * (0.45f + 0.55f * pulse) : 0f);
             foreach (GlowPiece piece in glowPieces)
             {
                 if (!piece.Entity.IsAlive) continue;

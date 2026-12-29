@@ -50,6 +50,7 @@ namespace Crucible.Scripts
         // Tick, on the frame a dash starts.
         void CancelMeleeForDash()
         {
+            SlowDashRecharge();                 // MechPlayer.Passives.cs
             // The combo as AnimateBodyAttack counts it, asked before StopMelee forgets the swing.
             bool combo = ClipTimed(lastBodyKind)
                       && Time.ElapsedTime - lastBodyAttackAt <= lastBodyInterval + Math.Max(0f, comboResetSeconds);
@@ -161,6 +162,7 @@ namespace Crucible.Scripts
         // they do not count as ranged. The throwing axe does.
         void NoteRangedAttack(MechWeapon weapon, float now)
         {
+            PaceAttack(weapon, now);            // the wait after it, at the mech's attack speed (MechPlayer.Passives.cs)
             if (weapon.Def.Attack == MechAttackType.Projectile || weapon.Def.Attack == MechAttackType.Splash) rangedFiredAt = now;
         }
 
