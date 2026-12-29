@@ -119,7 +119,8 @@ namespace Crucible.Scripts
         public float swordSpinHitSeconds = 0.4f;
         // A sword, mace or axe attack pressed while the body is still in its last move (before that move's
         // cancel frame) is kept this long and starts as soon as the body is free; one pressed earlier than this
-        // before the body is free is dropped (hold the button instead: arm weapons repeat while held). 0 = no keeping.
+        // before the body is free is dropped (hold the button instead: arm weapons repeat while held). A press for
+        // the other arm's weapon is kept until that move is over, however early it came. 0 = no keeping.
         public float meleeBufferSeconds = 0.5f;
 
         Entity torsoRig;                // the spawned torso rig (Spinner), or null with the authored torso
@@ -164,6 +165,7 @@ namespace Crucible.Scripts
         // and the one attack kept until then (with when it was pressed, body clock).
         float bodyMoveFreeAt = -100f, bodyMoveCancelAt; MechWeapon bodyMoveWeapon; string bodyMoveCancelState;
         MechWeapon bufferedMelee; float bufferedMeleeAt;
+        bool bufferedPress;             // the kept attack came from a press, not from a button that was still held
 
         // A melee hit still to land: on the Hit of State (or AltState) when the torso's clip sends it (due At),
         // Due at the latest (body clock); with no State, at Due. An all-round hit then stays live for ActiveFor,
@@ -625,10 +627,20 @@ namespace Crucible.Scripts
         }
 
         // TryUseWeapon, for an attack that has to wait: kept (one at a time, the latest press wins).
-        void BufferMelee(MechWeapon weapon)
+        // pressed: the button went down this frame. Each press counts from its own time, so the last of several quick
+        // clicks is the one that has to be recent enough; a held button only fills the slot.
+        void BufferMelee(MechWeapon weapon, bool pressed)
         {
             if (meleeBufferSeconds <= 0f) return;
-            if (bufferedMelee != weapon) { bufferedMelee = weapon; bufferedMeleeAt = bodyClock; }
+            if (bufferedMelee == weapon && !pressed) return;
+            bufferedMelee = weapon; bufferedMeleeAt = bodyClock; bufferedPress = pressed;
+        }
+
+        // A press for another arm weapon is waiting, so this one, whose button is only held, lets it go first. Without
+        // this a held button would take the slot back on the next frame, or keep the Spinner's mace combo going for ever.
+        bool YieldsToKeptPress(MechWeapon weapon)
+        {
+            return bufferedMelee != null && bufferedPress && bufferedMelee != weapon && IsBodyMoveWeapon(weapon);
         }
 
         // UpdateAttacks, every frame before the attack buttons: the kept attack starts once the body and its
@@ -638,6 +650,8 @@ namespace Crucible.Scripts
         {
             MechWeapon weapon = bufferedMelee;
             if (weapon == null) return;
+            // The other arm's move can last longer than meleeBufferSeconds (a mace slam): the time only runs once it is over.
+            if (bufferedPress && bodyMoveWeapon != weapon && BodyMoveBlocks(weapon)) bufferedMeleeAt = bodyClock;
             if (bodyClock - bufferedMeleeAt > meleeBufferSeconds || !IsStillEquipped(weapon)) { bufferedMelee = null; return; }
             if (DashBlocksMelee || BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f) return;
             if (MechHitStop.BlocksNewActions(Entity)) return;   // a hit stop refuses it: keep it for when the stop ends (it was dropped here)
@@ -827,6 +841,7 @@ namespace Crucible.Scripts
             Vector3 origin = Transform.WorldPosition;
             float reach = Math.Max(1f, weapon.Def.Range) * 1.1f;
             float damage = weapon.Def.Damage * DamageMultiplier;
+            runeArea = AttackArea.Around(origin, reach);
             var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
             foreach (var target in targets)
             {
@@ -845,6 +860,7 @@ namespace Crucible.Scripts
                 LogSwingHit(target.Entity, damage);
                 ConfirmHit(target.Entity, MechHitKind.Melee);
             }
+            runeArea = null;
         }
 
         // UpdateAbilities, every frame: lets the Spinner's mace combo wind down, and runs Spin.
@@ -1003,6 +1019,7 @@ namespace Crucible.Scripts
                 int socket = (int)weapon.Socket;
                 float reach = SpinMeleeReach(weapon);
                 MechPart mounted = mountedParts[socket];
+                runeArea = AttackArea.Around(origin, Math.Min(6f, reach));
                 if (targets == null) targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
                 foreach (var target in targets)
                 {
@@ -1020,6 +1037,7 @@ namespace Crucible.Scripts
                     ConfirmHit(target.Entity, MechHitKind.Melee, mounted, spinSoundAttack[socket], false);
                 }
             }
+            runeArea = null;
         }
 
         // Spin, every frame: the trails of the melee weapons are on for the whole Spin (a weapon picked up

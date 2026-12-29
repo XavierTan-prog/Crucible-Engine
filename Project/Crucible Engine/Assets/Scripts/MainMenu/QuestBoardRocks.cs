@@ -26,7 +26,7 @@
 *    The layout is Unity's, in Unity's board units (x along the board
 *    -7.2..8.35, z across it +-3.92), squeezed onto an oval inside our tray
 *    floor (ovalHalfWidth x ovalHalfLength; the floor itself is a lopsided
-*    rounded shape, so a rectangle let rocks into its cut corners: Hugo):
+*    rounded shape, so a rectangle let rocks into its cut corners):
 *      - anchor spots: two rim ranges along the long sides, one along the
 *        right end, and a few inner outcrops; shuffled each run;
 *      - each rock tries its anchor (jittered), then smaller sizes, then

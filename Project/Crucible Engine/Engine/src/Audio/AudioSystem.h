@@ -17,7 +17,7 @@
 * \history
 *    -v1.0       first version
 *    -v1.1       clips, voices, buses and the listener
-*    -v1.2       clip length for the editor preview; SetPaused (Abhishek)
+*    -v1.2       clip length for the editor preview; SetPaused
 *    -v1.3       linear rolloff
 *
 **************************************************************************/

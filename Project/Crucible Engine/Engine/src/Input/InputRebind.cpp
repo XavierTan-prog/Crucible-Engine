@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                Crucible::InputRebind: listens for the key a binding should
 *                get (see InputRebind.h for the rules).
@@ -23,6 +23,7 @@
 *    -v1.0       first version
 *    -v1.1       11 December 2026: FindConflict also checks the other parts
 *                of the binding's own composite, and keeps the binding id and part
+*    -v1.2       29 December 2026: IsCapturingMouse (Hugo)
 *
 **************************************************************************/
 #include "Input/InputRebind.h"
@@ -183,6 +184,7 @@ namespace Crucible {
     InputRebind::State InputRebind::GetState()    { return s_rebind.state; }
     bool               InputRebind::IsListening() { return s_rebind.state == State::Listening; }
     bool               InputRebind::IsCapturingKeys() { return IsListening() || s_rebind.endedThisFrame; }
+    bool               InputRebind::IsCapturingMouse() { return IsCapturingKeys() && s_rebind.allowMouse; }
     KeyChord           InputRebind::GetResult()   { return s_rebind.result; }
     std::string        InputRebind::GetConflict() { return s_rebind.conflict; }
     std::uint64_t      InputRebind::GetConflictBindingId() { return s_rebind.conflictId; }

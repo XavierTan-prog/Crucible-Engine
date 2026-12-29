@@ -1317,7 +1317,7 @@ namespace Crucible.Scripts.NetGameplay
 
         // Player/Move and Player/Jump of Game.inputactions, found by id rather than by name so a
         // rename in the Input Actions window keeps them (the ids are in that window). The player's
-        // rebinds from the options menu apply too. (Hugo Low Ren Hao, 13 December 2026: these
+        // rebinds from the options menu apply too. (Hugo, 13 December 2026: these
         // replace the old InputSettings.ForwardKey .. JumpButton, which are gone.)
         const ulong kMoveActionId = 0x901ced9da446afedUL;   // Player/Move
         const ulong kJumpActionId = 0x2872ef31b2029acbUL;   // Player/Jump

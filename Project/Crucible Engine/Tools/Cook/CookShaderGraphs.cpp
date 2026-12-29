@@ -13,6 +13,7 @@
 
 #include "ShaderGraph/ShaderGraph.h"            // Editor/src: no engine, only rapidjson
 #include "ShaderGraph/ShaderGraphGenerator.h"
+#include "ShaderGraph/ShaderGraphNodes.h"
 #include "ShaderGraph/ShaderGraphSubgraphs.h"
 #include "Shaders/ShaderCompiler.h"
 
@@ -51,6 +52,19 @@ namespace Crucible::Cook {
 			"shadowVert", "shadowCutoutVert", "shadowCutoutFrag",
 			"depthNormalVert", "depthNormalFrag", "depthNormalCutoutVert", "depthNormalCutoutFrag",
 			"maskVert", "maskFrag", "maskCutoutVert", "maskCutoutFrag" };
+		// The ones a shader drawn on particles needs too: MaterialShaders::kParticleVertexEntry and
+		// kParticleFragmentEntry. Without them an emitter with its material draws ordinary particles.
+		constexpr std::array<const char*, 2>  kParticleEntries{ "particleVert", "particleFrag" };
+
+		// Is the graph made for particles: does it have a node of the "Particle" menu (Particle Life,
+		// Particle Colour ...)? The Editor compiles every graph for particles; here only these are, so
+		// that the other graphs' compiled files stay as they are.
+		bool UsesParticleNodes(ShaderGraph::Graph const& graph) {
+			return std::any_of(graph.nodes.begin(), graph.nodes.end(), [](ShaderGraph::Node const& node) {
+				ShaderGraph::NodeType const* type = ShaderGraph::FindNodeType(node.type);
+				return type && std::string_view(type->category) == "Particle";
+			});
+		}
 
 		std::string Utf8(fs::path const& path) {
 			std::u8string const text = path.generic_u8string();
@@ -231,6 +245,7 @@ namespace Crucible::Cook {
 			request.name   = graph.guid;
 			request.source = generated.source;
 			request.entryPoints.assign(kMeshEntries.begin(), kMeshEntries.end());
+			if (UsesParticleNodes(loaded)) request.entryPoints.insert(request.entryPoints.end(), kParticleEntries.begin(), kParticleEntries.end());
 			if (generated.movesVertices) request.entryPoints.insert(request.entryPoints.end(), kMovedEntries.begin(), kMovedEntries.end());
 
 			ShaderCompiler::Result const result = compiler.Compile(request);

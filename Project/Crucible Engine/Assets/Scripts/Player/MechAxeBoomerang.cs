@@ -134,6 +134,7 @@ namespace Crucible.Scripts
                     }
                     flight.Flyer = axeBoomerang.Instantiate(flight.Part.MuzzlePosition, Quaternion.Identity);
                     if (flight.Flyer == null) { EndAxeFlight(flight, true, now); axeFlights.RemoveAt(i); continue; }
+                    PaintRuneOn(flight.Flyer, flight.Part);   // the flying axe is a model of its own
                     ShowAxeOnArm(flight.Part, false);
                 }
 

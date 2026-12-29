@@ -24,8 +24,7 @@
 *                  view away (HardLookAway): the camera rests its own target a
 *                  little off centre, so an enemy walking under the centre
 *                  would otherwise take the lock. (Unity used a mouse flick toward
-*                  a screen direction instead. That was dropped at the design
-*                  owner's request.)
+*                  a screen direction instead.)
 *
 * \details
 *    A plain object owned by MechPlayer (one script per entity). Candidates

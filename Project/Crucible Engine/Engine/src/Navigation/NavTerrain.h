@@ -12,7 +12,7 @@
 *                the answer when no terrain exists.
 *
 * \details
-*                Ported from Jean David's Unity prototype (NavTerrain.cs),
+*                Ported from the Unity prototype (NavTerrain.cs),
 *                where it was a static hook the level generator filled in.
 *                Here it is an interface instead: the terrain system
 *                implements it, and navigation never includes any

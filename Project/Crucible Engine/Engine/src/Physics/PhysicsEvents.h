@@ -11,8 +11,8 @@
 *
 * \details
 *                ECSPhysicsSystem sends these after each physics step. They
-*                are native facts, so they go on the engine bus (Abhishek's
-*                routing rule, EventBuses.h); deciding what a hit MEANS -
+*                are native facts, so they go on the engine bus (the
+*                routing rule in EventBuses.h); deciding what a hit MEANS -
 *                damage, a sound, a pickup - is gameplay's job:
 *
 *                    m_onEnter = core.Events().engine.Subscribe<PhysicsEvents::TriggerEnter>(

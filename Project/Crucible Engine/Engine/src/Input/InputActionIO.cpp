@@ -380,7 +380,7 @@ namespace Crucible {
         text = Trim(text);
         if (text.empty() || EqualsNoCase(text, "None")) { out = KeyChord{}; return true; }
 
-        // Same walk as Xavier's ParseKeyChord (KeyChord.cpp), but any key may be the key.
+        // Same walk as ParseKeyChord (KeyChord.cpp), but any key may be the key.
         KeyChord chord;
         while (true) {
             const std::size_t plus = text.find('+');

@@ -39,7 +39,7 @@
 //     }                                  // logs "LoadLevel took 84.221 ms"
 //
 // This is a stopgap, not a profiler: it answers "how long did that take"
-// tonight. Do not put one inside a per-frame loop - that is what the real
+// once. Do not put one inside a per-frame loop - that is what the real
 // profiler is for.
 
 namespace Crucible::Debug

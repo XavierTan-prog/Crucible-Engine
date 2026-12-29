@@ -22,7 +22,7 @@
 *    entity at the centre of the quests table's tray floor, scaled to cancel
 *    the table's scale so its children are in metres); without a prefab,
 *    `stones`' own children are used instead. Each drop lays them out afresh
-*    (Hugo: random every run, like Unity's seeded board): a shuffled order,
+*    (random every run, like Unity's seeded board): a shuffled order,
 *    a random spot inside areaHalfWidth x areaHalfLength at least minSpacing
 *    from the others, a random turn up to maxYaw, size stoneScale. They are
 *    hidden until their turn, then each one:
@@ -76,7 +76,7 @@ namespace Crucible.Scripts
         // ...and a spot is only taken when the whole stone (its turned footprint) is inside this oval,
         // metres from QuestStones: half across (x) and half along (z). The floor (measured from
         // table.glb) is ~+-0.33 x +-0.52 but rounded, with its bottom-left corner cut in to
-        // ~(-0.22, -0.35), so the rectangle above alone let a stone hang over a corner (Hugo). This
+        // ~(-0.22, -0.35), so the rectangle above alone let a stone hang over a corner. This
         // is the largest oval that fits the floor; the stones are flat, so it can reach the rim.
         public float floorHalfWidth = 0.30f;
         public float floorHalfLength = 0.49f;
@@ -103,7 +103,7 @@ namespace Crucible.Scripts
         public float hitVolume = 0.22f;
         public float hitPitchMin = 0.945f;   // each landing picks a pitch between these
         public float hitPitchMax = 1.055f;   // (1 = as recorded, 2 = an octave up)
-        public float shakeStrength = 0.012f; // metres the camera jitters (Unity's 0.018, a little weaker: Hugo)
+        public float shakeStrength = 0.012f; // metres the camera jitters (weaker than Unity's 0.018)
         public float shakeSeconds = 0.16f;
 
         /// <summary>True once the stones have dropped (or been skipped): later visits find them in place.</summary>

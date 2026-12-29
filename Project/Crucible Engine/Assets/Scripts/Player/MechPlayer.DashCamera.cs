@@ -59,11 +59,11 @@
 * \history
 *    -v1.0 First version: the dash camera trial.
 *    -v1.1 Aim Swings: a swing in a dash turned the mech to the centre dot.
-*    -v1.2 Without Aim Swings, the sudden turn looked wrong. The camera catches
-*          up for a swing instead.
+*    -v1.2 Aim Swings removed: it turned the mech too suddenly. The camera
+*          catches up for a swing instead.
 *    -v1.3 Camera Motion in the options, for players who get motion sick.
-*    -v1.4 The camera stays almost fixed to the mech while walking (Walk Trail);
-*          that drift, not the dash, was what made them sick.
+*    -v1.4 The camera stays almost fixed to the mech while walking (Walk Trail),
+*          because a constant drift can cause motion sickness.
 *    -v1.5 The pivot is off the mech only around a dash: while walking, the mech
 *          slipped against the camera on every long frame.
 *

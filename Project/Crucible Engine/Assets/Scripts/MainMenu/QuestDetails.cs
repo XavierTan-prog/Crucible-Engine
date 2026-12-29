@@ -16,11 +16,11 @@
 *    approach) and Hide() when it closes. Accept calls QuestPicker's
 *    AcceptQuest(), Decline its Close() (as Back and Esc do).
 *
-*    The tablet is one copy of Xavier's QuestDescSlab prefab (the
+*    The tablet is one copy of the QuestDescSlab prefab (the
 *    questDescriptionSlab.glb model with TitleText, QuestTypeText,
 *    DescriptionText, RewardText, quest_accept_button and
 *    quest_decline_button), spawned hidden at start. Each text has its own
-*    fixed spot (Hugo's layout), with room for a two-line title.
+*    fixed spot, with room for a two-line title.
 *    It reads with its own +Z up the page and its face on +Y, so it is
 *    turned to the camera: +Y toward the lens, +Z up the screen. That puts
 *    Accept on the right and Decline on the left, as in Unity.
@@ -58,7 +58,7 @@ namespace Crucible.Scripts
         // ---- Where it sits ----
         // The screen area it fits in, 0..1 across. Unity's 0.52..0.98 put the tablet's right edge on (and a
         // little past) the screen edge here, as it comes out a few percent wider than the area, so the
-        // area is shifted 0.05 left (Hugo); the open stone ends at ~0.34, so it stays clear.
+        // area is shifted 0.05 left; the open stone ends at ~0.34, so it stays clear.
         public float viewportLeft = 0.44f;
         public float viewportRight = 0.90f;
         public float viewportBottom = 0.06f; // ...and 0..1 up (Unity's)
@@ -75,10 +75,10 @@ namespace Crucible.Scripts
         // The prefab is laid out for a one-line title, in a bottom-aligned box, so a second line grows
         // up toward the border. A title that wraps moves the title and subtitle down lineDrop per
         // extra line instead: 0.5 puts a two-line title back at ~1.96 / subtitle ~1.17, where two-line
-        // titles looked right (Hugo), under the prefab's one-line spot (2.46 / 1.668). The engine can't tell
+        // titles fit, under the prefab's one-line spot (2.46 / 1.668). The engine can't tell
         // a script how many lines it drew, so the title is word-wrapped here with an estimated
-        // letter width: about half the font size ("Escort the Core" at 0.44 filled ~3.3 of the
-        // 4.4-unit box in Hugo's screenshot). If a title wraps but doesn't move, raise letterWidth
+        // letter width: about half the font size ("Escort the Core" at 0.44 fills ~3.3 of the
+        // 4.4-unit box). If a title wraps but doesn't move, raise letterWidth
         // a little; if a one-line title moves, lower it.
         public float letterWidth = 0.5f;     // a letter's (or space's) width, times the font size
         public float lineDrop = 0.5f;        // tablet units, per extra title line
@@ -86,12 +86,12 @@ namespace Crucible.Scripts
         /// <summary>True while the tablet is out (falling or resting).</summary>
         public bool IsShown { get; private set; }
 
-        // The tablet model's size across and up the page, in its own units (Xavier's PanelBoxSize).
+        // The tablet model's size across and up the page, in its own units (the level select's PanelBoxSize).
         private const float TabletWidth = 6.1f, TabletHeight = 6.1f;
         // Turns the tablet to face a camera: its +Y to the camera's +Z (toward the viewer), its +Z to
-        // the camera's +Y (up the screen). 180 degrees about (0, 1, 1); Xavier's texts use the same.
+        // the camera's +Y (up the screen). 180 degrees about (0, 1, 1); the prefab's texts use the same.
         private static readonly Quaternion FaceCamera = new Quaternion(0f, 0.70710678f, 0.70710678f, 0f);
-        // The buttons' boxes in their models' units (Xavier's, for quest_accept.glb / quest_decline.glb).
+        // The buttons' boxes in their models' units (quest_accept.glb / quest_decline.glb).
         private static readonly Vector3 AcceptBoxCenter = new Vector3(-0.02f, 0.06f, -0.09f);
         private static readonly Vector3 AcceptBoxSize = new Vector3(2.48f, 0.3f, 0.66f);
         private static readonly Vector3 DeclineBoxCenter = new Vector3(-0.03f, 0.06f, 0.02f);
@@ -175,7 +175,7 @@ namespace Crucible.Scripts
 
             SetText("TitleText", quest.Title);
             SetText("QuestTypeText", "SIDE QUEST / " + TypeLabel(quest.Type));   // Unity's "SIDE QUEST / Elimination"
-            // Each text has its own fixed spot on the tablet (Hugo's layout: room for a two-line title,
+            // Each text has its own fixed spot on the tablet (room for a two-line title,
             // the reward on its own line above the buttons). A tablet without a RewardText gets the
             // reward under the briefing instead.
             string reward = "Reward: " + quest.Reward + " Scraps";

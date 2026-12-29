@@ -3,7 +3,7 @@
 * \author:       <your name>
 * \par:          Email: <your email>
 * \date          28 November 2026
-* \version       1.1 (Hugo Low Ren Hao: ShowSelection, the "1/3" counter and the
+* \version       1.1 (Hugo: ShowSelection, the "1/3" counter and the
 *                one-line key prompts; long names shrink to one line, stats never
 *                wrap: FitLongText)
 * \brief         One part card of the part swap UI. Goes on the root entity of
@@ -73,6 +73,7 @@ namespace Crucible.Scripts
         // Rich text: <color> and <b> work. The key is white, its action the Tooltip's own yellow,
         // so the key reads like a key cap. An empty prompt leaves the Tooltip as the prefab wrote it.
         // {0} is the key the action is bound to right now, so a rebind shows here too (KeyLabel).
+        // {1} in swapPrompt is the key that scraps the part (MechPlayer.Scrap.cs puts that line in).
         /// <summary>The Tooltip whenever a part is highlighted.</summary>
         public string swapPrompt = "<color=#FFFFFF>[{0}]</color> Swap";
         /// <summary>Added after swapPrompt, on the same line, while two or more parts are in reach.</summary>
@@ -114,6 +115,7 @@ namespace Crucible.Scripts
         int selectionIndex = -1, selectionCount = -1;   // what ShowSelection last drew (-1: nothing yet)
         bool promptLayoutDone;
         string swapKey = "F", cycleKey = "Scroll";      // the prompts' {0}; null: the action has no key
+        string scrapKey = "F";                          // {1}
         MechPlayer promptPlayer;                        // whose actions they are
         float nextKeyCheck;                             // when ShowSelection looks at the bindings again
         UIImage iconImage;
@@ -333,7 +335,7 @@ namespace Crucible.Scripts
 
             if (tooltipText == null || string.IsNullOrEmpty(swapPrompt)) return;
             FitPromptLayout();
-            string text = PromptFor(swapPrompt, swapKey);
+            string text = PromptFor(swapPrompt, swapKey).Replace("{1}", KeyNames.Full(scrapKey));
             string cycle = several ? PromptFor(cyclePrompt, cycleKey) : string.Empty;
             if (text.Length > 0 && cycle.Length > 0) text += "   ";
             tooltipText.Text = text + cycle;
@@ -342,7 +344,7 @@ namespace Crucible.Scripts
         // The prompt with its key, or nothing while the action has no key: it could not be used.
         static string PromptFor(string prompt, string key)
         {
-            return string.IsNullOrEmpty(prompt) || key == null ? string.Empty : prompt.Replace("{0}", key);
+            return string.IsNullOrEmpty(prompt) || key == null ? string.Empty : prompt.Replace("{0}", KeyNames.Full(key));
         }
 
         // Twice a second, not every frame: each look builds strings, and a key only changes in a menu
@@ -361,20 +363,29 @@ namespace Crucible.Scripts
             }
             string swap = KeyLabel(promptPlayer.interactInput, swapKey);
             string cycle = KeyLabel(promptPlayer.cyclePartInput, cycleKey);
-            if (swap == swapKey && cycle == cycleKey) return false;
+            string scrap = KeyLabel(promptPlayer.ScrapAction, scrapKey);
+            if (swap == swapKey && cycle == cycleKey && scrap == scrapKey) return false;
             swapKey = swap;
+            scrapKey = scrap;
             cycleKey = cycle;
             return true;
         }
 
-        // One short name for the action's keys: "Scroll" while the wheel does it, else its first key.
+        // One short name for the action's keys: "Scroll" while the wheel does it both ways (next and
+        // previous part), else its first key.
         // An action with nothing on the device in use (CyclePart has no pad button) names its other
         // device's key. Null: every binding is unbound. An empty Inspector field keeps the old label.
         // Public because the HUD's pods name their keys the same way (MechHud).
         public static string KeyLabel(InputActionReference reference, string current)
         {
-            if (reference == null) return current;
-            InputBinding[] bindings = reference.Action.Bindings;
+            return reference == null ? current : KeyLabel(reference.Action, current);
+        }
+
+        // The same for an action that is not picked in the Inspector.
+        public static string KeyLabel(InputAction action, string current)
+        {
+            if (action == null) return current;
+            InputBinding[] bindings = action.Bindings;
             return KeyLabel(bindings, InputActions.CurrentControlScheme) ?? KeyLabel(bindings, null);
         }
 
@@ -385,15 +396,20 @@ namespace Crucible.Scripts
             {
                 if (binding.IsAnalog || (scheme != null && binding.ControlScheme != scheme)) continue;
                 string label = null;
+                string modifiers = "";
+                bool up = false, down = false;
                 foreach (string part in binding.IsComposite ? binding.Parts : new[] { "" })
                 {
                     KeyCode key = binding.GetKey(part);
                     if (key == KeyCode.Unknown) continue;
                     string text = binding.GetKeyText(part);   // with its modifiers: "Ctrl+K"
-                    if (key == KeyCode.MouseScrollUp || key == KeyCode.MouseScrollDown)
-                        return text.Substring(0, text.LastIndexOf('+') + 1) + "Scroll";
+                    if (key == KeyCode.MouseScrollUp) up = true;
+                    if (key == KeyCode.MouseScrollDown) down = true;
+                    modifiers = text.Substring(0, text.LastIndexOf('+') + 1);
                     label = label == null ? text : label + "/" + text;
                 }
+                // One direction alone keeps its own name: the other may be another action's key.
+                if (up && down) return modifiers + "Scroll";
                 if (first == null) first = label;
             }
             return first;

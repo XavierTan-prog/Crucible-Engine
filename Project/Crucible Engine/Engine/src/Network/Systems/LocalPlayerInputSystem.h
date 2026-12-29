@@ -54,9 +54,9 @@
 *                Input.SetMouseLocked
 *    -v1.2       reads the Player actions (Move, Look, LookStick, Jump) from
 *                InputActions instead of the keybinds and raw sticks
-*                (Hugo Low Ren Hao)
+*                (Hugo)
 *    -v1.3       the actions found by id (kMoveId ...), so a rename in the
-*                Input Actions window keeps them (Hugo Low Ren Hao)
+*                Input Actions window keeps them (Hugo)
 *
 **************************************************************************/
 #pragma once

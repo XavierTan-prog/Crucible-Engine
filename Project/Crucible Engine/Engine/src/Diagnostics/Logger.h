@@ -24,7 +24,7 @@
 *
 * \history
 *    -v1.0       first version
-*    -v1.1       listeners and the CRU_USER_* messages (Xavier)
+*    -v1.1       listeners and the CRU_USER_* messages
 *    -v1.2       LogCrash, for the crash handler (CrashHandler.h)
 *
 **************************************************************************/

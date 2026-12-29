@@ -11,7 +11,7 @@
 *                (CharacterController.cs).
 *
 * \history
-*    -v1.2       (Hugo Low Ren Hao) Physics.Explode, RigidBody.AddExplosionForce
+*    -v1.2       (Hugo) Physics.Explode, RigidBody.AddExplosionForce
 *                and RigidBody.FreezeRotation, for dynamic enemies: knockback,
 *                explosions and toppling over on death; Physics.Raycast with
 *                a layer mask, Physics.SphereCast, Physics.CheckSphere and
@@ -118,8 +118,8 @@ namespace Crucible::ScriptBindings
 		                                    int32_t* outIndex, int32_t* outGeneration, ScriptVec3* outPoint,
 		                                    ScriptVec3* outNormal, float* outDistance) noexcept;
 
-		// Xavier's original: every layer. Forwards to the masked version below
-		// (added by Hugo, 7 Nov 2026), which is his code with the mask added.
+		// Every layer. Forwards to the masked version below
+		// (added by Hugo, 7 Nov 2026), which is the same raycast with a layer mask.
 		int32_t ManagedPhysicsRaycast(const ScriptVec3* origin, const ScriptVec3* direction, float maxDistance,
 		                              int32_t ignoreIndex, int32_t ignoreGeneration, int32_t* outIndex,
 		                              int32_t* outGeneration, ScriptVec3* outPoint, ScriptVec3* outNormal,

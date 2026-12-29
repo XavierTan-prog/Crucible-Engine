@@ -23,7 +23,7 @@
 *    -v1.3       Player/Move, Look, LookStick and Jump from InputActions
 *                replace the keybinds and the raw mouse and sticks, so the
 *                player's rebinds and a disabled Player map apply here
-*                (Hugo Low Ren Hao)
+*                (Hugo)
 *
 **************************************************************************/
 #include "Network/Systems/LocalPlayerInputSystem.h"

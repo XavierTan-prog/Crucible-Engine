@@ -39,11 +39,9 @@
 *                parent, so bodies and characters are placed at the world
 *                pose (parent frame * Transform) and their results are
 *                written back in the parent's frame. Roots are unchanged.
-*                (Abhishek)
 *    -v2.3       a switched-off RigidBody is a static body; it stops being
 *                dynamic even on frames where the pose can't be worked out
 *                (StopIfNotDynamic), and its data isn't written back
-*                (Abhishek)
 *    -v2.4       forces: RigidBody's AddForce/AddTorque/ApplyImpulse and
 *                the ConstantForce component, handed to every fixed step
 *    -v2.5       PhysicsJoint: joints built, rebuilt and removed with the

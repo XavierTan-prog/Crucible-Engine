@@ -62,9 +62,8 @@
 *                under "input/bindings"); kLegacyKeyBinds says which binding
 *                each old key became, for the one-time migration
 *    -v1.6       the old keybinds' migration (kLegacyKeyBinds) removed:
-*                an old file's "input/keys" is dropped on the next save (Hugo Low Ren Hao)
+*                an old file's "input/keys" is dropped on the next save
 *    -v1.7       cameraMotion: how much the camera moves in a dash
-*                (Hugo Low Ren Hao)
 *
 **************************************************************************/
 #pragma once

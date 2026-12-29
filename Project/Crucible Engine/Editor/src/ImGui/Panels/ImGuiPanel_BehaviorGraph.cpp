@@ -39,7 +39,7 @@ namespace Crucible {
 
         m_panelName     = "Behavior Graph";
         m_windowPadding = { 8.0f, 8.0f };
-        m_docked        = false;    // its own floating window, as Hugo wanted (a real OS window needs ImGui multi-viewport)
+        m_docked        = false;    // its own floating window (a real OS window needs ImGui multi-viewport)
         m_flags         = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
     }   // BehaviorGraphPanel::Init()

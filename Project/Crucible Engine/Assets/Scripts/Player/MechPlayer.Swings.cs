@@ -163,15 +163,15 @@ namespace Crucible.Scripts
         }
 
         /// <summary>
-        /// WalkSpeed's factor: the swing's Walk Speed until its hit, 1 otherwise. A dash is left alone: it blends
-        /// back into walking at the end, and a slow swing would shorten it.
+        /// WalkSpeed's factor: the swing's Walk Speed until its hit, 1 otherwise, and what a passive adds. A swing
+        /// leaves a dash alone: it blends back into walking at the end, and a slow swing would shorten it.
         /// </summary>
         float SwingWalkFactor
         {
             get
             {
-                if (activeSwing == null || !activeSwingSlows || IsQuickBoosting) return 1f;
-                return MechMath.Clamp01(activeSwing.WalkSpeed * 0.01f);
+                if (activeSwing == null || !activeSwingSlows || IsQuickBoosting) return passiveWalk;
+                return MechMath.Clamp01(activeSwing.WalkSpeed * 0.01f) * passiveWalk;
             }
         }
 
@@ -199,12 +199,13 @@ namespace Crucible.Scripts
             return null;
         }
 
-        // AnimateBodyAttack, with the clip's times at its own speed: sets the pace that puts its Hit at Wind Up, and
-        // returns the times the swing really has. weaponModel: the swinging arm's model (the mace has a clip of its
+        // AnimateBodyAttack, with the clip's times at the mech's attack speed (clipPace): sets the pace that puts its
+        // Hit at Wind Up, and returns the times the swing really has. weaponModel: the swinging arm's model (the mace has a clip of its
         // own; the sword has none and simply follows the torso).
         MoveClip PaceSwing(MechSwing swing, Animator torso, Animator weaponModel, MoveClip clip)
         {
-            float rate = MechMath.Clamp(clip.Hit / Math.Max(0.05f, swing.WindUp), 0.1f, 4f);   // AttackSpeed's own limits
+            float authoredHit = clip.Hit * clipPace;   // at the clip's own speed
+            float rate = MechMath.Clamp(authoredHit * attackPace / Math.Max(0.05f, swing.WindUp), 0.1f, 4f);   // AttackSpeed's own limits
             if (MechAnimation.AttackSpeed(torso, rate))
             {
                 pacedParts.Add(torso.Entity);
@@ -219,13 +220,12 @@ namespace Crucible.Scripts
                 if (FirstTime("no AttackSpeed")) Log.Warning("MechPlayer: the torso's animator has no AttackSpeed parameter, so Wind Up changes nothing.");
             }
 
-            float authoredHit = clip.Hit;
             clip.Hit = authoredHit / rate;
-            // The trail: up to the hit at the swing's pace, after it at the clip's own (EndSwing).
-            clip.TrailFrom = SwingTime(clip.TrailFrom, authoredHit, rate);
-            clip.TrailUntil = SwingTime(clip.TrailUntil, authoredHit, rate);
+            // The trail: up to the hit at the swing's pace, after it at the usual one (EndSwing).
+            clip.TrailFrom = SwingTime(clip.TrailFrom * clipPace, authoredHit, rate, clipPace);
+            clip.TrailUntil = SwingTime(clip.TrailUntil * clipPace, authoredHit, rate, clipPace);
             // Recovery takes the place of the clip's Cancel, so its event must not free the body as well.
-            clip.Cancel = clip.Hit + Math.Max(0f, swing.Recovery);
+            clip.Cancel = clip.Hit + Math.Max(0f, swing.Recovery) / attackPace;
             clip.CancelState = null;
 
             activeSwing = swing;
@@ -241,10 +241,10 @@ namespace Crucible.Scripts
             if (MechAnimation.AttackSpeed(part, rate)) pacedParts.Add(part.Entity);
         }
 
-        // When a moment of the clip comes, with the part before the hit played at `rate` and the rest at 1.
-        static float SwingTime(float authored, float authoredHit, float rate)
+        // When a moment of the clip comes, with the part before the hit played at `rate` and the rest at `after`.
+        static float SwingTime(float authored, float authoredHit, float rate, float after)
         {
-            return authored <= authoredHit ? authored / rate : authoredHit / rate + (authored - authoredHit);
+            return authored <= authoredHit ? authored / rate : authoredHit / rate + (authored - authoredHit) / after;
         }
 
         // AnimateBodyAttack: ties the hit it just queued (WaitForHit) to its row, and to what Log Swings says about it.
@@ -261,14 +261,14 @@ namespace Crucible.Scripts
         }
 
         // The wind-up is over: the hit lands now, or it never will (the weapon was swapped off, a new swing started).
-        // The clips play on at their own speed, walking is free again and the recovery starts counting. It starts
+        // The clips play on at the usual speed, walking is free again and the recovery starts counting. It starts
         // here and not at the click, so a hit that lands a frame late never eats into it.
         void EndSwing()
         {
             if (activeSwing == null) return;
             // Never quite 0: ForgetSwing's speed change reaches the animators at the end of this frame, and a swing started
             // before that would read its clip's times at this swing's pace. A thousandth keeps the body until the next frame.
-            float recovery = Math.Max(0.001f, activeSwing.Recovery);
+            float recovery = Math.Max(0.001f, activeSwing.Recovery / attackPace);
             ForgetSwing();
             bodyMoveFreeAt = bodyClock + recovery;
         }
@@ -276,7 +276,7 @@ namespace Crucible.Scripts
         void ForgetSwing()
         {
             activeSwing = null;
-            foreach (Entity part in pacedParts) MechAnimation.AttackSpeed(AnimatorOf(part), 1f);
+            foreach (Entity part in pacedParts) MechAnimation.AttackSpeed(AnimatorOf(part), clipPace);
             pacedParts.Clear();
         }
 

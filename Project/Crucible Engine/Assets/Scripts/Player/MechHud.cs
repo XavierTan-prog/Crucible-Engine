@@ -31,6 +31,7 @@
 *
 *    v1.1  Unity sprites and icons, glow, rising sweep line (HudCooldownSweep).
 *    v1.2  The pods' Key texts are the player's own keys, also after a rebind.
+*    v1.3  Weapon pods say "Left Click" and "Right Click", in the lower right corner (Hugo).
 *
 **************************************************************************/
 using System;
@@ -61,6 +62,9 @@ namespace Crucible.Scripts
         // grey at this brightness, with no countdown and no sweep until the effect ends.
         public float abilityActiveGrey = 0.45f;
         public Color cooldownLineColor = new Color(1f, 0.93f, 0.6f, 1f);
+        // Top of a weapon pod's Key text, in pixels from the pod's top: under the ammo, because "Right Click"
+        // and a long weapon name do not fit in one row. 0 = where the layout has it.
+        public float weaponKeyTop = 61f;
 
         // Low-health vignette (PlayerDamageVignette)
         public float vignetteStartsAtHealth = 0.5f;
@@ -228,6 +232,7 @@ namespace Crucible.Scripts
         Bar barGlow;
         UIText healthLabel;
         UIText debugText;
+        UIText controlsText;            // the help lines in the corner
         readonly List<Pod> pods = new List<Pod>();
         readonly Dictionary<string, Pod> podCache = new Dictionary<string, Pod>();
         int boundLoadout = -1;
@@ -250,6 +255,7 @@ namespace Crucible.Scripts
                 if (image != null) vignette.Add(image);
             }
             debugText = TextOf(Entity, "Movement Debug");
+            controlsText = TextOf(Entity, "Controls");
             Entity cursor = Entity.FindChild("Cursor");
             cursorRect = cursor != null ? cursor.GetComponent<UIRect>() : null;
             cursorImage = cursor != null ? cursor.GetComponent<UIImage>() : null;
@@ -376,9 +382,51 @@ namespace Crucible.Scripts
             foreach (var pod in pods)
             {
                 if (pod.Key == null) continue;
-                string label = ShortKey(PartSwapWindow.KeyLabel(InputFor(pod.Socket), pod.DefaultKey));
+                string label = ShortKey(PartSwapWindow.KeyLabel(InputFor(pod.Socket), pod.DefaultKey), pod.Weapon != null);
                 if (pod.Key.Text != label) pod.Key.Text = label;
             }
+            if (controlsText == null) return;
+            string help = ControlsHelp();
+            if (controlsText.Text != help) controlsText.Text = help;
+        }
+
+        // The help lines, with the keys the player has now (the prefab's text names the default ones).
+        string ControlsHelp()
+        {
+            string help = MoveKeys() + " move  |  " + KeyOf(player.quickBoostInput) + " dodge  |  "
+                + KeyOf(player.jumpInput) + " jump  |  walk 5 s to auto-run\n"
+                + KeyOf(player.fireLeftInput) + " / " + KeyOf(player.fireRightInput) + " arms  |  "
+                + KeyOf(player.shoulderLeftInput) + " / " + KeyOf(player.shoulderRightInput) + " shoulders  |  "
+                + KeyOf(player.reloadInput) + " reload  |  " + KeyOf(player.cycleAimModeInput) + " lock-on mode  |  "
+                + KeyOf(player.headAbilityInput) + " / " + KeyOf(player.torsoAbilityInput) + " abilities\n"
+                + "Near parts: " + KeyOf(player.interactInput) + " swap, hold "
+                + ShortKey(PartSwapWindow.KeyLabel(player.ScrapAction, null), false) + " scrap, "
+                + KeyOf(player.cyclePartInput) + " next  |  Esc pause";
+            // The debug keys work in the editor only: their map is off in the built game.
+            if (player.debugHealInput != null && player.debugHealInput.Action.ActionMap.Enabled)
+                help += "  |  " + KeyOf(player.debugDamageInput) + " damage  |  " + KeyOf(player.debugHealInput) + " heal  |  ` debug";
+            return help;
+        }
+
+        static string KeyOf(InputActionReference input) { return ShortKey(PartSwapWindow.KeyLabel(input, null), false); }
+
+        // "WASD", or "Up/Left/Down/Right" when a name is longer than a letter.
+        string MoveKeys()
+        {
+            if (player.moveInput == null) return "-";
+            foreach (InputBinding binding in player.moveInput.Action.Bindings)
+            {
+                if (!binding.IsComposite) continue;
+                string[] names = { "Up", "Left", "Down", "Right" };
+                bool letters = true;
+                for (int i = 0; i < names.Length; i++)
+                {
+                    names[i] = ShortKey(binding.GetKeyText(names[i]), false);
+                    letters &= names[i].Length == 1;
+                }
+                return string.Join(letters ? "" : "/", names);
+            }
+            return "-";
         }
 
         // The action that fires a socket's part (MechPlayer: the Legs' ability is the jump).
@@ -397,18 +445,22 @@ namespace Crucible.Scripts
             }
         }
 
-        // A key's name, short enough for a pod: "MouseLeft" is "LMB", "Ctrl+Space" is "Ctrl+Spc".
-        // "-" for an action with no key.
-        static string ShortKey(string text)
+        // A key's name, short enough for a pod: "Ctrl+Space" is "Ctrl+Spc". "-" for an action with no key.
+        // wide: a weapon pod, which has room for "Left Click". An ability pod is half as wide and says "LMB".
+        public static string ShortKey(string text, bool wide)
         {
             if (string.IsNullOrEmpty(text)) return "-";
             int modifiers = text.LastIndexOf('+') + 1;
             string key = text.Substring(modifiers);
             switch (key)
             {
-                case "MouseLeft":    key = "LMB";   break;
-                case "MouseRight":   key = "RMB";   break;
-                case "MouseMiddle":  key = "MMB";   break;
+                case "LMB":                          // MechWeapon.KeyLabelFor, if the action can't be looked up
+                case "MouseLeft":    key = wide ? "Left Click" : "LMB";   break;
+                case "RMB":
+                case "MouseRight":   key = wide ? "Right Click" : "RMB";  break;
+                case "MouseMiddle":  key = wide ? "Middle Click" : "MMB"; break;
+                case "MouseScrollUp":   key = wide ? "Wheel Up" : "WhUp";   break;
+                case "MouseScrollDown": key = wide ? "Wheel Down" : "WhDn"; break;
                 case "LeftControl":  key = "Ctrl";  break;
                 case "RightControl": key = "RCtrl"; break;
                 case "LeftShift":    key = "Shift"; break;
@@ -475,6 +527,9 @@ namespace Crucible.Scripts
             pod.CooldownBase = pod.Cooldown != null ? pod.Cooldown.Color : Color.White;
             if (pod.Sweep != null) pod.SweepTop = pod.Sweep.Rect.Position.Y;
             pod.LineBase = cooldownLineColor;
+            // From here and not in the layout, which is copied into every scene with a HUD.
+            UIRect keyRect = pod.Key != null && weaponKeyTop > 0f && name.StartsWith("Weapon ") ? pod.Key.Entity.GetComponent<UIRect>() : null;
+            if (keyRect != null) keyRect.Position = new Vector2(keyRect.Position.X, weaponKeyTop);
             podCache[name] = pod;
             return pod;
         }

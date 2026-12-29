@@ -61,6 +61,7 @@ namespace Crucible.Scripts
             if (orbit != null)
             {
                 if (orbitSensitivity >= 0f) { orbit.Sensitivity = orbitSensitivity; orbit.StickSpeed = orbitStick; orbit.MaxPitch = orbitMaxPitch; orbitSensitivity = -1f; }
+                if (pitchLimitEasing) { orbit.MaxPitch = orbitMaxPitch; pitchLimitEasing = false; }   // died just after a lock
                 orbit.Yaw = yawDegrees;
             }
             lockHeight = 0f;

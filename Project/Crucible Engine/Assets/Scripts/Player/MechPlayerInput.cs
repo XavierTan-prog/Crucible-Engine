@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         MechPlayer, part: the controls it reads, as Input Actions
 *                (Unity's MechPlayerInput: devices -> actions).
 *
@@ -22,6 +22,7 @@
 *        Player/Reload                   R
 *        Player/HeadAbility, TorsoAbility   Tab, Left Ctrl
 *        Player/Interact                 open / close the part swap: F
+*        Player/Scrap                    held: scrap the part for EXP: F too
 *        Player/CyclePart                nearby part (Axis): V or wheel down
 *                                        = next, wheel up = previous
 *        Player/CycleAimMode             Free Aim -> Soft -> Hard Lock: Z, right stick press
@@ -43,6 +44,7 @@
 *    -v1.0       actions found by name in OnCreate
 *    -v1.1       actions picked in the Inspector (InputActionReference),
 *                so a rename in the asset keeps working
+*    -v1.2       Player/Scrap, its own action (it was Interact, held)
 *
 **************************************************************************/
 namespace Crucible.Scripts
@@ -69,12 +71,19 @@ namespace Crucible.Scripts
         public InputActionReference debugDamageInput;
         public InputActionReference debugHealInput;
 
+        // Player/Scrap, by its id in the asset, which a rename keeps too. Not an Inspector field: the
+        // player is copied into every scene, and each copy would need it set.
+        const ulong ScrapActionId = 0xa4e19c5d7320f68bUL;
+
+        /// <summary>The action that scraps a part when held (the part card names its key).</summary>
+        public InputAction ScrapAction { get { return scrapAction; } }
+
         // The actions themselves, read every frame. Kept from OnCreate so the reads never touch a
         // null field: an empty Inspector field becomes an action that is never pressed.
         InputAction moveAction, jumpAction, quickBoostAction;
         InputAction fireLeftAction, fireRightAction, shoulderLeftAction, shoulderRightAction;
         InputAction reloadAction, headAbilityAction, torsoAbilityAction;
-        InputAction interactAction, cyclePartAction, cycleAimModeAction;
+        InputAction interactAction, scrapAction, cyclePartAction, cycleAimModeAction;
         InputAction lookAction, lookStickAction;
         InputAction debugDamageAction, debugHealAction;
 
@@ -93,6 +102,7 @@ namespace Crucible.Scripts
             headAbilityAction   = ActionOf(headAbilityInput,   "headAbilityInput");
             torsoAbilityAction  = ActionOf(torsoAbilityInput,  "torsoAbilityInput");
             interactAction      = ActionOf(interactInput,      "interactInput");
+            scrapAction         = InputActions.FindActionById(ScrapActionId);
             cyclePartAction     = ActionOf(cyclePartInput,     "cyclePartInput");
             cycleAimModeAction  = ActionOf(cycleAimModeInput,  "cycleAimModeInput");
             lookAction          = ActionOf(lookInput,          "lookInput");

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "shader": "7C3E91B4D2A65F08",
+  "albedoTint": [1.0, 1.0, 1.0, 1.0],
+  "emissiveFactor": [1.0, 1.0, 1.0],
+  "metallic": 0.0,
+  "roughness": 1.0,
+  "shading": "Scene",
+  "alphaCutoff": 0.0,
+  "doubleSided": false,
+  "toon": {
+    "ownEdge": false,
+    "threshold": 0.10000000149011612,
+    "softness": 0.029999999329447746,
+    "ownShadeColour": false,
+    "shadeColour": [0.8500000238418579, 0.8700000047683716, 0.949999988079071],
+    "litColour": [1.0, 1.0, 1.0],
+    "outline": 1.0
+  },
+  "params": {
+    "coolColour": [0.0086, 0.0033, 0.0027],
+    "hotColour": [1.0, 0.11, 0.012],
+    "flow": [0.02, 0.11],
+    "scale": 7.08,
+    "glow": 2.3,
+    "rim": 0.873
+  },
+  "textures": {
+    "detail": ""
+  }
+}

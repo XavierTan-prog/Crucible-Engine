@@ -10,7 +10,7 @@
 *                   it - closing the options menu and the "Are you sure?" box
 *                   with it. The mouse is freed while paused and given back on
 *                   resume if it was captured before. The Player action map is
-*                   off while paused (Hugo Low Ren Hao, 9 December 2026), so
+*                   off while paused (Hugo, 9 December 2026), so
 *                   walking, firing and abilities stop behind the menu.
 *
 *    Button Action Ids (a UIButton whose On Click is "Custom"):
@@ -25,10 +25,10 @@
 *    The two actions are Inspector fields (pauseInput = UI/Pause,
 *    playerMapInput = any Player action, whose whole map goes off), saved
 *    by id, so renaming them in the Input Actions window keeps the menu
-*    working (Hugo Low Ren Hao, 12 December 2026).
+*    working (Hugo, 12 December 2026).
 *
 *    While the death screen shows, this menu stays shut, and closes if it was
-*    open when the mech was destroyed (Hugo Low Ren Hao, 24 December 2026).
+*    open when the mech was destroyed (Hugo, 24 December 2026).
 **************************************************************************/
 namespace Crucible.Scripts
 {

@@ -129,15 +129,15 @@ namespace Crucible {
         None,           // slow to a stop and stand still
         FollowField,    // follow the flow field's arrows; head straight at the player where it has none
         MoveTo,         // straight to m_destination, slowing to stop at m_stoppingDistance (patrol, going home)
-        Arrive          // straight at m_target as it moves, slowing to stop at m_stoppingDistance (his Arrive; faces where it walks, as in Gam3333)
+        Arrive          // straight at m_target as it moves, slowing to stop at m_stoppingDistance (the prototype's Arrive; faces where it walks)
 
     };  // AGENTMOVEMENT ENUM
 
     /*
         One enemy's legs: Unity's NavMeshAgent, moving by the flow field
         instead of a navmesh path. The field names are Unity's, so a designer
-        coming from Unity knows them; the comments give Jean David's names
-        from his porting reference.
+        coming from Unity knows them; the comments give the Unity
+        prototype's names in brackets.
 
         It never decides anything. It stands still until something tells it
         what to do, exactly like a NavMeshAgent before SetDestination:
@@ -165,18 +165,18 @@ namespace Crucible {
 
         // SETTINGS ---------------------------------------------------------- //
 
-        float       m_speed        = 6.0f;      // top speed, m/s (his maxSpeed)
-        float       m_acceleration = 15.0f;     // how fast it changes velocity, m/s^2 (his maxForce). Low = wide, drifting turns
-        float       m_angularSpeed = 240.0f;    // how fast it turns to face where it goes, degrees/s (his turnSpeed)
-        float       m_baseOffset   = 1.0f;      // metres from the entity's position down to its feet (his pivotHeight). 1 for a 2 m capsule
+        float       m_speed        = 6.0f;      // top speed, m/s (maxSpeed)
+        float       m_acceleration = 15.0f;     // how fast it changes velocity, m/s^2 (maxForce). Low = wide, drifting turns
+        float       m_angularSpeed = 240.0f;    // how fast it turns to face where it goes, degrees/s (turnSpeed)
+        float       m_baseOffset   = 1.0f;      // metres from the entity's position down to its feet (pivotHeight). 1 for a 2 m capsule
         AgentStart  m_startWith    = AgentStart::Nothing;
 
-        // ARRIVING: MoveTo and Arrive (Jean David's Arrive, Unity's stopping distance).
+        // ARRIVING: MoveTo and Arrive (the prototype's Arrive, Unity's stopping distance).
         // Full speed until m_slowingDistance away, then slower in a straight line
         // down to a stop at m_stoppingDistance - so it ends at attack range
         // instead of pushing into its target.
-        float       m_stoppingDistance = 2.0f;    // metres from the target where it stops (his attackRange) - Unity's stoppingDistance
-        float       m_slowingDistance  = 12.0f;   // metres from the target where it starts slowing down (his arriveRadius)
+        float       m_stoppingDistance = 2.0f;    // metres from the target where it stops (attackRange) - Unity's stoppingDistance
+        float       m_slowingDistance  = 12.0f;   // metres from the target where it starts slowing down (arriveRadius)
 
         // CROWD: how it behaves near other agents, the way Unity's NavMeshAgents
         // do. No push from a distance: two agents are only moved apart when
@@ -185,9 +185,9 @@ namespace Crucible {
         // way: the higher m_avoidancePriority number, or - at equal priority -
         // the one still on its way, so an enemy already at its attack spot
         // holds it and newcomers fill the gaps round it.
-        // (Replaced Jean David's separation radius and weight, a full-speed push
+        // (Replaced the prototype's separation radius and weight, a full-speed push
         // from 3.5 m that always beat Arrive's pull and shoved crowds away from
-        // the player. Cohesion is still left out, as he had it.)
+        // the player. Cohesion is still left out, as in the prototype.)
         float       m_neighbourRadius   = 10.0f;  // metres: which other agents it looks at at all (alignment; touching ones are always found)
         int         m_avoidancePriority = 50;     // 0-99, Unity's: LOWER is more important. The less important of two touching agents gives way
         float       m_alignmentWeight   = 0.4f;   // how much it matches its neighbours' heading while following the field, so a horde flows instead of jostling
@@ -196,7 +196,7 @@ namespace Crucible {
         // Sliding along them always happens; avoidance is the early swerve that
         // makes sliding rare. A weight of 0 turns avoidance off.
         float       m_radius            = 0.6f;   // body radius, metres (Unity's NavMeshAgent.radius): for walls AND the crowd - match the surface's padding
-        float       m_avoidanceDistance = 3.0f;   // metres it looks ahead for something to swerve round (his probeDistance)
+        float       m_avoidanceDistance = 3.0f;   // metres it looks ahead for something to swerve round (probeDistance)
         float       m_avoidanceWeight   = 2.2f;   // how hard it swerves, against following the field (1)
 
         // TELLING IT WHAT TO DO ---------------------------------------------- //
@@ -234,11 +234,11 @@ namespace Crucible {
 
         // ASKING HOW IT'S GOING (written by ECSNavigationSystem every frame) - //
 
-        // Within m_stoppingDistance (plus Jean David's 0.5 m slack, since the
+        // Within m_stoppingDistance (plus the prototype's 0.5 m slack, since the
         // crowd can hold it just outside) of its destination, target or nearest
         // player. Always true while stopped: there is nothing left to reach -
         // Unity's remainingDistance reads 0 with no path, too. This is the
-        // "in attack range" flag his attack code reads.
+        // "in attack range" flag the prototype's attack code reads.
         bool  HasArrived() const         { return m_arrived; }
 
         // Flat metres to the destination, target or nearest player; 0 while

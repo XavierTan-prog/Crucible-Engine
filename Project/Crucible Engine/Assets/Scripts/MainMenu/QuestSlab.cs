@@ -10,7 +10,7 @@
 *                QuestStoneDrop drops it.
 *
 * \details
-*    The prefab (Assets/Prefabs/Quests/Quest Slab.cprefab) is Xavier's level
+*    The prefab (Assets/Prefabs/Quests/Quest Slab.cprefab) is the level
 *    select slab layout with the side quest text:
 *        Quest Slab     the Slab1 model + MaterialParams + this script
 *        |- Quest Text  sideQuestText ("SIDE QUEST")

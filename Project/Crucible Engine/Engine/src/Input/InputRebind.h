@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          9 December 2026
-* \version       1.1
+* \version       1.2
 * \brief
 *                Crucible::InputRebind: "press a key" for one binding - the
 *                options menu's rebind button and the editor's Listen
@@ -36,14 +36,18 @@
 *                  - only the binding's control scheme's devices: a Gamepad
 *                    binding takes only gamepad buttons, a Keyboard&Mouse one
 *                    never takes them; a binding with no scheme takes any;
-*                  - mouse buttons only when Start allows them: the editor's
-*                    next click would otherwise bind itself.
+*                  - mouse buttons and the wheel only when Start allows
+*                    them. The UI ignores the mouse meanwhile
+*                    (IsCapturingMouse), so the click that becomes the key
+*                    doesn't also press the button under it.
 *
 * \history
 *    -v1.0       first version
 *    -v1.1       11 December 2026: a composite part clashing with another part
 *                of its own composite (Up and Down both S) counts as a conflict;
 *                the conflict also gives its binding id and part, for a swap
+*    -v1.2       29 December 2026: IsCapturingMouse, for rows that take
+*                mouse buttons (Hugo)
 *
 **************************************************************************/
 #pragma once
@@ -101,6 +105,13 @@ namespace Crucible {
             the scene, and Escape doesn't also close a popup.
         */
         static bool  IsCapturingKeys();
+
+        /*!
+            \brief
+            The same for the mouse: true while a rebind that takes mouse buttons listens, and
+            for the rest of the frame it ended in. UIInputSystem gives no element the mouse then.
+        */
+        static bool  IsCapturingMouse();
 
         /*!  \brief The key that was pressed, once Done. */
         static KeyChord GetResult();

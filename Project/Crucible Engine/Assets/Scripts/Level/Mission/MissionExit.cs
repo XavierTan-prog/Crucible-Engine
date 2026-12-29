@@ -24,7 +24,7 @@
 *    Scene.Load, so the loading screen shows as usual. After a completed
 *    mission the menu opens on its quest board (QuestBoard.MissionCompleted).
 *    Multiplayer: the mission fails only once all players are down, and
-*    there is no death screen yet, as nobody has decided who gets to choose.
+*    there is no death screen yet: which player chooses is still open.
 *    There, and if the death screen can't be made, menuScene loads
 *    deathReturnDelay seconds after the death and opens on its title.
 *

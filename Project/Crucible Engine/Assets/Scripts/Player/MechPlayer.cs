@@ -5,7 +5,7 @@
 * \author:       Hugo Low Ren Hao (M3: sync with Unity main)
 * \par:          Email: low.h@digipen.edu
 * \date          8 November 2026
-* \version       1.4 (Hugo Low Ren Hao: keys read through Input Actions, MechPlayerInput.cs)
+* \version       1.4 (Hugo: keys read through Input Actions, MechPlayerInput.cs)
 * \brief         The player mech. Port of the Unity player behaviour:
 *                MechPlayerInput (devices -> actions), MechMovementController
 *                (camera-relative walking, automatic running, Quick Boost
@@ -128,6 +128,8 @@ namespace Crucible.Scripts
         // A multiplier, not a speed, so heavy parts slow running exactly as much as walking.
         public float autoRunSpeedMultiplier = 2f;
         public float autoRunDelay = 3f;         // seconds of uninterrupted walking
+        public float autoRunStopGrace = 0.2f;   // seconds without steering or at a standstill until the run ends
+        public bool autoRunInAir = true;        // off: a jump or a drop ends the run, a dash still does not
         public float acceleration = 20f;
         public float deceleration = 32f;
         public float boostAcceleration = 28f;   // acceleration while running
@@ -331,6 +333,8 @@ namespace Crucible.Scripts
         }
         bool brakingAfterBoost;
         float uninterruptedMoveTime;
+        float autoRunStoppedTime;   // seconds since the mech last steered and got somewhere
+        Vector3 autoRunFrom;        // where that was, to measure the next 5 cm from
         Vector3 quickBoostDirection;
         float quickBoostTimer;
         float quickBoostRecoveryTimer;
@@ -379,6 +383,7 @@ namespace Crucible.Scripts
             StopLowHealthLoop();
             LowerDome();
             EndDashLook();
+            EndProgress();   // burns still running: the list outlives the scene
             if (gameplayCamera != null && baseFov > 0f) gameplayCamera.FieldOfView = baseFov;
             if (active == this) active = null;
         }
@@ -395,6 +400,7 @@ namespace Crucible.Scripts
             bool gameplay = Input.IsMouseLocked && !UI.MenuOpen;
             GameplayInputActive = gameplay;
             float now = Time.ElapsedTime;
+            UpdateProgress(now);   // stat bonuses, weapon runes, burning golems (MechPlayer.Progress.cs)
 
             if (debugKeys) UpdateDebugKeys();
 
@@ -424,6 +430,7 @@ namespace Crucible.Scripts
                 body.SimpleMove(Vector3.Zero);
                 Velocity = body.Velocity;
                 UpdateLegsAnimation();
+                ReleaseLockOrbit(deltaTime);         // died in Hard Lock: the player can look around again (MechAimModes.cs)
                 if (!UpdateWreckCamera(deltaTime))   // the camera goes with the wreck (MechPlayer.Wreck.cs)
                     UpdateDashCamera(deltaTime);
                 PlaceCameraPivot();
@@ -614,11 +621,12 @@ namespace Crucible.Scripts
                 if ((MechSocket)s != MechSocket.Legs) multiplier *= Math.Max(0f, 1f + def.Speed / 100f);
             }
             PartData legs = equipped[(int)MechSocket.Legs];
-            baseSpeed = legs != null && legs.Speed > 0f ? legs.Speed : moveSpeed;
+            baseSpeed = SpeedWithBonuses(legs != null && legs.Speed > 0f ? legs.Speed : moveSpeed);   // MechPlayer.Progress.cs
             speedMultiplier = applyPartSpeedModifiers ? multiplier : 1f;
             // The player's side of the balance (Assets/Data/Game Balance.asset): enemies use their
             // weapons' real numbers, and the mech's health is scaled to match.
-            Health.SetMaximum(health * Math.Max(0.01f, GameBalance.Current.PlayerHealthMultiplier), refill);
+            Health.SetMaximum(MechStats.Apply(MechStat.MaxHealth, health) * Math.Max(0.01f, GameBalance.Current.PlayerHealthMultiplier), refill);
+            statsVersion = MechStats.Version;
             LoadoutVersion++;
         }
 
@@ -745,11 +753,12 @@ namespace Crucible.Scripts
                 selectedPart = (selectedPart + step + nearbyParts.Count) % nearbyParts.Count;
             }
             MechPart selected = nearbyParts[selectedPart];
+            ShowScrapPrompt(selected);   // "[Hold F] Scrap" on that card (MechPlayer.Scrap.cs)
             UpdateWorldCard(selected);   // the highlighted part's card, over it (no WorldText prompt any more)
 
             // F starts the swap (Unity's 1 / 2 are gone): it needs a highlighted part. Without the swap
             // cards in the scene it does nothing here. Z is the camera lock (MechAimModes.cs).
-            if (gameplay && selected.Def != null && interactAction.WasPressedThisFrame() && OpenSwap(selected)) swapKeyUsed = true;
+            if (UseInteractKey(selected, gameplay)) swapKeyUsed = true;   // a tap; holding it scraps the part (MechPlayer.Scrap.cs)
         }
 
         static bool SocketsFor(MechPartKind kind, out MechSocket first, out MechSocket second)
@@ -858,7 +867,8 @@ namespace Crucible.Scripts
         }
 
         // F on a highlighted part. Two-socket parts (arms, shoulders) fill the left card with the left socket and
-        // the right card with the right one; head, torso and legs have one socket, shown on the right card.
+        // the right card with the right one; head, torso and legs have one socket, shown on the right card. A torso
+        // rig without one of the two sockets (the Spinner has one shoulder) shows only the card Equip would accept.
         bool OpenSwap(MechPart part)
         {
             BindSwapUi();
@@ -870,8 +880,8 @@ namespace Crucible.Scripts
             HideSwapCards();
             if (twoSockets)
             {
-                ShowSocketCard(hudLeft, first, part.Def.Kind);
-                ShowSocketCard(hudRight, second, part.Def.Kind);
+                if (torsoRig == null || mounts[(int)first] != null) ShowSocketCard(hudLeft, first, part.Def.Kind);
+                if (torsoRig == null || mounts[(int)second] != null) ShowSocketCard(hudRight, second, part.Def.Kind);
             }
             else ShowSocketCard(single, first, part.Def.Kind);
 
@@ -938,15 +948,22 @@ namespace Crucible.Scripts
             bool hasMove = MechMath.SqrLength(moveDirection) > 0.001f;
             lastMoveInput = hasMove;   // MechLegAnimator: steering cuts the boost brake short
 
-            // Automatic running: uninterrupted, actually-moving ground walking for autoRunDelay seconds.
-            bool walking = hasMove && IsGrounded && !IsQuickBoosting && !quickBoostPressed;
+            // Automatic running: actually-moving ground walking for autoRunDelay seconds. A dash and, with autoRunInAir,
+            // time in the air neither count nor interrupt it. Standing still ends it, and so does combat (NotifyCombatAction).
+            // Turning round lets go of one key before the next and passes a standstill: autoRunStopGrace bridges both.
+            // Standing still is measured from the position: at a wall body.Velocity still reports the speed asked for.
+            bool dashing = IsQuickBoosting || quickBoostPressed, walking = hasMove && IsGrounded && !dashing;
+            Vector3 place = MechMath.Flat(Transform.WorldPosition);
+            if (hasMove && (!walking || MechMath.SqrLength(place - autoRunFrom) > 0.05f * 0.05f))
+            { autoRunStoppedTime = 0f; autoRunFrom = place; }
+            else autoRunStoppedTime += deltaTime;
             bool wasRunning = IsAutoRunning;
-            if (!walking || MechMath.SqrLength(MechMath.Flat(body.Velocity)) < 0.01f)
+            if (autoRunStoppedTime > autoRunStopGrace || (!IsGrounded && !dashing && !autoRunInAir))
             { uninterruptedMoveTime = 0f; IsAutoRunning = false; }
-            else
+            else if (walking)
             { uninterruptedMoveTime += deltaTime; IsAutoRunning = uninterruptedMoveTime >= autoRunDelay; }
             if (!wasRunning && IsAutoRunning) PlaySound2D(autoRunSound, autoRunVolume);   // the speed-up kicks in
-            if (wasRunning && !IsAutoRunning && !IsQuickBoosting)
+            if (wasRunning && (!IsAutoRunning || !hasMove) && !IsQuickBoosting)   // letting go brakes from walking speed at once
                 planarVelocity = MechMath.ClampLength(planarVelocity, WalkSpeed);
             bool sprint = IsAutoRunning;
 
@@ -966,7 +983,6 @@ namespace Crucible.Scripts
                 // Unity counts the press frame towards the recovery too, as the dash timer does below,
                 // so the next dash is allowed exactly duration + recovery after this press.
                 quickBoostRecoveryTimer = Math.Max(0f, quickBoostRecoveryTimer - deltaTime);
-                uninterruptedMoveTime = 0f; IsAutoRunning = false;
                 CancelMeleeForDash();    // a swing whose hit has not come is lost (MechPlayer.DashAttacks.cs)
             }
 
@@ -1030,9 +1046,9 @@ namespace Crucible.Scripts
             float start = MechMath.Clamp01(1f - quickBoostTimer / duration);
             float finish = MechMath.Clamp01(start + active / duration);
 
-            // The dash keeps its captured direction; walking blends back in over its final fraction.
+            // The dash keeps its captured direction; walking or running blends back in over its final fraction.
             // The tables hold the area as a fraction of the whole dash, so x speed x duration = metres.
-            Vector3 exit = requested * WalkSpeed;
+            Vector3 exit = requested * (sprint ? RunSpeed : WalkSpeed);
             Vector3 step = quickBoostDirection * (quickBoostPeakSpeed * duration * (IntegralAt(boostIntegral, finish) - IntegralAt(boostIntegral, start)))
                          + exit * (duration * (IntegralAt(exitIntegral, finish) - IntegralAt(exitIntegral, start)));
 
@@ -1103,7 +1119,7 @@ namespace Crucible.Scripts
             float rate = MechMath.SqrLength(desired) > MechMath.SqrLength(planarVelocity)
                 ? (sprint ? boostAcceleration : accel) : decel;
             planarVelocity = MechMath.MoveTowards(planarVelocity, desired, rate * deltaTime);
-            if (MechMath.SqrLength(planarVelocity - direction * WalkSpeed) < 0.0001f)
+            if (MechMath.SqrLength(planarVelocity - desired) < 0.0001f)
                 brakingAfterBoost = false;
         }
 
@@ -1204,11 +1220,11 @@ namespace Crucible.Scripts
                          : !IsGrounded ? LegPose.Jump
                          : speed > 0.1f && !Health.IsDead ? LegPose.Locomotion : LegPose.Neutral;
             // BoostStop: right after a boost on the ground, the brake plays out (or is cut short once
-            // the player has been steering for movingStopDuration).
+            // the player has been steering for movingStopDuration). A mech that runs on does not brake.
             if (CurrentLegPose == LegPose.BoostStop) legStopAge += dt;
             if (IsGrounded && !boosting)
             {
-                if (legWasBoosting && boostStopDuration > 0f) { legStopAge = 0f; next = LegPose.BoostStop; }
+                if (legWasBoosting && boostStopDuration > 0f && !IsAutoRunning) { legStopAge = 0f; next = LegPose.BoostStop; }
                 else if (CurrentLegPose == LegPose.BoostStop && legStopAge < boostStopDuration
                          && !(lastMoveInput && legStopAge >= movingStopDuration)) next = LegPose.BoostStop;
             }
@@ -1261,35 +1277,37 @@ namespace Crucible.Scripts
             if (!gameplay || Input.IsPointerOverUI) { attacksArmed = false; bufferedMelee = null; return; }
             // The click that captures the mouse must not also attack: arm once everything is released.
             if (!attacksArmed) { attacksArmed = !left && !right && !q && !e; return; }
-            if (MechHitStop.BlocksNewActions(Entity)) return;   // Unity's MechCombat.TryAttack during a hit stop
-            UpdateBufferedMelee(now);   // an attack kept until the body was free (MechBodyAnimation.cs)
+            // During a hit stop nothing starts (Unity's MechCombat.TryAttack), but a sword, mace or axe press is still kept.
+            bool stopped = MechHitStop.BlocksNewActions(Entity);
+            if (!stopped) UpdateBufferedMelee(now);   // an attack kept until the body was free (MechBodyAnimation.cs)
             foreach (var weapon in Weapons)
             {
                 if (weapon == null) continue;
                 InputAction attack = AttackAction(weapon.Socket);   // MechPlayerInput.cs
                 if (attack == null) continue;
-                bool requested = weapon.RepeatWhileHeld ? attack.IsPressed() : attack.WasPressedThisFrame();
-                if (requested) TryUseWeapon(weapon, now);
+                bool pressed = attack.WasPressedThisFrame();
+                bool requested = pressed || (weapon.RepeatWhileHeld && !stopped && attack.IsPressed() && !YieldsToKeptPress(weapon));
+                if (requested) TryUseWeapon(weapon, now, true, pressed);
             }
         }
 
         // buffer: an attack that must wait for the body (MechBodyAnimation.cs) is kept and started when it is
-        // free. False when it is that kept attack being started.
-        internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true)
+        // free. False when it is that kept attack being started. pressed: the button went down this frame (BufferMelee).
+        internal bool TryUseWeapon(MechWeapon weapon, float now, bool buffer = true, bool pressed = false)
         {
             if (!IsStillEquipped(weapon) || Health.IsDead) return false;
             if (MechHitStop.BlocksNewActions(Entity))
             {
                 // A sword, mace or axe press during a hit stop is kept, like one during a swing: a combo's own hit
                 // stops it, and a press lost here could let the combo go (UpdateBufferedMelee starts it after).
-                if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon);
+                if (buffer && IsBodyMoveWeapon(weapon)) BufferMelee(weapon, pressed);
                 return false;
             }
             // No melee in a dash or just after it (MechPlayer.DashAttacks.cs). The click is kept from the last frame it was
             // pressed, not the first: of two clicks in a dash, the later one is the one that still counts at its end.
             if (weapon.IsMelee && DashBlocksMelee)
             {
-                if (buffer) { BufferMelee(weapon); bufferedMeleeAt = bodyClock; }
+                if (buffer) { BufferMelee(weapon, pressed); bufferedMeleeAt = bodyClock; }
                 return false;
             }
             // An assisted swing or a punch sequence occupies the mech's melee attack slot.
@@ -1298,7 +1316,7 @@ namespace Crucible.Scripts
             // cancel frame, from either arm, so it cannot cut a swing whose hit is still to land.
             if (IsBodyMoveWeapon(weapon) && (BodyMoveBlocks(weapon) || weapon.CooldownRemaining(now) > 0f))
             {
-                if (buffer) BufferMelee(weapon);
+                if (buffer) BufferMelee(weapon, pressed);
                 return false;
             }
 
@@ -1522,6 +1540,7 @@ namespace Crucible.Scripts
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
             float k = unityScale;
             if (centreAhead < 0f) centreAhead = meleeCenterZ * k;   // the box's middle, metres ahead
+            runeArea = AttackArea.Ahead(origin, forward, centreAhead + extension + meleeSizeZ * 0.5f * k, meleeSizeX * 0.5f * k * SwingWidthScale);   // for a rune's cloud
             var targets = new List<MechCombatTargets.Target>(MechCombatTargets.All);
             foreach (var target in targets)
             {
@@ -1534,6 +1553,7 @@ namespace Crucible.Scripts
                 LogSwingHit(target.Entity, damage);
                 ConfirmHit(target.Entity, MechHitKind.Melee);
             }
+            runeArea = null;
         }
 
         bool ApplyMeleeDamage(MechCombatTargets.Target target, float damage, Vector3 origin, Vector3 forward)
@@ -1637,6 +1657,7 @@ namespace Crucible.Scripts
                 StartShake(hitShake * SwingShakeScale * (health != null && health.IsDead ? 1.15f : 1f), hitShakeDuration);
                 nextHitShake = now + Math.Max(0f, hitShakeInterval);
             }
+            NoteRuneHit(part, victim);   // the weapon's rune, if it has one (MechPlayer.Progress.cs)
             if (!hitStop || !withHitStop) return;   // withHitStop false: the Spinner's Spin, whose hits come several a second
             float seconds = kind == MechHitKind.Melee ? (hitSwing != null ? hitSwing.Freeze : meleeHitStop)
                           : kind == MechHitKind.Blast ? blastHitStop : projectileHitStop;
@@ -1795,13 +1816,13 @@ namespace Crucible.Scripts
 
         /// <summary>
         /// Weapon damage scale right now: x (1 + Power %) for each running Damage Amp, multiplied
-        /// together (Unity: DamageModifiers.Total). 1 when none is running.
+        /// together (Unity: DamageModifiers.Total), on top of the Attack bonuses (MechStats). 1 with neither.
         /// </summary>
         public float DamageMultiplier
         {
             get
             {
-                float now = Time.ElapsedTime, total = 1f;
+                float now = Time.ElapsedTime, total = MechStats.Apply(MechStat.Attack, 1f);   // the bonuses from levels and the like
                 foreach (var ability in Abilities)
                     if (ability != null && ability.Kind == MechAbilityKind.DamageAmp && ability.IsActive(now))
                         total *= 1f + ability.Power / 100f;

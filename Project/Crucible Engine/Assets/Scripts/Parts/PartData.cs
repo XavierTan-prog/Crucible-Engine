@@ -64,6 +64,11 @@ namespace Crucible.Scripts
         public WeaponMechanic Mechanic;
         public WeaponMechanic ExtraMechanic;
 
+        // ---- Runes: which of the model's materials a rune replaces (Weapons/WeaponLook.cs), counted from 0 in
+        // the order of the Mesh Renderer's slots.
+        public int[] CrystalSlots;          // the crystal: a blade, a cannon's core
+        public int[] CrackSlots;            // glowing cracks, on a weapon without a crystal
+
         // ---- Bullet (Bullets/Bullet.cs): set, each attack fires this Bullet asset instead of one
         // straight shot - its look, flight, volley, events and firing pattern (Assets/Data/Bullets).
         // The part's Damage is each bullet's (times the bullet's Damage Multiplier); Range still caps

@@ -24,7 +24,7 @@
 *      Torsos -> Tables   Back (or Confirm, which first locks in the torso
 *                         in front): the other torsos lift away, leaving the
 *                         golem, then the ground slides home, then the
-*                         camera pans back (Hugo's order).
+*                         camera pans back.
 *      Tables -> Quests   click the Quests table: the camera pans above it,
 *                         looking down, its "Quests" label fades out, the
 *                         screen around the table darkens (questVignette),
@@ -95,7 +95,7 @@ namespace Crucible.Scripts
         public Entity sideTable;             // table1Model: hover only (sound and VFX), no view behind it yet (found by name if empty)
         // Metres above the tray floor's centre (QuestStones). 0.78 made the table fill ~90% of the
         // screen (with a 60 degree vertical FOV the 0.77 m side needs 0.77 / 0.9 / (2 tan 30) =
-        // 0.74 m to the rim, 0.034 m above the floor); 0.72 (Hugo: a little closer) fills ~97%.
+        // 0.74 m to the rim, 0.034 m above the floor); 0.72 fills ~97%.
         public float questHeight = 0.72f;
         public float questPitch = -90f;      // degrees around X: -90 looks straight down
         public float hoverBrighten = 0.35f;  // how far a hovered label moves toward white (0..1)
@@ -141,7 +141,7 @@ namespace Crucible.Scripts
         public float groundSlide = 8f;       // metres toward the camera side (+Z), away from the golem
         public float groundSeconds = 1f;
 
-        // ---- UI: Back (torso and quest views) and the torso view's buttons (Hugo: none at the tables) ----
+        // ---- UI: Back (torso and quest views) and the torso view's buttons (none at the tables) ----
         public Entity backButton;            // Custom, Action Id "Back"
         public Entity leftArrow;             // Custom, Action Id "TorsoPrev" (step 4)
         public Entity rightArrow;            // Custom, Action Id "TorsoNext" (step 4)
@@ -158,7 +158,7 @@ namespace Crucible.Scripts
         // only drop into view ~0.6 s in, so starting it 0.6 s before the pan ends wastes no time and
         // still lands every letter with the camera there to see it.
         public float logoReturnDelay = 0.9f;
-        // Over the quest table Back moves to the top-left (Hugo: at its usual spot it covers the quest
+        // Over the quest table Back moves to the top-left (at its usual spot it covers the quest
         // tablet), and goes back to its scene spot on leaving. In reference pixels from its anchor (the
         // screen centre), +y down: (-760, -440) puts the 320 x 120 button 40 px in from the top-left
         // corner of the 1920 x 1080 canvas. (Scripts can't change a UIRect's anchors, only its offset.)
@@ -626,7 +626,7 @@ namespace Crucible.Scripts
             if (text != null) into.Add(MenuTween.Fade(text, alpha, buttonFadeSeconds));
         }
 
-        // A view's buttons appear (Hugo: fading in, not popping): each on, from fully clear, up to
+        // A view's buttons fade in: each on, from fully clear, up to
         // the scene's look, all together. It runs as a move, so clicks and keys wait out its
         // buttonFadeSeconds like any other (nothing can be pressed before it can be seen).
         private void ShowButtons(params Entity[] buttons)

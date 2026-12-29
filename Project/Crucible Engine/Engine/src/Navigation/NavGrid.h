@@ -11,8 +11,7 @@
 *                open or blocked. The bottom layer of enemy navigation.
 *
 * \details
-*                Ported from Jean David's Unity prototype (NavGrid.cs; see
-*                his "Enemy navigation: porting reference"). Baked once from
+*                Ported from the Unity prototype (NavGrid.cs). Baked once from
 *                a list of obstacle boxes and the terrain, then only ever
 *                asked "is this cell blocked?" by the flow field above it.
 *
@@ -142,7 +141,7 @@ namespace Crucible {
 
     };  // NAVWALKABLE STRUCT
 
-    // The bake's inputs. Defaults are Jean David's port baseline; later these
+    // The bake's inputs. Defaults are the prototype's; later these
     // become FlowFieldSurface's Inspector fields.
     struct NavGridSettings {
 

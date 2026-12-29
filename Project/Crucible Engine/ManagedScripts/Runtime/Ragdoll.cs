@@ -43,7 +43,7 @@ namespace Crucible
         /// be built (no model, no AnimatedModel, or no rigid pieces; the log says which). Checked
         /// now, so on false the caller can still do something else (Enemy topples).
         /// limbLaunch (0..1) is the share of velocity each limb starts with; the core takes the
-        /// rest, so the ragdoll still leaves at velocity. 0 (default): the full goofy flail, the
+        /// rest, so the ragdoll still leaves at velocity. 0 (default): the full flail, the
         /// joints stretch and the legs fold for about 0.3 s. 0.5: half that jolt. 1: every piece
         /// alike, flying stiff until it lands.
         /// wreck: ragdolls spawned with the same number (NewWreck) are parts of one wreck and bump into
