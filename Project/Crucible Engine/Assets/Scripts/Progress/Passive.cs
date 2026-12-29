@@ -39,7 +39,6 @@ namespace Crucible.Scripts
         public readonly Passive Passive;
         public WornPassive(Passive passive) { Passive = passive; }
 
-        public float Until;                                      // Time.ElapsedTime: when its short effect ends
         public readonly List<Entity> Hit = new List<Entity>();   // the golems this dash has rammed
 
         // What it gives this frame on top of its Changes. Set back to 0 before every Update.
@@ -132,30 +131,6 @@ namespace Crucible.Scripts
             float lost = 1f - mech.Health.Normalized;
             worn.Attack = MostDamage * lost;
             worn.Active = lost >= 0.5f;
-        }
-    }
-
-    /// <summary>Momentum: a kill makes the mech faster for a while; standing still costs damage.</summary>
-    public sealed class MomentumPassive : Passive
-    {
-        [Min(0f)] [Tooltip("Faster walking and running after a kill, %")] public float Speed = 40f;
-        [Min(0f)] [Tooltip("For this long, seconds. Another kill starts it again, they don't add up")] public float Seconds = 4f;
-        [Range(0f, 100f)] [Tooltip("Less damage while standing still, %")] public float LessDamage = 30f;
-        [Min(0f)] [Tooltip("Standing still counts after this long, seconds, so turning round costs nothing")] public float StillAfter = 0.25f;
-
-        protected override void AddLines(List<string> good, List<string> bad)
-        {
-            good.Add("+" + Num(Speed) + "% speed for " + Num(Seconds) + " s after a kill");
-            bad.Add("-" + Num(LessDamage) + "% damage while standing still");
-        }
-
-        public override void OnKill(WornPassive worn, float now) { worn.Until = now + Seconds; }
-
-        public override void Update(MechPlayer mech, WornPassive worn, float now)
-        {
-            worn.Active = now < worn.Until;
-            if (worn.Active) worn.Speed = Speed;
-            if (mech.StoodStillFor(now) > StillAfter) worn.Attack = -LessDamage;
         }
     }
 

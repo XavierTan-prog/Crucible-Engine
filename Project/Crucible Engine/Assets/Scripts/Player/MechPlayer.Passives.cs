@@ -40,16 +40,10 @@ namespace Crucible.Scripts
         float clipPace = 1f;         // the same, or 1 with a torso whose clips can't change their speed
         int pacedLoadout = -1;       // LoadoutVersion the animators were last set for
         float passiveWalk = 1f;      // x the walking speed
-        float movedAt;               // Time.ElapsedTime
         float mostHealth = -1f;      // with No Healing: the health it may have; below 0 = no limit
-
-        /// <summary>Seconds since the player last steered or dashed.</summary>
-        public float StoodStillFor(float now) { return now - movedAt; }
 
         void UpdatePassives(float now)
         {
-            // The steering and not the speed: in a hit stop the mech stands although the player is walking.
-            if (lastMoveInput || IsQuickBoosting) movedAt = now;
             float attack = 1f, speed = 1f;   // they multiply, as their Changes do (MechStats.cs)
             if (!Health.IsDead)
                 foreach (WornPassive one in PlayerProgress.Worn)
