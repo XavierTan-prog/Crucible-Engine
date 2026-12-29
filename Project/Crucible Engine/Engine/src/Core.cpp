@@ -105,7 +105,7 @@ namespace Crucible {
                                     m_config.graphics.windowTitle, m_config.graphics.fullScreen, m_config.graphics.maximized,
                                     static_cast<int>(m_config.graphics.fullscreenWidth), static_cast<int>(m_config.graphics.fullscreenHeight),
                                     static_cast<int>(m_config.graphics.fullscreenRefreshRate)) },
-        m_renderer{ new Renderer(*m_window) },
+        m_renderer{ new Renderer(*m_window, m_workers) },
         m_world{ std::make_unique<World>() },
         m_ecsEvents{ std::make_unique<EcsEventBridge>(*m_world, m_events.gameplay) },
         m_scenes{ std::make_unique<SceneManager>(*m_world) }
@@ -113,6 +113,10 @@ namespace Crucible {
         // Written straight back, so a first run (or a file from an older build) gets every
         // setting with its default: the file then shows the whole format, ready to edit.
         UserSettingsLoader::Save(m_userSettings);
+
+        // One pool for the whole engine: the renderer has it already, the systems get it here.
+        m_systems.SetWorkerPool(&m_workers);
+        CRU_INFO("[Core] {} worker threads (CRU_WORKERS sets the number, 0 = serial)", m_workers.ThreadCount() - 1);
 
         // Play mode drives the always-on systems too, so it is built once every member exists.
         m_playMode = std::make_unique<PlayMode>(*m_world, *m_scenes, m_events, m_systems);

@@ -3,7 +3,7 @@
 * \author:       Abhishek Akilandeswari Patchamuthu
 * \par:          Email: a.patchamuthu@digipen.edu
 * \date          19 September 2026
-* \version       1.8
+* \version       1.10
 * \brief
 *                Implementation of ECSSystemManager: drives every
 *                registered system's Init/Update/Shutdown, in order.
@@ -49,6 +49,7 @@
 *                a removed component's queued changes are forgotten
 *    -v1.9       (Hugo) RunSystem times each system for the profiler
 *                (Diagnostics/Profiler.h): one row per system
+*    -v1.10      the shared worker pool is passed on in SystemContext
 *
 **************************************************************************/
 
@@ -345,7 +346,7 @@ namespace Crucible
 				? EventRoute::All
 				: EventRoute::Engine | EventRoute::Network;
 			EventWriter events(slot.engineOut, slot.gameplayOut, slot.networkOut, routes, m_schedule.names[index].c_str());
-			SystemContext ctx{ slot.commands, events };
+			SystemContext ctx{ slot.commands, events, m_workers };
 
 			// On/off changes first (ReactiveTo systems), in the same access scope, so the
 			// system has reacted before it uses its state this frame.

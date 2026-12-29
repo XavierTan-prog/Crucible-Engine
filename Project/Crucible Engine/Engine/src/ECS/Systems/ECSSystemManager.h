@@ -3,7 +3,7 @@
 * \author:       Abhishek Akilandeswari Patchamuthu
 * \par:          Email: a.patchamuthu@digipen.edu
 * \date          19 September 2026
-* \version       1.8
+* \version       1.9
 * \brief
 *                Declares ECSSystemManager: the top-level driver that
 *                owns an ECSSystemRegistry (see IECSSystemRegistry.h)
@@ -55,6 +55,7 @@
 *                AttachWorld, per-system inboxes delivered before Update in
 *                the system's access scope (weak-linked World hooks); a
 *                removed component's queued changes are forgotten
+*    -v1.9       SetWorkerPool(): the threads behind SystemContext::ParallelFor
 *
 **************************************************************************/
 #pragma once
@@ -197,7 +198,8 @@ namespace Crucible
          \brief  Runs one frame: each stage's batches in schedule order, then
                  that stage's command buffers.
          \param[in,out] world The world every system will read/modify.
-         \note   Every system runs serially on the calling thread. A system
+         \note   Every system runs serially on the calling thread (its own
+                 loops may use the workers: SystemContext::ParallelFor). A system
                  that declared its access (Describe()) is held to it while
                  it runs: undeclared component access and direct structural
                  World calls throw and count as a failure. A MainThread
@@ -279,6 +281,14 @@ namespace Crucible
                     systems send are then discarded).
          *********************************************************************/
         void SetEventBuses(EventBuses* buses) noexcept { m_events = buses; }
+
+        /*********************************************************************
+         \brief  Gives systems the worker threads behind
+                 SystemContext::ParallelFor. Core calls this once, before Init().
+         \param[in] workers The pool to use; must outlive the manager. nullptr
+                    (the default) runs every ParallelFor on the calling thread.
+         *********************************************************************/
+        void SetWorkerPool(WorkerPool* workers) noexcept { m_workers = workers; }
 
         /*********************************************************************
          \brief  Turns the simulation on or off. While off, systems that
@@ -397,6 +407,7 @@ namespace Crucible
         SystemSchedule m_schedule;                // execution plan, rebuilt on Init()/late registration
 
         EventBuses* m_events = nullptr;           // owned by Core; nullptr = events discarded
+        WorkerPool* m_workers = nullptr;          // owned by Core; nullptr = ParallelFor runs serially
 
         bool m_initialized = false;
         bool m_simulationActive = true;           // false: SimulationOnly() systems are skipped

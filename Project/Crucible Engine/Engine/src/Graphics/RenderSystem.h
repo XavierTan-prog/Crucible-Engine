@@ -38,6 +38,7 @@
 #include <deque>
 #include <unordered_map>
 #include <functional>
+#include <memory>
 #include <span>
 
 // Crucible Engine
@@ -111,6 +112,13 @@ namespace Crucible {
          \param[in] window The window to render into.
          *********************************************************************/
         Renderer(WindowManager& window);
+
+        /*********************************************************************
+         \brief  The same, but culling uses a pool shared with the rest of the
+                 engine instead of starting worker threads of its own.
+         \param[in] workers The pool to use; must outlive the Renderer.
+         *********************************************************************/
+        Renderer(WindowManager& window, WorkerPool& workers);
 
         /*********************************************************************
          \brief  Waits for the device to go idle before teardown.
@@ -1206,6 +1214,9 @@ namespace Crucible {
         ENGINE_API vk::CommandBuffer    GetCurrentCommandBuff() const;
 
     private:
+        // Both public constructors end up here. sharedWorkers null = start our own.
+        Renderer(WindowManager& window, WorkerPool* sharedWorkers);
+
         WindowManager&              m_window;
         std::function<void()>       m_overlayCallback;
 
@@ -1250,7 +1261,10 @@ namespace Crucible {
         // Scene
         Camera                      m_camera;            // main (game) camera - see SetMainCamera
         bool                        m_hasMainCamera = false;
-        WorkerPool                  m_workers;           // threads for the per-view culling and batching (BEFORE m_scene, which uses them)
+        // Threads for the per-view culling and batching (BEFORE m_scene, which uses them): the
+        // engine's shared pool, or one of our own when none was given.
+        std::unique_ptr<WorkerPool> m_ownWorkers;
+        WorkerPool&                 m_workers;
         RenderResources             m_resources{ m_context, m_uploads };   // meshes, textures, materials
         RenderScene                 m_scene{ m_context, m_resources, m_workers };   // what there is to draw: proxies, culling, batches, instances
         ViewDrawList                m_windowDraws;      // the window pass's batches (no viewports)

@@ -89,8 +89,14 @@ namespace Crucible {
 
     }   // anonymous namespace
 
-    Renderer::Renderer(WindowManager& window) 
-        : m_window{ window }, m_context{ m_window }, m_swapchain{ m_context, m_window } {
+    Renderer::Renderer(WindowManager& window) : Renderer(window, static_cast<WorkerPool*>(nullptr)) {}
+
+    Renderer::Renderer(WindowManager& window, WorkerPool& workers) : Renderer(window, &workers) {}
+
+    Renderer::Renderer(WindowManager& window, WorkerPool* sharedWorkers)
+        : m_window{ window }, m_context{ m_window }, m_swapchain{ m_context, m_window },
+          m_ownWorkers{ sharedWorkers ? nullptr : std::make_unique<WorkerPool>() },
+          m_workers{ sharedWorkers ? *sharedWorkers : *m_ownWorkers } {
 
         m_layouts.CreateDescriptorSetLayout(m_context);
         m_layouts.CreateMaterialDescriptorSetLayout(m_context);

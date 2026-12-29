@@ -5,8 +5,9 @@
     ParallelFor(count, fn) runs fn(0) .. fn(count - 1), spread over the
     workers and the calling thread, and returns when every call is done.
   \details
-    Made for the renderer's per-view culling and batching (RenderScene),
-    which owns no threads of its own; nothing in it is renderer-specific.
+    Core owns one pool for the whole engine. The renderer uses it for its
+    per-view culling and batching (RenderScene), and ECS systems use it
+    through SystemContext::ParallelFor (ECS/Systems/SystemContext.h).
 
     - The calling thread works too, so a pool of N workers runs a loop on
       N + 1 threads. Items are handed out one at a time from a shared
@@ -14,8 +15,12 @@
     - Between loops the workers wait on a condition variable. Right after a
       loop they spin for a short while first, because loops often come back
       to back within a frame and waking a sleeping thread takes time.
-    - An exception thrown by fn on any thread is caught and rethrown from
-      ParallelFor once the loop has finished (the first one, if several).
+    - A worker joins a loop before it takes any item. Once the items have
+      run out the loop is closed, and the caller waits only for the workers
+      that joined: one that wakes too late finds it closed and never touches it.
+    - An exception thrown by fn is caught, the other items still run, and it is
+      rethrown from ParallelFor once the loop has finished (the one from the
+      lowest i, if several). The same with any number of workers, 0 included.
     - ParallelFor called from inside a loop, or while another thread's loop
       is running, simply runs on the calling thread.
     - fn(i) calls run at the same time on different threads: each must only
@@ -42,6 +47,17 @@ namespace Crucible {
         /// Hardware threads minus one (the caller), at most kMaxDefaultWorkers; 0 on a single core.
         static uint32_t DefaultWorkerCount();
 
+        /// The most workers CRU_WORKERS can ask for.
+        static constexpr uint32_t kMaxWorkers = 64;
+
+        /*********************************************************************
+         \brief  How many workers the engine starts: the CRU_WORKERS environment
+                 variable (0 = everything runs on the calling thread, at most
+                 kMaxWorkers), or DefaultWorkerCount() when it is unset or not a
+                 whole number.
+         *********************************************************************/
+        static uint32_t StartupWorkerCount();
+
         /*********************************************************************
          \brief  Starts the workers.
          \param[in] workerCount  Threads to start besides the caller's; 0 =
@@ -66,13 +82,24 @@ namespace Crucible {
         template <typename Fn>
         void ParallelFor(uint32_t count, Fn&& fn) {
             if (count == 0) { return; }
-            if (m_threads.empty() || count == 1) {
-                for (uint32_t i = 0; i < count; ++i) { fn(i); }
-                return;
-            }
+            if (m_threads.empty() || count == 1) { SerialFor(count, fn); return; }
             using F = std::remove_reference_t<Fn>;
             Run(count, [](void* context, uint32_t i) { (*static_cast<F*>(context))(i); },
                 const_cast<void*>(static_cast<const void*>(&fn)));
+        }
+
+        /*********************************************************************
+         \brief  ParallelFor on the calling thread only, with the same rules for
+                 exceptions: every i runs, then the first exception is rethrown.
+         *********************************************************************/
+        template <typename Fn>
+        static void SerialFor(uint32_t count, Fn&& fn) {
+            std::exception_ptr error;
+            for (uint32_t i = 0; i < count; ++i) {
+                try { fn(i); }
+                catch (...) { if (!error) { error = std::current_exception(); } }
+            }
+            if (error) { std::rethrow_exception(error); }
         }
 
     private:
@@ -87,19 +114,21 @@ namespace Crucible {
         std::mutex                m_dispatch;          // held by the thread whose loop is running
         std::mutex                m_mutex;             // guards the fields below that are not atomic
         std::condition_variable   m_wake;              // workers: a new loop, or stop
-        std::condition_variable   m_done;              // caller: every worker has finished the loop
+        std::condition_variable   m_done;              // caller: every worker that joined has finished
         std::atomic<uint64_t>     m_generation{ 0 };   // +1 per loop (and on stop)
-        std::atomic<bool>         m_stop{ false };
-        uint32_t                  m_busy = 0;          // workers that have not finished the current loop
+        bool                      m_stop = false;      // the pool is being destroyed
+        bool                      m_open = false;      // workers may still join the current loop
+        uint32_t                  m_joined = 0;        // workers inside the current loop
 
-        // The current loop. Written before m_generation is advanced; workers read it after seeing
-        // the new value, and the caller does not return until every worker is done with it.
+        // The current loop. Written under m_mutex before it opens; a worker reads it only after
+        // joining (under m_mutex), and the caller does not return while any worker is inside.
         Invoke                    m_invoke = nullptr;
         void*                     m_context = nullptr;
         uint32_t                  m_count = 0;
         std::atomic<uint32_t>     m_next{ 0 };
         std::mutex                m_errorMutex;
-        std::exception_ptr        m_error;
+        std::exception_ptr        m_error;             // the exception from the lowest item so far
+        uint32_t                  m_errorItem = 0;     // the item it came from
     };
 
 }   // NAMESPACE CRUCIBLE

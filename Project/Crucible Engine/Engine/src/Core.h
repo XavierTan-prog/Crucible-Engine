@@ -15,6 +15,7 @@
 #include "Graphics/RenderSystem.h"
 #include "Input/InputSystem.h"
 #include "Input/InputActionSystem.h"
+#include "Threading/WorkerPool.h"
 
 #include <Configuration/EngineConfig.h>
 #include <ECS/World.h>
@@ -210,6 +211,10 @@ namespace Crucible
         void RestoreEditorRenderSettings();
 
         void CleanUp();
+
+        // The engine's one set of worker threads, used by the renderer and by every system
+        // (SystemContext::ParallelFor). Declared before both, so it outlives them.
+        WorkerPool m_workers{ WorkerPool::StartupWorkerCount() };
 
         WindowManager* m_window;
         Renderer* m_renderer;
