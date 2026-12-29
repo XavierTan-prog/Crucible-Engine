@@ -81,6 +81,11 @@ namespace Crucible.Scripts
             }
         }
 
+        public override string Explain(float power, IList<MechWeapon> weapons)
+        {
+            return "Hits burn golems for " + Number(BurnPercent * power) + "% of the hit over " + Number(BurnSeconds) + " seconds.";
+        }
+
         public override void OnEveryHit(MechPlayer user, MechWeapon weapon, Entity victim, float strike)
         {
             Ignite(TargetOf(victim), strike, 0f);   // those OnHit has lit in this frame keep waiting for the cloud

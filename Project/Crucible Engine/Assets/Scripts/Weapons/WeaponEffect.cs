@@ -39,9 +39,11 @@
 *    -v1.0 First version.
 *    -v1.1 OnHit gets everything one attack hit at once, and where it hit; the
 *          look on the weapon.
+*    -v1.2 Explain, for the golem screen.
 *
 **************************************************************************/
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Crucible.Scripts
 {
@@ -68,6 +70,15 @@ namespace Crucible.Scripts
 
         /// <summary>Every hit, after OnHit and whatever the cooldown says. Most runes need nothing here.</summary>
         public virtual void OnEveryHit(MechPlayer user, MechWeapon weapon, Entity victim, float strike) {}
+
+        /// <summary>
+        /// What it does, for the golem screen, with this asset's numbers. power: what a battery makes of its damage, 1 = nothing.
+        /// weapons: those it would be on, may be empty.
+        /// </summary>
+        public virtual string Explain(float power, IList<MechWeapon> weapons) { return Description + "."; }
+
+        /// <summary>A number in a text: 40 or 37.5.</summary>
+        protected static string Number(float value) { return value.ToString("0.#", CultureInfo.InvariantCulture); }
 
         /// <summary>The victim as a target, or null when the hit killed it. Checked first: runes run a frame after the hit, and the entity may be gone by then.</summary>
         protected static MechCombatTargets.Target TargetOf(Entity victim)

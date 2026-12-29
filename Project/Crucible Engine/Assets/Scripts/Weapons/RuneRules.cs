@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         RuneRules.cs
-* \date          27 December 2026
-* \version       1.2
+* \date          29 December 2026
+* \version       1.3
 * \brief         The numbers behind finding runes and how each rune looks on
 *                the ground and in texts, as one data asset:
 *                Assets/Data/Rune Rules.asset.
@@ -23,6 +23,8 @@
 *    -v1.0 First version.
 *    -v1.1 The pieces of the slot screen.
 *    -v1.2 A rune waits for the pickup key, with a label.
+*    -v1.3 A picture and a short text for each rune, and the pieces of the
+*          golem screen.
 *
 **************************************************************************/
 using System;
@@ -35,7 +37,9 @@ namespace Crucible.Scripts
     {
         public WeaponEffect Rune;
         [Tooltip("The shard on the ground. Empty = the same as EXP")] public Material Shard;
-        [Tooltip("Its name in texts")] public Color Colour;
+        [Tooltip("Its name in texts, its picture and its arrows")] public Color Colour;
+        [Tooltip("Its picture, white: Colour is put over it")] public Texture Icon;
+        [Tooltip("What it does in a few words, over the rune on the ground and when it is taken: Hits burn golems")] public string Short;
     }
 
     public sealed class RuneRules : ScriptableObject
@@ -51,9 +55,12 @@ namespace Crucible.Scripts
 
         [Header("Display")]
         [Min(0.5f)] [Tooltip("How long the text about a found rune stays, seconds")] public float NoticeSeconds = 3.5f;
-        [Tooltip("The text about a found rune, and the slot screen (Prefabs/UI/Rune HUD). Empty = none")] public Prefab Hud;
-        [Tooltip("One slot, spare rune or weapon on the slot screen (Prefabs/UI/Rune Tile)")] public Prefab Tile;
-        [Tooltip("One line between them (Prefabs/UI/Rune Link)")] public Prefab Link;
+        [Min(0.5f)] [Tooltip("The same until the golem screen has been opened once since the game was started: the text names its key")] public float FirstNoticeSeconds = 8f;
+        [Tooltip("The text about a found rune and the golem screen (Prefabs/UI/Rune HUD). Empty = none")] public Prefab Hud;
+        [Tooltip("One slot on the golem screen (Prefabs/UI/Rune Tile). Its size there is this prefab's")] public Prefab Tile;
+        [Tooltip("One spare rune on the golem screen (Prefabs/UI/Rune Spare). Its size there is this prefab's")] public Prefab Spare;
+        [Tooltip("One arrow on the golem screen (Prefabs/UI/Rune Link)")] public Prefab Link;
+        [Tooltip("One small picture of a rune (Prefabs/UI/Rune Icon)")] public Prefab Icon;
         [Tooltip("One entry for each rune")] public RuneLook[] Looks;
 
         /// <summary>The chance that an enemy with this Spawn Cost drops a rune, in %.</summary>

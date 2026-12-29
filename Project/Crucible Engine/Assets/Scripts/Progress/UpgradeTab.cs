@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 December 2026
-* \version       1.1
+* \version       1.2
 * \brief         The Upgrade menu's box and the pull tab on it: one piece at
 *                the right edge of the screen that slides out and back.
 *                LevelHud.cs owns it and says what it shows.
@@ -23,7 +23,8 @@
 *    the tab is on the screen. It is always there. Without points tab and
 *    menu are grey, and the closed tab shows only the arrows. With points they
 *    are gold, with the points' number. The key shows with points, and in grey
-*    while the menu is open without any, as it also closes it.
+*    while the menu is open without any, as it also closes it. It is gone
+*    while the key does nothing.
 *
 *    The lines are drawn one by one, along the outside of tab and box, and
 *    none lies on another: they are see-through while the tab is grey, and a
@@ -32,6 +33,7 @@
 * \history
 *    -v1.0 First version.
 *    -v1.1 Gold only with points, also while the menu is open.
+*    -v1.2 No key while it does nothing.
 *
 **************************************************************************/
 using System;
@@ -153,10 +155,10 @@ namespace Crucible.Scripts
         }
 
         /// <summary>
-        /// One frame. waiting: the points to show. open: the player wants the menu. slide: how far out it is, 0 to 1,
-        /// evenly in time.
+        /// One frame. waiting: the points to show. open: the player wants the menu. usable: its key works now. slide: how
+        /// far out it is, 0 to 1, evenly in time.
         /// </summary>
-        public void Refresh(int waiting, bool open, float slide, float deltaTime)
+        public void Refresh(int waiting, bool open, bool usable, float slide, float deltaTime)
         {
             sinceNumber += deltaTime;
             sincePress += deltaTime;
@@ -172,7 +174,7 @@ namespace Crucible.Scripts
 
             bool golden = points > 0;
             gold = MechMath.Clamp01(gold + (golden ? deltaTime : -deltaTime) / GoldSeconds);
-            keySeen = MechMath.Clamp01(keySeen + (golden || open ? deltaTime : -deltaTime) / GoldSeconds);
+            keySeen = MechMath.Clamp01(keySeen + (usable && (golden || open) ? deltaTime : -deltaTime) / GoldSeconds);
             bool rests = !golden && !open && gold <= 0f && keySeen <= 0f && slide <= 0f && sinceNumber >= PopSeconds;
             if (rests && drawn) return;
             drawn = rests;

@@ -34,6 +34,297 @@
                         "y": 0.0
                     },
                     "pivot": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 20.0
+                    },
+                    "size": {
+                        "x": 200.0,
+                        "y": 40.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "EntityName": {
+                    "name": "Rune Link"
+                }
+            }
+        },
+        {
+            "id": "52554E454C4E4B02",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": -2.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": -10.0,
+                        "y": 11.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.03,
+                        "y": 0.04,
+                        "z": 0.05,
+                        "w": 0.9
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Link Back"
+                }
+            }
+        },
+        {
+            "id": "52554E454C4E4B03",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 3.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 24.0,
+                        "y": 29.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.03,
+                        "y": 0.04,
+                        "z": 0.05,
+                        "w": 0.9
+                    },
+                    "textureAsset": 5699959403041226167
+                },
+                "EntityName": {
+                    "name": "Link Head Back"
+                }
+            }
+        },
+        {
+            "id": "52554E454C4E4B04",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": -14.0,
+                        "y": 6.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.45,
+                        "z": 0.2,
+                        "w": 1.0
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Link Line"
+                }
+            }
+        },
+        {
+            "id": "52554E454C4E4B05",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 1.0,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 18.0,
+                        "y": 22.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.45,
+                        "z": 0.2,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226167
+                },
+                "EntityName": {
+                    "name": "Link Head"
+                }
+            }
+        },
+        {
+            "id": "52554E454C4E4B06",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
                         "x": 0.5,
                         "y": 0.5
                     },
@@ -42,23 +333,143 @@
                         "y": 0.0
                     },
                     "size": {
-                        "x": 100.0,
-                        "y": 5.0
+                        "x": 12.0,
+                        "y": 12.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
                 },
                 "UIImage": {
                     "colour": {
-                        "x": 0.35,
-                        "y": 0.7,
+                        "x": 1.0,
+                        "y": 1.0,
                         "z": 1.0,
                         "w": 1.0
                     },
-                    "textureAsset": 0
+                    "textureAsset": 5699959403041226168
                 },
                 "EntityName": {
-                    "name": "Rune Link"
+                    "name": "Link Chevron 1"
+                }
+            }
+        },
+        {
+            "id": "52554E454C4E4B07",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 12.0,
+                        "y": 12.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226168
+                },
+                "EntityName": {
+                    "name": "Link Chevron 2"
+                }
+            }
+        },
+        {
+            "id": "52554E454C4E4B08",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 12.0,
+                        "y": 12.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226168
+                },
+                "EntityName": {
+                    "name": "Link Chevron 3"
                 }
             }
         }

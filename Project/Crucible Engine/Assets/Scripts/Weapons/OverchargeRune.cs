@@ -68,6 +68,25 @@ namespace Crucible.Scripts
             CooldownSeconds = 0.01f;
         }
 
+        // The number of hits depends on the weapon, so each number names the weapons that need it.
+        public override string Explain(float power, IList<MechWeapon> weapons)
+        {
+            string counts = "";
+            var written = new List<int>();
+            foreach (MechWeapon first in weapons)
+            {
+                int needed = HitsNeeded(first.Def);
+                if (written.Contains(needed)) continue;
+                written.Add(needed);
+                var names = new List<string>();
+                foreach (MechWeapon weapon in weapons)   // two equal weapons are named once
+                    if (HitsNeeded(weapon.Def) == needed && !names.Contains(weapon.Name)) names.Add(weapon.Name);
+                counts += (counts.Length > 0 ? ", " + needed : "Every " + needed + " hits") + " with " + string.Join(" or ", names.ToArray());
+            }
+            if (counts.Length == 0) counts = "Every " + Hits + " hits";
+            return counts + ": a bolt strikes for " + Number(MainPercent * power) + "% of the hit.";
+        }
+
         // Counted in MechPlayer.Overcharge.cs instead: neither OnHit nor OnEveryHit is "once per attack". Only here because every rune must have it.
         public override void OnHit(MechPlayer user, MechWeapon weapon, IList<RuneHit> hits, float strike) {}
 

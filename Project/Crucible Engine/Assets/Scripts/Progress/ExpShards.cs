@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.2
+* \version       1.3
 * \brief         The EXP and the runes lying on the ground: dropped by golems.
 *                EXP flies to the mech when it comes near, a rune is taken with a key.
 *
@@ -33,6 +33,7 @@
 *    -v1.0 First version.
 *    -v1.1 Runes.
 *    -v1.2 A rune waits for the pickup key.
+*    -v1.3 The label says what the rune does.
 *
 **************************************************************************/
 using System;
@@ -225,6 +226,7 @@ namespace Crucible.Scripts
             Remove(taken);
             Entity.Destroy(taken.Entity);
             Collect(taken);
+            if (RuneHud.Active != null) RuneHud.Active.Fly(taken.Rune, taken.Position);   // after Collect: it needs the slot the rune went to
         }
 
         static void Remove(Shard shard)
@@ -234,7 +236,7 @@ namespace Crucible.Scripts
             if (shard.Label != null && shard.Label.Entity.IsAlive) Entity.Destroy(shard.Label.Entity);
         }
 
-        // The name, and with a key also that. In reach it goes over the mech's head, or the mech would hide it.
+        // The name and what it does, and with a key also that. In reach it goes over the player's own golem, which would hide it otherwise.
         static void Write(Shard shard, string key)
         {
             if (shard.Label == null || !shard.Label.Entity.IsAlive) return;
@@ -243,7 +245,9 @@ namespace Crucible.Scripts
             shard.Written = true;
             shard.Key = key;
             shard.High = high;
-            shard.Label.Text = RuneHud.Coloured(shard.Rune.Name + " rune", RuneRules.Current.LookOf(shard.Rune).Colour) + (key != null ? "\n[" + key + "] Take" : "");
+            RuneLook look = RuneRules.Current.LookOf(shard.Rune);
+            shard.Label.Text = RuneHud.Coloured(shard.Rune.Name + " rune", look.Colour)
+                + (string.IsNullOrEmpty(look.Short) ? "" : "\n" + look.Short) + (key != null ? "\n[" + key + "] Take" : "");
             shard.Label.Entity.Transform.Position = shard.Position + Vector3.Up * (high ? LabelNear : LabelFar);
         }
 

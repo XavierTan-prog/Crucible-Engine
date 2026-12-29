@@ -74,6 +74,20 @@
         },
         {
             "declaringType": "Crucible.Scripts.RuneRules",
+            "name": "FirstNoticeSeconds",
+            "type": "Float",
+            "boolean": false,
+            "integer": 0,
+            "single": 8.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 0,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.RuneRules",
             "name": "Hud",
             "type": "Prefab",
             "boolean": false,
@@ -116,6 +130,20 @@
         },
         {
             "declaringType": "Crucible.Scripts.RuneRules",
+            "name": "Spare",
+            "type": "Prefab",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 5699959403041226174,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.RuneRules",
             "name": "Link",
             "type": "Prefab",
             "boolean": false,
@@ -126,6 +154,20 @@
             "stringIsNull": false,
             "entityId": 0,
             "assetId": 5699959403041226136,
+            "componentType": ""
+        },
+        {
+            "declaringType": "Crucible.Scripts.RuneRules",
+            "name": "Icon",
+            "type": "Prefab",
+            "boolean": false,
+            "integer": 0,
+            "single": 0.0,
+            "real": 0.0,
+            "text": "",
+            "stringIsNull": false,
+            "entityId": 0,
+            "assetId": 5699959403041226175,
             "componentType": ""
         },
         {
@@ -255,6 +297,34 @@
                                     "componentType": ""
                                 }
                             ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Icon",
+                            "type": "Texture",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 5699959403041226160,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Short",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "Hits burn golems",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
                         }
                     ]
                 },
@@ -371,6 +441,34 @@
                                     "componentType": ""
                                 }
                             ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Icon",
+                            "type": "Texture",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 5699959403041226161,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Short",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "Hits jump to more golems",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
                         }
                     ]
                 },
@@ -487,6 +585,34 @@
                                     "componentType": ""
                                 }
                             ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Icon",
+                            "type": "Texture",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 5699959403041226162,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Short",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "Makes other runes stronger",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
                         }
                     ]
                 },
@@ -603,6 +729,34 @@
                                     "componentType": ""
                                 }
                             ]
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Icon",
+                            "type": "Texture",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 5699959403041226163,
+                            "componentType": ""
+                        },
+                        {
+                            "declaringType": "Crucible.Scripts.RuneLook",
+                            "name": "Short",
+                            "type": "String",
+                            "boolean": false,
+                            "integer": 0,
+                            "single": 0.0,
+                            "real": 0.0,
+                            "text": "Many hits call a bolt from the sky",
+                            "stringIsNull": false,
+                            "entityId": 0,
+                            "assetId": 0,
+                            "componentType": ""
                         }
                     ]
                 }

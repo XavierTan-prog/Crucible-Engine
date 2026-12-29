@@ -38,24 +38,24 @@
                         "y": 0.5
                     },
                     "position": {
-                        "x": 85.0,
-                        "y": 75.0
+                        "x": 46.0,
+                        "y": 46.0
                     },
                     "size": {
-                        "x": 170.0,
-                        "y": 150.0
+                        "x": 92.0,
+                        "y": 92.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": true
                 },
                 "UIImage": {
                     "colour": {
-                        "x": 0.25,
-                        "y": 0.28,
-                        "z": 0.36,
+                        "x": 0.27,
+                        "y": 0.31,
+                        "z": 0.3,
                         "w": 1.0
                     },
-                    "textureAsset": 0
+                    "textureAsset": 5699959403041226165
                 },
                 "UIButton": {
                     "onClick": "None",
@@ -140,15 +140,75 @@
                 },
                 "UIImage": {
                     "colour": {
-                        "x": 0.09,
-                        "y": 0.1,
-                        "z": 0.14,
+                        "x": 0.106,
+                        "y": 0.137,
+                        "z": 0.141,
                         "w": 1.0
                     },
-                    "textureAsset": 0
+                    "textureAsset": 5699959403041226165
                 },
                 "EntityName": {
                     "name": "Tile Fill"
+                }
+            }
+        },
+        {
+            "id": "52554E4554494C06",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": -7.0
+                    },
+                    "size": {
+                        "x": 48.0,
+                        "y": 48.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1.0,
+                        "y": 0.45,
+                        "z": 0.2,
+                        "w": 1.0
+                    },
+                    "textureAsset": 5699959403041226160
+                },
+                "EntityName": {
+                    "name": "Tile Icon"
                 }
             }
         },
@@ -176,38 +236,38 @@
                 },
                 "UIRect": {
                     "anchorMin": {
-                        "x": 0.0,
+                        "x": 0.5,
                         "y": 0.0
                     },
                     "anchorMax": {
-                        "x": 1.0,
+                        "x": 0.5,
                         "y": 0.0
                     },
                     "pivot": {
                         "x": 0.5,
-                        "y": 0.0
+                        "y": 1.0
                     },
                     "position": {
                         "x": 0.0,
-                        "y": 6.0
+                        "y": -2.0
                     },
                     "size": {
-                        "x": -16.0,
+                        "x": 136.0,
                         "y": 26.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
                 },
                 "UIText": {
-                    "text": "LEFT",
+                    "text": "Left",
                     "colour": {
                         "x": 1.0,
                         "y": 1.0,
                         "z": 1.0,
                         "w": 1.0
                     },
-                    "fontAsset": 0,
-                    "fontSize": 20.0,
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 21.0,
                     "horizontalAlign": "Center",
                     "verticalAlign": "Middle",
                     "wrap": false,
@@ -218,8 +278,8 @@
                     "bold": false,
                     "underline": false,
                     "bestFit": true,
-                    "minFontSize": 14.0,
-                    "maxFontSize": 20.0,
+                    "minFontSize": 12.0,
+                    "maxFontSize": 21.0,
                     "outline": false,
                     "outlineColour": {
                         "x": 0.0,
@@ -251,12 +311,12 @@
                     "shadowSoftness": 0.0
                 },
                 "EntityName": {
-                    "name": "Tile Place"
+                    "name": "Tile Name"
                 }
             }
         },
         {
-            "id": "52554E4554494C04",
+            "id": "52554E4554494C07",
             "parent": 0,
             "components": {
                 "Transform": {
@@ -279,12 +339,12 @@
                 },
                 "UIRect": {
                     "anchorMin": {
-                        "x": 0.0,
-                        "y": 0.0
+                        "x": 0.5,
+                        "y": 1.0
                     },
                     "anchorMax": {
-                        "x": 1.0,
-                        "y": 0.0
+                        "x": 0.5,
+                        "y": 1.0
                     },
                     "pivot": {
                         "x": 0.5,
@@ -292,17 +352,17 @@
                     },
                     "position": {
                         "x": 0.0,
-                        "y": 34.0
+                        "y": 1.0
                     },
                     "size": {
-                        "x": -16.0,
-                        "y": 34.0
+                        "x": 136.0,
+                        "y": 26.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
                 },
                 "UIText": {
-                    "text": "FIRE",
+                    "text": "Middle",
                     "colour": {
                         "x": 1.0,
                         "y": 1.0,
@@ -310,7 +370,7 @@
                         "w": 1.0
                     },
                     "fontAsset": 4682803387673313293,
-                    "fontSize": 26.0,
+                    "fontSize": 21.0,
                     "horizontalAlign": "Center",
                     "verticalAlign": "Middle",
                     "wrap": false,
@@ -321,8 +381,8 @@
                     "bold": false,
                     "underline": false,
                     "bestFit": true,
-                    "minFontSize": 14.0,
-                    "maxFontSize": 26.0,
+                    "minFontSize": 12.0,
+                    "maxFontSize": 21.0,
                     "outline": false,
                     "outlineColour": {
                         "x": 0.0,
@@ -354,7 +414,7 @@
                     "shadowSoftness": 0.0
                 },
                 "EntityName": {
-                    "name": "Tile Rune"
+                    "name": "Tile Name Below"
                 }
             }
         },
@@ -382,11 +442,11 @@
                 },
                 "UIRect": {
                     "anchorMin": {
-                        "x": 0.0,
-                        "y": 0.0
+                        "x": 0.5,
+                        "y": 1.0
                     },
                     "anchorMax": {
-                        "x": 1.0,
+                        "x": 0.5,
                         "y": 1.0
                     },
                     "pivot": {
@@ -395,28 +455,28 @@
                     },
                     "position": {
                         "x": 0.0,
-                        "y": -6.0
+                        "y": -10.0
                     },
                     "size": {
-                        "x": -16.0,
-                        "y": -76.0
+                        "x": 80.0,
+                        "y": 20.0
                     },
                     "rotation": 0.0,
                     "raycastTarget": false
                 },
                 "UIText": {
-                    "text": "x1.5",
+                    "text": "+50%",
                     "colour": {
-                        "x": 1.0,
+                        "x": 0.45,
                         "y": 1.0,
-                        "z": 1.0,
+                        "z": 0.6,
                         "w": 1.0
                     },
                     "fontAsset": 0,
-                    "fontSize": 20.0,
+                    "fontSize": 17.0,
                     "horizontalAlign": "Center",
                     "verticalAlign": "Middle",
-                    "wrap": true,
+                    "wrap": false,
                     "overflow": "Overflow",
                     "lineSpacing": 1.0,
                     "characterSpacing": 0.0,
@@ -424,8 +484,8 @@
                     "bold": false,
                     "underline": false,
                     "bestFit": true,
-                    "minFontSize": 14.0,
-                    "maxFontSize": 20.0,
+                    "minFontSize": 10.0,
+                    "maxFontSize": 17.0,
                     "outline": false,
                     "outlineColour": {
                         "x": 0.0,
@@ -457,7 +517,110 @@
                     "shadowSoftness": 0.0
                 },
                 "EntityName": {
-                    "name": "Tile Detail"
+                    "name": "Tile Boost"
+                }
+            }
+        },
+        {
+            "id": "52554E4554494C08",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0
+                    },
+                    "size": {
+                        "x": 80.0,
+                        "y": 26.0
+                    },
+                    "rotation": 0.0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0,
+                        "w": 1.0
+                    },
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 18.0,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1.0,
+                    "characterSpacing": 0.0,
+                    "richText": false,
+                    "bold": false,
+                    "underline": false,
+                    "bestFit": true,
+                    "minFontSize": 12.0,
+                    "maxFontSize": 18.0,
+                    "outline": true,
+                    "outlineColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "outlineWidth": 2.0,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1.0,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3.0,
+                    "glowSoftness": 0.5,
+                    "shadow": true,
+                    "shadowColour": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 2.0,
+                        "y": 2.0
+                    },
+                    "shadowSoftness": 0.0
+                },
+                "EntityName": {
+                    "name": "Tile Idle"
                 }
             }
         }

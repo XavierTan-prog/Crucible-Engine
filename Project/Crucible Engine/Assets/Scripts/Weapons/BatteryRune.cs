@@ -35,6 +35,11 @@ namespace Crucible.Scripts
             Description = "Powers up the runes its slot is linked to";
         }
 
+        public override string Explain(float power, IList<MechWeapon> weapons)
+        {
+            return "Makes the runes it points to " + Number(PowerPercent) + "% stronger. Does nothing by itself.";
+        }
+
         // Never called: LinkRunes puts a battery on no weapon. Only here because every rune must have it.
         public override void OnHit(MechPlayer user, MechWeapon weapon, IList<RuneHit> hits, float strike) {}
     }

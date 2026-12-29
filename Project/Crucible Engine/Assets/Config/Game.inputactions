@@ -194,6 +194,11 @@
               "id": "e57ae78623fe1a35",
               "scheme": "Keyboard&Mouse",
               "key": "F"
+            },
+            {
+              "id": "c3f58a1d92e64b07",
+              "scheme": "Gamepad",
+              "key": "GamepadY"
             }
           ]
         },

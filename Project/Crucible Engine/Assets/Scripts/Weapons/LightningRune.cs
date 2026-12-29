@@ -41,6 +41,11 @@ namespace Crucible.Scripts
             Description = "Hits jump to more golems nearby";
         }
 
+        public override string Explain(float power, IList<MechWeapon> weapons)
+        {
+            return "Hits jump to " + Jumps + (Jumps == 1 ? " more golem" : " more golems") + " nearby, for " + Number(DamagePercent * power) + "% of the hit each.";
+        }
+
         public override void OnHit(MechPlayer user, MechWeapon weapon, IList<RuneHit> hits, float strike)
         {
             Entity victim = hits[0].Victim;   // of a swing through several golems, the bolt starts at the first

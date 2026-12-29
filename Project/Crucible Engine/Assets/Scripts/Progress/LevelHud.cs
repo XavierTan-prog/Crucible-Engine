@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.7
+* \version       1.8
 * \brief         The level, the EXP bar and the Upgrade menu with its three
 *                cards. On the root of Prefabs/UI/Level HUD, which
 *                MechPlayer.Progress.cs puts in the scene.
@@ -36,7 +36,9 @@
 *    comes while this is open changes it to the new cards when the orb lands.
 *
 *    The menu slides out and all the way back; pressing the key on the way
-*    turns it round. In another menu all of this is gone at once, as this
+*    turns it round. While the mouse is free (the part swap, the golem screen)
+*    the keys do nothing here: the menu waits outside and the tab does not
+*    name its key. In another menu all of this is gone at once, as this
 *    canvas would be drawn over it, and the cards slide out again after it.
 *    Death closes them.
 *
@@ -65,6 +67,7 @@
 *          over the EXP bar.
 *    -v1.6 The menu also opens without points and shows the last choice.
 *    -v1.7 The menu stays open after a choice.
+*    -v1.8 The tab names its key only while that key works.
 *
 **************************************************************************/
 using System;
@@ -187,7 +190,7 @@ namespace Crucible.Scripts
             RefreshLevel();
             RefreshPassives();
             Move();
-            tab.Refresh(PointsOnTab, wantsCards, cardsIn, deltaTime);
+            tab.Refresh(PointsOnTab, wantsCards, mech.GameplayInputActive, cardsIn, deltaTime);
         }
 
         // Points that are still on their way to the tab do not show on it yet.

@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          25 December 2026
-* \version       1.5
+* \version       1.6
 * \brief         The short animation of a level up: big words over the fight
 *                that turn into a golden orb, which flies to the pull tab and
 *                brings the point there, and a gold burst around the mech. On
@@ -43,6 +43,7 @@
 *    -v1.3 They come in large in the middle again, and then go to the bar.
 *    -v1.4 They turn into an orb that flies to the pull tab.
 *    -v1.5 The orb also comes while the menu is open.
+*    -v1.6 WordsUp: the text about a found rune waits for the words.
 *
 **************************************************************************/
 using System;
@@ -90,6 +91,7 @@ namespace Crucible.Scripts
         Vector2 from = new Vector2(960f, 232f), to = new Vector2(1899f, 365f);
         static readonly Vector2 NumberOnTab = new Vector2(25f, 31f);   // from the tab's top left corner
 
+        static LevelReady active;
         bool playing;            // the words are up
         bool shrinking;          // they are turning into the orb
         float time;              // since they came
@@ -107,6 +109,9 @@ namespace Crucible.Scripts
         float sinceLevel = 10f;  // seconds since the newest level, for the mech's flash
         float sinceBounce = 10f; // the bounce of a counted level
 
+        /// <summary>The words are in the middle of the screen now, in this scene's level display.</summary>
+        public static bool WordsUp { get { return active != null && active.Entity.IsAlive && active.playing; } }
+
         /// <summary>Points that are still on their way to the tab, as words or as the orb.</summary>
         public int OnTheWay { get { return counted + queued + carried; } }
 
@@ -118,6 +123,7 @@ namespace Crucible.Scripts
 
         public override void OnCreate()
         {
+            active = this;
             banner = Entity.FindChild("Ready Banner");
             orb = Entity.FindChild("Orb");
             if (banner == null || orb == null) Log.Warning("LevelReady: the level display needs a 'Ready Banner' and an 'Orb', or a part of the level up is missing.");

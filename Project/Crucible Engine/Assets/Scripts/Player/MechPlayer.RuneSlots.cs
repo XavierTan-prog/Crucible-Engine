@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         MechPlayer.RuneSlots.cs
-* \date          27 December 2026
-* \version       1.6
+* \date          29 December 2026
+* \version       1.7
 * \brief         MechPlayer, part: runes sit in slots of the torso and work
 *                on the weapons those slots are linked to.
 *
@@ -40,6 +40,8 @@
 *    -v1.4 The test key also goes through Overcharge.
 *    -v1.5 What the slot screen asks for.
 *    -v1.6 A rune on the ground is taken with the pickup key.
+*    -v1.7 SideText, WeaponsFed and RunesAt, for the golem screen, and the
+*          pickup key takes a rune while it is open.
 *
 **************************************************************************/
 using System;
@@ -262,6 +264,51 @@ namespace Crucible.Scripts
             return FittedRune.Names(socketRunes[(int)socket] ?? FittedRune.None);
         }
 
+        /// <summary>The runes that work on the weapon in this place, with their power. To look at only.</summary>
+        public IList<FittedRune> RunesAt(MechSocket socket) { UpdateRuneLayout(); return socketRunes[(int)socket] ?? FittedRune.None; }
+
+        /// <summary>The weapons that get the rune in this slot now.</summary>
+        public List<MechWeapon> WeaponsFed(int slot)
+        {
+            var fed = new List<MechWeapon>();
+            foreach (MechSocket socket in MechLoadout.WeaponSockets)
+                if (Runes.Slots[slot].Reaches(socket) && socketWeapons[(int)socket] != null) fed.Add(socketWeapons[(int)socket]);
+            return fed;
+        }
+
+        /// <summary>
+        /// Where this rune would work from this slot, in one or two words: "Left side", "Both arms", "All weapons", for a
+        /// battery "Boosts both" or "Boosts Core", and "No effect".
+        /// </summary>
+        public string SideText(int slot, WeaponEffect rune)
+        {
+            if (!RuneWorks(slot, rune)) return "No effect";
+            RuneSlot place = runeLayout.Slots[slot];
+            if (rune is BatteryRune)
+            {
+                int powered = 0;
+                for (int i = 0; i < slotRunes.Length; i++) if (i != slot && place.Powers(i)) powered++;
+                return "Boosts " + (powered == 1 ? PoweredSlots(slot) : powered == 2 ? "both" : powered + " slots");
+            }
+
+            // Only places this torso has: with one shoulder, that one and both arms are all there is.
+            bool shoulderL = Feeds(place, MechSocket.ShoulderL), shoulderR = Feeds(place, MechSocket.ShoulderR);
+            bool armL = Feeds(place, MechSocket.ArmL), armR = Feeds(place, MechSocket.ArmR);
+            int fed = 0, there = 0;
+            foreach (MechSocket socket in MechLoadout.WeaponSockets)
+            {
+                if (HasSocket(socket)) there++;
+                if (Feeds(place, socket)) fed++;
+            }
+            if (fed == 0) return "No effect";
+            if (fed == 1) return shoulderL ? "Left shoulder" : shoulderR ? "Right shoulder" : armL ? "Left arm" : "Right arm";
+            if (fed == there) return "All weapons";
+            if (fed > 2) return fed + " weapons";
+            return shoulderL && armL ? "Left side" : shoulderR && armR ? "Right side" : armL && armR ? "Both arms" : shoulderL && shoulderR ? "Both shoulders" : "2 weapons";
+        }
+
+        bool Feeds(RuneSlot slot, MechSocket socket) { return slot.Reaches(socket) && HasSocket(socket); }
+
         /// <summary>The weapon worn in this place, or null.</summary>
         public MechWeapon WeaponIn(MechSocket socket) { return socketWeapons[(int)socket]; }
 
@@ -294,6 +341,8 @@ namespace Crucible.Scripts
 
         // UpdatePickups calls it before it looks at the parts. True while a rune is in reach: the pickup key is the rune's
         // then, and no part sees the press. The part's card is hidden meanwhile, so only one thing names the key.
+        // It also works with the golem screen open, unlike the part swap, which would need the mouse as well. So there
+        // it is always true: no part names a key that does nothing.
         bool OfferRune(bool gameplay)
         {
             if (swapOpen) { ExpShards.StopOffering(); return false; }   // there the key closes the cards
@@ -301,10 +350,17 @@ namespace Crucible.Scripts
             {
                 nextRuneKey = Time.ElapsedTime + 0.5f;
                 runeKey = PartSwapWindow.KeyLabel(interactInput, "F");
+                if (runeKey != null) runeKey = runeKey.Replace("Gamepad", "");   // "Y" and not "GamepadY"
             }
-            if (!ExpShards.OfferRune(Transform.WorldPosition, runeKey)) return false;
+            bool onScreen = RuneHud.Active != null && RuneHud.Active.ScreenHasMouse && !MenuOverSwap();
+            if (!ExpShards.OfferRune(Transform.WorldPosition, runeKey))
+            {
+                if (onScreen) LetGoOfPart();
+                return onScreen;
+            }
             LetGoOfPart();   // a key held for a part must not go on to scrap it
-            if (gameplay && interactAction.WasPressedThisFrame() && !MechInputClaims.IsClaimed(interactAction)) ExpShards.TakeRune();
+            bool canTake = gameplay || (onScreen && !MechHitStop.BlocksNewActions(Entity));
+            if (canTake && interactAction.WasPressedThisFrame() && !MechInputClaims.IsClaimed(interactAction)) ExpShards.TakeRune();
             return true;
         }
 
@@ -314,7 +370,7 @@ namespace Crucible.Scripts
             Entity hud = RuneRules.Current.Hud != null ? RuneRules.Current.Hud.Instantiate() : null;
             if (hud == null) { Log.Warning("MechPlayer: no rune display (Hud in Assets/Data/Rune Rules.asset), so nothing says where a found rune went."); return; }
             // Its own script only runs from the next frame on, and would show the empty text and the slot screen for one frame.
-            foreach (string part in new[] { "Notice", "Row", "Screen" })
+            foreach (string part in new[] { "Notice", "Row", "Boxes", "Screen" })
             {
                 Entity hidden = hud.FindChild(part);
                 if (hidden != null) hidden.SetEnabled<UIRect>(false);
