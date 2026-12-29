@@ -34,6 +34,7 @@
 *    -v1.1 Unique passives, and the step that picks which one to replace.
 *    -v1.2 No runes and no ranks on the cards.
 *    -v1.3 The cards of the last choice stay readable.
+*    -v1.4 A boost card says which level it leads to.
 *
 **************************************************************************/
 using System;
@@ -160,11 +161,19 @@ namespace Crucible.Scripts
                 list.Add(new UpgradeCard
                 {
                     Kind = UpgradeKind.Boost, Boost = boost,
-                    Title = boost.Name.ToUpperInvariant() + "  " + (TimesTaken(boost) + 1) + "/" + boost.Most,
+                    Title = boost.Name.ToUpperInvariant(),
                     Detail = (boost.Description ?? "").Replace("{0}", AmountText(boost.Stat, boost.Amount, boost.Percent))
+                           + "\n" + LevelStep(TimesTaken(boost), boost.Most)
                 });
             }
             return list;
+        }
+
+        // From the level the player has to the one the card gives. "5/5" would read as a boost that is already full.
+        // "->" because the fonts only hold ASCII, and on a line of its own: the title shares its row with PURCHASED.
+        static string LevelStep(int taken, int most)
+        {
+            return "Level " + taken + " -> " + (taken + 1) + (taken + 1 >= most ? " (highest)" : "");
         }
 
         // "+10%", or "+134" for health: part units are scaled by the balance, and the player sees the scaled number.
