@@ -3,7 +3,7 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          24 December 2026
-* \version       1.0
+* \version       1.1
 * \brief         The screen after the player's mech is destroyed: SCRAPPED,
 *                then a choice, Retry or Quest Board.
 *
@@ -22,10 +22,13 @@
 *
 *    Choosing: the mouse; A / D, the arrow keys, the D-pad or the left stick,
 *    then Enter or the pad's A. The engine's UI only knows the mouse, so this
-*    script does the rest: one button is always the chosen one (bigger and
-*    bright, the other dimmed), whichever device chose it. The keys are fixed
-*    and not Input Actions, like MenuSkip's: rebinding the game's controls
-*    must not be able to lock anyone out of a menu.
+*    script does the rest: the chosen button is bigger and bright, whichever
+*    device chose it, and the other one is dimmed. The mouse only chooses the
+*    button it is over, so over neither of them both are dimmed. Keys and pad
+*    keep their choice. Enter or A while nothing is chosen only lights up a
+*    button, so nothing is pressed that did not show it first. The keys are
+*    fixed and not Input Actions, like MenuSkip's: rebinding the game's
+*    controls must not be able to lock anyone out of a menu.
 *
 *    Retry        the same scene again, with the same map
 *                 (SubLevelGenerator.KeepSeedForReload).
@@ -43,6 +46,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 No button is lit while the mouse is over neither.
 *
 **************************************************************************/
 using System;
@@ -117,6 +121,7 @@ namespace Crucible.Scripts
         private bool live;                     // the buttons work
         private bool leaving;                  // a choice was made
         private int chosen;
+        private bool lit;                      // the chosen button shows it; not while the mouse is over neither
         private Device device = Device.Mouse;
         private bool stickUsed;                // the stick has to come back before it counts again
         private InputActionMap playerMap;      // switched off by this screen, to be switched back on
@@ -246,7 +251,7 @@ namespace Crucible.Scripts
         // The look
         // ---------------------------------------------------------------------------- //
 
-        // Everything for this moment, from age and chosen alone.
+        // Everything for this moment, from age, chosen and lit alone.
         private void Pose()
         {
             float shown = MenuTween.Evaluate(Ease.Out, Share(age - wordDelay, wordFade));
@@ -257,7 +262,7 @@ namespace Crucible.Scripts
             for (int i = 0; i < choices.Length; i++)
             {
                 Choice choice = choices[i];
-                bool on = live && i == chosen;
+                bool on = live && lit && i == chosen;
                 float scale = on ? chosenScale : 1f;
                 choice.Rect.Size = choice.Size * scale;
                 if (choice.Label != null) choice.Label.FontSize = choice.FontSize * scale;
@@ -310,20 +315,22 @@ namespace Crucible.Scripts
             Input.SetMouseLocked(false);
             InputActionMap map = playerMapInput != null ? playerMapInput.Map : null;
             if (map != null && map.Enabled) { map.Disable(); playerMap = map; }
-            if (InputActions.CurrentControlScheme == "Gamepad") device = Device.Pad;
+            if (InputActions.CurrentControlScheme == "Gamepad") { device = Device.Pad; lit = true; }   // a pad always has a choice
             stickUsed = Math.Abs(Input.GamepadLeftStick.X) > StickBack;    // held since the fight: not a choice
         }
 
         private void Choose()
         {
-            // The mouse only counts when it moves or clicks, or lying over a button it would win from the keys every frame.
-            bool moved = Input.MouseDelta.Length > 0f;
+            int over = -1;                     // the button under the mouse
             for (int i = 0; i < choices.Length; i++)
             {
                 UIButton button = choices[i].Button;
-                if (button.WasClicked) { device = Device.Mouse; chosen = i; Take(); return; }
-                if (moved && (button.State == UIState.Hovered || button.State == UIState.Pressed)) Point(i, Device.Mouse);
+                if (button.WasClicked) { device = Device.Mouse; chosen = i; lit = true; Take(); return; }
+                if (button.State == UIState.Hovered || button.State == UIState.Pressed) over = i;
             }
+            // After a key or the pad the mouse has to move first, or lying over a button it would win from them every frame.
+            if (over >= 0 && (device == Device.Mouse || Input.MouseDelta.Length > 0f)) Point(over, Device.Mouse);
+            else if (over < 0 && device == Device.Mouse) lit = false;
 
             float stick = Input.GamepadLeftStick.X;
             bool pushed = !stickUsed && Math.Abs(stick) > StickPushed;
@@ -338,7 +345,9 @@ namespace Crucible.Scripts
             // IsPressed is the moment it goes down, so a key held since the fight does nothing.
             bool enter = Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.KPEnter);
             if (!enter && !Input.IsPressed(KeyCode.GamepadA)) return;
-            device = enter ? Device.Keys : Device.Pad;
+            Device by = enter ? Device.Keys : Device.Pad;
+            if (!lit) { Point(chosen, by); return; }
+            device = by;
             Play(pressSound, pressVolume);
             Take();
         }
@@ -346,8 +355,9 @@ namespace Crucible.Scripts
         private void Point(int index, Device by)
         {
             device = by;
-            if (index == chosen) return;
+            if (lit && index == chosen) return;
             chosen = index;
+            lit = true;
             Play(moveSound, moveVolume);
         }
 
