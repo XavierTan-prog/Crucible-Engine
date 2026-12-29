@@ -1,7 +1,7 @@
 /*************************************************************************
 * \file:         RuneScreen.cs
 * \date          29 December 2026
-* \version       2.1
+* \version       2.2
 * \brief         The golem screen: the four weapons, the torso's rune slots
 *                between them with arrows to what each slot feeds, and the
 *                spare runes. Runes are moved here, and the two hands or the
@@ -33,9 +33,10 @@
 *    The arrows (RuneArrows.cs) have the colour of the rune in the slot and
 *    move while it works on a weapon. A battery's arrow goes to the slots it
 *    powers. It is only there with a battery, or in grey from an empty slot
-*    that is for nothing else. While a rune is picked up, all
-*    arrows show what that rune would do from each slot, and each slot says
-*    it in words (MechPlayer.SideText).
+*    that is for nothing else. While a rune is picked up, only the slot it
+*    is over shows its arrows, with what the rune would do from there. All
+*    other arrows are faint, and over no slot all of them are. Each slot
+*    says in words what the rune would do in it (MechPlayer.SideText).
 *
 *    The rune slot or weapon that is pointed at shows its links: what feeds
 *    it and what it feeds, each to the end (battery, rune, weapon), stay as
@@ -67,6 +68,8 @@
 *    -v2.0 Beside the fight instead of over it, with weapons, arrows in the
 *          runes' colours and the swap of two sides. Places are the prefab's.
 *    -v2.1 What is pointed at shows its links.
+*    -v2.2 A rune that is picked up lights only the arrows of the slot it is
+*          over.
 *
 **************************************************************************/
 using System;
@@ -157,6 +160,7 @@ namespace Crucible.Scripts
         bool stickUsed;              // the stick has to come back before it counts again
         int shownRunes, shownLoadout;                      // MechPlayer.RunesVersion and LoadoutVersion
         bool dirty;                  // Mark has something to do even if the next numbers are the same
+        bool holdsRune;              // a rune is picked up, not a weapon
         int markedChosen, markedPointed, markedHeld, markedWaiting, markedSwap;
         bool markedPad;
 
@@ -546,7 +550,9 @@ namespace Crucible.Scripts
         // The frames, the words at the slots, the arrows, the detail box and the keys.
         void Mark(MechPlayer mech)
         {
-            int pointed = held >= 0 || mouseLeft ? -1 : chosen;   // with something picked up, the arrows show what that would do
+            holdsRune = held >= 0 && heldRune != null;
+            // A held rune has links only over a slot, a held weapon none.
+            int pointed = mouseLeft || (held >= 0 && (!holdsRune || chosen >= slotCount)) ? -1 : chosen;
             if (!dirty && markedChosen == chosen && markedPointed == pointed && markedHeld == held && markedPad == pad && markedWaiting == waitingSwap && markedSwap == swapUnderMouse * 10 + swapped) return;
             dirty = false;
             markedChosen = chosen;
@@ -556,8 +562,8 @@ namespace Crucible.Scripts
             markedWaiting = waitingSwap;
             markedSwap = swapUnderMouse * 10 + swapped;
 
-            WeaponEffect rune = held >= 0 ? heldRune : null;   // null also while a weapon is held
-            FindWays(mech, rune);
+            WeaponEffect rune = holdsRune ? heldRune : null;
+            FindWays(mech);
             FindLinks(pointed);
             for (int i = 0; i < slotCount; i++) MarkSlot(mech, i, rune);
             for (int i = slotCount; i < places && slotCount > 0; i++)
@@ -597,11 +603,13 @@ namespace Crucible.Scripts
             return place == held ? HeldFrame : place == chosen ? ChosenFrame : useful ? bright : PlainFrame;
         }
 
-        bool StepsBack(int place) { return links.Count > 0 && !links.ContainsKey(place); }
+        // While a rune is held only the weapons do: every slot and spare is a place it can go to.
+        bool StepsBack(int place) { return links.Count > 0 && !links.ContainsKey(place) && (!holdsRune || place >= places); }
 
         static Color Faded(Color colour, bool faded) { return faded ? new Color(colour.R, colour.G, colour.B, colour.A * DimAlpha) : colour; }
 
-        // While a rune is held, the slot says what that rune would do in it.
+        // While a rune is held, the slot says what that rune would do in it, in its colour only where it is now. A grey
+        // ring means that it works there.
         void MarkSlot(MechPlayer mech, int slot, WeaponEffect rune)
         {
             Tile tile = slots[slot];
@@ -609,7 +617,7 @@ namespace Crucible.Scripts
             bool works = rune != null && mech.RuneWorks(slot, rune), useless = rune != null && !works;
             RuneSlot data = mech.Runes.Slots[slot];
             string words = rune != null ? mech.SideText(slot, rune) : data.Name;
-            Color colour = rune == null ? PlainText : works ? RuneRules.Current.LookOf(rune).Colour : QuietText;
+            Color colour = rune == null ? PlainText : works && slot == markedPointed ? RuneRules.Current.LookOf(rune).Colour : QuietText;
             bool back = StepsBack(slot);
             // Away from the middle, where the arrows between two slots are.
             bool below = data.Place.Y > 0f && tile.NameBelow != null;
@@ -632,12 +640,19 @@ namespace Crucible.Scripts
 
         // ---------------------------------------------------------------- the arrows
 
-        void FindWays(MechPlayer mech, WeaponEffect heldRune)
+        // The rune in this slot, as the arrows show it: a held one is in the slot it is over and no longer in its own.
+        WeaponEffect ShownIn(MechPlayer mech, int slot)
+        {
+            if (holdsRune && slot == markedPointed) return heldRune;
+            return holdsRune && slot == held ? null : mech.RuneAt(slot);
+        }
+
+        void FindWays(MechPlayer mech)
         {
             ways.Clear();
             for (int i = 0; i < slotCount; i++)
             {
-                WeaponEffect rune = heldRune ?? mech.RuneAt(i);
+                WeaponEffect rune = ShownIn(mech, i);
                 RuneSlot slot = mech.Runes.Slots[i];
                 Color colour = rune != null ? RuneRules.Current.LookOf(rune).Colour : Color.White;
                 // An empty slot that reaches no weapon is there for a battery only.
@@ -646,7 +661,7 @@ namespace Crucible.Scripts
                     for (int other = 0; other < slotCount; other++)
                     {
                         if (other == i || !slot.Powers(other)) continue;
-                        WeaponEffect powered = mech.RuneAt(other);
+                        WeaponEffect powered = ShownIn(mech, other);
                         ways.Add(new Way { Slot = i, Weapon = -1, ToSlot = other, Colour = colour, Live = rune != null && powered != null && !(powered is BatteryRune) });
                     }
                     continue;
@@ -686,17 +701,18 @@ namespace Crucible.Scripts
         {
             arrows.Begin();
             // The linked ones last, so they are drawn over the others.
-            if (links.Count > 0) AddArrows(false);
-            AddArrows(true);
+            bool some = links.Count > 0 || holdsRune;
+            if (some) AddArrows(false, true);
+            AddArrows(true, some);
             arrows.End();
         }
 
-        // Without links all arrows are plain ones and count as wanted.
-        void AddArrows(bool linked)
+        // some: only the linked arrows are bright. Otherwise all are plain ones and count as wanted.
+        void AddArrows(bool linked, bool some)
         {
             foreach (Way way in ways)
             {
-                if (links.Count > 0 && way.Linked != linked) continue;
+                if (some && way.Linked != linked) continue;
                 Tile from = slots[way.Slot];
                 bool battery = way.ToSlot >= 0;
                 Vector2 to = battery ? slots[way.ToSlot].Centre : EndAt(way);
