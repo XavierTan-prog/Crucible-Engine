@@ -26,9 +26,9 @@
 *    level gives a point (PlayerProgress.cs) and the bar goes on filling. The
 *    pull tab at the right edge counts the points and names the key. The
 *    player presses it (levelUpInput, Player/LevelUp, C) and then spends a
-*    point with 1, 2 or 3. That closes the menu, also with points left: the
-*    next card is another press. The same key puts it away without choosing,
-*    and the point stays.
+*    point with the key on a card (Player/UpgradeCard1 to 3: 1, 2, 3). That
+*    closes the menu, also with points left: the next card is another press.
+*    The same key puts it away without choosing, and the point stays.
 *
 *    Without points the same key shows the cards of the last choice, to look
 *    at: no numbers, the taken one lit up and marked PURCHASED, the others
@@ -64,6 +64,7 @@
 *    -v1.5 Unique passives: their cards, which one to replace, and their names
 *          over the EXP bar.
 *    -v1.6 The menu also opens without points and shows the last choice.
+*    -v1.7 The cards are picked with actions, so their keys can be changed.
 *
 **************************************************************************/
 using System;
@@ -76,7 +77,8 @@ namespace Crucible.Scripts
         // Player/LevelUp, picked in the Inspector of Level HUD.cprefab. The key is changed in the Input Actions window.
         public InputActionReference levelUpInput;
 
-        static readonly KeyCode[] Keys = { KeyCode.Num1, KeyCode.Num2, KeyCode.Num3 };
+        // Player/UpgradeCard1 to 3 (1, 2, 3), by their ids in Game.inputactions, which a rename keeps.
+        static readonly ulong[] CardActionIds = { 0xc16b0e942fd8735aUL, 0xe82f47a1c09b5d36UL, 0x93d0b57e264fa1c8UL };
 
         // The small movements, in seconds. The big animation is LevelReady's.
         const float LevelPopSeconds = 0.3f;
@@ -105,6 +107,8 @@ namespace Crucible.Scripts
         UpgradeTab tab;
         float levelFont;
         InputAction levelUp;
+        readonly InputAction[] pickCard = new InputAction[PlayerProgress.CardCount];   // the key of each card
+        float cardKeyFont;
         InputActionMap playerMap;    // the pause menu switches it off (PauseMenu.cs)
         LevelReady ready;            // the big animation, on this entity
         float barWidth;
@@ -160,6 +164,8 @@ namespace Crucible.Scripts
                 if (!playerMap.IsValid) playerMap = null;   // asked once: it makes a list of all maps each time
             }
             else Log.Warning("LevelHud: 'levelUpInput' has no action set on Level HUD.cprefab, so no card can be chosen.");
+            for (int i = 0; i < pickCard.Length; i++) pickCard[i] = InputActions.FindActionById(CardActionIds[i]);
+            if (pieces[0].Key != null) cardKeyFont = pieces[0].Key.FontSize;
             ReadKeyName();
         }
 
@@ -208,7 +214,7 @@ namespace Crucible.Scripts
 
         void ReadKeyName()
         {
-            keyName = levelUp != null ? levelUp.GetBindingDisplayString("Keyboard&Mouse").ToUpperInvariant() : "";
+            keyName = levelUp != null ? KeyNames.Full(PartSwapWindow.KeyLabel(levelUp, null)).ToUpperInvariant() : "";
             tab.SetKey(keyName);
         }
 
@@ -264,8 +270,8 @@ namespace Crucible.Scripts
             bool chosen = false;
             // Cards that slide out are no longer on offer, and those of the last choice never are.
             if (canPress && wantsCards && !cardsSpent && shownToPick && cardsIn >= CardsReadyAt)
-                for (int i = 0; i < Keys.Length && !chosen; i++)
-                    chosen = Input.IsPressed(Keys[i]) && PlayerProgress.Choose(i, mech);
+                for (int i = 0; i < pickCard.Length && !chosen; i++)
+                    chosen = pickCard[i].WasPressedThisFrame() && PlayerProgress.Choose(i, mech);
 
             // A choice closes them, also with points left, and with the key pressed in the same frame too.
             if (chosen) { wantsCards = false; cardsSpent = true; }
@@ -316,11 +322,20 @@ namespace Crucible.Scripts
             for (int i = 0; i < pieces.Length; i++)
             {
                 Fill(pieces[i], i < cards.Count ? cards[i] : null);
-                if (i < cards.Count) Mark(pieces[i], shownToPick ? (i + 1).ToString() : "", i == PlayerProgress.LastTaken);
+                if (i < cards.Count) Mark(pieces[i], shownToPick ? CardKey(i) : "", i == PlayerProgress.LastTaken);
             }
         }
 
-        // key: the number that picks this card, or "" on a card of the last choice, which shows whether it was the taken one.
+        // The key that picks this card, short, as its place is only as wide as one big letter.
+        string CardKey(int card)
+        {
+            string key = MechHud.ShortKey(PartSwapWindow.KeyLabel(pickCard[card], null), false);
+            UIText text = pieces[card].Key;
+            if (text != null) text.FontSize = Math.Min(cardKeyFont, Math.Max(12f, cardKeyFont * 2f / key.Length));
+            return key;
+        }
+
+        // key: the one that picks this card, or "" on a card of the last choice, which shows whether it was the taken one.
         static void Mark(CardPieces piece, string key, bool taken)
         {
             bool last = key.Length == 0;

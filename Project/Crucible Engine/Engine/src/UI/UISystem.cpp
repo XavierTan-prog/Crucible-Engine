@@ -7,7 +7,7 @@
 #include "ECS/Components/Components.h"
 #include "ECS/Systems/EventBus/EventWriter.h"   // ctx.events.EmitEngine (SystemContext only forward-declares it)
 #include "Input/InputSystem.h"
-#include "Input/InputRebind.h"   // IsCapturingKeys: Escape belongs to a rebind while it listens
+#include "Input/InputRebind.h"   // IsCapturingKeys / IsCapturingMouse: Escape and the mouse belong to a rebind while it listens
 #include "UI/UIEvents.h"
 #include "AssetPipe/Assetmanager.h"
 #include "Diagnostics/Logger.h"
@@ -1066,7 +1066,10 @@ namespace Crucible {
 		// Where the mouse is on the game screen. Nowhere while the cursor is locked (mouse-look:
 		// the hidden cursor still moves, and must not hover or press anything).
 		glm::vec2 pointer(0.0f);
-		const bool onScreen = !Input::IsMouseLocked() && m_renderer.WindowToGameScreen(Input::GetMousePosition(), pointer);
+		// Nowhere either while a rebind listens for a mouse button: that click (or wheel turn) is
+		// the new key, and must not also press or scroll what is under it.
+		const bool rebinding = InputRebind::IsCapturingMouse();
+		const bool onScreen = !rebinding && !Input::IsMouseLocked() && m_renderer.WindowToGameScreen(Input::GetMousePosition(), pointer);
 
 		// The topmost raycast target under it: the draw order backwards (last drawn = on top).
 		// A scrollbar counts as the scroll view, whether or not that is a raycast target itself.
@@ -1168,7 +1171,8 @@ namespace Crucible {
 		}
 
 		// Gameplay asks this before acting on a click (Input::IsPointerOverUI).
-		Input::SetPointerOverUI(target.IsValid() || (m_pressed.IsValid() && down) || m_dragSlider.IsValid() || m_scrollDrag.IsValid());
+		// `rebinding` counts as over the UI, so the click doesn't reach the game behind the menu.
+		Input::SetPointerOverUI(rebinding || target.IsValid() || (m_pressed.IsValid() && down) || m_dragSlider.IsValid() || m_scrollDrag.IsValid());
 	}
 
 	void UIInputSystem::RunClickAction(World& world, Entity entity) {

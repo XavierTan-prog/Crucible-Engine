@@ -198,6 +198,18 @@
           ]
         },
         {
+          "name": "Scrap",
+          "id": "a4e19c5d7320f68b",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "38d7f2b60c9e415a",
+              "scheme": "Keyboard&Mouse",
+              "key": "F"
+            }
+          ]
+        },
+        {
           "name": "CyclePart",
           "id": "9b74b2dd6d3fa77c",
           "type": "Axis",
@@ -244,6 +256,42 @@
               "id": "71f4c09be8d52a36",
               "scheme": "Keyboard&Mouse",
               "key": "C"
+            }
+          ]
+        },
+        {
+          "name": "UpgradeCard1",
+          "id": "c16b0e942fd8735a",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "7e25a9d30b4c861f",
+              "scheme": "Keyboard&Mouse",
+              "key": "Num1"
+            }
+          ]
+        },
+        {
+          "name": "UpgradeCard2",
+          "id": "e82f47a1c09b5d36",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "15c8e63f9a720bd4",
+              "scheme": "Keyboard&Mouse",
+              "key": "Num2"
+            }
+          ]
+        },
+        {
+          "name": "UpgradeCard3",
+          "id": "93d0b57e264fa1c8",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "b67a1f48d3e5029c",
+              "scheme": "Keyboard&Mouse",
+              "key": "Num3"
             }
           ]
         }

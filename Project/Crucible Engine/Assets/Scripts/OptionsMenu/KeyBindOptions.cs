@@ -1,31 +1,40 @@
 /*************************************************************************
 * \file:         KeyBindOptions.cs
-* \brief         The options menu's Controls page: the rebind buttons, the
+* \brief         The options menu's Controls page: the list of keys, the
 *                mouse and stick sensitivity sliders and Invert Y.
 *
 * \details
-*    Each rebind button is a row: one binding of one Input Action
-*    (Assets/Config/Game.inputactions), in one control scheme (the keyboard
-*    or the gamepad column), and for W/A/S/D one part of the composite.
-*    A click starts InputRebind ("press a key", Esc cancels); the key
-*    pressed becomes the player's override of that binding, saved to
-*    UserSettings.json straight away (the sliders save when the menu
-*    closes). The team's keys in the asset never change.
+*    THE LIST FILLS ITSELF. Every key of every rebindable action in Assets/
+*    Config/Game.inputactions gets a row, in the asset's order, the first
+*    time the page is shown. A new action needs nothing here and nothing in
+*    the scenes. To keep one out of the list, untick Rebindable in the Input
+*    Actions window (Pause, which is Esc, and the debug keys are).
 *
-*    kRows lists the rows, in the order of the button fields. Another row
-*    needs a button in the scenes, an Entity field and one line in kRows,
-*    plus an InputActionReference field if its action has none yet. A
-*    button in the scenes with no row here does nothing when clicked. The
-*    optional Reset button puts every key back to the team's.
+*    A row's name is the action's own with spaces ("HeadAbility" is "Head
+*    Ability"), unless kNames has a better one.
 *
-*    A key another action already uses (Q, which Shoulder Left has) is not
-*    taken straight away: the row's button asks "Swap?" and the optional
-*    hint line says with what and what to press. Enter (A on a gamepad row)
-*    or clicking the button again swaps the two keys (Shoulder Left gets the
-*    row's old key); Backspace (B), or a click anywhere else, keeps the old
-*    key. Esc is not one of them: it closes the menu. Two directions of Move
-*    count too: Forward and Backward on one key cancel out, so the mech
-*    couldn't walk.
+*    The scene has the scroll view (keyList); a row is a copy of rowPrefab,
+*    Prefabs/UI/Key Bind Row: a UIText "Name" and a button "Key". Both looks
+*    are changed there. The right part of a row is free for a gamepad column.
+*
+*    A click on a key starts InputRebind ("press a key", Esc cancels). It
+*    takes keys, mouse buttons and the wheel. The new key becomes the
+*    player's override of that binding, saved to UserSettings.json straight
+*    away (the sliders save when the menu closes). The team's keys in the
+*    asset never change, and Reset goes back to them.
+*
+*    A key another action already uses is not taken straight away: the row
+*    asks "Swap?" and the hint line says with what and what to press. Enter
+*    (A on a gamepad row) or clicking the button again swaps the two keys;
+*    Backspace (B), or a click anywhere else, keeps the old key. Esc is not
+*    one of them: it closes the menu. Two directions of Move count too:
+*    Forward and Backward on one key cancel out, so the player couldn't walk.
+*
+*    Swap Part and Scrap Part may share a key (kSharedKeys), as they do by
+*    default: a tap swaps, holding it scraps. If a swap gives their old key
+*    to another action, both of them move to the new one.
+*
+*    The wheel can't be held down, so Move and Scrap Part don't take it.
 *
 *    v1.1 (Hugo, 9 December 2026): rows read and write Input
 *    Actions bindings instead of InputSettings' six fixed keys, so every
@@ -40,85 +49,98 @@
 *    answer it as well as the mouse. The buttons' text turns dark brown
 *    while hovered or pressed, so it reads on their light grey.
 *
-*    v1.4 (Hugo, 12 December 2026): the rows' actions are the
-*    Inspector fields moveInput and jumpInput (InputActionReference) instead
-*    of names in code, so renaming Player/Move or Player/Jump in the Input
-*    Actions window keeps this page working.
+*    v1.4 (Hugo, 12 December 2026): the rows' actions are
+*    Inspector fields (InputActionReference) instead of names in code.
 *
 *    v1.5 (Hugo, 14 December 2026): the dark-text-on-hover code
 *    moved into ButtonContrast.cs, so the Video page's Apply and Revert use
 *    it too.
 *
-*    v1.6 (Hugo, 24 December 2026): the Camera Lock
-*    (Player/CycleAimMode) and Part Pickup (Player/Interact) buttons are
-*    rows too. They were in the scenes, but nothing here used them, so
-*    clicking them did nothing. A Level Up row (Player/LevelUp) under them.
+*    v1.6 (Hugo, 24 December 2026): Camera Lock, Part Pickup and Level Up
+*    rows.
+*
+*    v2.0 (Hugo, 29 December 2026): the scrolling list that fills itself
+*    replaces the rows in the scenes; mouse buttons and the wheel can be
+*    keys; Swap Part and Scrap Part share one.
 *
 **************************************************************************/
+using System.Collections.Generic;
+
 namespace @Crucible.@Scripts
 {
     public sealed class @KeyBindOptions : global::Crucible.EntityScript
     {
         public Entity optionsCanvasEntity;
-        public Entity forwardButton;
-        public Entity backwardButton;
-        public Entity leftButton;
-        public Entity rightButton;
-        public Entity jumpButton;
-        public Entity gamepadJumpButton;
-        public Entity cameraLockButton;
-        public Entity partPickupButton;
-        public Entity levelUpButton;
+        public Entity keyList;                  // the UIScrollView the rows go into
+        public Prefab rowPrefab;                // Prefabs/UI/Key Bind Row
+        public Entity gamepadJumpButton;        // the Controller page's one row, placed in the scene
         public Entity mouseSensitivitySlider;
         public Entity stickSensitivitySlider;
         public Entity invertYButton;
         public Entity resetButton;              // optional: every key back to the team's defaults
         public Entity hintText;                 // optional: a UIText line for "Press a key" and the Swap question
 
-        // The actions the rows rebind, picked in the Inspector (on OptionsCanvas.cprefab: Player/Move,
-        // Player/Jump, Player/CycleAimMode, Player/Interact). Saved by id, so a rename in the Input
-        // Actions window keeps them.
-        public InputActionReference moveInput;
+        // The gamepad row's action, picked in the Inspector. Saved by id, so a rename in the Input
+        // Actions window keeps it.
         public InputActionReference jumpInput;
-        public InputActionReference cameraLockInput;
-        public InputActionReference partPickupInput;
 
-        // The Level Up row's action, by name instead of an Inspector field: a rename in the Input
-        // Actions window needs a change here too.
-        private const string kLevelUpAction = "Player/LevelUp";
+        private const string kGamepad = "Gamepad";
+        private const float kRowGap = 6f;       // reference pixels between two rows
 
-        // One rebind button: which action, which column (control scheme) and which part.
-        private struct RowDef
+        // Better names than the action's own, by "Map/Action" or "Map/Action/Part". An action that is
+        // renamed in the asset shows its new name until its line here is changed too.
+        private static readonly Dictionary<string, string> kNames = new Dictionary<string, string>
         {
-            public readonly int Action;              // kMove, kJump, ...: which Inspector field
-            public readonly string Scheme, Part;
-            public RowDef(int action, string scheme, string part) { Action = action; Scheme = scheme; Part = part; }
-        }
-
-        // A row's action, as an index into actions (filled in OnCreate in this order). An index rather
-        // than the action itself because kRows is static and the fields belong to this instance.
-        private const int kMove = 0, kJump = 1, kCameraLock = 2, kPartPickup = 3, kLevelUp = 4;
-
-        // In the order of the button fields above.
-        private static readonly RowDef[] kRows =
-        {
-            new RowDef(kMove, "Keyboard&Mouse", "Up"),
-            new RowDef(kMove, "Keyboard&Mouse", "Down"),
-            new RowDef(kMove, "Keyboard&Mouse", "Left"),
-            new RowDef(kMove, "Keyboard&Mouse", "Right"),
-            new RowDef(kJump, "Keyboard&Mouse", ""),
-            new RowDef(kJump, "Gamepad", ""),
-            new RowDef(kCameraLock, "Keyboard&Mouse", ""),
-            new RowDef(kPartPickup, "Keyboard&Mouse", ""),
-            new RowDef(kLevelUp, "Keyboard&Mouse", ""),
+            { "Player/Move/Up", "Forward" },
+            { "Player/Move/Down", "Backward" },
+            { "Player/Move/Left", "Left" },
+            { "Player/Move/Right", "Right" },
+            { "Player/QuickBoost", "Dash" },
+            { "Player/FireLeft", "Left Arm" },
+            { "Player/FireRight", "Right Arm" },
+            { "Player/ShoulderLeft", "Left Shoulder" },
+            { "Player/ShoulderRight", "Right Shoulder" },
+            { "Player/Interact", "Swap Part" },
+            { "Player/Scrap", "Scrap Part" },
+            { "Player/CyclePart", "Next Part" },
+            { "Player/CyclePart/Negative", "Previous Part" },
+            { "Player/CyclePart/Positive", "Next Part" },
+            { "Player/CycleAimMode", "Camera Lock" },
+            { "Player/LevelUp", "Upgrade Menu" },
         };
 
+        // Pairs of actions that work on one key: tapping it does the first, holding it the second.
+        private static readonly string[][] kSharedKeys = { new[] { "Player/Interact", "Player/Scrap" } };
+
+        // Actions that need a key held down, besides every Vector2 (Move).
+        private static readonly string[] kHeldActions = { "Player/Scrap" };
+
+        // One key of one binding. Every rebindable one is in keys, so a clash is always found; only
+        // those with a button can be clicked.
+        private sealed class Key
+        {
+            public InputBinding Binding;
+            public string Part;                 // "" for a plain key
+            public string Action, Map;          // "Player/Move", "Player"
+            public string Name;                 // "Forward"
+            public bool Held;                   // needs a key that can be held down
+            public UIButton Button;             // null: not on the page
+            public UIText Label;
+
+            public string Text { get { return Binding.GetKeyText(Part); } }
+            public string Shown { get { return KeyNames.Full(Text); } }
+        }
+
+        // A key and what it gets.
+        private struct Change
+        {
+            public Key Key;
+            public string Text;
+        }
+
         private UICanvas canvas;
-        private InputAction[] actions;          // kRows' Action indexes this (null: field not set)
-        private Entity[] rowEntities;           // per row: its button entity (its parent holds the row's name)
-        private UIButton[] buttons;
-        private UIText[] labels;
-        private InputBinding[] bindings;        // per row: the binding it changes (null: none found)
+        private readonly List<Key> keys = new List<Key>();
+        private bool listMade;
         private UISlider mouseSlider, stickSlider;
         private UIButton invertButton, reset;
         private UIText invertLabel, hint;
@@ -126,13 +148,13 @@ namespace @Crucible.@Scripts
         // The buttons' text goes dark brown while hovered or pressed, so it reads on their light
         // grey (ButtonContrast.cs, shared with GraphicsOptions).
         private readonly ButtonContrast contrast = new ButtonContrast();
-        private int waiting = -1;               // the row listening for a key, or -1
+        private Key waiting;                    // the row listening for a key, or null
         private bool wasVisible;
 
-        // "Swap?": the row asking, the key it would get, and the key it has now (which the other
-        // binding would get). swapRow -1 = not asking.
-        private int swapRow = -1;
-        private string swapKey = "", swapOldKey = "";
+        // "Swap?": the row asking, everything a yes changes, and the key it has now.
+        private Key asking;
+        private List<Change> swap;
+        private bool skipRelease;               // the mouse button that asked is still down: letting go is no answer
 
         private T Component<T>(Entity entity) where T : class
         {
@@ -142,65 +164,18 @@ namespace @Crucible.@Scripts
         public override void OnCreate()
         {
             canvas = Component<UICanvas>(optionsCanvasEntity);
-            rowEntities = new Entity[] { forwardButton, backwardButton, leftButton,
-                                         rightButton, jumpButton, gamepadJumpButton,
-                                         cameraLockButton, partPickupButton, levelUpButton };
-            buttons = new UIButton[kRows.Length];
-            labels = new UIText[kRows.Length];
-            bindings = new InputBinding[kRows.Length];
-            actions = new InputAction[] { ActionOf(moveInput, "Move Input"),
-                                          ActionOf(jumpInput, "Jump Input"),
-                                          ActionOf(cameraLockInput, "Camera Lock Input"),
-                                          ActionOf(partPickupInput, "Part Pickup Input"),
-                                          InputActions.FindAction(kLevelUpAction) };
-            for (int i = 0; i < kRows.Length; ++i)
-            {
-                buttons[i] = Component<UIButton>(rowEntities[i]);
-                labels[i] = Component<UIText>(rowEntities[i]);
-                if (buttons[i] == null || labels[i] == null)
-                    Log.Warning("KeybindOptions: binding " + i + " needs an assigned button with UIText.");
-                bindings[i] = FindBinding(kRows[i]);
-            }
             mouseSlider = Component<UISlider>(mouseSensitivitySlider);
             stickSlider = Component<UISlider>(stickSensitivitySlider);
             invertButton = Component<UIButton>(invertYButton);
             invertLabel = Component<UIText>(invertYButton);
             reset = Component<UIButton>(resetButton);
             hint = Component<UIText>(hintText);
-            for (int i = 0; i < kRows.Length; ++i)
-                contrast.Add(buttons[i], labels[i]);
             contrast.Add(invertButton, invertLabel);
             contrast.Add(reset, Component<UIText>(resetButton));
             Configure(mouseSlider);
             Configure(stickSlider);
             if (canvas == null)
                 Log.Warning("KeybindOptions: assign Options Canvas.");
-            Refresh();
-        }
-
-        // A row's action from its Inspector field; null, with one warning, if the field is empty.
-        private InputAction ActionOf(InputActionReference reference, string field)
-        {
-            if (reference != null) return reference.Action;
-            Log.Warning("KeybindOptions: assign " + field + " (its rows stay '-').");
-            return null;
-        }
-
-        // The row's binding: the action's first binding in the row's scheme that has the row's
-        // key (its part, for a composite). Found once; the player's rebinds don't change it.
-        private InputBinding FindBinding(RowDef row)
-        {
-            InputAction action = actions[row.Action];
-            if (action == null) return null;   // warned once in OnCreate
-            foreach (InputBinding binding in action.Bindings)
-            {
-                if (binding.ControlScheme != row.Scheme || binding.IsAnalog) continue;
-                if (row.Part.Length == 0 ? !binding.IsComposite : System.Array.IndexOf(binding.Parts, row.Part) >= 0)
-                    return binding;
-            }
-            Log.Warning("KeybindOptions: " + action.Path + " has no " + row.Scheme + " key"
-                        + (row.Part.Length > 0 ? " for " + row.Part : "") + " to rebind.");
-            return null;
         }
 
         private void Configure(UISlider slider)
@@ -210,6 +185,96 @@ namespace @Crucible.@Scripts
             slider.MaxValue = 10f;
             slider.WholeNumbers = false;
         }
+
+        // ---------------------------------------------------------------------------- //
+        // The list
+        // ---------------------------------------------------------------------------- //
+
+        // When the page is shown for the first time, not in OnCreate: most missions are played
+        // without opening it, and the rows are about 70 entities.
+        private void MakeList()
+        {
+            listMade = true;
+            FindKeys();
+
+            UIScrollView view = Component<UIScrollView>(keyList);
+            if (view == null || rowPrefab == null)
+                Log.Warning("KeybindOptions: assign Key List (a UIScrollView) and Row Prefab, or the page has no key rows.");
+            else
+            {
+                float height = 0f;
+                foreach (Key key in keys)
+                    if (key.Binding.ControlScheme != kGamepad) height = AddRow(key, height);
+                view.ContentSize = new Vector2(0f, height);   // as wide as the view: it only scrolls down
+                view.ScrollOffset = Vector2.Zero;
+            }
+
+            Key jump = jumpInput == null ? null : keys.Find(k => k.Action == jumpInput.Action.Path && k.Binding.ControlScheme == kGamepad);
+            if (jump != null) SetButton(jump, gamepadJumpButton);
+        }
+
+        // Every rebindable key in the asset, whatever its map or device.
+        private void FindKeys()
+        {
+            foreach (string mapName in InputActions.ActionMapNames)
+            {
+                InputActionMap map = InputActions.FindActionMap(mapName);
+                foreach (string actionName in map.ActionNames)
+                {
+                    InputAction action = map.FindAction(actionName);
+                    if (!action.Rebindable) continue;
+                    foreach (InputBinding binding in action.Bindings)
+                    {
+                        if (binding.IsAnalog) continue;   // a stick or the mouse's movement: no key to change
+                        foreach (string part in binding.IsComposite ? binding.Parts : new[] { "" })
+                        {
+                            var key = new Key { Binding = binding, Part = part, Action = action.Path, Map = mapName };
+                            key.Name = NameOf(key, actionName);
+                            key.Held = action.Type == InputActionType.Vector2 || System.Array.IndexOf(kHeldActions, key.Action) >= 0;
+                            keys.Add(key);
+                        }
+                    }
+                }
+            }
+        }
+
+        // The name in the list. A second key for the same thing gets a number: "Next Part 2".
+        private string NameOf(Key key, string actionName)
+        {
+            string name;
+            if (!kNames.TryGetValue(key.Part.Length > 0 ? key.Action + "/" + key.Part : key.Action, out name))
+                name = KeyNames.Spaced(actionName) + (key.Part.Length > 0 ? " " + key.Part : "");
+            string first = name;
+            for (int number = 2; keys.Exists(k => k.Name == name && k.Binding.ControlScheme == key.Binding.ControlScheme); ++number)
+                name = first + " " + number;
+            return name;
+        }
+
+        // Puts a copy of the row prefab at this height; returns where the next one goes.
+        private float AddRow(Key key, float top)
+        {
+            Entity row = rowPrefab.Instantiate(keyList);
+            UIRect rect = Component<UIRect>(row);
+            if (rect == null) return top;
+            rect.Position = new Vector2(rect.Position.X, top);
+            UIText name = Component<UIText>(row.FindChild("Name"));
+            if (name != null) name.Text = key.Name;
+            SetButton(key, row.FindChild("Key"));
+            return top + rect.Size.Y + kRowGap;
+        }
+
+        private void SetButton(Key key, Entity button)
+        {
+            key.Button = Component<UIButton>(button);
+            key.Label = Component<UIText>(button);
+            if (key.Button == null || key.Label == null)
+                Log.Warning("KeybindOptions: the row of " + key.Name + " needs a button with UIText.");
+            contrast.Add(key.Button, key.Label);
+        }
+
+        // ---------------------------------------------------------------------------- //
+        // Every frame
+        // ---------------------------------------------------------------------------- //
 
         public override void OnUpdate(float deltaTime)
         {
@@ -223,90 +288,39 @@ namespace @Crucible.@Scripts
                 wasVisible = false;
                 return;
             }
+            if (!listMade) MakeList();
             if (!wasVisible) { Refresh(); SetHint(""); wasVisible = true; }
             // First, so the early returns below can't skip it. It matters most on "Swap?", which
             // appears under the mouse that just clicked.
             contrast.Update();
 
-            // Asking "Swap?": Enter (A on a pad) or a click on that button swaps; Backspace (B)
-            // keeps the old key. So does a click anywhere else, which carries on below, so a
-            // click on another row starts that row's rebind. (A click counts on the mouse button's
-            // release, the same frame WasClicked is true.) Esc isn't used: it closes the menu,
-            // which keeps the old key anyway. The key that caused the question was pressed on an
-            // earlier frame, so it can't answer it by itself.
-            if (swapRow >= 0)
-            {
-                if ((buttons[swapRow] != null && buttons[swapRow].WasClicked)
-                    || Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.KPEnter)
-                    || Input.IsPressed(KeyCode.GamepadA))
-                {
-                    Swap();
-                    return;
-                }
-                if (Input.IsPressed(KeyCode.Backspace) || Input.IsPressed(KeyCode.GamepadB))
-                {
-                    CancelSwap("Kept " + swapOldKey + ".");
-                    return;
-                }
-                if (Input.IsReleased(KeyCode.MouseLeft))
-                    CancelSwap("Kept " + swapOldKey + ".");
-            }
+            if (asking != null && UpdateQuestion()) return;
 
-            for (int i = 0; i < buttons.Length; ++i)
+            foreach (Key key in keys)
             {
-                if (buttons[i] == null || !buttons[i].WasClicked || bindings[i] == null) continue;
-                // No mouse buttons: the click that started it would otherwise bind itself, and
-                // mouse clicks stay for the menu. Only the row's scheme's devices count, so the
-                // gamepad column takes only pad buttons. Escape cancels.
-                if (!InputRebind.Start(bindings[i], kRows[i].Part, false)) continue;
-                waiting = i;
+                if (key.Button == null || !key.Button.WasClicked) continue;
+                // The click that starts it can't bind itself: it counts on the mouse button's
+                // release, and only a new press is taken. While it listens for the mouse the menu
+                // ignores it (InputRebind.h). Only the devices of the row's own scheme count, so a
+                // gamepad row takes only pad buttons, and leaves the mouse to the menu.
+                bool mouse = key.Binding.ControlScheme != kGamepad;
+                if (!InputRebind.Start(key.Binding, key.Part, mouse)) continue;
+                waiting = key;
                 Refresh();
-                if (labels[i] != null) labels[i].Text = "Press key...";
-                SetHint("Press the new key for " + RowName(i) + ". Esc cancels.");
+                if (key.Label != null) key.Label.Text = "Press key...";
+                SetHint("Press the new key" + (mouse ? " or mouse button" : "") + " for " + key.Name + ". Esc cancels.");
                 return;
             }
 
-            if (waiting >= 0)
+            if (waiting != null)
             {
                 InputRebind.State state = InputRebind.CurrentState;
                 if (state == InputRebind.State.Listening) return;
-                int row = waiting;
-                waiting = -1;
+                Key key = waiting;
+                waiting = null;
                 Refresh();
-                if (state != InputRebind.State.Done)
-                {
-                    SetHint("");
-                    return;
-                }
-                string key = InputRebind.Result;
-                if (InputRebind.Conflict.Length > 0)
-                {
-                    // Someone else has this key: ask before changing anything. Two directions of
-                    // Move on one key would cancel out, and two actions on one key both happen.
-                    swapRow = row;
-                    swapKey = key;
-                    swapOldKey = bindings[row].GetKeyText(kRows[row].Part);
-                    if (labels[row] != null) labels[row].Text = "Swap?";
-                    // Three short lines, so it fits the hint box: what clashes, then the key that
-                    // swaps and the key that keeps, highlighted. A pad row names the pad's buttons.
-                    // (A click anywhere else also keeps it; that needs no line.)
-                    bool pad = kRows[row].Scheme == "Gamepad";
-                    SetHint(key + " is already " + ConflictName() + ".\n"
-                            + "Swap them: press " + KeyHint(pad ? "A" : "Enter") + " or click Swap?\n"
-                            + "Keep " + swapOldKey + ": press " + KeyHint(pad ? "B" : "Backspace"));
-                    return;
-                }
-                if (!bindings[row].ApplyOverride(key, kRows[row].Part))
-                {
-                    Log.Warning("KeybindOptions: could not rebind " + ActionPath(row) + " to " + key);
-                    SetHint("");
-                    return;
-                }
-                // Saved now, not when the menu closes: Esc, a scene change or a crash would
-                // otherwise lose the new key.
-                InputActions.SaveBindingOverrides();
-                Refresh();
-                SetHint(RowName(row) + " is " + key + ".");
+                SetHint("");
+                if (state == InputRebind.State.Done) Take(key, InputRebind.Result);
                 return;
             }
 
@@ -329,31 +343,147 @@ namespace @Crucible.@Scripts
             }
         }
 
-        // "Swap?" was answered yes: this row takes the new key, the other binding takes this
-        // row's old one. Both are rebinds, saved together.
+        // ---------------------------------------------------------------------------- //
+        // A new key, and "Swap?"
+        // ---------------------------------------------------------------------------- //
+
+        // The player pressed `text` for this row: give it, ask first, or say why not.
+        private void Take(Key key, string text)
+        {
+            string old = key.Text;
+            if (text == old) return;
+            List<Change> changes = ChangesFor(key, text, old);
+            foreach (Change change in changes)
+            {
+                if (!change.Key.Held || !IsWheel(change.Text)) continue;
+                SetHint(change.Key.Name + " needs a key that can be held down, so it can't be on the wheel.");
+                return;
+            }
+            if (changes.Count == 1)
+            {
+                if (Apply(changes)) SetHint(key.Name + " is " + key.Shown + ".");
+                return;
+            }
+
+            // Someone else has this key: ask before changing anything.
+            asking = key;
+            swap = changes;
+            skipRelease = Input.IsDown(KeyCode.MouseLeft);
+            if (key.Label != null) key.Label.Text = "Swap?";
+            // Three short lines, so it fits the hint box: what clashes, then the key that
+            // swaps and the key that keeps, highlighted. A pad row names the pad's buttons.
+            // (A click anywhere else also keeps it; that needs no line.)
+            bool pad = key.Binding.ControlScheme == kGamepad;
+            SetHint(KeyNames.Full(text) + " is already " + Names(changes, old) + ".\n"
+                    + "Swap them: press " + KeyHint(pad ? "A" : "Enter") + " or click Swap?\n"
+                    + "Keep " + key.Shown + ": press " + KeyHint(pad ? "B" : "Backspace"));
+        }
+
+        // Everything that changes when this row gets `text`: the row itself, and whoever has `text`
+        // now gets the row's old key. The old key's other owner (kSharedKeys) then comes along, or
+        // it would clash with the one that just got it.
+        private List<Change> ChangesFor(Key key, string text, string old)
+        {
+            var changes = new List<Change> { new Change { Key = key, Text = text } };
+            foreach (Key other in keys)
+                if (Clash(key, other) && other.Text == text) changes.Add(new Change { Key = other, Text = old });
+            if (changes.Count == 1) return changes;
+            foreach (Key other in keys)
+                if (Shared(key, other) && SameDevice(key, other) && other.Text == old) changes.Add(new Change { Key = other, Text = text });
+            return changes;
+        }
+
+        // Would these two be in each other's way on one key?
+        private static bool Clash(Key a, Key b)
+        {
+            if (a == b || a.Map != b.Map || !SameDevice(a, b)) return false;   // two maps: not on together
+            // One action: two directions cancel out, but two keys for the same thing are fine.
+            if (a.Action == b.Action) return a.Part != b.Part;
+            return !Shared(a, b);
+        }
+
+        private static bool SameDevice(Key a, Key b)
+        {
+            return a.Binding.ControlScheme == b.Binding.ControlScheme;
+        }
+
+        private static bool Shared(Key a, Key b)
+        {
+            foreach (string[] pair in kSharedKeys)
+                if ((a.Action == pair[0] && b.Action == pair[1]) || (a.Action == pair[1] && b.Action == pair[0])) return true;
+            return false;
+        }
+
+        private static bool IsWheel(string text)
+        {
+            return text.EndsWith("MouseScrollUp") || text.EndsWith("MouseScrollDown");
+        }
+
+        // Asking "Swap?": Enter (A on a pad) or a click on that button swaps; Backspace (B)
+        // keeps the old key. So does a click anywhere else, which goes on to do what it clicked,
+        // so a click on another row starts that row's rebind. (A click counts on the mouse button's
+        // release, the same frame WasClicked is true.) Esc isn't used: it closes the menu,
+        // which keeps the old key anyway. The key that caused the question was pressed on an
+        // earlier frame, so it can't answer it by itself; a mouse button's release could, and is
+        // skipped. True when it was answered with a key or the button.
+        private bool UpdateQuestion()
+        {
+            if ((asking.Button != null && asking.Button.WasClicked)
+                || Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.KPEnter)
+                || Input.IsPressed(KeyCode.GamepadA))
+            {
+                Swap();
+                return true;
+            }
+            string kept = "Kept " + asking.Shown + ".";
+            if (Input.IsPressed(KeyCode.Backspace) || Input.IsPressed(KeyCode.GamepadB))
+            {
+                CancelSwap(kept);
+                return true;
+            }
+            if (Input.IsReleased(KeyCode.MouseLeft))
+            {
+                if (!skipRelease) CancelSwap(kept);
+                skipRelease = false;
+            }
+            return false;
+        }
+
+        // "Swap?" was answered yes: every change at once, saved together.
         private void Swap()
         {
-            int row = swapRow;
-            string other = ConflictName();
-            swapRow = -1;
-            if (!bindings[row].ApplyOverride(swapKey, kRows[row].Part) || !InputRebind.SwapWithConflict(swapOldKey))
+            List<Change> changes = swap;
+            string text = changes[0].Text, old = asking.Text;
+            asking = null;
+            swap = null;
+            if (Apply(changes))
+                SetHint("Swapped: " + Names(changes, text) + Are(changes, text) + KeyNames.Full(text) + ", "
+                        + Names(changes, old) + Are(changes, old) + KeyNames.Full(old) + ".");
+        }
+
+        // Saved now, not when the menu closes: Esc, a scene change or a crash would
+        // otherwise lose the new keys.
+        private bool Apply(List<Change> changes)
+        {
+            bool done = true;
+            foreach (Change change in changes)
             {
-                Log.Warning("KeybindOptions: could not swap " + swapKey + " and " + swapOldKey + " between " + ActionPath(row) + " and " + other);
-                SetHint("");
+                if (change.Key.Binding.ApplyOverride(change.Text, change.Key.Part)) continue;
+                Log.Warning("KeybindOptions: could not rebind " + change.Key.Action + " to " + change.Text);
+                done = false;
             }
-            else
-            {
-                InputActions.SaveBindingOverrides();
-                SetHint("Swapped: " + RowName(row) + " is " + swapKey + ", " + other + " is " + swapOldKey + ".");
-            }
+            InputActions.SaveBindingOverrides();
             Refresh();
+            if (!done) SetHint("");
+            return done;
         }
 
         // Not swapping after all: nothing changed, so only the label and the hint go back.
         private void CancelSwap(string message)
         {
-            if (swapRow < 0) return;
-            swapRow = -1;
+            if (asking == null) return;
+            asking = null;
+            swap = null;
             Refresh();
             SetHint(message);
         }
@@ -361,12 +491,16 @@ namespace @Crucible.@Scripts
         private void StopWaiting()
         {
             CancelSwap("");
-            if (waiting < 0) return;
+            if (waiting == null) return;
             InputRebind.Cancel();
-            waiting = -1;
+            waiting = null;
             Refresh();
             SetHint("");
         }
+
+        // ---------------------------------------------------------------------------- //
+        // What the page shows
+        // ---------------------------------------------------------------------------- //
 
         private void SetHint(string text)
         {
@@ -380,38 +514,26 @@ namespace @Crucible.@Scripts
             return "<color=#FFE066>" + key + "</color>";
         }
 
-        // The row's name as the player sees it: the label the button sits in ("Forward").
-        private string RowName(int row)
+        // The names of those that get this key: "Swap Part and Scrap Part".
+        private static string Names(List<Change> changes, string text)
         {
-            Entity parent = rowEntities[row] != null ? rowEntities[row].Transform.Parent : null;
-            UIText label = Component<UIText>(parent);
-            string name = label != null ? (label.Text ?? "").Trim() : "";
-            string path = ActionPath(row);
-            return name.Length > 0 ? name : path.Substring(path.IndexOf('/') + 1);
+            string names = "";
+            foreach (Change change in changes)
+                if (change.Text == text) names += (names.Length > 0 ? " and " : "") + change.Key.Name;
+            return names;
         }
 
-        // The row's action as "Map/Action", its name now (it follows renames).
-        private string ActionPath(int row)
+        private static string Are(List<Change> changes, string text)
         {
-            InputAction action = actions[kRows[row].Action];
-            return action != null ? action.Path : "";
-        }
-
-        // Who already has the key: a row's name when it is one of the rows ("Backward"), else the
-        // action and part without the map ("ShoulderLeft", "Move Down").
-        private string ConflictName()
-        {
-            for (int i = 0; i < kRows.Length; ++i)
-                if (bindings[i] != null && bindings[i].Id == InputRebind.ConflictBindingId && kRows[i].Part == InputRebind.ConflictPart)
-                    return RowName(i);
-            string conflict = InputRebind.Conflict;
-            return conflict.Substring(conflict.IndexOf('/') + 1).Replace('/', ' ');
+            int count = 0;
+            foreach (Change change in changes) if (change.Text == text) ++count;
+            return count == 1 ? " is " : " are ";
         }
 
         private void Refresh()
         {
-            for (int i = 0; i < kRows.Length; ++i)
-                if (labels[i] != null) labels[i].Text = bindings[i] != null ? bindings[i].GetKeyText(kRows[i].Part) : "-";
+            foreach (Key key in keys)
+                if (key.Label != null) key.Label.Text = key.Shown;
             if (mouseSlider != null) mouseSlider.Value = InputSettings.MouseSensitivity;
             if (stickSlider != null) stickSlider.Value = InputSettings.StickSensitivity;
             if (invertLabel != null) invertLabel.Text = InputSettings.InvertY ? "On" : "Off";
@@ -419,7 +541,7 @@ namespace @Crucible.@Scripts
 
         public override void OnDestroy()
         {
-            if (waiting >= 0) InputRebind.Cancel();   // a scene change while listening: let the key go
+            if (waiting != null) InputRebind.Cancel();   // a scene change while listening: let the key go
         }
     }
 }

@@ -3,17 +3,20 @@
 * \author:       Hugo Low Ren Hao
 * \par:          Email: low.h@digipen.edu
 * \date          26 December 2026
-* \version       1.0
-* \brief         MechPlayer, part: the pickup key next to a loose part. A tap
-*                opens the swap cards, holding it scraps the part for EXP.
+* \version       1.1
+* \brief         MechPlayer, part: the keys next to a loose part. Tapping
+*                Interact opens the swap cards, holding Scrap breaks the part
+*                up for EXP.
 *
 * \details
 *    The calls in MechPlayer.cs, both in UpdatePickups:
 *      - ShowScrapPrompt, before the part's card is drawn: its two lines;
 *      - UseInteractKey, every frame with a part in reach and no swap open.
 *
-*    A press alone does not say yet which of the two it will be. So the swap
-*    opens when the key is let go, and not when it goes down as before.
+*    Interact and Scrap are two actions, both on F unless the player changes
+*    one (options menu). On one key a press alone does not say yet which of
+*    the two it will be. So the swap opens when the key is let go, and a
+*    finished scrap uses the press up. On two keys the same rules hold.
 *
 *    Only the part whose card is shown, and only one lying in the world: a
 *    worn part is never in reach. Letting go, walking off and scrolling to
@@ -25,6 +28,7 @@
 *
 * \history
 *    -v1.0 First version.
+*    -v1.1 Scrap is an action of its own, with its own key.
 *
 **************************************************************************/
 using System;
@@ -35,9 +39,10 @@ namespace Crucible.Scripts
     {
         const int MostScrapShards = 5;       // a part breaks into this many at most, however much it is worth
 
-        MechPart heldPart;                   // the part the key went down on; null = no press that counts
+        MechPart heldPart;                   // the part the keys are for; null = none
+        bool swapDown, scrapDown;            // went down on that part, and not let go since
         float heldFor;
-        int heldFrame;                       // the last frame the key was looked at
+        int heldFrame;                       // the last frame the keys were looked at
         string plainSwapPrompt;              // the card's own "[F] Swap"
         Entity scrapBar;                     // made when a part is held for the first time
         UIRect scrapFill;
@@ -50,14 +55,14 @@ namespace Crucible.Scripts
                 && LevelRules.Current.ScrapWorth(part.Def) > 0;
         }
 
-        // A line above the card's own one. {0} stays in it: the card puts the player's key there.
+        // A line above the card's own one. {1} stays in it: the card puts the player's key for Scrap there.
         void ShowScrapPrompt(MechPart part)
         {
             BindSwapUi();
             if (worldCard == null) return;
             if (plainSwapPrompt == null) plainSwapPrompt = worldCard.swapPrompt ?? "";
             worldCard.swapPrompt = CanScrap(part)
-                ? "<color=#FFFFFF>[Hold {0}]</color> Scrap: " + LevelRules.Current.ScrapWorth(part.Def) + " EXP\n" + plainSwapPrompt
+                ? "<color=#FFFFFF>[Hold {1}]</color> Scrap: " + LevelRules.Current.ScrapWorth(part.Def) + " EXP\n" + plainSwapPrompt
                 : plainSwapPrompt;
         }
 
@@ -68,19 +73,20 @@ namespace Crucible.Scripts
             if (Time.FrameCount - heldFrame > 1) LetGoOfPart();
             heldFrame = Time.FrameCount;
             if (!GameplayInputActive || part.Def == null) { LetGoOfPart(); return false; }
+            if (heldPart != part) { LetGoOfPart(); heldPart = part; }   // another part's card: a key already down does not count
             // Noted before the hit stop check: a press is seen for one frame only, and one during a hit stop was lost.
-            if (interactAction.WasPressedThisFrame()) { heldPart = part; heldFor = 0f; }
-            else if (heldPart != part) LetGoOfPart();   // another part's card now, or a key that was already down
+            if (interactAction.WasPressedThisFrame()) swapDown = true;
+            if (scrapAction.WasPressedThisFrame()) { scrapDown = true; heldFor = 0f; }
             if (!gameplay) return false;   // a hit stop: a hold waits for its end, or firing would cancel it
-            if (heldPart == null) return false;
 
             // Not WasReleasedThisFrame: a very short tap goes down and up within one frame.
-            if (!interactAction.IsPressed())
+            if (swapDown && !interactAction.IsPressed())
             {
                 LetGoOfPart();
                 return OpenSwap(part);
             }
-            if (!CanScrap(part)) return false;   // held for nothing: the swap opens when it is let go
+            if (scrapDown && !scrapAction.IsPressed()) { scrapDown = false; HideScrapBar(); }
+            if (!scrapDown || !CanScrap(part)) return false;
             heldFor += Time.DeltaTime;
             float needed = Math.Max(0.05f, LevelRules.Current.ScrapHoldSeconds);
             ShowScrapBar(heldFor / needed);
@@ -92,6 +98,12 @@ namespace Crucible.Scripts
         {
             if (heldPart == null) return;
             heldPart = null;
+            swapDown = scrapDown = false;
+            HideScrapBar();
+        }
+
+        void HideScrapBar()
+        {
             if (scrapBar != null && scrapBar.IsAlive) scrapBar.SetEnabled<UIRect>(false);
         }
 

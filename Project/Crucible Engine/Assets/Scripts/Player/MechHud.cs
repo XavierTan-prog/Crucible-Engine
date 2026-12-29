@@ -232,6 +232,7 @@ namespace Crucible.Scripts
         Bar barGlow;
         UIText healthLabel;
         UIText debugText;
+        UIText controlsText;            // the help lines in the corner
         readonly List<Pod> pods = new List<Pod>();
         readonly Dictionary<string, Pod> podCache = new Dictionary<string, Pod>();
         int boundLoadout = -1;
@@ -254,6 +255,7 @@ namespace Crucible.Scripts
                 if (image != null) vignette.Add(image);
             }
             debugText = TextOf(Entity, "Movement Debug");
+            controlsText = TextOf(Entity, "Controls");
             Entity cursor = Entity.FindChild("Cursor");
             cursorRect = cursor != null ? cursor.GetComponent<UIRect>() : null;
             cursorImage = cursor != null ? cursor.GetComponent<UIImage>() : null;
@@ -383,6 +385,48 @@ namespace Crucible.Scripts
                 string label = ShortKey(PartSwapWindow.KeyLabel(InputFor(pod.Socket), pod.DefaultKey), pod.Weapon != null);
                 if (pod.Key.Text != label) pod.Key.Text = label;
             }
+            if (controlsText == null) return;
+            string help = ControlsHelp();
+            if (controlsText.Text != help) controlsText.Text = help;
+        }
+
+        // The help lines, with the keys the player has now (the prefab's text names the default ones).
+        string ControlsHelp()
+        {
+            string help = MoveKeys() + " move  |  " + KeyOf(player.quickBoostInput) + " dodge  |  "
+                + KeyOf(player.jumpInput) + " jump  |  walk 5 s to auto-run\n"
+                + KeyOf(player.fireLeftInput) + " / " + KeyOf(player.fireRightInput) + " arms  |  "
+                + KeyOf(player.shoulderLeftInput) + " / " + KeyOf(player.shoulderRightInput) + " shoulders  |  "
+                + KeyOf(player.reloadInput) + " reload  |  " + KeyOf(player.cycleAimModeInput) + " lock-on mode  |  "
+                + KeyOf(player.headAbilityInput) + " / " + KeyOf(player.torsoAbilityInput) + " abilities\n"
+                + "Near parts: " + KeyOf(player.interactInput) + " swap, hold "
+                + ShortKey(PartSwapWindow.KeyLabel(player.ScrapAction, null), false) + " scrap, "
+                + KeyOf(player.cyclePartInput) + " next  |  Esc pause";
+            // The debug keys work in the editor only: their map is off in the built game.
+            if (player.debugHealInput != null && player.debugHealInput.Action.ActionMap.Enabled)
+                help += "  |  " + KeyOf(player.debugDamageInput) + " damage  |  " + KeyOf(player.debugHealInput) + " heal  |  ` debug";
+            return help;
+        }
+
+        static string KeyOf(InputActionReference input) { return ShortKey(PartSwapWindow.KeyLabel(input, null), false); }
+
+        // "WASD", or "Up/Left/Down/Right" when a name is longer than a letter.
+        string MoveKeys()
+        {
+            if (player.moveInput == null) return "-";
+            foreach (InputBinding binding in player.moveInput.Action.Bindings)
+            {
+                if (!binding.IsComposite) continue;
+                string[] names = { "Up", "Left", "Down", "Right" };
+                bool letters = true;
+                for (int i = 0; i < names.Length; i++)
+                {
+                    names[i] = ShortKey(binding.GetKeyText(names[i]), false);
+                    letters &= names[i].Length == 1;
+                }
+                return string.Join(letters ? "" : "/", names);
+            }
+            return "-";
         }
 
         // The action that fires a socket's part (MechPlayer: the Legs' ability is the jump).
@@ -403,7 +447,7 @@ namespace Crucible.Scripts
 
         // A key's name, short enough for a pod: "Ctrl+Space" is "Ctrl+Spc". "-" for an action with no key.
         // wide: a weapon pod, which has room for "Left Click". An ability pod is half as wide and says "LMB".
-        static string ShortKey(string text, bool wide)
+        public static string ShortKey(string text, bool wide)
         {
             if (string.IsNullOrEmpty(text)) return "-";
             int modifiers = text.LastIndexOf('+') + 1;
@@ -415,6 +459,8 @@ namespace Crucible.Scripts
                 case "RMB":
                 case "MouseRight":   key = wide ? "Right Click" : "RMB";  break;
                 case "MouseMiddle":  key = wide ? "Middle Click" : "MMB"; break;
+                case "MouseScrollUp":   key = wide ? "Wheel Up" : "WhUp";   break;
+                case "MouseScrollDown": key = wide ? "Wheel Down" : "WhDn"; break;
                 case "LeftControl":  key = "Ctrl";  break;
                 case "RightControl": key = "RCtrl"; break;
                 case "LeftShift":    key = "Shift"; break;
