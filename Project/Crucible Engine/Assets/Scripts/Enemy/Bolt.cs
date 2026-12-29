@@ -35,7 +35,8 @@ namespace Crucible.Scripts
                 return;
             }
 
-            if (Physics.Raycast(Transform.WorldPosition, direction, out hit, step, Entity))
+            // A golem guarding its side (EnemyGuard.cs) lets an enemy bolt through.
+            if (Physics.Raycast(Transform.WorldPosition, direction, out hit, step, Entity) && !Enemy.LetsAlliedShotsThrough(hit.Entity))
             {
                 // Enemies don't hurt each other (no friendly fire), as in Gam3333.
                 CombatHealth target = CombatHealth.Find(hit.Entity);

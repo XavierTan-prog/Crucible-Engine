@@ -15,10 +15,15 @@
 *                       enemies that use this graph
 *        Pick Move      one of its Use Move children, by their Weights, among
 *                       those usable right now (a boss's move set per state)
+*        Guard Ally     stands between a ranged ally and the player instead of
+*                       closing in, using its Use Move children from there
+*                       (Enemy/EnemyGuard.cs)
 *
-*    and switches states with these conditions on its arrows:
+*    and switches states with these conditions on its arrows (each with Not,
+*    to pass when the check is false):
 *
-*        Move Ready, Health Below, In Phase, Reloading, Magazine Below
+*        Move Ready, Health Below, In Phase, Reloading, Magazine Below,
+*        Ally To Guard
 *
 *    Use Any Move is the old pair Request Weapon Attack + Wait For Weapon
 *    Attack in one node (same rules), so the standard graphs behave as they
@@ -172,39 +177,42 @@ namespace Crucible.Scripts
         }
     }
 
-    [NodeDescription(name: "Pick Move", story: "Pick a move", category: "Lithomachia/Enemy", id: "enemy_pick_move",
-                     description: "Its children are Use Move nodes: walks into range, waits until one of their moves can be used, picks one of those by the children's Weights and plays it (that child holds for it). Succeeds once it has played out; fails if it loses the player or none of the moves exist.")]
-    public sealed class PickMoveComposite : Composite
+    /// <summary>
+    /// Shared by Pick Move and Guard Ally: their children are Use Move nodes; it starts one of those
+    /// moves by the children's Weights, and the child whose move started holds for it.
+    /// </summary>
+    public abstract class EnemyMoveComposite : Composite
     {
-        Enemy enemy;
-        Node playing;
+        protected Enemy enemy;
+        protected Node playing;
         readonly List<int> among = new List<int>();
         readonly List<float> weights = new List<float>();
         readonly List<UseMoveAction> owners = new List<UseMoveAction>();
         static readonly Dictionary<string, bool> warned = new Dictionary<string, bool>();
 
-        protected override Status OnStart()
+        /// <summary>For its warnings, e.g. "Pick Move".</summary>
+        protected abstract string Label { get; }
+
+        protected bool FindEnemy()
         {
             playing = null;
             if (enemy == null && Self != null) enemy = Self.GetComponent<Enemy>();
-            return enemy != null && enemy.IsReady && Children.Count > 0 ? Status.Running : Status.Failure;
+            return enemy != null && enemy.IsReady;
         }
 
-        protected override Status OnUpdate()
+        /// <summary>
+        /// Starts one of its children's moves - those it may start from here (in place, or While
+        /// Moving) - by their Weights. Success: one started (playing is that child); Running: none
+        /// could start yet; Failure: it has none of its children's moves at all.
+        /// </summary>
+        protected Status StartChildMove(bool inPlace)
         {
-            if (enemy == null || !enemy.IsReady) return Status.Failure;
-            if (playing != null) return playing.Tick(DeltaTime);   // its child holds for the move
-            if (DeltaTime <= 0f || enemy.IsFrozen) return Status.Running;
-            if (!enemy.SensePlayer()) { enemy.Hold("Lost player"); return Status.Failure; }
-
-            // Its children's moves: those it may start from here (in place, or While Moving).
-            bool inPlace = enemy.Approach();
             among.Clear(); weights.Clear(); owners.Clear();
             bool any = false;
             foreach (Node child in Children)
             {
                 var use = child as UseMoveAction;
-                if (use == null) { WarnOnce("a Pick Move child that isn't a Use Move is ignored"); continue; }
+                if (use == null) { WarnOnce("a " + Label + " child that isn't a Use Move is ignored"); continue; }
                 int index = use.MoveIndexOn(enemy);
                 if (index < 0) continue;
                 any = true;
@@ -220,26 +228,93 @@ namespace Crucible.Scripts
                 if (enemy.moves[among[i]] == started) playing = owners[i];
             if (playing == null) return Status.Running;   // a phase's opening started instead: try again after it
             ((UseMoveAction)playing).AdoptStartedAttack();
-            return playing.Tick(DeltaTime);
+            return Status.Success;
         }
 
         protected override void OnEnd() { playing = null; }
 
-        static void WarnOnce(string what)
+        protected void WarnOnce(string what)
         {
+            what = Label + ": " + what;
             if (warned.ContainsKey(what)) return;
             warned[what] = true;
-            Log.Warning("[AI] Pick Move: " + what);
+            Log.Warning("[AI] " + what);
+        }
+    }
+
+    [NodeDescription(name: "Pick Move", story: "Pick a move", category: "Lithomachia/Enemy", id: "enemy_pick_move",
+                     description: "Its children are Use Move nodes: walks into range, waits until one of their moves can be used, picks one of those by the children's Weights and plays it (that child holds for it). Succeeds once it has played out; fails if it loses the player or none of the moves exist.")]
+    public sealed class PickMoveComposite : EnemyMoveComposite
+    {
+        protected override string Label { get { return "Pick Move"; } }
+
+        protected override Status OnStart() { return FindEnemy() && Children.Count > 0 ? Status.Running : Status.Failure; }
+
+        protected override Status OnUpdate()
+        {
+            if (enemy == null || !enemy.IsReady) return Status.Failure;
+            if (playing != null) return playing.Tick(DeltaTime);   // its child holds for the move
+            if (DeltaTime <= 0f || enemy.IsFrozen) return Status.Running;
+            if (!enemy.SensePlayer()) { enemy.Hold("Lost player"); return Status.Failure; }
+
+            Status start = StartChildMove(enemy.Approach());
+            return start == Status.Success ? playing.Tick(DeltaTime) : start;
+        }
+    }
+
+    [NodeDescription(name: "Guard Ally", story: "Guard a ranged ally from [Distance] m in front", category: "Lithomachia/Enemy", id: "enemy_guard_ally",
+                     description: "Stands between the nearest ranged ally (within Search Radius, not guarded by another) and the player, Distance metres in front of the ally, facing the player; its own side's shots pass through it. Its children are Use Move nodes (a shield, a bash): once in place it uses them as Pick Move does, then goes back to guarding. Keeps running while it has an ally; fails when it has none.")]
+    public sealed class GuardAllyComposite : EnemyMoveComposite
+    {
+        public float SearchRadius = 15f;  // metres: how far it looks for an ally to guard (it keeps the one it has up to 1.5x this)
+        public float Distance = 2.5f;     // metres in front of the ally it stands (never past halfway to the player)
+
+        protected override string Label { get { return "Guard Ally"; } }
+
+        protected override Status OnStart() { return FindEnemy() ? Status.Running : Status.Failure; }
+
+        protected override Status OnUpdate()
+        {
+            if (enemy == null || !enemy.IsReady) return Status.Failure;
+            if (playing != null)
+            {
+                enemy.KeepGuarding();                            // busy with a move where it stands
+                if (playing.Tick(DeltaTime) != Status.Running) playing = null;
+                return Status.Running;
+            }
+            if (DeltaTime <= 0f || enemy.IsFrozen) { enemy.KeepGuarding(); return Status.Running; }
+
+            Enemy ally = enemy.FindAllyToGuard(SearchRadius);
+            if (ally == null) { enemy.StopGuarding(); enemy.Hold("No ally to guard"); return Status.Failure; }
+            bool sensed = enemy.SensePlayer();
+            bool inPlace = enemy.GuardAlly(ally, Math.Max(0f, Distance));
+            if (!sensed || Children.Count == 0) return Status.Running;
+
+            if (StartChildMove(inPlace) == Status.Success && playing.Tick(DeltaTime) != Status.Running) playing = null;
+            return Status.Running;
+        }
+
+        protected override void OnEnd()
+        {
+            base.OnEnd();
+            if (enemy != null) enemy.StopGuarding();
         }
     }
 
     // ----------------------------------------------------------------------------------- conditions
 
-    /// <summary>Base of the enemy arrow conditions: its Enemy, found once.</summary>
+    /// <summary>Base of the enemy arrow conditions: its Enemy, found once, and Not.</summary>
     public abstract class EnemyCondition : Condition
     {
         public static string[] MoveNames(ulong graphId) { return EnemyGraphChoices.Moves(graphId); }
         public static string[] PhaseNames(ulong graphId) { return EnemyGraphChoices.Phases(graphId); }
+
+        public bool Not;                  // passes when the check is false instead ("not Reloading", "no ally to guard")
+
+        public sealed override bool IsTrue() { return Check() != Not; }
+
+        /// <summary>The check itself (Not is applied after).</summary>
+        protected abstract bool Check();
 
         Enemy enemy;
         protected Enemy Controller
@@ -259,7 +334,7 @@ namespace Crucible.Scripts
         [Choices(nameof(MoveNames))] public string Move = "";
         public bool InReach;
 
-        public override bool IsTrue()
+        protected override bool Check()
         {
             Enemy e = Controller;
             int index = e != null ? e.MoveIndex(Move) : -1;
@@ -273,7 +348,7 @@ namespace Crucible.Scripts
     {
         public float Percent = 50f;
 
-        public override bool IsTrue()
+        protected override bool Check()
         {
             Enemy e = Controller;
             return e != null && e.MaximumHealth > 0f && e.CurrentHealth / e.MaximumHealth * 100f < Percent;
@@ -286,7 +361,7 @@ namespace Crucible.Scripts
     {
         [Choices(nameof(PhaseNames))] public string Phase = EnemyGraphChoices.FirstPhase;
 
-        public override bool IsTrue()
+        protected override bool Check()
         {
             Enemy e = Controller;
             if (e == null) return false;
@@ -300,7 +375,7 @@ namespace Crucible.Scripts
                      description: "Passes while its weapon is reloading.")]
     public sealed class ReloadingCondition : EnemyCondition
     {
-        public override bool IsTrue() { Enemy e = Controller; return e != null && e.Reloading; }
+        protected override bool Check() { Enemy e = Controller; return e != null && e.Reloading; }
     }
 
     [NodeDescription(name: "Magazine Below", story: "Magazine below [Percent] %", category: "Conditions/Enemy", id: "enemy_magazine_below",
@@ -309,6 +384,15 @@ namespace Crucible.Scripts
     {
         public float Percent = 50f;
 
-        public override bool IsTrue() { Enemy e = Controller; return e != null && e.MagazineFraction * 100f < Percent; }
+        protected override bool Check() { Enemy e = Controller; return e != null && e.MagazineFraction * 100f < Percent; }
+    }
+
+    [NodeDescription(name: "Ally To Guard", story: "Ally to guard within [SearchRadius] m", category: "Conditions/Enemy", id: "enemy_ally_to_guard",
+                     description: "Passes when a ranged ally is within Search Radius that no other golem guards (or it is already guarding one) - what Guard Ally needs. With Not: when there is none.")]
+    public sealed class AllyToGuardCondition : EnemyCondition
+    {
+        public float SearchRadius = 15f;
+
+        protected override bool Check() { Enemy e = Controller; return e != null && e.FindAllyToGuard(SearchRadius) != null; }
     }
 }

@@ -5,7 +5,7 @@
 * \date          2 November 2026
 * \version       1.0
 * \brief         Script access to the game UI: UIText, UIImage, UISlider,
-*                UIButton, UIRect, UICanvas and the static UI class.
+*                UIButton, UIRect, UICanvas, UIScrollView and the static UI class.
 *                Part of Crucible.ScriptCore.dll.
 *
 * \details
@@ -15,6 +15,7 @@
 *        var vol = GetComponent<UISlider>();
 *        if (vol.WasChanged) Audio.MusicVolume = vol.Value;                 // settings menu
 *        menu.GetComponent<UICanvas>().Enabled = paused;                     // show / hide a panel
+*        list.GetComponent<UIScrollView>().ScrollTo(selectedRow);            // bring a row into view
 *
 *    Clicks are POLLED in OnUpdate: WasClicked / WasChanged /
 *    UI.WasActionTriggered are true for exactly the frame the player did it
@@ -449,6 +450,187 @@ namespace Crucible
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetFadeStartInternal(int index, int generation, ref float value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetFadeEndInternal(int index, int generation, out float value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetFadeEndInternal(int index, int generation, ref float value);
+    }
+
+    /// <summary>When a UIScrollView's scrollbars show. Same values as UIScrollView::Scrollbars.</summary>
+    public enum ScrollbarMode
+    {
+        /// <summary>Only when there is something to scroll.</summary>
+        Auto = 0,
+        Always = 1,
+        Hidden = 2,
+    }
+
+    /// <summary>A window onto content bigger than itself; its children scroll. Unity's Scroll Rect.</summary>
+    public sealed class UIScrollView
+    {
+        private readonly EntityIdentity entity;
+        internal UIScrollView(EntityIdentity owner) { entity = owner; }
+
+        /// <summary>The entity this component is on (Unity's .gameObject), e.g. target.Entity.Name.</summary>
+        public Entity Entity { get { return new Entity(entity.Index, entity.Generation); } }
+        private int I { get { return (int)entity.Index; } }
+        private int G { get { return (int)entity.Generation; } }
+
+        /// <summary>How far it is scrolled, in reference pixels: (0, 0) is the top-left, +y is further DOWN. Setting it jumps there (ending any glide) and stays within the content.</summary>
+        public Vector2 ScrollOffset
+        {
+            get { Vector2 v; return GetScrollOffsetInternal(I, G, out v) != 0 ? v : Vector2.Zero; }
+            set { SetScrollOffsetInternal(I, G, ref value, 0); }
+        }
+
+        /// <summary>The furthest it can scroll, i.e. the bottom-right. An axis with nothing to scroll is 0.</summary>
+        public Vector2 MaxScrollOffset
+        {
+            get { Vector2 v; return GetMaxScrollOffsetInternal(I, G, out v) != 0 ? v : Vector2.Zero; }
+        }
+
+        /// <summary>
+        /// Scrolls just far enough to show a UI element inside this view (a child, or deeper);
+        /// nothing moves if it already shows. False if it is not inside this view or is switched off.
+        /// smooth: glide there over the next frames (at SmoothSpeed) instead of jumping.
+        /// </summary>
+        public bool ScrollTo(Entity element, bool smooth = false)
+        {
+            return element != null && ScrollToInternal(I, G, (int)element.Index, (int)element.Generation, smooth ? 1 : 0) != 0;
+        }
+
+        /// <summary>Scrolls to an offset, e.g. ScrollTo(view.MaxScrollOffset, true) glides to the end.</summary>
+        public void ScrollTo(Vector2 offset, bool smooth = false)
+        {
+            SetScrollOffsetInternal(I, G, ref offset, smooth ? 1 : 0);
+        }
+
+        /// <summary>Can it scroll up and down?</summary>
+        public bool Vertical
+        {
+            get { int v; return GetVerticalInternal(I, G, out v) != 0 && v != 0; }
+            set { SetVerticalInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>Can it scroll sideways?</summary>
+        public bool Horizontal
+        {
+            get { int v; return GetHorizontalInternal(I, G, out v) != 0 && v != 0; }
+            set { SetHorizontalInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>The whole scrollable area, in reference pixels (ignored when AutoContentSize is on).</summary>
+        public Vector2 ContentSize
+        {
+            get { Vector2 v; return GetContentSizeInternal(I, G, out v) != 0 ? v : Vector2.Zero; }
+            set { SetContentSizeInternal(I, G, ref value); }
+        }
+
+        /// <summary>Fit the content to the children instead of using ContentSize.</summary>
+        public bool AutoContentSize
+        {
+            get { int v; return GetAutoContentSizeInternal(I, G, out v) != 0 && v != 0; }
+            set { SetAutoContentSizeInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>Reference pixels per mouse wheel notch.</summary>
+        public float WheelSpeed
+        {
+            get { float v; return GetWheelSpeedInternal(I, G, out v) != 0 ? v : 0f; }
+            set { SetWheelSpeedInternal(I, G, ref value); }
+        }
+
+        /// <summary>Does the mouse wheel glide instead of jumping? (Scripts choose per ScrollTo call.)</summary>
+        public bool SmoothScrolling
+        {
+            get { int v; return GetSmoothScrollingInternal(I, G, out v) != 0 && v != 0; }
+            set { SetSmoothScrollingInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>How quickly a glide gets there: higher is faster, 0 jumps.</summary>
+        public float SmoothSpeed
+        {
+            get { float v; return GetSmoothSpeedInternal(I, G, out v) != 0 ? v : 0f; }
+            set { SetSmoothSpeedInternal(I, G, ref value); }
+        }
+
+        /// <summary>Can the player drag the content itself (not only the scrollbar)?</summary>
+        public bool DragToScroll
+        {
+            get { int v; return GetDragToScrollInternal(I, G, out v) != 0 && v != 0; }
+            set { SetDragToScrollInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>Does the content slide on after the player lets go of a drag? (Needs DragToScroll.)</summary>
+        public bool Momentum
+        {
+            get { int v; return GetMomentumInternal(I, G, out v) != 0 && v != 0; }
+            set { SetMomentumInternal(I, G, value ? 1 : 0); }
+        }
+
+        /// <summary>How quickly that slide stops: higher is sooner.</summary>
+        public float MomentumSlowdown
+        {
+            get { float v; return GetMomentumSlowdownInternal(I, G, out v) != 0 ? v : 0f; }
+            set { SetMomentumSlowdownInternal(I, G, ref value); }
+        }
+
+        /// <summary>When the scrollbars show.</summary>
+        public ScrollbarMode Scrollbars
+        {
+            get { int v; return GetScrollbarsInternal(I, G, out v) != 0 ? (ScrollbarMode)v : ScrollbarMode.Auto; }
+            set { SetScrollbarsInternal(I, G, (int)value); }
+        }
+
+        /// <summary>How thick the scrollbars are, in reference pixels.</summary>
+        public float ScrollbarSize
+        {
+            get { float v; return GetScrollbarSizeInternal(I, G, out v) != 0 ? v : 0f; }
+            set { SetScrollbarSizeInternal(I, G, ref value); }
+        }
+
+        /// <summary>The colour behind the scrollbar handle.</summary>
+        public Color TrackColor
+        {
+            get { Color v; return GetTrackColorInternal(I, G, out v) != 0 ? v : Color.White; }
+            set { SetTrackColorInternal(I, G, ref value); }
+        }
+
+        /// <summary>The colour of the scrollbar handle.</summary>
+        public Color HandleColor
+        {
+            get { Color v; return GetHandleColorInternal(I, G, out v) != 0 ? v : Color.White; }
+            set { SetHandleColorInternal(I, G, ref value); }
+        }
+
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetScrollOffsetInternal(int index, int generation, out Vector2 value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetScrollOffsetInternal(int index, int generation, ref Vector2 value, int smooth);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetVerticalInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetVerticalInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetHorizontalInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetHorizontalInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetContentSizeInternal(int index, int generation, out Vector2 value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetContentSizeInternal(int index, int generation, ref Vector2 value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetAutoContentSizeInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetAutoContentSizeInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetWheelSpeedInternal(int index, int generation, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetWheelSpeedInternal(int index, int generation, ref float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetDragToScrollInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetDragToScrollInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetScrollbarSizeInternal(int index, int generation, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetScrollbarSizeInternal(int index, int generation, ref float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetTrackColorInternal(int index, int generation, out Color value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetTrackColorInternal(int index, int generation, ref Color value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetHandleColorInternal(int index, int generation, out Color value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetHandleColorInternal(int index, int generation, ref Color value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetScrollbarsInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetScrollbarsInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMaxScrollOffsetInternal(int index, int generation, out Vector2 value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int ScrollToInternal(int index, int generation, int targetIndex, int targetGeneration, int smooth);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetSmoothScrollingInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetSmoothScrollingInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetSmoothSpeedInternal(int index, int generation, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetSmoothSpeedInternal(int index, int generation, ref float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMomentumInternal(int index, int generation, out int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetMomentumInternal(int index, int generation, int value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMomentumSlowdownInternal(int index, int generation, out float value);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetMomentumSlowdownInternal(int index, int generation, ref float value);
     }
 
     /// <summary>Where a UICanvas draws. Same values as UICanvas::RenderMode.</summary>

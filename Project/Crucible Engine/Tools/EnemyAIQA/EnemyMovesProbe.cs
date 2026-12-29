@@ -127,6 +127,55 @@ namespace Crucible.Scripts
             got.Clear();
             DropChance.Roll(rows, null, weaponPickup, 0f, random, got);
             Check(got.Count == 0, "a test's 0% override drops nothing");
+
+            // Several succeed: one drops, each as likely as the other.
+            var both = new List<Prefab> { weaponPickup, Projectile };
+            int first = 0;
+            for (int i = 0; i < rolls; i++) if (DropChance.PickOne(both, random) == weaponPickup) first++;
+            Check(Math.Abs(first / (float)rolls - 0.5f) < 0.03f && DropChance.PickOne(new List<Prefab>(), random) == null,
+                  "one of the successes is picked evenly (" + first + " of " + rolls + "), none from none");
+        }
+
+        // The pickups an elite could drop, found by their names (they are triggers: physics queries skip them).
+        static List<Entity> DroppedBy(List<string> names)
+        {
+            var found = new List<Entity>();
+            foreach (string name in names) { Entity part = Entity.Find(name); if (part != null) found.Add(part); }
+            return found;
+        }
+
+        // Live elites with every chance at 100%: weapon, worn weapon, head and legs all succeed, one drops.
+        IEnumerator<float> CheckEliteDrops()
+        {
+            Vector3 at = site + new Vector3(0f, .4f, 0f);
+            foreach (string name in new[] { "Golem Elite Melee", "Golem Elite Ranged" })
+            {
+                int kills = 12, single = 0, before = 0;
+                var kinds = new List<string>();
+                for (int i = 0; i < kills; i++)
+                {
+                    Entity elite = Data(name).Prefab.Instantiate(at, Quaternion.Identity);
+                    yield return .15f;
+                    Enemy enemy = elite.GetComponent<Enemy>();
+                    enemy.dropChancePercent = 100f;
+                    enemy.eliteExtraDropChance = 100f;
+                    var names = new List<string>();
+                    foreach (Prefab p in new[] { enemy.dropPrefab, enemy.eliteWornDrop1, enemy.eliteWornDrop2, enemy.eliteWornDrop3, enemy.eliteWornDrop4,
+                                                 enemy.eliteHeadDrop1, enemy.eliteHeadDrop2, enemy.eliteLegsDrop1, enemy.eliteLegsDrop2 })
+                        if (p != null && !names.Contains(p.Name)) names.Add(p.Name);
+                    // The scene's own ones out of the way (this runs in a copy of it).
+                    for (int n = 0; n < 200; n++) { List<Entity> old = DroppedBy(names); if (old.Count == 0) break; foreach (Entity o in old) Entity.Destroy(o); yield return .02f; }
+                    before += DroppedBy(names).Count;
+                    enemy.ApplyDamage(1e9f);
+                    yield return .2f;
+                    List<Entity> parts = DroppedBy(names);
+                    if (parts.Count == 1) single++;
+                    foreach (Entity part in parts) { if (!kinds.Contains(part.Name)) kinds.Add(part.Name); Entity.Destroy(part); }
+                    if (elite.IsAlive) Entity.Destroy(elite);
+                    yield return .1f;
+                }
+                Check(before == 0 && single == kills && kinds.Count >= 3, name + ": one item per kill with every chance at 100% (" + single + " of " + kills + "; " + string.Join(", ", kinds) + ")");
+            }
         }
 
         void CheckPicker()
@@ -182,6 +231,8 @@ namespace Crucible.Scripts
             yield return 1.2f;
             CheckAssets();
             CheckPicker();
+            IEnumerator<float> eliteDrops = CheckEliteDrops();
+            while (eliteDrops.MoveNext()) yield return eliteDrops.Current;
 
             player = Entity.Find("Player").GetComponent<MechPlayer>();
             player.Health.SetMaximum(100000, true);

@@ -111,6 +111,7 @@ namespace Crucible.Scripts
         public override void OnCreate()
         {
             ApplyData();                      // EnemyData.cs values in first (maximum health, ranges, weapon...)
+            ApplyDifficultyHealth();          // EnemyStats.cs: the level's difficulty clock, before the health fills
             base.OnCreate();                  // full health first: CombatHealth's Awake
             All.Add(this);
 
@@ -123,6 +124,7 @@ namespace Crucible.Scripts
             MechCombatTargets.Register(Entity, (amount, from) => { hitFrom = from; try { ApplyDamage(amount); } finally { hitFrom = null; } }, aimHeight);
 
             if (elite) ChooseEliteLoadout();   // EnemyElite.cs: before anything looks its parts up
+            ApplyDifficultyDamage();          // EnemyStats.cs: after the elite's weapon numbers are in
             body = Entity.FindChild("Body");
             bar = Entity.FindChild("Health Bar");
             if (hitFlash && (body == null || !body.HasComponent<MaterialParams>()))
@@ -281,21 +283,20 @@ namespace Crucible.Scripts
 
             // Unity's death particles (CombatFeedback) are not ported.
             ExpShards.Drop(Transform.WorldPosition, spawnCost);   // its EXP, whoever killed it (Progress/ExpShards.cs)
-            if (elite) DropEliteExtras();   // EnemyElite.cs
+            // One item at most: everything rolls its own chance, then one of the successes is picked.
             dropping.Clear();
-            DropChance.Roll(drops, rareDrops, dropPrefab, dropChancePercent, random, dropping);
-            for (int i = 0; i < dropping.Count; i++) DropItem(dropping[i], i);
+            bool rare = DropChance.Roll(drops, rareDrops, dropPrefab, dropChancePercent, random, dropping, DropChanceScale);
+            if (elite && !rare) RollEliteExtras(dropping);   // EnemyElite.cs
+            DropItem(DropChance.PickOne(dropping, random));
         }
 
         readonly List<Prefab> dropping = new List<Prefab>();
 
-        // One dropped item; the second and later ones a little to the side, so they don't stack.
-        bool DropItem(Prefab dropping, int count)
+        // Spawns the dropped item (null = nothing drops).
+        bool DropItem(Prefab dropping)
         {
             if (dropping == null) return false;
-            float angle = (float)(random.NextDouble() * Math.PI * 2.0);
-            Vector3 aside = count == 0 ? Vector3.Zero : new Vector3((float)Math.Cos(angle), 0f, (float)Math.Sin(angle)) * 0.8f;
-            Vector3 position = Transform.WorldPosition + Vector3.Up * dropSpawnHeight + aside;
+            Vector3 position = Transform.WorldPosition + Vector3.Up * dropSpawnHeight;
             Quaternion rotation = Quaternion.Euler(0f, (float)(random.NextDouble() * 360.0), 0f);
 
             // A root entity, not a child: this enemy is switched off right after OnDied,

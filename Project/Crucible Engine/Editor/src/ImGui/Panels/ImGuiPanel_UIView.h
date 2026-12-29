@@ -63,7 +63,12 @@ namespace Crucible {
 
 	private:
 		/// Which part of the gizmo (or the element's body) is hovered / being dragged.
-		enum class GizmoHandle { None, MoveX, MoveY, MoveFree, Rotate, ScaleX, ScaleY, ScaleUniform };
+		enum class GizmoHandle { None, MoveX, MoveY, MoveFree, Rotate, ScaleX, ScaleY, ScaleUniform,
+		                         ContentX, ContentY, ContentXY,   // a scroll view's content size (its blue outline)
+		                         // The anchor markers: the point where they meet, then one per corner of the
+		                         // anchor box (bit 0: the right one, bit 1: the bottom one).
+		                         AnchorAll, AnchorTL, AnchorTR, AnchorBL, AnchorBR };
+		static bool IsAnchorHandle(GizmoHandle handle) { return handle >= GizmoHandle::AnchorAll; }
 
 		/// The gizmo's origin (the pivot, in ImGui screen pixels) and the directions its X / Y
 		/// handles point in for the current tool (unit length, screen pixels; yUp points up).
@@ -73,6 +78,11 @@ namespace Crucible {
 		void FitCanvas();                                  // zoom so the whole page fits, centred
 		void HandlePanZoom(bool hovered, bool active);
 		void HandleSelection(bool hovered, bool active);
+		void DrawGrid(ImDrawList* drawList) const;         // the snapping grid, over the page
+		bool IsSnapping() const;                           // to the grid: its button, turned around while Ctrl is held. Alt: never
+		bool IsAligning() const;                           // to guides: the Align button, unless a key asks for a free move
+		// Snaps a move of the lead (canvas pixels) to other things on the page, else to the grid; fills m_guides.
+		glm::vec2 SnapMove(glm::vec2 canvasDelta);
 		void DrawOverlay(ImDrawList* drawList);            // page border, selection boxes (ImGui, editor-only)
 		void CountCanvases();                              // fills m_screenCanvases / m_worldCanvases
 		void DrawNoCanvasMessage(ImDrawList* drawList, ImVec2 min, ImVec2 max) const;   // like the Game view's "No cameras rendering"
@@ -86,7 +96,17 @@ namespace Crucible {
 		// Gizmo
 		GizmoFrame  MakeGizmoFrame(UI::LayoutItem const& item) const;
 		GizmoHandle HitTestGizmo(UI::LayoutItem const& item, ImVec2 mouse) const;
+		// The content-size handle(s) of a scroll view under the mouse; None for anything else.
+		GizmoHandle HitTestContentHandles(UI::LayoutItem const& item, ImVec2 mouse) const;
+		// Calls visit(handle, canvas position) for each content-size handle the element has.
+		template <typename Visit> void ForEachContentHandle(UI::LayoutItem const& item, Visit&& visit) const;
+		void        DrawScrollViews(ImDrawList* drawList) const;   // the edited ones: content blue, window orange, the hidden part dimmed
 		void        ApplyDrag(ImVec2 mouse);               // every mover's UIRect = start values + the drag so far
+		// Calls visit(handle, tip, a, b) for each of the four markers: a triangle, in ImGui screen pixels.
+		template <typename Visit> void ForEachAnchorMarker(UI::LayoutItem const& item, Visit&& visit) const;
+		GizmoHandle HitTestAnchors(UI::LayoutItem const& item, ImVec2 mouse) const;
+		void        DragAnchors(glm::vec2 drag);           // the lead's anchors; it stays where it is
+		void        DrawAnchors(ImDrawList* drawList, UI::LayoutItem const& item) const;   // Unity's four little triangles, on the parent
 		void        DrawGizmo(ImDrawList* drawList, UI::LayoutItem const& item) const;
 
 		// Little quad helper for the preview's own draw list.
@@ -140,8 +160,13 @@ namespace Crucible {
 		Entity      m_contextEntity{};   // the element the right-click menu is about (null: empty page)
 		ImVec2      m_dragStartMouse{ 0.0f, 0.0f };
 		UIRect      m_dragStartRect{};               // the lead's UIRect at the start
+		UI::LayoutItem m_dragStartItem{};            // the lead's layout at the start
 		glm::vec2   m_dragStartPivot{ 0.0f };        // the lead's pivot at the start, canvas pixels
+		glm::vec2   m_dragStartContent{ 0.0f };      // a scroll view lead: its content's size at the start, reference pixels
 		std::vector<DragMover> m_dragMovers;
+		// What the move is lined up with now: a line at `at` along `axis` (0: vertical, at an x), from..to on the other one.
+		struct Guide { int axis; float at, from, to; };
+		std::vector<Guide> m_guides;
 		// A plain click on an element that was already part of a multi-selection keeps the selection
 		// (so the whole group can be dragged); if the mouse is released without moving, the selection
 		// becomes just that element - the Scene view / Unity behaviour.
@@ -155,6 +180,9 @@ namespace Crucible {
 		// m_layout without the elements hidden with the Hierarchy's eye (SceneVisibility.h): what
 		// this tab draws. m_layout keeps them, so a hidden element that is selected still has its gizmo.
 		std::vector<UI::LayoutItem> m_drawLayout;
+		// Scroll views being edited: selected, or around something selected. They show (and let you
+		// click) all of their content here instead of cutting it at their window.
+		std::vector<Entity> m_editedScrollViews;
 		// Hidden here: the eye is on, and the Scene view's "Show hidden objects" is off.
 		bool IsHiddenHere(Entity entity) const;
 

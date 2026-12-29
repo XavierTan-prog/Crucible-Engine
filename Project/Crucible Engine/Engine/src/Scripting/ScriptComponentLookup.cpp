@@ -45,6 +45,7 @@ namespace Crucible
 		if (type == "UIButton")            return world.HasComponent<Crucible::UIButton>(entity);
 		if (type == "UIRect")              return world.HasComponent<Crucible::UIRect>(entity);
 		if (type == "UICanvas")            return world.HasComponent<Crucible::UICanvas>(entity);
+		if (type == "UIScrollView")        return world.HasComponent<Crucible::UIScrollView>(entity);
 		return false;
 	}
 }

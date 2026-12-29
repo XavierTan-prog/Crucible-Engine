@@ -70,6 +70,7 @@ public PartData[] Loot;              // a list of data assets
 | Weapon mechanics | `Data/Mechanics` | `HookMechanic`, `SalvoMechanic`, ... | The numbers for what a weapon does beyond its stats and its Bullet (pull speed, chain range). |
 | Enemy types | `Data/Enemies` | `EnemyData` | Health, senses, walking speed, ranges, attack pace and timing, weapon (a `PartData`) and multipliers, drops, spawn cost. |
 | Balance | `Data/Game Balance.asset` | `GameBalance` | `PlayerHealthMultiplier`. |
+| Weapon rarity | `Data/Weapon Rarity.asset` | `WeaponRarity` | Each rarity's name, colour, damage and health range, glow, and odds over a mission. |
 
 ### Weapons: composition
 
@@ -88,6 +89,27 @@ The player and enemies both fire through `WeaponShots.Fire` and talk to mechanic
 `IWeaponUser`, so neither references the other. Enemies can't use mechanics that need a mech
 body (hook pull, shield, rock sweep, punch combo); those weapons are refused for enemies.
 
+### Weapon rarity
+
+A part that drops rolls a **rarity** (`Assets/Scripts/Parts/WeaponRarity.cs`). It decides the range a weapon's Damage and Splash Damage, or a head's, torso's or legs' Health, are rolled in, as multiples of the part's own numbers. Damage and health have separate ranges, the same by default. The other stats keep the ordinary ±10% roll.
+
+| Rarity | Damage, Health | Blaster (35 damage) | Cannon (200 damage) | Golem Head (50 health) | Level 1 (minute 0) | Level 4 (5) | Level 7 (10) | Level 8 (12) |
+|---|---|---|---|---|---|---|---|---|
+| Normal | ×0.9 to 1.1 | 31 to 39 | 180 to 220 | 45 to 55 | 90% | 63% | 26% | 15% |
+| Rare | ×1.1 to 1.5 | 39 to 53 | 220 to 300 | 55 to 75 | 10% | 32% | 50% | 55% |
+| Epic | ×1.5 to 2.2 | 53 to 77 | 300 to 440 | 75 to 110 | never | 5% | 24% | 30% |
+
+- **Editing:** open **Weapon Rarity** in the Data Asset window. **From Level** is the enemy level a rarity starts to drop at. **Start Weight** is how likely it is there, and **Late Weight** how likely from **Late Level** on, both against the other rarities' weights. A new rarity is one more row, lowest first.
+- **The level** is the [difficulty clock's](LevelManager.md#scaling-with-time), at the moment the part appears. A scene without a level manager drops at level 1. The Zoo's drop pad uses its own **Rarity Level** (8), so epics turn up there.
+- **What has one:** any part with damage or health. The Shield has neither, so it has no rarity until it is given some **Health**. The mech's starting parts and the weapons enemies fight with are the authored ones, and count as Normal.
+- **What can drop:** a part needs a **Pickup** prefab. Only these have one so far: Blaster, Cannon, Crystal Mace, Crystal Sword, Sniper, Throwing Axe, Golem Head, Shield Head, Big Ball Legs and Fast Legs. No torso does.
+- **The glow:** a part lying in the world has a shaft of light and a light on the ground in its rarity's colour (`Assets/Scripts/Parts/DropGlow.cs`). It goes when the part is equipped. The asset's **Glow** field is the prefab (`Prefabs/VFX/Drop Glow`): change its height, width or light there. Each rarity's own **Glow** is how strong it is: 0.35, 1 and 1.6 by default, 0 for none.
+- **On screen:** the label over the part and the swap card show the name in the rarity's colour and a Rarity line above the stats.
+- **In code:** `part.Rarity` is what a dropped copy rolled (null on an asset), `WeaponRarity.Of(part)` counts an authored part as Normal. A dropped weapon's `MechPart.Def` is its own copy, kept through swaps, so anything else rolled per weapon can live there too.
+- An enemy's **Rare Drops** list is separate: it decides which item drops, not its rarity.
+
+Tested by `WeaponRarityProbe`.
+
 ### Enemies
 
 The enemy prefab's `Enemy` script has one `Data` field naming its `EnemyData`. The stats are
@@ -102,10 +124,12 @@ from), **Weapon**, **Moves**, **Phases**, **Drops** and **Preview**.
   weapon's `PartData`, times the enemy's **Damage Multiplier** (1 = the weapon's own numbers).
   **Unarmed Damage** shows only while Weapon is empty. It is a stopgap for the test golems that
   have no weapon yet, and goes unused once they get one.
-- **Drops:** two lists of rows, each row an item with its own % chance.
-  - **Drops:** every row rolls on its own, and every row that rolls drops. A row with no item
-    drops the enemy's weapon pickup.
-  - **Rare Drops:** rolled first. If any of them drops, the usual Drops don't.
+- **Drops:** two lists of rows, each row an item with its own % chance. An enemy drops one item
+  at most, elites included.
+  - **Drops:** every row rolls on its own; if several succeed, one of them is picked at random.
+    A row with no item means the enemy's weapon pickup. An elite's worn weapon, head and legs
+    roll alongside these rows.
+  - **Rare Drops:** rolled first. If any of them succeeds, one of those drops and nothing else does.
   - Tests can force every usual row's chance with `enemy.dropChancePercent` (100 = always,
     0 = never; below 0 = each row's own).
 - **Spawn cost:** waves read `EnemyData.SpawnCost` (`EnemyTable.cs` is gone).
@@ -235,16 +259,42 @@ Nodes (Add Node > Lithomachia/Enemy, `Assets/Scripts/AI/EnemyMoveNodes.cs`):
   moves can be used, picks one of those by the children's **Weight** (2 = twice as often as 1;
   a child with While Moving can be picked before it is in position) and plays it. A boss state
   is usually one Pick Move with that state's moves under it.
+- **Guard Ally:** stands between a ranged ally and the player instead of closing in
+  (`Assets/Scripts/Enemy/EnemyGuard.cs`). It takes the nearest ranged ally within **Search
+  Radius** that no other golem guards (and keeps it up to 1.5x that), walks to the spot
+  **Distance** metres in front of it on the line to the player (never past halfway, never inside
+  it), and faces the player there. Its children are Use Move nodes, used from that spot as Pick
+  Move would (a shield, a bash when the player comes into reach). It keeps running while it has an
+  ally and fails when it has none. Its own side's shots pass through a golem while it guards; the
+  player's still hit it.
 
 Conditions for arrows (Conditions/Enemy):
 
 - **Move Ready** (a move by name; **In Reach**: and it could hit from where it stands).
 - **Health Below** %, **In Phase** (by name; First = before any Phases row).
 - **Reloading**, **Magazine Below** % (a weapon with no magazine counts as full).
+- **Ally To Guard** (**Search Radius**): a ranged ally nobody else guards is near (what Guard Ally
+  needs).
+- Every one has **Not**: it passes when the check is false ("no ally to guard", "not reloading").
+  The engine's **Target Within** / **Target Beyond** (Conditions/Distance) go with them.
 
 For example, a boss graph with states "Fight" and "Enraged" and an arrow In Phase "Enraged" (or
 Health Below 50) between them, each state running its own Pick Move of that phase's moves. Tested by
 `Tools/EnemyAIQA/EnemyGraphMovesProbe.cs` (its `QA Moves.stategraph`).
+
+**Example: the Shield Bearer** (`Data/Enemies/Golem Shield Bearer.asset`, a Mace golem with its
+own prefab and `StateGraphs/Golem Shield Bearer.stategraph`). Moves: **Shield Bash** (the mace
+swing) and **Raise Shield** (Shield, Front Only 75 degrees, 4 s). Its graph:
+
+- **Fight** (entry): Detect Player, then Pick Move [Shield Bash x2, Raise Shield (While Moving)];
+  wander until it detects someone.
+- **Guard:** Guard Ally (Search Radius 15, Distance 2) [Raise Shield (While Moving), Shield Bash].
+- Arrows: Guard to Fight on Ally To Guard (Not), or Target Within 2.5 (the player got past it, so
+  it brawls); Fight to Guard on Ally To Guard and Target Beyond 5.
+
+It stands about 2.7 m in front of a crossbow (the two bodies need that much room), shield to the
+player; the crossbow keeps shooting through it. A second bearer finds that crossbow taken and
+fights. Tested by `Tools/EnemyAIQA/ShieldBearerProbe.cs`.
 
 ### Boss phases
 

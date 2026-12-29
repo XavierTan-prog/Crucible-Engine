@@ -96,7 +96,7 @@ namespace Crucible
 	    "Camera",          "CameraOrbit",     "Light",            "ParticleEmitter",  "Collider",
 	    "MeshRenderer",    "PlayerController", "WorldText",       "MaterialParams",   "FlowFieldAgent",
 	    "FlowFieldSurface", "StateGraphAgent", "Terrain",         "UIText",           "UIImage",
-	    "UISlider",        "UIButton",        "UIRect",           "UICanvas"};
+	    "UISlider",        "UIButton",        "UIRect",           "UICanvas",         "UIScrollView"};
 
 	/*********************************************************************
 	 \brief  true if `name` is in kScriptComponentTypes.

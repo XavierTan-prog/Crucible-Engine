@@ -1,0 +1,263 @@
+{
+    "version": 1,
+    "entry": 0,
+    "anyState": [
+        300,
+        -200
+    ],
+    "variables": [
+        {
+            "name": "Self",
+            "type": "Entity"
+        },
+        {
+            "name": "Target",
+            "type": "Entity"
+        }
+    ],
+    "states": [
+        {
+            "name": "Fight",
+            "singleNode": false,
+            "editor": [
+                0,
+                0
+            ],
+            "tree": {
+                "root": 0,
+                "nodes": [
+                    {
+                        "id": 0,
+                        "type": "start",
+                        "editor": [
+                            0,
+                            0
+                        ],
+                        "fields": {
+                            "repeat": true
+                        },
+                        "children": [
+                            1
+                        ]
+                    },
+                    {
+                        "id": 1,
+                        "type": "try_in_order",
+                        "editor": [
+                            0,
+                            140
+                        ],
+                        "fields": {},
+                        "children": [
+                            2,
+                            6
+                        ]
+                    },
+                    {
+                        "id": 2,
+                        "type": "sequence",
+                        "editor": [
+                            -160,
+                            280
+                        ],
+                        "fields": {},
+                        "children": [
+                            3,
+                            4
+                        ]
+                    },
+                    {
+                        "id": 3,
+                        "type": "822bf5976a9c49efb19522b3ca0668c0",
+                        "editor": [
+                            -300,
+                            420
+                        ],
+                        "fields": {},
+                        "children": []
+                    },
+                    {
+                        "id": 4,
+                        "type": "enemy_pick_move",
+                        "editor": [
+                            -40,
+                            420
+                        ],
+                        "fields": {},
+                        "children": [
+                            5,
+                            7
+                        ]
+                    },
+                    {
+                        "id": 5,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            -160,
+                            560
+                        ],
+                        "fields": {
+                            "move": "Shield Bash",
+                            "weight": 2,
+                            "whileMoving": false
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": 7,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            80,
+                            560
+                        ],
+                        "fields": {
+                            "move": "Raise Shield",
+                            "weight": 1,
+                            "whileMoving": true
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": 6,
+                        "type": "42ba3aeae12b425da949ccda1961a38f9",
+                        "editor": [
+                            160,
+                            280
+                        ],
+                        "fields": {},
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "Guard",
+            "singleNode": false,
+            "editor": [
+                600,
+                0
+            ],
+            "tree": {
+                "root": 0,
+                "nodes": [
+                    {
+                        "id": 0,
+                        "type": "start",
+                        "editor": [
+                            0,
+                            0
+                        ],
+                        "fields": {
+                            "repeat": true
+                        },
+                        "children": [
+                            1
+                        ]
+                    },
+                    {
+                        "id": 1,
+                        "type": "enemy_guard_ally",
+                        "editor": [
+                            0,
+                            140
+                        ],
+                        "fields": {
+                            "searchRadius": 15,
+                            "distance": 2
+                        },
+                        "children": [
+                            2,
+                            3
+                        ]
+                    },
+                    {
+                        "id": 2,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            -120,
+                            280
+                        ],
+                        "fields": {
+                            "move": "Raise Shield",
+                            "weight": 1,
+                            "whileMoving": true
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": 3,
+                        "type": "enemy_use_move",
+                        "editor": [
+                            120,
+                            280
+                        ],
+                        "fields": {
+                            "move": "Shield Bash",
+                            "weight": 1,
+                            "whileMoving": false
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        }
+    ],
+    "transitions": [
+        {
+            "from": 1,
+            "to": 0,
+            "conditions": [
+                {
+                    "type": "enemy_ally_to_guard",
+                    "fields": {
+                        "searchRadius": 15,
+                        "not": true
+                    }
+                }
+            ]
+        },
+        {
+            "from": 1,
+            "to": 0,
+            "conditions": [
+                {
+                    "type": "target_within",
+                    "fields": {
+                        "target": {
+                            "variable": "Target"
+                        },
+                        "distance": {
+                            "value": 2.5,
+                            "variable": ""
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "from": 0,
+            "to": 1,
+            "conditions": [
+                {
+                    "type": "enemy_ally_to_guard",
+                    "fields": {
+                        "searchRadius": 15,
+                        "not": false
+                    }
+                },
+                {
+                    "type": "target_beyond",
+                    "fields": {
+                        "target": {
+                            "variable": "Target"
+                        },
+                        "distance": {
+                            "value": 5,
+                            "variable": ""
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

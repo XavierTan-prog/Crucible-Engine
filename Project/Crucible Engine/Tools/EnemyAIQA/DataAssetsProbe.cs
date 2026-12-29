@@ -169,11 +169,12 @@ namespace Crucible.Scripts
         void CheckEnemyData()
         {
             EnemyData[] all = ScriptableObject.LoadAll<EnemyData>();
-            Check(all.Length == 12, "12 enemy data assets (" + all.Length + ")");
+            Check(all.Length == 13, "13 enemy data assets (" + all.Length + ")");
             string[,] golems = {
                 { "Golem Sword", "sword", "1" }, { "Golem Mace", "mace", "1" }, { "Golem Throwing Axe", "throwing_axe", "1" },
                 { "Golem Crossbow", "small_crossbow", "2" }, { "Golem Cannon", "cannon", "10" }, { "Golem Heavy Crossbow", "large_crossbow", "10" },
-                { "Golem Elite Melee", "sword", "12" }, { "Golem Elite Ranged", "cannon", "12" }, { "Spinner Wind-up Test", "", "2" } };
+                { "Golem Elite Melee", "sword", "12" }, { "Golem Elite Ranged", "cannon", "12" }, { "Spinner Wind-up Test", "", "2" },
+                { "Golem Shield Bearer", "mace", "1" } };
             for (int i = 0; i < golems.GetLength(0); i++)
             {
                 EnemyData d = EnemyData.ForPrefabName(golems[i, 0]);

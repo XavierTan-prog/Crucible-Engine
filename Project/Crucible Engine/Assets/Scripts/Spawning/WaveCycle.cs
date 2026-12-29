@@ -18,9 +18,13 @@
 *    ClearedRefill shortens the wait once per refill when the wave's
 *    enemies are all gone (WaveSettings.ClearedTimerReset).
 *    Pick is the weighted choice among the enemies still affordable.
+*    The resource per refill is the wave's total x the owner's scale
+*    (ScaleTotal: Escort's checkpoints) x the horde scale (SetHordeScale:
+*    the level's difficulty clock). Both apply from the next refill.
 *
 * \history
 *    -v1.0       ported from Unity
+*    -v1.1       SetHordeScale (the difficulty clock), multiplied with ScaleTotal
 *
 **************************************************************************/
 using System;
@@ -40,6 +44,7 @@ namespace Crucible.@Scripts
         public bool ClearedThisRefill { get; private set; }
 
         readonly int baseResourceTotal;
+        float ownerScale = 1f, hordeScale = 1f;
         float untilNextSpawn;
 
         public WaveCycle(float spawnInterval, float timerReset, int resourceTotal)
@@ -53,7 +58,15 @@ namespace Crucible.@Scripts
         // Scales the wave's resource (e.g. 1.25 = 25% more enemies) from its next refill on.
         public void ScaleTotal(float scale)
         {
-            ResourceTotal = Math.Max(1, (int)Math.Round(baseResourceTotal * Math.Max(0f, scale)));
+            ownerScale = Math.Max(0f, scale);
+            ResourceTotal = Math.Max(1, (int)Math.Round(baseResourceTotal * ownerScale * hordeScale));
+        }
+
+        // The difficulty clock's horde scale, on top of ScaleTotal's, from the next refill on.
+        public void SetHordeScale(float scale)
+        {
+            hordeScale = float.IsNaN(scale) || float.IsInfinity(scale) ? 1f : Math.Max(0f, scale);
+            ResourceTotal = Math.Max(1, (int)Math.Round(baseResourceTotal * ownerScale * hordeScale));
         }
 
         // Full resource, first spawn straight away.

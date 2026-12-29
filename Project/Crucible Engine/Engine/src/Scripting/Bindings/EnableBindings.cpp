@@ -82,6 +82,7 @@ namespace Crucible::ScriptBindings
 			case 22: return ComponentTypeId<FlowFieldSurface>();
 			case 23: return ComponentTypeId<StateGraphAgent>();
 			case 24: return ComponentTypeId<Terrain>();             // Jean David, 10 Nov 2026: generated ground
+			case 25: return ComponentTypeId<UIScrollView>();
 			default: return kInvalid; // 0 = Transform: mandatory
 			}
 		}

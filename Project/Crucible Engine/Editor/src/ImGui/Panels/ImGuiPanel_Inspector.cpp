@@ -15,6 +15,7 @@
 #include "ImGui/Panels/ImGuiPanel_Animator.h"
 #include "ImGui/Panels/ImGuiPanel_AssetBrowser.h"   // ping: show an asset field's file
 #include "ImGui/Panels/ImGuiPanel_InputActions.h"   // kInputActionPayload: actions dragged out of that window
+#include "ImGui/Panels/ImGuiPanel_UIView.h"         // the page the UI Editor tab shows (anchor presets)
 #include "ImGui/Panels/ImGuiPanel_StateGraph.h"     // a StateGraph field's Open
 #include "ImGui/EditorWidgets.h"
 #include "ImGui/CurveWidgets.h"   // GRADIENT and CURVE fields
@@ -41,6 +42,7 @@
 #include "ECS/ECSNavigationSystem.h"   // the FlowFieldSurface Bake button
 #include "Core.h"
 #include "Undo/EntityCommands.h"
+#include "Undo/UndoHistory.h"   // GroupCommand: an anchor preset on several elements is one undo step
 #include "Prefabs/PrefabAuthoring.h"
 #include "SceneVisibility.h"
 #include "Tags/TagEditor.h"                        // the Tag field and the Tag Manager window
@@ -297,7 +299,7 @@ namespace {
 	}
 
 	// ---- UI rules (UI/UIComponents.h): Unity's [RequireComponent] for the UI types ----
-	//   - UIImage, UIText, UISlider -> need a UIRect: it is where they sit and how big they are.
+	//   - UIImage, UIText, UISlider, UIScrollView -> need a UIRect: it is where they sit and how big they are.
 	//   - UIButton          -> needs a UIRect, and a UIImage: the button's picture, which its
 	//                          state colours tint.
 	//   - All of them (UIRect too) are only drawn under an entity with a UICanvas. That is a
@@ -346,6 +348,11 @@ namespace {
 	}
 
 	template <>
+	void AddRequiredComponents<Crucible::UIScrollView>(Crucible::World& world, Crucible::Entity entity) {
+		EnsureUIRect(world, entity, "UIScrollView");
+	}
+
+	template <>
 	void AddRequiredComponents<Crucible::UIButton>(Crucible::World& world, Crucible::Entity entity) {
 		EnsureUIRect(world, entity, "UIButton");
 		if (!world.HasComponent<Crucible::UIImage>(entity)) {
@@ -367,6 +374,7 @@ namespace {
 		if (world.HasComponent<Crucible::UIImage>(entity))  return "The UIImage on this entity needs it for its position and size.\nRemove the UIImage first.";
 		if (world.HasComponent<Crucible::UIText>(entity))   return "The UIText on this entity needs it for its position and size.\nRemove the UIText first.";
 		if (world.HasComponent<Crucible::UISlider>(entity)) return "The UISlider on this entity needs it for its position and size.\nRemove the UISlider first.";
+		if (world.HasComponent<Crucible::UIScrollView>(entity)) return "The UIScrollView on this entity needs it for its position and size.\nRemove the UIScrollView first.";
 		return nullptr;
 	}
 
@@ -2538,8 +2546,138 @@ bool Crucible::Inspector::DrawComponentExtras(MeshRenderer& renderer) {
     return changed;
 }
 
+namespace {
+	// Anchor presets, one axis: 0, 1, 2 = the start, middle, end; 3 = stretch. -1: none of them.
+	constexpr int kAnchorStretch = 3;
+
+	glm::vec2 AnchorRange(int preset) { return preset == kAnchorStretch ? glm::vec2(0.0f, 1.0f) : glm::vec2(static_cast<float>(preset) * 0.5f); }
+
+	int AnchorPresetOf(float anchorMin, float anchorMax) {
+		for (int preset = 0; preset <= kAnchorStretch; ++preset) {
+			glm::vec2 const range = AnchorRange(preset);
+			if (std::abs(anchorMin - range.x) < 1.0e-4f && std::abs(anchorMax - range.y) < 1.0e-4f) { return preset; }
+		}
+		return -1;
+	}
+
+	std::string AnchorPresetName(int column, int row) {
+		static constexpr char const* kColumns[] = { "Left", "Centre", "Right" };
+		static constexpr char const* kRows[]    = { "Top", "Middle", "Bottom" };
+		if (column < 0 || row < 0) { return "Custom"; }
+		if (column == kAnchorStretch && row == kAnchorStretch) { return "Stretch both ways"; }
+		if (column == kAnchorStretch) { return std::string(kRows[row]) + ", stretch wide"; }
+		if (row == kAnchorStretch)    { return std::string(kColumns[column]) + ", stretch tall"; }
+		if (column == 1 && row == 1)  { return "Centre"; }
+		return std::string(kRows[row]) + " " + kColumns[column];
+	}
+
+	// A square button with a picture of the preset: the parent's outline, and the element in it.
+	bool AnchorPresetButton(char const* id, float side, int column, int row, bool current) {
+		bool const pressed = ImGui::InvisibleButton(id, ImVec2(side, side));
+		ImVec2 const min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
+		ImDrawList* draw = ImGui::GetWindowDrawList();
+		draw->AddRectFilled(min, max, ImGui::GetColorU32(current || ImGui::IsItemActive() ? ImGuiCol_ButtonActive
+		                                                 : ImGui::IsItemHovered() ? ImGuiCol_ButtonHovered : ImGuiCol_Button), 3.0f);
+		float const margin = std::floor(side * 0.18f), page = side - margin * 2.0f;
+		ImVec2 const origin(min.x + margin, min.y + margin);
+		draw->AddRect(origin, ImVec2(origin.x + page, origin.y + page), ImGui::GetColorU32(ImGuiCol_Text, 0.55f));
+		if (column < 0 || row < 0) { return pressed; }   // custom: just the parent
+
+		float const inner = page - 4.0f, block = std::floor(inner * 0.4f);
+		auto span = [&](int preset) {
+			if (preset == kAnchorStretch) { return glm::vec2(2.0f, 2.0f + inner); }
+			float const start = 2.0f + std::round((inner - block) * static_cast<float>(preset) * 0.5f);
+			return glm::vec2(start, start + block);
+		};
+		glm::vec2 const x = span(column), y = span(row);
+		draw->AddRectFilled(ImVec2(origin.x + x.x, origin.y + y.x), ImVec2(origin.x + x.y, origin.y + y.y), ImGui::GetColorU32(ImGuiCol_Text));
+		return pressed;
+	}
+}
+
+void Crucible::Inspector::DrawAnchorPresets(UIRect const& rect) {
+	int const column = AnchorPresetOf(rect.anchorMin.x, rect.anchorMax.x);
+	int const row    = AnchorPresetOf(rect.anchorMin.y, rect.anchorMax.y);
+
+	if (AnchorPresetButton("##AnchorPreset", 40.0f, column, row, false)) { ImGui::OpenPopup("AnchorPresets"); }
+	ImGui::SetItemTooltip("What this element stays attached to when its parent (or the screen) changes size.\nClick to pick.");
+	ImGui::SameLine();
+	ImGui::BeginGroup();
+	ImGui::TextUnformatted("Anchor preset");
+	ImGui::TextDisabled("%s", AnchorPresetName(column, row).c_str());
+	ImGui::EndGroup();
+
+	if (!ImGui::BeginPopup("AnchorPresets")) { return; }
+	static bool  moveToo = false, pivotToo = false;   // kept until the editor closes
+	static float margin = 0.0f;
+	bool const moveThere = moveToo || ImGui::GetIO().KeyAlt;
+	bool const setPivot  = pivotToo || ImGui::GetIO().KeyShift;
+	ImGui::TextDisabled(moveThere ? "Attach to, and move it there:" : "Attach to (it stays where it is):");
+	for (int r = 0; r <= kAnchorStretch; ++r) {
+		if (r == kAnchorStretch) { ImGui::Spacing(); }
+		for (int c = 0; c <= kAnchorStretch; ++c) {
+			if (c > 0) { ImGui::SameLine(0.0f, c == kAnchorStretch ? 12.0f : 4.0f); }
+			ImGui::PushID(r * 4 + c);
+			// Stays open, to try a few.
+			if (AnchorPresetButton("##Preset", 38.0f, c, r, c == column && r == row)) { ApplyAnchorPreset(c, r, moveThere, margin, setPivot); }
+			ImGui::SetItemTooltip("%s", AnchorPresetName(c, r).c_str());
+			ImGui::PopID();
+		}
+	}
+	ImGui::Checkbox("Also move it there (or hold Alt)", &moveToo);
+	ImGui::Indent();
+	ImGui::SetNextItemWidth(90.0f);
+	ImGui::DragFloat("Margin", &margin, 1.0f, 0.0f, 1000.0f, "%.0f px", ImGuiSliderFlags_AlwaysClamp);
+	ImGui::SetItemTooltip("The gap left at the edges when it is moved there. The middle has no gap.");
+	ImGui::Unindent();
+	ImGui::Checkbox("Also set the pivot (or hold Shift)", &pivotToo);
+	ImGui::SetItemTooltip("The pivot is the point that stays put when the size changes: with it at the top right,\nthe element grows down and to the left. It is also the point it turns around.");
+	if (GetSelection().size() > 1) { ImGui::TextDisabled("Changes every selected UI element."); }
+	ImGui::EndPopup();
+}
+
+void Crucible::Inspector::ApplyAnchorPreset(int column, int row, bool moveThere, float margin, bool setPivot) {
+	CommitPendingEdit();   // an unfinished edit stays its own undo step
+
+	// "Stays where it is" means on the page the UI Editor tab is showing.
+	auto const uiView = EditorManager::GetInstance().GetPanel<UIView>(ImguiPanels::UISCENE);
+	glm::vec2 const page = uiView ? uiView->GetDesignResolution() : glm::vec2(0.0f);
+
+	// Parents before children: a child is laid out against where its parent has just gone.
+	auto const depth = [&](Entity e) { int n = 0; for (Entity p = m_world.GetParent(e); p.IsValid(); p = m_world.GetParent(p)) { ++n; } return n; };
+	std::vector<Entity> elements = GetSelection();
+	std::stable_sort(elements.begin(), elements.end(), [&](Entity a, Entity b) { return depth(a) < depth(b); });
+
+	glm::vec2 const x = AnchorRange(column), y = AnchorRange(row);
+	UndoHistory& history = EditorManager::GetInstance().GetHistory();
+	std::vector<std::unique_ptr<EditorCommand>> parts;
+	for (Entity const e : elements) {
+		UIRect const* rect = m_world.Read<UIRect>(e);
+		UI::LayoutItem item;
+		if (!rect || !UI::LayoutElement(m_world, e, item, page)) { continue; }   // not a UI element on a canvas
+		UI::AnchorChange change{ .anchorMin = { x.x, y.x }, .anchorMax = { x.y, y.y }, .pivot = rect->pivot, .moveThere = moveThere, .margin = margin };
+		if (setPivot) { change.pivot = (change.anchorMin + change.anchorMax) * 0.5f; }
+		UIRect const placed = UI::WithAnchors(*rect, item, change);
+
+		std::string before = EntityState::Capture(m_world, e);
+		if (UIRect* writable = m_world.Write<UIRect>(e)) { *writable = placed; }
+		std::string after = EntityState::Capture(m_world, e);
+		if (after != before) { parts.push_back(std::make_unique<EntityStateCommand>(history.KeyOf(e), std::move(before), std::move(after), "Anchor UI Element")); }
+	}
+	if (parts.empty()) { return; }
+
+	// The active one last, so it is the active one again after an undo / redo.
+	std::stable_partition(parts.begin(), parts.end(), [&](auto const& part) { return !(part->Target() == history.KeyOf(m_selected)); });
+	std::string const label = parts.size() == 1 ? "Anchor UI Element" : "Anchor " + std::to_string(parts.size()) + " UI Elements";
+	history.Push(GroupCommand::Make(std::move(parts), label));
+	m_scenes.MarkDirty();
+}
+
 bool Crucible::Inspector::DrawComponentExtras(UIRect& rect) {
 	bool changed = false;
+
+	// Its own undo step (it may change several elements), so not part of `changed`.
+	DrawAnchorPresets(rect);
 
 	// ---- position: stored +y down (screen pixels). Shown +y up unless turned off with the checkbox -
 	// purely visual: what is stored never changes, and the choice resets to +Y up each start.
@@ -2711,6 +2849,57 @@ bool Crucible::Inspector::DrawComponentExtras(UISlider& slider) {
 		}
 		ImGui::EndCombo();
 	}
+	return changed;
+}
+
+bool Crucible::Inspector::DrawComponentExtras(UIScrollView& scroll) {
+	bool changed = false;
+	Entity const entity = GetSelectedEntity();
+
+	// ---- The whole scrollable area. Along an axis that doesn't scroll it is always the window's size.
+	ImGui::SeparatorText("Content");
+	auto size = [&](char const* label, float& value, bool on) {
+		ImGui::BeginDisabled(!on || scroll.autoContentSize);
+		changed |= ImGui::DragFloat(label, &value, 1.0f, 0.0f, 100000.0f, "%.0f px", ImGuiSliderFlags_AlwaysClamp);
+		ImGui::EndDisabled();
+	};
+	size("content width", scroll.contentSize.x, scroll.horizontal);
+	size("content height", scroll.contentSize.y, scroll.vertical);
+	if (scroll.autoContentSize) { ImGui::TextDisabled("Fitted to the children (autoContentSize)."); }
+
+	// ---- Where it is scrolled to: slides the content behind the window, and is where the game starts.
+	ImGui::SeparatorText("Scroll position");
+	UI::LayoutItem view;
+	bool const laidOut = UI::LayoutElement(m_world, entity, view) && view.scrollView;   // on the reference page: reference pixels
+	glm::vec2 const range = laidOut ? view.ScrollRange() : glm::vec2(0.0f);
+	auto position = [&](char const* label, float& stored, float most, bool on) {
+		bool const scrolls = on && most > 0.5f;
+		float value = std::clamp(stored, 0.0f, scrolls ? most : 0.0f);
+		ImGui::BeginDisabled(!scrolls);
+		if (ImGui::SliderFloat(label, &value, 0.0f, scrolls ? most : 1.0f, "%.0f px", ImGuiSliderFlags_AlwaysClamp)) { stored = value; scroll.gliding = false; changed = true; }
+		ImGui::EndDisabled();
+	};
+	position("scroll x", scroll.scrollOffset.x, range.x, scroll.horizontal);
+	position("scroll y", scroll.scrollOffset.y, range.y, scroll.vertical);
+	ImGui::TextDisabled("Preview the scrolling here. Saved: it is where the view starts.");
+
+	// ---- Why it may not do what was expected.
+	ImVec4 const warning = EditorTheme::GetPalette().warning;
+	if (!scroll.vertical && !scroll.horizontal) {
+		ImGui::TextColored(warning, "Neither axis is on: nothing scrolls.");
+	} else if (laidOut && range.x <= 0.5f && range.y <= 0.5f) {
+		ImGui::TextDisabled("Nothing to scroll: the content fits the window.");
+	}
+	bool turned = false, world = false;
+	for (Entity e = entity; e.IsValid(); e = m_world.GetParent(e)) {
+		if (UIRect const* rect = m_world.Read<UIRect>(e); rect && rect->rotation != 0.0f) { turned = true; }
+		if (UICanvas const* canvas = m_world.Read<UICanvas>(e)) { world = canvas->renderMode == UICanvas::RenderMode::WorldSpace; }
+	}
+	if (turned) {
+		ImGui::TextColored(warning, "Rotated (or inside something rotated):");
+		ImGui::TextColored(warning, "the content is cut as an upright box.");
+	}
+	if (world) { ImGui::TextDisabled("On a world-space canvas: doesn't react to the mouse."); }
 	return changed;
 }
 

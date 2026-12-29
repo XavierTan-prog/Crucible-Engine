@@ -1,0 +1,1372 @@
+{
+    "version": 3,
+    "name": "Difficulty Bar",
+    "entities": [
+        {
+            "id": "D1FFBA4000000001",
+            "parent": -1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UICanvas": {
+                    "enabled": true,
+                    "renderMode": "ScreenSpace",
+                    "referenceResolution": {
+                        "x": 1920,
+                        "y": 1080
+                    },
+                    "toggleWithEscape": false,
+                    "showsCursor": false,
+                    "scaleWithScreenSize": true,
+                    "sortOrder": 5,
+                    "pixelsPerUnit": 100,
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "billboard": "Off",
+                    "alwaysOnTop": false,
+                    "doubleSided": true,
+                    "intensity": 1,
+                    "fade": false,
+                    "fadeStart": 20,
+                    "fadeEnd": 30
+                },
+                "ScriptComponent": {
+                    "scripts": [
+                        {
+                            "enabled": true,
+                            "assembly": "Managed/Crucible.Scripts.dll",
+                            "namespace": "Crucible.Scripts",
+                            "class": "DifficultyBar",
+                            "fields": []
+                        }
+                    ]
+                },
+                "EntityName": {
+                    "name": "Difficulty Bar"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000002",
+            "parent": 0,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 1,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 1,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 1,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": -24,
+                        "y": 48
+                    },
+                    "size": {
+                        "x": 360,
+                        "y": 98
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.05,
+                        "y": 0.05,
+                        "z": 0.07,
+                        "w": 0.7
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Panel"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000003",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 12,
+                        "y": 4
+                    },
+                    "size": {
+                        "x": 130,
+                        "y": 38
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "00:00",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 30,
+                    "horizontalAlign": "Left",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": true,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 2,
+                        "y": 2
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Time"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000004",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 1,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 1,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 1,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": -12,
+                        "y": 4
+                    },
+                    "size": {
+                        "x": 210,
+                        "y": 38
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "EASY",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "fontAsset": 4682803387673313293,
+                    "fontSize": 24,
+                    "horizontalAlign": "Right",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": true,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 2,
+                        "y": 2
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Tier"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000005",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 10,
+                        "y": 44
+                    },
+                    "size": {
+                        "x": 340,
+                        "y": 26
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.02,
+                        "y": 0.02,
+                        "z": 0.03,
+                        "w": 0.8
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Strip"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000006",
+            "parent": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 68,
+                        "y": 26
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.3,
+                        "y": 0.6,
+                        "z": 0.4,
+                        "w": 1
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Segment 1"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000007",
+            "parent": 5,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 14,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Name"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000008",
+            "parent": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 68,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 68,
+                        "y": 26
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.3,
+                        "y": 0.6,
+                        "z": 0.4,
+                        "w": 1
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Segment 2"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000009",
+            "parent": 7,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 14,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Name"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA400000000A",
+            "parent": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 136,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 68,
+                        "y": 26
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.3,
+                        "y": 0.6,
+                        "z": 0.4,
+                        "w": 1
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Segment 3"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA400000000B",
+            "parent": 9,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 14,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Name"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA400000000C",
+            "parent": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 204,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 68,
+                        "y": 26
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.3,
+                        "y": 0.6,
+                        "z": 0.4,
+                        "w": 1
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Segment 4"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA400000000D",
+            "parent": 11,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 14,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Name"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA400000000E",
+            "parent": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 272,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 68,
+                        "y": 26
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 0.3,
+                        "y": 0.6,
+                        "z": 0.4,
+                        "w": 1
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Segment 5"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA400000000F",
+            "parent": 13,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "",
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 14,
+                    "horizontalAlign": "Center",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Name"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000010",
+            "parent": 4,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0.5
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0.5
+                    },
+                    "pivot": {
+                        "x": 0.5,
+                        "y": 0.5
+                    },
+                    "position": {
+                        "x": 102,
+                        "y": 0
+                    },
+                    "size": {
+                        "x": 4,
+                        "y": 36
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIImage": {
+                    "colour": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1,
+                        "w": 1
+                    },
+                    "textureAsset": 0
+                },
+                "EntityName": {
+                    "name": "Marker"
+                }
+            }
+        },
+        {
+            "id": "D1FFBA4000000011",
+            "parent": 1,
+            "components": {
+                "Transform": {
+                    "positions": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                    },
+                    "rotation": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "scale": {
+                        "x": 1,
+                        "y": 1,
+                        "z": 1
+                    }
+                },
+                "UIRect": {
+                    "anchorMin": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "anchorMax": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "pivot": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "position": {
+                        "x": 12,
+                        "y": 74
+                    },
+                    "size": {
+                        "x": 330,
+                        "y": 20
+                    },
+                    "rotation": 0,
+                    "raycastTarget": false
+                },
+                "UIText": {
+                    "text": "Enemy Lv. 1",
+                    "colour": {
+                        "x": 0.82,
+                        "y": 0.84,
+                        "z": 0.88,
+                        "w": 1
+                    },
+                    "fontAsset": 0,
+                    "fontSize": 15,
+                    "horizontalAlign": "Left",
+                    "verticalAlign": "Middle",
+                    "wrap": false,
+                    "overflow": "Overflow",
+                    "lineSpacing": 1,
+                    "characterSpacing": 0,
+                    "richText": false,
+                    "bold": true,
+                    "underline": false,
+                    "bestFit": false,
+                    "minFontSize": 10,
+                    "maxFontSize": 40,
+                    "outline": false,
+                    "outlineColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 1
+                    },
+                    "outlineWidth": 2,
+                    "glow": false,
+                    "glowColour": {
+                        "x": 1,
+                        "y": 0.85,
+                        "z": 0.4,
+                        "w": 0.8
+                    },
+                    "glowWidth": 3,
+                    "glowSoftness": 0.5,
+                    "shadow": false,
+                    "shadowColour": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0,
+                        "w": 0.6
+                    },
+                    "shadowOffset": {
+                        "x": 1,
+                        "y": 1
+                    },
+                    "shadowSoftness": 0
+                },
+                "EntityName": {
+                    "name": "Level"
+                }
+            }
+        }
+    ]
+}

@@ -283,7 +283,7 @@ namespace Crucible
 
         /// <summary>
         /// The entity's component or script of type T, or null if it has none.
-        /// T can be Transform, RigidBody, Animator, AudioSource, CharacterController, Camera, CameraOrbit, Light, ParticleEmitter, Collider, MeshRenderer, PlayerController, WorldText, MaterialParams, FlowFieldAgent, FlowFieldSurface, StateGraphAgent, UIText, UIImage, UISlider, UIButton, UIRect, UICanvas, or a script class (e.g. GetComponent&lt;Door&gt;()).
+        /// T can be Transform, RigidBody, Animator, AudioSource, CharacterController, Camera, CameraOrbit, Light, ParticleEmitter, Collider, MeshRenderer, PlayerController, WorldText, MaterialParams, FlowFieldAgent, FlowFieldSurface, StateGraphAgent, UIText, UIImage, UISlider, UIButton, UIRect, UICanvas, UIScrollView, or a script class (e.g. GetComponent&lt;Door&gt;()).
         /// With several scripts on the entity: the first (in Inspector order) that is a T - a
         /// base class or EntityScript itself matches any script that derives from it.
         /// A script found during OnCreate may not have run its own OnCreate yet.
@@ -340,6 +340,7 @@ namespace Crucible
             if (type == typeof(UIButton)) return Has(ComponentKind.UIButton) ? (object)new UIButton(Identity) : null;
             if (type == typeof(UIRect))   return Has(ComponentKind.UIRect)   ? (object)new UIRect(Identity)   : null;
             if (type == typeof(UICanvas)) return Has(ComponentKind.UICanvas) ? (object)new UICanvas(Identity) : null;
+            if (type == typeof(UIScrollView)) return Has(ComponentKind.UIScrollView) ? (object)new UIScrollView(Identity) : null;
             if (typeof(EntityScript).IsAssignableFrom(type))
             {
                 object[] scripts = GetScriptsInternal((int)index, (int)generation);
@@ -454,6 +455,7 @@ namespace Crucible
             if (type == typeof(UIButton)) return (int)ComponentKind.UIButton;
             if (type == typeof(UIRect)) return (int)ComponentKind.UIRect;
             if (type == typeof(UICanvas)) return (int)ComponentKind.UICanvas;
+            if (type == typeof(UIScrollView)) return (int)ComponentKind.UIScrollView;
             if (typeof(EntityScript).IsAssignableFrom(type)) return (int)ComponentKind.Script;
             throw new ArgumentException(type.Name + ": use a type GetComponent accepts.");
         }
@@ -486,6 +488,7 @@ namespace Crucible
             FlowFieldSurface = 22,
             StateGraphAgent = 23,
             Terrain = 24,
+            UIScrollView = 25,
         }
 
         private bool Has(ComponentKind kind)
