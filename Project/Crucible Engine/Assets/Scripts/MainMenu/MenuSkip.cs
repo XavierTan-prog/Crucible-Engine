@@ -57,7 +57,11 @@ namespace Crucible.Scripts
         /// <summary>A skip press while an animation owns the whole screen (the intro, a camera move): any click, and Esc too.</summary>
         public static bool Pressed
         {
-            get { return KeyPressed || Input.IsPressed(KeyCode.MouseLeft) || Input.IsPressed(KeyCode.Escape); }
+            get
+            {
+                return KeyPressed || Input.IsPressed(KeyCode.MouseLeft) || Input.IsPressed(KeyCode.Escape)
+                    || Input.IsPressed(KeyCode.GamepadA) || Input.IsPressed(KeyCode.GamepadB);
+            }
         }
 
         /// <summary>
@@ -97,8 +101,9 @@ namespace Crucible.Scripts
         {
             get
             {
-                return Input.IsPressed(KeyCode.Space) || Input.IsPressed(KeyCode.Enter) ||
-                       Input.IsPressed(KeyCode.GamepadA) || Input.IsPressed(KeyCode.GamepadStart);
+                // Not the pad's A: in the menus it is the mouse button (UI.GamepadNavigation), so on a
+                // button of the UI it must not skip either.
+                return Input.IsPressed(KeyCode.Space) || Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.GamepadStart);
             }
         }
 

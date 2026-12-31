@@ -818,7 +818,14 @@ namespace Crucible {
 		bool g_menuRequested = false;   // SetMenuOpen was called: apply g_menuRequest next Update
 		bool g_menuRequest   = false;
 		bool g_cursorNeeded  = false;   // UI::IsCursorNeeded
+
+		bool                    g_gamepadNavigation = true;   // UI::SetGamepadNavigation
+		std::vector<Math::vec2> g_gamepadStops;               // UI::AddGamepadStop: since the last UIInputSystem update
 	}
+
+	void UI::SetGamepadNavigation(bool on) { g_gamepadNavigation = on; }
+
+	void UI::AddGamepadStop(Math::vec2 screenPoint) { g_gamepadStops.push_back(screenPoint); }
 
 	bool UI::IsCursorNeeded() { return g_cursorNeeded; }
 
@@ -845,7 +852,7 @@ namespace Crucible {
 		m_lastTick = tick;
 
 		bool open = g_menuOpen;
-		if (sessionStarted) { open = false; g_menuRequested = false; m_cursorNeeded = false; }
+		if (sessionStarted) { open = false; g_menuRequested = false; m_cursorNeeded = false; g_gamepadNavigation = true; }
 		if (g_menuRequested) { open = g_menuRequest; g_menuRequested = false; }
 		// Escape is the pause menu's key only in a scene that has one (a screen-space toggleWithEscape canvas).
 		bool hasMenu = false;
@@ -1009,10 +1016,19 @@ namespace Crucible {
 
 		// ---- Wheel (not during a drag, which sets the offset itself).
 		const Math::vec2 wheel = Input::GetMouseScroll();
-		if (target && !m_scrollDrag.IsValid() && (wheel.x != 0.0f || wheel.y != 0.0f)) {
+		// The right stick scrolls the open page wherever the cursor is: the list in sight, unless it is over another.
+		Entity wheelOver = target ? target->entity : kNullEntity;
+		const auto vertical = [](const UIScrollView& scroll, const UI::LayoutItem& item) { return scroll.vertical && item.ScrollRange().y > 0.5f; };
+		if (m_padScroll && !findView(wheelOver, vertical)) {
+			for (const UI::LayoutItem& item : m_layout) {
+				const UIScrollView* scroll = item.scrollView && item.part == Part::Element ? ReadActive<UIScrollView>(world, item.entity) : nullptr;
+				if (scroll && vertical(*scroll, item) && InSight(world, item)) { wheelOver = item.entity; }   // the last drawn is on top
+			}
+		}
+		if (wheelOver.IsValid() && !m_scrollDrag.IsValid() && (wheel.x != 0.0f || wheel.y != 0.0f)) {
 			const bool shift = Input::IsDown(KeyCode::LeftShift) || Input::IsDown(KeyCode::RightShift);
 			Math::vec2 offset(0.0f);
-			const UI::LayoutItem* view = findView(target->entity, [&](const UIScrollView& scroll, const UI::LayoutItem& item) {
+			const UI::LayoutItem* view = findView(wheelOver, [&](const UIScrollView& scroll, const UI::LayoutItem& item) {
 				Math::vec2 notches = wheel;
 				if (shift || !scroll.vertical) { notches = { wheel.x + wheel.y, 0.0f }; }
 				const Math::vec2 now  = item.ScrollOffset();
@@ -1061,7 +1077,190 @@ namespace Crucible {
 		}
 	}
 
+	// The topmost raycast target at a screen point: the draw order backwards (last drawn = on top).
+	// A scrollbar counts as the scroll view, whether or not that is a raycast target itself.
+	const UI::LayoutItem* UIInputSystem::TopmostAt(World& world, Math::vec2 point) const {
+		for (auto it = m_layout.rbegin(); it != m_layout.rend(); ++it) {
+			const UIRect* rect = world.Read<UIRect>(it->entity);
+			const bool bar = it->part != UI::LayoutItem::Part::Element;
+			if (rect && (rect->raycastTarget || bar) && it->Contains(point)) { return &*it; }
+		}
+		return nullptr;
+	}
+
+	bool UIInputSystem::InSight(World& world, const UI::LayoutItem& view) const {
+		const Math::vec2 middle = view.ToScreen(Math::vec2(view.rect.x + view.rect.z, view.rect.y + view.rect.w) * 0.5f);
+		const UI::LayoutItem* top = TopmostAt(world, middle);
+		if (!top || top <= &view) { return true; }   // drawn before the view: behind it
+		for (Entity e = top->entity; e.IsValid(); e = world.GetParent(e)) { if (e == view.entity) { return true; } }
+		return false;
+	}
+
+	/*********************************************************************
+	 \brief  One D-pad step: moves `pointer` to the nearest control in that
+			 direction (screen pixels, y down), scrolling it into view when it
+			 is in a list. On a slider, left and right change its value.
+	 \return True when `pointer` changed.
+	 *********************************************************************/
+	bool UIInputSystem::StepTo(World& world, SystemContext& ctx, Math::vec2 direction, std::span<const Math::vec2> stops, Math::vec2& pointer) {
+		using Part = UI::LayoutItem::Part;
+
+		const UI::LayoutItem* current = TopmostAt(world, pointer);
+		if (current && current->part != Part::Element) { current = nullptr; }
+		const UISlider* slider = current ? ReadActive<UISlider>(world, current->entity) : nullptr;
+		if (slider && slider->interactable && IsVertical(slider->direction) == (direction.y != 0.0f)) {
+			const float range = slider->maxValue - slider->minValue;
+			float step = range / 20.0f;
+			if (slider->wholeNumbers) { step = std::max(1.0f, std::round(step)); }
+			const float forward = (IsVertical(slider->direction) ? direction.y : direction.x) * (IsReversed(slider->direction) ? -1.0f : 1.0f);
+			const float value = SliderClamp(*slider, slider->value + forward * step);
+			if (value != slider->value) {
+				const Entity entity = current->entity;
+				if (UISlider* writable = world.Write<UISlider>(entity)) { writable->value = value; }
+				ctx.events.EmitEngine(UIEvents::SliderChanged{ entity, value });
+			}
+			return false;
+		}
+
+		// The scroll view an element is in, or null.
+		const auto viewAround = [&](Entity element) -> const UI::LayoutItem* {
+			for (Entity e = world.GetParent(element); e.IsValid(); e = world.GetParent(e)) {
+				for (const UI::LayoutItem& item : m_layout) { if (item.entity == e && item.scrollView && item.part == Part::Element) { return &item; } }
+			}
+			return nullptr;
+		};
+		const UI::LayoutItem* list = current ? viewAround(current->entity) : nullptr;
+		// Nothing drawn over it. Scrolled out of view: only from inside that list, or it would count as below or above it.
+		const auto reachable = [&](const UI::LayoutItem& item, Math::vec2 centre) {
+			if (item.Contains(centre)) { const UI::LayoutItem* top = TopmostAt(world, centre); return top && top->entity == item.entity; }
+			return list && viewAround(item.entity) == list;
+		};
+
+		// The nearest in that direction. From nowhere in particular with nothing that way: the nearest of all.
+		//   left, right: only in the same row, however far;
+		//   up, down:    the next row, so sideways counts little, and only from the control's edge;
+		//   a stop has no size: sideways counts double.
+		// In a list, everything else in it comes before what is outside.
+		const float screenHeight = static_cast<float>(m_renderer.GetGameScreenSize().y);
+		const float least = 8.0f * screenHeight / 1080.0f;   // less is the same row
+		struct Best { float score = std::numeric_limits<float>::max(); Math::vec2 centre{ 0.0f }; const UI::LayoutItem* item = nullptr; bool found = false; };
+		Best ahead, any;
+		bool onControl = false;
+		const auto offer = [&](Math::vec2 centre, const UI::LayoutItem* item) {
+			const Math::vec2 way = centre - pointer;
+			const float along = glm::dot(way, direction), across = std::abs(way.x * direction.y - way.y * direction.x);
+			float aside = 2.0f * across;
+			if (item) {
+				const Math::vec4 box = item->Bounds();
+				const float half = 0.5f * (direction.x != 0.0f ? box.w - box.y : box.z - box.x);
+				const float gap  = std::max(0.0f, across - half);   // 0: straight ahead
+				if (direction.x == 0.0f) { aside = 0.3f * gap + 0.1f * across; }
+				else if (gap > 0.0f)     { aside = std::numeric_limits<float>::max(); }   // never less than Best's: not taken
+				if (list && viewAround(item->entity) != list) { aside += 2.0f * screenHeight; }
+			}
+			const auto keep = [&](Best& best, float score) { if (score < best.score) { best = { score, centre, item, true }; } };
+			keep(any, glm::length(way));
+			if (along > least) { keep(ahead, along + aside); }
+		};
+		for (const UI::LayoutItem& item : m_layout) {
+			if (item.part != Part::Element) { continue; }
+			const UIButton* button = ReadActive<UIButton>(world, item.entity);
+			const UISlider* bar    = ReadActive<UISlider>(world, item.entity);
+			if (!(button && button->interactable) && !(bar && bar->interactable)) { continue; }
+			if (&item == current) { onControl = true; continue; }
+			const Math::vec2 centre = item.ToScreen(Math::vec2(item.rect.x + item.rect.z, item.rect.y + item.rect.w) * 0.5f);
+			if (reachable(item, centre)) { offer(centre, &item); }
+		}
+		// The stop the pointer is on: the nearest, within a wider reach, as a thing may lift or grow under the
+		// pointer and take its middle along.
+		const Math::vec2* standing = nullptr;
+		float reach = 60.0f * screenHeight / 1080.0f;
+		for (const Math::vec2& stop : stops) {
+			if (const float away = glm::length(stop - pointer); away <= reach) { reach = away; standing = &stop; onControl = true; }
+		}
+		for (const Math::vec2& stop : stops) {
+			if (&stop != standing && !TopmostAt(world, stop)) { offer(stop, nullptr); }   // a thing in the scene, with no UI over it
+		}
+		const Best& best = ahead.found || onControl ? ahead : any;
+		if (!best.found) { return false; }
+
+		pointer = best.centre;
+		if (const UI::LayoutItem* view = best.item ? viewAround(best.item->entity) : nullptr; view && view->scale > 0.0f) {
+			const Math::vec2 offset = glm::clamp(UI::ScrollOffsetToShow(*view, *best.item), Math::vec2(0.0f), glm::max(view->ScrollRange(), Math::vec2(0.0f)));
+			const Math::vec2 moved  = view->ScrollOffset() - offset;
+			if (moved != Math::vec2(0.0f)) {
+				pointer += view->ToScreen(moved) - view->ToScreen(Math::vec2(0.0f));
+				if (UIScrollView* scroll = world.Write<UIScrollView>(view->entity)) { scroll->JumpTo(offset / view->scale); }
+			}
+		}
+		return true;
+	}
+
+	/*********************************************************************
+	 \brief  Lets a gamepad use the menus, by moving and pressing the mouse:
+			 whatever works with the mouse works with the pad. Only while the
+			 cursor is free, so never in the fight (UI::SetGamepadNavigation).
+	 *********************************************************************/
+	void UIInputSystem::UpdateGamepad(World& world, SystemContext& ctx) {
+		const std::vector<Math::vec2> stops = std::exchange(g_gamepadStops, {});
+		m_padScroll = false;
+		// Not while a rebind listens: A or the D-pad may be the new button.
+		const bool active = g_gamepadNavigation && Input::IsGamepadConnected() && Input::HasFocus() && !Input::IsMouseLocked() && !InputRebind::IsCapturingKeys();
+
+		if (m_padPress && (!active || !Input::IsDown(KeyCode::GamepadA))) { Input::SetPointerButton(false); m_padPress = false; }
+		if (!active) { m_padRepeat = 0.4f; m_padRest = Math::vec2(0.0f); return; }   // held since before: not a step at once
+
+		const float dt = world.DeltaTime();
+		const Math::vec2 stick = Input::GetGamepadLeftStick(), wheel = Input::GetGamepadRightStick();
+		m_padScroll = wheel.y != 0.0f;
+		if (m_padScroll) { Input::AddScroll({ 0.0f, wheel.y * 12.0f * dt }); }   // full tilt: 12 notches a second
+
+		// The D-pad steps when pressed, and again while held.
+		Math::vec2 direction(0.0f);
+		bool pressed = false;
+		for (const auto& [key, way] : { std::pair{ KeyCode::GamepadDpadUp, Math::vec2(0.0f, -1.0f) }, std::pair{ KeyCode::GamepadDpadDown, Math::vec2(0.0f, 1.0f) },
+		                                std::pair{ KeyCode::GamepadDpadLeft, Math::vec2(-1.0f, 0.0f) }, std::pair{ KeyCode::GamepadDpadRight, Math::vec2(1.0f, 0.0f) } }) {
+			if (Input::IsPressed(key)) { direction = way; pressed = true; }
+			else if (!pressed && Input::IsDown(key)) { direction = way; }
+		}
+		bool step = pressed;
+		if (pressed) { m_padRepeat = 0.4f; }
+		else if (direction != Math::vec2(0.0f) && (m_padRepeat -= dt) <= 0.0f) { step = true; m_padRepeat = 0.12f; }
+
+		if (step || stick != Math::vec2(0.0f)) {
+			// Where the cursor is on the game screen; from the middle of the window when it is off it.
+			Math::vec2 window = Input::GetMousePosition(), at(0.0f), other(0.0f);
+			if (!m_renderer.WindowToGameScreen(window, at)) {
+				window = Input::GetWindowSize() * 0.5f;
+				if (!m_renderer.WindowToGameScreen(window, at)) { return; }
+			}
+			// Window units in a game pixel, from a second point (towards the middle, so it is on the screen too).
+			const Math::vec2 screen(m_renderer.GetGameScreenSize());
+			const Math::vec2 aside(at.x < screen.x * 0.5f ? 16.0f : -16.0f, at.y < screen.y * 0.5f ? 16.0f : -16.0f);
+			if (!m_renderer.WindowToGameScreen(window + aside, other) || other.x == at.x || other.y == at.y) { return; }
+			const Math::vec2 perPixel = aside / (other - at);
+
+			Math::vec2 to = at;
+			if (step) {
+				UI::LayoutScreenCanvases(world, screen, m_layout, false);
+				if (StepTo(world, ctx, direction, stops, to)) { Input::MovePointer(window + (to - at) * perPixel); }
+				m_padRest = Math::vec2(0.0f);
+			} else {
+				// Slow near the middle for aiming at small things; full tilt crosses the screen's height in 0.8 s.
+				to += Math::vec2(stick.x, -stick.y) * glm::length(stick) * screen.y * 1.25f * dt;
+				to = glm::clamp(to, Math::vec2(0.0f), screen - 1.0f);
+				const Math::vec2 wanted = window + (to - at) * perPixel + m_padRest;
+				Input::MovePointer(wanted);
+				m_padRest = wanted - glm::round(wanted);
+			}
+		}
+
+		if (Input::IsPressed(KeyCode::GamepadA)) { Input::SetPointerButton(true); m_padPress = true; }
+	}
+
 	void UIInputSystem::Update(World& world, SystemContext& ctx) {
+
+		UpdateGamepad(world, ctx);   // first: what it does with the mouse counts this frame
 
 		// Where the mouse is on the game screen. Nowhere while the cursor is locked (mouse-look:
 		// the hidden cursor still moves, and must not hover or press anything).
@@ -1071,18 +1270,14 @@ namespace Crucible {
 		const bool rebinding = InputRebind::IsCapturingMouse();
 		const bool onScreen = !rebinding && !Input::IsMouseLocked() && m_renderer.WindowToGameScreen(Input::GetMousePosition(), pointer);
 
-		// The topmost raycast target under it: the draw order backwards (last drawn = on top).
-		// A scrollbar counts as the scroll view, whether or not that is a raycast target itself.
+		// The topmost raycast target under it.
 		Entity target = kNullEntity;
 		const UI::LayoutItem* targetItem = nullptr;
 		if (onScreen) {
 			const glm::uvec2 screen = m_renderer.GetGameScreenSize();
 			UI::LayoutScreenCanvases(world, Math::vec2(screen), m_layout, false);
-			for (auto it = m_layout.rbegin(); it != m_layout.rend(); ++it) {
-				const UIRect* rect = world.Read<UIRect>(it->entity);
-				const bool bar = it->part != UI::LayoutItem::Part::Element;
-				if (rect && (rect->raycastTarget || bar) && it->Contains(pointer)) { target = it->entity; targetItem = &*it; break; }
-			}
+			targetItem = TopmostAt(world, pointer);
+			if (targetItem) { target = targetItem->entity; }
 		}
 
 		const bool onElement = targetItem && targetItem->part == UI::LayoutItem::Part::Element;   // not on a scrollbar
@@ -1102,7 +1297,9 @@ namespace Crucible {
 
 		// Press and click. A press that started on nothing (or on a blocker) clicks nothing.
 		const bool down = Input::IsDown(KeyCode::MouseLeft);
-		if (Input::IsPressed(KeyCode::MouseLeft)) { m_pressed = hoveredButton; m_dragSlider = hoveredSlider; }
+		// A pad changes a slider with the D-pad (StepTo). Its A must not: the value would jump to the
+		// cursor, which stands in the middle.
+		if (Input::IsPressed(KeyCode::MouseLeft)) { m_pressed = hoveredButton; m_dragSlider = m_padPress ? kNullEntity : hoveredSlider; }
 		if (m_dragSlider.IsValid() && (!down || !world.IsAlive(m_dragSlider))) { m_dragSlider = kNullEntity; }   // released / destroyed
 
 		UpdateScrolling(world, onScreen, pointer, targetItem, down);   // before the click: a drag that scrolls cancels it

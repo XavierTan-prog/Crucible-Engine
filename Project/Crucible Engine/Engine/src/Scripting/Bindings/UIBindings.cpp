@@ -813,6 +813,18 @@ namespace Crucible::ScriptBindings
 		}
 	}
 
+	static void ManagedUISetGamepadNavigation(int32_t on) noexcept
+	{
+		if (EntityContext::InPlaySession())
+			UI::SetGamepadNavigation(on != 0);
+	}
+
+	static void ManagedUIAddGamepadStop(const ScriptVec2* point) noexcept
+	{
+		if (point && EntityContext::InPlaySession())
+			UI::AddGamepadStop({point->x, point->y});
+	}
+
 	void RegisterUIBindings()
 	{
 		// UIText
@@ -1029,6 +1041,8 @@ namespace Crucible::ScriptBindings
 		Add("Crucible.UI::GetMenuOpenInternal", &ManagedUIGetMenuOpen);
 		Add("Crucible.UI::SetMenuOpenInternal", &ManagedUISetMenuOpen);
 		Add("Crucible.UI::WasActionTriggeredInternal", &ManagedUIWasActionTriggered);
+		Add("Crucible.UI::SetGamepadNavigationInternal", &ManagedUISetGamepadNavigation);
+		Add("Crucible.UI::AddGamepadStopInternal", &ManagedUIAddGamepadStop);
 	}
 }
 #endif

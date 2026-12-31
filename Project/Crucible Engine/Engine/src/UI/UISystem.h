@@ -254,6 +254,22 @@ namespace Crucible {
 		 *********************************************************************/
 		ENGINE_API void SetMenuOpen(bool open);
 
+		/*********************************************************************
+		 \brief  May a gamepad use the UI (UIInputSystem)? While the cursor is
+				 free the left stick moves it, the D-pad steps from control to
+				 control, A is the left mouse button and the right stick the
+				 wheel. On again at every Play. A screen that reads the pad
+				 itself switches it off while it is shown.
+		 *********************************************************************/
+		ENGINE_API void SetGamepadNavigation(bool on);
+
+		/*********************************************************************
+		 \brief  A place outside the UI that the D-pad can step to, in screen
+				 pixels: a 3D thing that scripts pick with the mouse. Counts for
+				 one frame, so whoever has one adds it every frame.
+		 *********************************************************************/
+		ENGINE_API void AddGamepadStop(Math::vec2 screenPoint);
+
 		/// Does the game want a free cursor right now (menu open, or a shown UICanvas::showsCursor
 		/// canvas)? The editor checks it before re-locking the cursor on a Game-view click.
 		ENGINE_API bool IsCursorNeeded();
@@ -403,6 +419,10 @@ namespace Crucible {
 	private:
 		void RunClickAction(World& world, Entity button);   // UIButton::onClick, after the event is sent
 		void UpdateScrolling(World& world, bool onScreen, Math::vec2 pointer, const UI::LayoutItem* target, bool down);
+		void UpdateGamepad(World& world, SystemContext& ctx);   // moves and presses the mouse for a pad
+		bool StepTo(World& world, SystemContext& ctx, Math::vec2 direction, std::span<const Math::vec2> stops, Math::vec2& pointer);
+		const UI::LayoutItem* TopmostAt(World& world, Math::vec2 point) const;   // in m_layout, or null
+		bool InSight(World& world, const UI::LayoutItem& view) const;            // a scroll view with nothing over its middle
 		// ReactiveTo<UIButton, UISlider, UIScrollView> (Core.cpp): a control switched off drops its press / drag.
 		void OnComponentDeactivated(World& world, Entity entity, ComponentId component) override;
 
@@ -422,6 +442,12 @@ namespace Crucible {
 		Math::vec2                  m_scrollVelocity{ 0.0f }; // content: how fast the drag is moving it, reference pixels per second
 		float                       m_scrollGrab = 0.0f;      // scrollbar: the mouse's distance from the handle's start, as a share of its length
 		std::vector<std::pair<Entity, UIButton::State>> m_stateChanges;   // collected, then written
+
+		// The gamepad.
+		bool                        m_padPress = false;       // A holds the left mouse button
+		bool                        m_padScroll = false;      // this frame's wheel is the right stick
+		float                       m_padRepeat = 0.0f;       // seconds until a held D-pad steps again
+		Math::vec2                  m_padRest{ 0.0f };        // the stick's movement that was less than a pixel
 	};
 
 }   // NAMESPACE CRUCIBLE

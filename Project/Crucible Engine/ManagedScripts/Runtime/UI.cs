@@ -665,6 +665,25 @@ namespace Crucible
             return !string.IsNullOrEmpty(actionId) && WasActionTriggeredInternal(actionId, out v) != 0 && v != 0;
         }
 
+        /// <summary>
+        /// Lets a gamepad use the UI while the cursor is free: the left stick moves the cursor, the
+        /// D-pad steps from control to control (and changes a slider), A clicks, the right stick
+        /// scrolls. On by default. Switch it off on a screen that reads the pad itself, and on again after it.
+        /// </summary>
+        public static bool GamepadNavigation
+        {
+            set { SetGamepadNavigationInternal(value ? 1 : 0); }
+        }
+
+        /// <summary>
+        /// A place outside the UI that the D-pad can step to: a 3D thing that is picked with the
+        /// mouse. In screen pixels (Camera.WorldToScreenPoint). Counts for one frame, so call it
+        /// every frame while the thing can be picked.
+        /// </summary>
+        public static void AddGamepadStop(Vector2 screenPosition) { AddGamepadStopInternal(ref screenPosition); }
+
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern void SetGamepadNavigationInternal(int on);
+        [MethodImpl(MethodImplOptions.InternalCall)] private static extern void AddGamepadStopInternal(ref Vector2 point);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int GetMenuOpenInternal(out int value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int SetMenuOpenInternal(int value);
         [MethodImpl(MethodImplOptions.InternalCall)] private static extern int WasActionTriggeredInternal(string actionId, out int value);

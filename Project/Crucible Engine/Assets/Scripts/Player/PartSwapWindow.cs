@@ -118,6 +118,8 @@ namespace Crucible.Scripts
         string scrapKey = "F";                          // {1}
         MechPlayer promptPlayer;                        // whose actions they are
         float nextKeyCheck;                             // when ShowSelection looks at the bindings again
+        string clickPrompt;                             // the prefab's text for the mouse
+        bool clickIsPad;
         UIImage iconImage;
         Entity button;
         Texture defaultIcon;
@@ -196,6 +198,22 @@ namespace Crucible.Scripts
         {
             player = owner;
             Socket = socket;
+            NameClick();
+        }
+
+        public override void OnUpdate(float deltaTime)
+        {
+            if (IsActive && player != null && MenuPad.InUse != clickIsPad) NameClick();
+        }
+
+        // "Click to swap!", or the pad's button, which can't be changed. Only the cards that are clicked (Bind).
+        void NameClick()
+        {
+            EnsureReady();
+            if (tooltipText == null) return;
+            if (clickPrompt == null) clickPrompt = tooltipText.Text;
+            clickIsPad = MenuPad.InUse;
+            tooltipText.Text = clickIsPad ? "A to swap!" : clickPrompt;
         }
 
         // ---------------------------------------------------------------------------- //
@@ -397,7 +415,7 @@ namespace Crucible.Scripts
                 if (binding.IsAnalog || (scheme != null && binding.ControlScheme != scheme)) continue;
                 string label = null;
                 string modifiers = "";
-                bool up = false, down = false;
+                bool up = false, down = false, left = false, right = false;
                 foreach (string part in binding.IsComposite ? binding.Parts : new[] { "" })
                 {
                     KeyCode key = binding.GetKey(part);
@@ -405,11 +423,14 @@ namespace Crucible.Scripts
                     string text = binding.GetKeyText(part);   // with its modifiers: "Ctrl+K"
                     if (key == KeyCode.MouseScrollUp) up = true;
                     if (key == KeyCode.MouseScrollDown) down = true;
+                    if (key == KeyCode.GamepadDpadLeft) left = true;
+                    if (key == KeyCode.GamepadDpadRight) right = true;
                     modifiers = text.Substring(0, text.LastIndexOf('+') + 1);
                     label = label == null ? text : label + "/" + text;
                 }
                 // One direction alone keeps its own name: the other may be another action's key.
                 if (up && down) return modifiers + "Scroll";
+                if (left && right) return "GamepadDpad";
                 if (first == null) first = label;
             }
             return first;

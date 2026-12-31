@@ -234,6 +234,8 @@ namespace Crucible.Scripts
                 return;
             }
 
+            PickBox.AddGamepadStop(viewCamera, acceptButton, AcceptBoxCenter);
+            PickBox.AddGamepadStop(viewCamera, declineButton, DeclineBoxCenter);
             Entity under = ButtonUnderMouse();
             if (under != hoveredButton)
             {

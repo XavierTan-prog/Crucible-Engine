@@ -84,6 +84,16 @@ namespace Crucible.Scripts
             if (LoadingScreen.IsLoading) return;
             if (DeathScreen.IsShown) { SetPaused(false); return; }   // does nothing if it is shut already
             if (pauseAction.WasPressedThisFrame()) SetPaused(!paused);
+            else if (paused && MenuPad.BackPressed) StepBack();
+        }
+
+        // B on the pad: shuts what is on top, the options, the question or the menu itself.
+        private void StepBack()
+        {
+            UICanvas options = optionsCanvas != null ? optionsCanvas.GetComponent<UICanvas>() : null;
+            if (options != null && options.Enabled) CloseOptionsAndSave();
+            else if (areYouSure != null && areYouSure.IsEnabled<UIRect>()) SetAreYouSureOpen(false);
+            else SetPaused(false);
         }
 
         // Leaving the scene paused (Abandon -> Yes, or Stop in the editor): the map states outlive

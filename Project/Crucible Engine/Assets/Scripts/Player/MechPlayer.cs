@@ -446,7 +446,7 @@ namespace Crucible.Scripts
             if (gameplay && !blocked)
             {
                 if (reloadAction.WasPressedThisFrame()) foreach (var weapon in Weapons) if (weapon != null) weapon.TryReload(now);
-                if (headAbilityAction.WasPressedThisFrame()) RequestAbility(MechSocket.Head, now);
+                if (headAbilityAction.WasPressedThisFrame() && !LevelHud.CardsTakePress) RequestAbility(MechSocket.Head, now);
                 if (torsoAbilityAction.WasPressedThisFrame()) RequestAbility(MechSocket.Torso, now);
                 // Unity main: Jump never jumps by itself, it asks the legs for their ability (Fast Legs
                 // jump; other legs do nothing).
@@ -740,14 +740,14 @@ namespace Crucible.Scripts
                 // Modal: the mouse is free for the cards (so gameplay is off and V does nothing). A click on
                 // a card swaps (PartSwapWindow -> CompletePartSwap); F backs out.
                 UpdateWorldCard(swapPart);
-                if (interactAction.WasPressedThisFrame()) { CloseSwap(); swapKeyUsed = true; }
+                if (interactAction.WasPressedThisFrame() || MenuPad.BackPressed) { CloseSwap(); swapKeyUsed = true; }
                 return;
             }
 
             // CyclePart is an Axis: +1 = next (V, wheel down), -1 = previous (wheel up). Stepping
             // by its sign and wrapping both ways: adding Count before the % keeps -1 from going
             // negative (C#'s % keeps the sign, so -1 % 3 is -1, not 2).
-            if (gameplay && cyclePartAction.WasPressedThisFrame())
+            if (gameplay && cyclePartAction.WasPressedThisFrame() && !LevelHud.CardsTakePress)
             {
                 int step = cyclePartAction.ReadValue() < 0f ? -1 : 1;
                 selectedPart = (selectedPart + step + nearbyParts.Count) % nearbyParts.Count;

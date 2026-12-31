@@ -401,7 +401,7 @@ namespace Crucible.Scripts
                 + KeyOf(player.headAbilityInput) + " / " + KeyOf(player.torsoAbilityInput) + " abilities\n"
                 + "Near parts: " + KeyOf(player.interactInput) + " swap, hold "
                 + ShortKey(PartSwapWindow.KeyLabel(player.ScrapAction, null), false) + " scrap, "
-                + KeyOf(player.cyclePartInput) + " next  |  Esc pause";
+                + KeyOf(player.cyclePartInput) + " next  |  " + (MenuPad.InUse ? "Start" : "Esc") + " pause";   // neither can be changed
             // The debug keys work in the editor only: their map is off in the built game.
             if (player.debugHealInput != null && player.debugHealInput.Action.ActionMap.Enabled)
                 help += "  |  " + KeyOf(player.debugDamageInput) + " damage  |  " + KeyOf(player.debugHealInput) + " heal  |  ` debug";
@@ -413,6 +413,7 @@ namespace Crucible.Scripts
         // "WASD", or "Up/Left/Down/Right" when a name is longer than a letter.
         string MoveKeys()
         {
+            if (MenuPad.InUse) return "Left stick";
             if (player.moveInput == null) return "-";
             foreach (InputBinding binding in player.moveInput.Action.Bindings)
             {
@@ -450,6 +451,8 @@ namespace Crucible.Scripts
         public static string ShortKey(string text, bool wide)
         {
             if (string.IsNullOrEmpty(text)) return "-";
+            // Several keys, "GamepadLB/GamepadRB": each one's short name. (The key "/" itself is named "Slash".)
+            if (text.IndexOf('/') >= 0) return string.Join("/", Array.ConvertAll(text.Split('/'), one => ShortKey(one, wide)));
             int modifiers = text.LastIndexOf('+') + 1;
             string key = text.Substring(modifiers);
             switch (key)
@@ -485,6 +488,13 @@ namespace Crucible.Scripts
                 case "Equal":        key = "=";     break;
                 case "LeftBracket":  key = "[";     break;
                 case "RightBracket": key = "]";     break;
+                case "GamepadLeftStick":  key = "L3"; break;   // the stick pressed in
+                case "GamepadRightStick": key = "R3"; break;
+                case "GamepadDpad":       key = "D-pad"; break;   // left and right together
+                case "GamepadDpadUp":     key = wide ? "D-pad Up" : "D-Up";       break;
+                case "GamepadDpadDown":   key = wide ? "D-pad Down" : "D-Dn";     break;
+                case "GamepadDpadLeft":   key = wide ? "D-pad Left" : "D-Left";   break;
+                case "GamepadDpadRight":  key = wide ? "D-pad Right" : "D-Right"; break;
                 default:
                     if (key.StartsWith("MouseButton")) key = "M" + key.Substring(11);
                     else if (key.StartsWith("Gamepad")) key = key.Substring(7);         // "GamepadLB"

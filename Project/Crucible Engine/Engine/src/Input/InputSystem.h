@@ -233,6 +233,33 @@ namespace Crucible {
         /*!  \brief For UIInputSystem: what IsPointerOverUI() reports for the rest of this frame. */
         static void SetPointerOverUI(bool over);
 
+        // --- the mouse, moved by a gamepad ------------------------------------------------ //
+        //
+        // For UIInputSystem, which lets a pad use the menus. Everything that reads the mouse
+        // (the UI, scripts that pick 3D things under the cursor) then works with a pad too.
+
+        /*!
+            \brief
+            Puts the cursor at this window position, rounded to a pixel. The step counts as
+            this frame's mouse movement. Does nothing while the cursor is captured.
+        */
+        static void MovePointer(const Math::vec2& position);
+
+        /*!  \brief Holds or lets go of the left mouse button for the pad, from this frame on. */
+        static void SetPointerButton(bool down);
+
+        /*!
+            \brief
+            Is the left button down because of the pad? The "device last used" then stays the pad.
+        */
+        static bool IsPointerButtonFromGamepad();
+
+        /*!  \brief Adds to this frame's wheel movement, in notches. */
+        static void AddScroll(const Math::vec2& notches);
+
+        /*!  \brief The window's size, in the units of GetMousePosition. */
+        static Math::vec2 GetWindowSize();
+
         // --- gamepad --------------------------------------------------------------------- //
         //
         // Buttons are KeyCodes (GamepadA, GamepadRT, ...), so IsDown / IsPressed / IsReleased
@@ -363,6 +390,7 @@ namespace Crucible {
         bool m_releasedByMenu = false;  // release hold: a menu needs the pointer
         bool m_releasedByEditor = false;// release hold: the editor took the pointer back
         bool m_pointerOverUI = false;   // IsPointerOverUI(), written by UIInputSystem
+        bool m_padPointerButton = false;// the left button is held by the pad (SetPointerButton)
         bool m_skipNextDelta = true;    // the next cursor event is a teleport, not a movement
         bool m_hasFocus      = true;    // a gamepad is ignored while the window is in the background
 

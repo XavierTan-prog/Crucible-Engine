@@ -33,6 +33,7 @@
 
 // STL
 #include <algorithm>    // std::clamp
+#include <cmath>        // std::round
 
 namespace {
 
@@ -442,6 +443,42 @@ namespace Crucible{
         if (g_instance == nullptr) { return; }
 
         g_instance->m_pointerOverUI = over;
+    }
+
+    // --- the mouse, moved by a gamepad ----------------------------------------------------- //
+
+    void Input::MovePointer(const Math::vec2& position) {
+        if (g_instance == nullptr || g_instance->m_window == nullptr || g_instance->m_mouseLocked) { return; }
+
+        // Whole pixels, as the system keeps them: its cursor event for this move then says exactly
+        // this place, and does not count as the player touching the mouse.
+        const Math::vec2 pixel{ std::round(position.x), std::round(position.y) };
+        if (pixel == g_instance->m_mousePosition) { return; }
+
+        g_instance->m_mouseDelta   += pixel - g_instance->m_mousePosition;
+        g_instance->m_mousePosition = pixel;
+        glfwSetCursorPos(g_instance->m_window, pixel.x, pixel.y);
+    }
+
+    void Input::SetPointerButton(bool down) {
+        if (g_instance == nullptr) { return; }
+
+        g_instance->m_padPointerButton = down;
+        g_instance->m_current.set(static_cast<std::size_t>(KeyCode::MouseLeft), down);
+    }
+
+    bool Input::IsPointerButtonFromGamepad() {
+        return g_instance != nullptr && g_instance->m_padPointerButton;
+    }
+
+    void Input::AddScroll(const Math::vec2& notches) {
+        if (g_instance != nullptr) { g_instance->m_mouseScroll += notches; }
+    }
+
+    Math::vec2 Input::GetWindowSize() {
+        int width = 0, height = 0;
+        if (g_instance != nullptr && g_instance->m_window != nullptr) { glfwGetWindowSize(g_instance->m_window, &width, &height); }
+        return Math::vec2{ static_cast<float>(width), static_cast<float>(height) };
     }
 
     void Input::MouseButtonCallback(GLFWwindow* window, int button, int action, int mods) {

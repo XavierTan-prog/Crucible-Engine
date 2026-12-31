@@ -135,15 +135,20 @@ namespace Crucible.@Scripts
             switch (state)
             {
                 case State.Browsing:
+                    foreach (LevelSelectSlab slab in LevelSelectSlab.All)   // for the pad's D-pad
+                        if (slab.Entity.IsAlive && slab.Entity.IsActive && slab.Enabled)
+                            PickBox.AddGamepadStop(viewCamera, slab.Entity, slab.BoxCenter);
                     if (aiming) hovered = SlabUnder(ray);
                     if (clicked && hovered != null) OpenQuest(hovered);
                     break;
 
                 case State.Open:
+                    PickBox.AddGamepadStop(viewCamera, acceptButton, AcceptBoxCenter);
+                    PickBox.AddGamepadStop(viewCamera, declineButton, DeclineBoxCenter);
                     if (aiming) hoveredButton = ButtonUnder(ray);
                     if (clicked && hoveredButton == acceptButton) AcceptQuest();
                     else if (clicked && hoveredButton == declineButton) CloseQuest();
-                    else if (Input.IsPressed(KeyCode.Escape)) CloseQuest();
+                    else if (Input.IsPressed(KeyCode.Escape) || MenuPad.BackPressed) CloseQuest();
                     break;
 
                 case State.Opening:
@@ -296,6 +301,16 @@ namespace Crucible.@Scripts
     // Ray and box tests on an entity's model-sized box (rotated and scaled with the entity).
     internal static class PickBox
     {
+        /// <summary>Lets the pad's D-pad step to the middle of this box, this frame (UI.AddGamepadStop).</summary>
+        public static void AddGamepadStop(Camera camera, Entity entity, Vector3 center)
+        {
+            if (camera == null || entity == null) return;
+            Vector3 scale = WorldScale(entity);
+            Vector3 middle = new Vector3(center.X * scale.X, center.Y * scale.Y, center.Z * scale.Z);
+            Vector2 screen;
+            if (camera.WorldToScreenPoint(entity.Transform.WorldPosition + entity.Transform.WorldRotation * middle, out screen)) UI.AddGamepadStop(screen);
+        }
+
         /// <summary>
         /// Does the ray pass through the box? center and size are in the entity's own (model)
         /// units. distance: how far along the ray it first enters the box.

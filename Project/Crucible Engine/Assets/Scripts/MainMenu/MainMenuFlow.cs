@@ -283,6 +283,10 @@ namespace Crucible.Scripts
                 return;
             }
 
+            // B on the pad: the options shut first, whatever the camera is doing.
+            bool back = MenuPad.BackPressed;
+            if (back && OptionsOpen) { OnUIAction("CloseOptions"); return; }
+
             RushOnPress();
 
             if (running.Count > 0)
@@ -308,8 +312,17 @@ namespace Crucible.Scripts
                 SetTitleButtonsClickable(true);
             }
 
-            if (Input.IsPressed(KeyCode.Escape)) { Back(); return; }
+            if (Input.IsPressed(KeyCode.Escape) || (back && !MenuSkip.Used)) { Back(); return; }
             if (view == View.Tables) UpdateTables();
+        }
+
+        private bool OptionsOpen
+        {
+            get
+            {
+                UICanvas canvas = optionsCanvas != null ? optionsCanvas.GetComponent<UICanvas>() : null;
+                return canvas != null && canvas.Enabled;
+            }
         }
 
         /*********************************************************************
@@ -496,6 +509,7 @@ namespace Crucible.Scripts
         // At the tables: light the label under the mouse; a click on its table goes there.
         private void UpdateTables()
         {
+            AddTableStops();
             Entity table = TableUnderMouse();
             if (table != hoveredTable)
             {
@@ -673,6 +687,26 @@ namespace Crucible.Scripts
             {
                 UIButton ui = button != null ? button.GetComponent<UIButton>() : null;
                 if (ui != null) ui.Interactable = clickable;
+            }
+        }
+
+        // Where the pad's D-pad can step to: a table's label if a click there hits the table, else its middle.
+        private void AddTableStops()
+        {
+            if (cameraComponent == null) return;
+            foreach (Entity table in new[] { torsoTable, questTable, backSlab })
+            {
+                if (table == null || !table.IsActive) continue;
+                WorldText label = LabelFor(table);
+                Vector3 at = table.Transform.WorldPosition, from = cameraComponent.Entity.Transform.WorldPosition;
+                if (label != null)
+                {
+                    Vector3 onLabel = label.Entity.Transform.WorldPosition;
+                    RaycastHit hit;
+                    if (Physics.Raycast(new Ray(from, (onLabel - from).Normalized), out hit, 1000f) && IsUnder(hit.Entity, table)) at = onLabel;
+                }
+                Vector2 screen;
+                if (cameraComponent.WorldToScreenPoint(at, out screen)) UI.AddGamepadStop(screen);
             }
         }
 

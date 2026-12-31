@@ -166,6 +166,7 @@ namespace Crucible.Scripts
             if (playerMap != null) playerMap.Enable();
             playerMap = null;
             if (age >= 0f) IsShown = false;
+            if (live) UI.GamepadNavigation = true;
         }
 
         // ---------------------------------------------------------------------------- //
@@ -313,6 +314,7 @@ namespace Crucible.Scripts
             foreach (Choice choice in choices) choice.Button.Interactable = true;
             // Until now the player could still look around the wreck. The next scene's CursorLock takes the mouse back.
             Input.SetMouseLocked(false);
+            UI.GamepadNavigation = false;      // the pad chooses here (Choose), it must not move the mouse as well
             InputActionMap map = playerMapInput != null ? playerMapInput.Map : null;
             if (map != null && map.Enabled) { map.Disable(); playerMap = map; }
             if (InputActions.CurrentControlScheme == "Gamepad") { device = Device.Pad; lit = true; }   // a pad always has a choice

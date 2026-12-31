@@ -81,7 +81,12 @@ namespace Crucible.Scripts
                 case "Equal":           return "=";
                 case "LeftBracket":     return "[";
                 case "RightBracket":    return "]";
+                case "GamepadLeftStick":  return "L3";   // the stick pressed in
+                case "GamepadRightStick": return "R3";
+                case "GamepadDpad":       return "D-pad";
             }
+            if (key.StartsWith("GamepadDpad")) return "D-pad " + key.Substring(11);
+            if (key.StartsWith("Gamepad")) return key.Substring(7);                  // "A", "LT", "Start"
             if (key.StartsWith("MouseButton")) return "Mouse " + key.Substring(11);
             if (key.StartsWith("KP")) return "Numpad " + key.Substring(2);
             if (key.Length == 4 && key.StartsWith("Num")) return key.Substring(3);   // "Num1", but not "NumLock"

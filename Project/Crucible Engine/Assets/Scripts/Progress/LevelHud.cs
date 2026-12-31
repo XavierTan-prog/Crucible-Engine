@@ -28,7 +28,9 @@
 *    player presses it (levelUpInput, Player/LevelUp, C) and then spends a
 *    point with the key on a card (Player/UpgradeCard1 to 3: 1, 2, 3). That
 *    closes the menu, also with points left: the next card is another press.
-*    The same key puts it away without choosing, and the point stays.
+*    The same key puts it away without choosing, and the point stays. On a
+*    pad the D-pad's left, up and right pick the three cards while the menu
+*    is open, and do nothing else then (CardsTakePress).
 *
 *    Without points the same key shows the cards of the last choice, to look
 *    at: no numbers, the taken one lit up and marked PURCHASED, the others
@@ -123,6 +125,23 @@ namespace Crucible.Scripts
         UpgradeCard shownReplacing;
         bool shownToPick;                   // the cards in the menu are on offer, not the last choice
         string keyName = "";
+        bool namedForPad;                   // the keys shown now are the pad's
+        static int openFrame = -10;         // the last frame with the cards open
+
+        // Left to right, as the cards stand.
+        static readonly KeyCode[] PadCardKeys = { KeyCode.GamepadDpadLeft, KeyCode.GamepadDpadUp, KeyCode.GamepadDpadRight };
+        static readonly string[] PadCardNames = { "Left", "Up", "Right" };
+
+        /// <summary>The cards are open and this D-pad press is theirs, not the part's or the ability's on that button.</summary>
+        public static bool CardsTakePress
+        {
+            get
+            {
+                if (Math.Abs(Time.FrameCount - openFrame) > 1) return false;   // this script may update before or after the caller
+                foreach (KeyCode key in PadCardKeys) if (Input.IsDown(key)) return true;
+                return false;
+            }
+        }
         int knownLevel = -1;         // Level the last time; more now = a level up. -1 = nothing known yet
         float levelPopAt = -10f;     // when the level last changed
         bool settled;                // its small movement is over
@@ -184,6 +203,12 @@ namespace Crucible.Scripts
                 if (visible) ReadKeyName();   // it may have been changed in the options
             }
             tab.Show(visible);
+            if (visible && MenuPad.InUse != namedForPad)
+            {
+                ReadKeyName();
+                if (cardsShown && !cardsSpent) FillCards(mech);   // the keys on the cards
+            }
+            if (visible && wantsCards) openFrame = Time.FrameCount;
             RefreshAnimation(visible);   // before the cards, so a level of this frame is already on its way for them
             RefreshCards(mech, visible, deltaTime);
             if (ready != null) ready.Spent = PlayerProgress.Points == 0;   // its point can be spent before the orb is there
@@ -214,6 +239,7 @@ namespace Crucible.Scripts
 
         void ReadKeyName()
         {
+            namedForPad = MenuPad.InUse;
             keyName = levelUp != null ? KeyNames.Full(PartSwapWindow.KeyLabel(levelUp, null)).ToUpperInvariant() : "";
             tab.SetKey(keyName);
         }
@@ -271,7 +297,7 @@ namespace Crucible.Scripts
             // Cards that slide out are no longer on offer, and those of the last choice never are.
             if (canPress && wantsCards && !cardsSpent && shownToPick && cardsIn >= CardsReadyAt)
                 for (int i = 0; i < pickCard.Length && !chosen; i++)
-                    chosen = pickCard[i].WasPressedThisFrame() && PlayerProgress.Choose(i, mech);
+                    chosen = (pickCard[i].WasPressedThisFrame() || Input.IsPressed(PadCardKeys[i])) && PlayerProgress.Choose(i, mech);
 
             // A choice closes them, also with points left, and with the key pressed in the same frame too.
             if (chosen) { wantsCards = false; cardsSpent = true; }
@@ -329,9 +355,10 @@ namespace Crucible.Scripts
         // The key that picks this card, short, as its place is only as wide as one big letter.
         string CardKey(int card)
         {
-            string key = MechHud.ShortKey(PartSwapWindow.KeyLabel(pickCard[card], null), false);
+            string key = MenuPad.InUse ? PadCardNames[card] : MechHud.ShortKey(PartSwapWindow.KeyLabel(pickCard[card], null), false);
             UIText text = pieces[card].Key;
-            if (text != null) text.FontSize = Math.Min(cardKeyFont, Math.Max(12f, cardKeyFont * 2f / key.Length));
+            int letters = MenuPad.InUse ? 5 : key.Length;   // Left, Up and Right in one size
+            if (text != null) text.FontSize = Math.Min(cardKeyFont, Math.Max(12f, cardKeyFont * 2f / letters));
             return key;
         }
 

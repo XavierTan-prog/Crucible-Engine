@@ -380,7 +380,9 @@ namespace Crucible {
             // "is in use", so holding W while nudging the stick doesn't flicker between the two.
             const bool active = down || glm::dot(value, value) > 1.0e-8f;
             const std::size_t slot = firstBinding[index] + b;
-            if (active && !bindingActive[slot] && !binding.scheme.empty()) currentScheme = binding.scheme;
+            // A pad that clicks in a menu holds the left mouse button (Input::SetPointerButton): still the pad.
+            const bool padClick = binding.chord.key == KeyCode::MouseLeft && Input::IsPointerButtonFromGamepad();
+            if (active && !bindingActive[slot] && !binding.scheme.empty() && !padClick) currentScheme = binding.scheme;
             bindingActive[slot] = active;
 
             anyDown   = anyDown || down;

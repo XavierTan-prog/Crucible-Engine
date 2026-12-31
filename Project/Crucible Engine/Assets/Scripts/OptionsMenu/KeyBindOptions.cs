@@ -14,8 +14,10 @@
 *    Ability"), unless kNames has a better one.
 *
 *    The scene has the scroll view (keyList); a row is a copy of rowPrefab,
-*    Prefabs/UI/Key Bind Row: a UIText "Name" and a button "Key". Both looks
-*    are changed there. The right part of a row is free for a gamepad column.
+*    Prefabs/UI/Key Bind Row: a UIText "Name", a button "Key" for the
+*    keyboard and mouse, and a button "Pad" for the gamepad. All looks are
+*    changed there. A pad button goes in the row with its name; the first
+*    row names the two columns.
 *
 *    A click on a key starts InputRebind ("press a key", Esc cancels). It
 *    takes keys, mouse buttons and the wheel. The new key becomes the
@@ -34,7 +36,9 @@
 *    default: a tap swaps, holding it scraps. If a swap gives their old key
 *    to another action, both of them move to the new one.
 *
-*    The wheel can't be held down, so Move and Scrap Part don't take it.
+*    The wheel can't be held down, so Move and Scrap Part don't take it. On
+*    a pad, the button that opens the pause menu (Start) can't be given to
+*    anything else: pressing it keeps the old one.
 *
 *    v1.1 (Hugo, 9 December 2026): rows read and write Input
 *    Actions bindings instead of InputSettings' six fixed keys, so every
@@ -63,6 +67,9 @@
 *    replaces the rows in the scenes; mouse buttons and the wheel can be
 *    keys; Swap Part and Scrap Part share one.
 *
+*    v2.1 (Hugo, 29 December 2026): the gamepad column. It replaces the
+*    Jump row of the Controller page.
+*
 **************************************************************************/
 using System.Collections.Generic;
 
@@ -73,16 +80,13 @@ namespace @Crucible.@Scripts
         public Entity optionsCanvasEntity;
         public Entity keyList;                  // the UIScrollView the rows go into
         public Prefab rowPrefab;                // Prefabs/UI/Key Bind Row
-        public Entity gamepadJumpButton;        // the Controller page's one row, placed in the scene
+        public Entity gamepadJumpButton;        // the Controller page's old row for one button: hidden, the list has them all
         public Entity mouseSensitivitySlider;
         public Entity stickSensitivitySlider;
         public Entity invertYButton;
         public Entity resetButton;              // optional: every key back to the team's defaults
         public Entity hintText;                 // optional: a UIText line for "Press a key" and the Swap question
 
-        // The gamepad row's action, picked in the Inspector. Saved by id, so a rename in the Input
-        // Actions window keeps it.
-        public InputActionReference jumpInput;
 
         private const string kGamepad = "Gamepad";
         private const float kRowGap = 6f;       // reference pixels between two rows
@@ -203,14 +207,23 @@ namespace @Crucible.@Scripts
             else
             {
                 float height = 0f;
+                AddHeader(ref height);
+                List<Key> pad = keys.FindAll(k => k.Binding.ControlScheme == kGamepad);
                 foreach (Key key in keys)
-                    if (key.Binding.ControlScheme != kGamepad) height = AddRow(key, height);
+                {
+                    if (key.Binding.ControlScheme == kGamepad) continue;
+                    Key padKey = pad.Find(k => k.Name == key.Name);
+                    pad.Remove(padKey);
+                    AddRow(key, padKey, ref height);
+                }
+                foreach (Key padKey in pad) AddRow(null, padKey, ref height);   // on the pad only
                 view.ContentSize = new Vector2(0f, height);   // as wide as the view: it only scrolls down
                 view.ScrollOffset = Vector2.Zero;
             }
 
-            Key jump = jumpInput == null ? null : keys.Find(k => k.Action == jumpInput.Action.Path && k.Binding.ControlScheme == kGamepad);
-            if (jump != null) SetButton(jump, gamepadJumpButton);
+            // The button is a child of its label, so the whole row goes with the label.
+            Entity oldRow = gamepadJumpButton == null ? null : gamepadJumpButton.Transform.Parent;
+            if (oldRow != null) oldRow.SetActive(false);
         }
 
         // Every rebindable key in the asset, whatever its map or device.
@@ -250,17 +263,45 @@ namespace @Crucible.@Scripts
             return name;
         }
 
-        // Puts a copy of the row prefab at this height; returns where the next one goes.
-        private float AddRow(Key key, float top)
+        // Puts a copy of the row prefab at this height, and moves the height on to the next one.
+        private Entity CopyRow(string title, ref float top)
         {
             Entity row = rowPrefab.Instantiate(keyList);
             UIRect rect = Component<UIRect>(row);
-            if (rect == null) return top;
-            rect.Position = new Vector2(rect.Position.X, top);
+            if (rect != null)
+            {
+                rect.Position = new Vector2(rect.Position.X, top);
+                top += rect.Size.Y + kRowGap;
+            }
             UIText name = Component<UIText>(row.FindChild("Name"));
-            if (name != null) name.Text = key.Name;
-            SetButton(key, row.FindChild("Key"));
-            return top + rect.Size.Y + kRowGap;
+            if (name != null) name.Text = title;
+            return row;
+        }
+
+        // key or padKey is null for an action that has nothing to change on that device.
+        private void AddRow(Key key, Key padKey, ref float top)
+        {
+            Entity row = CopyRow((key ?? padKey).Name, ref top);
+            Entity keyButton = row.FindChild("Key"), padButton = row.FindChild("Pad");
+            if (key != null) SetButton(key, keyButton);
+            else if (keyButton != null) keyButton.SetActive(false);
+            if (padKey != null) SetButton(padKey, padButton);
+            else if (padButton != null) padButton.SetActive(false);
+        }
+
+        // The row that names the columns: the two buttons with only their text left.
+        private void AddHeader(ref float top)
+        {
+            Entity row = CopyRow("", ref top);
+            foreach (string column in new[] { "Key", "Pad" })
+            {
+                Entity button = row.FindChild(column);
+                UIText text = Component<UIText>(button);
+                if (text == null) continue;
+                text.Text = column == "Key" ? "Keyboard & Mouse" : "Controller";
+                button.SetEnabled<UIButton>(false);
+                button.SetEnabled<UIImage>(false);
+            }
         }
 
         private void SetButton(Key key, Entity button)
@@ -294,6 +335,8 @@ namespace @Crucible.@Scripts
             // appears under the mouse that just clicked.
             contrast.Update();
 
+            if (asking != null || waiting != null) MenuPad.HoldBack();   // B is an answer or a new button, not Back
+
             if (asking != null && UpdateQuestion()) return;
 
             foreach (Key key in keys)
@@ -307,8 +350,9 @@ namespace @Crucible.@Scripts
                 if (!InputRebind.Start(key.Binding, key.Part, mouse)) continue;
                 waiting = key;
                 Refresh();
-                if (key.Label != null) key.Label.Text = "Press key...";
-                SetHint("Press the new key" + (mouse ? " or mouse button" : "") + " for " + key.Name + ". Esc cancels.");
+                if (key.Label != null) key.Label.Text = mouse ? "Press key..." : "Press button...";
+                SetHint(mouse ? "Press the new key or mouse button for " + key.Name + ". Esc cancels."
+                              : "Press the new controller button for " + key.Name + ". " + PauseButtons() + " cancels.");
                 return;
             }
 
@@ -352,6 +396,11 @@ namespace @Crucible.@Scripts
         {
             string old = key.Text;
             if (text == old) return;
+            if (key.Binding.ControlScheme == kGamepad && FixedPadButtons().Contains(text))
+            {
+                SetHint("Kept " + key.Shown + ".");
+                return;
+            }
             List<Change> changes = ChangesFor(key, text, old);
             foreach (Change change in changes)
             {
@@ -414,12 +463,40 @@ namespace @Crucible.@Scripts
             return false;
         }
 
+        // The pad's buttons that the player can't change (Start, for the pause menu). They are in a
+        // map of their own, so they are no clash, but they work at the same time as the fight's.
+        private static List<string> FixedPadButtons()
+        {
+            var buttons = new List<string>();
+            foreach (string mapName in InputActions.ActionMapNames)
+            {
+                InputActionMap map = InputActions.FindActionMap(mapName);
+                if (!map.Enabled) continue;
+                foreach (string actionName in map.ActionNames)
+                {
+                    InputAction action = map.FindAction(actionName);
+                    if (action.Rebindable) continue;
+                    foreach (InputBinding binding in action.Bindings)
+                        if (binding.ControlScheme == kGamepad && !binding.IsAnalog && !binding.IsComposite) buttons.Add(binding.GetKeyText(""));
+                }
+            }
+            return buttons;
+        }
+
+        private static string PauseButtons()
+        {
+            string names = "Esc";
+            foreach (string button in FixedPadButtons()) names += " or " + KeyNames.Full(button);
+            return names;
+        }
+
         private static bool IsWheel(string text)
         {
             return text.EndsWith("MouseScrollUp") || text.EndsWith("MouseScrollDown");
         }
 
-        // Asking "Swap?": Enter (A on a pad) or a click on that button swaps; Backspace (B)
+        // Asking "Swap?": Enter or a click on that button swaps (A on a pad is that click: the
+        // cursor still stands on the button that was pressed); Backspace (B)
         // keeps the old key. So does a click anywhere else, which goes on to do what it clicked,
         // so a click on another row starts that row's rebind. (A click counts on the mouse button's
         // release, the same frame WasClicked is true.) Esc isn't used: it closes the menu,
@@ -429,8 +506,7 @@ namespace @Crucible.@Scripts
         private bool UpdateQuestion()
         {
             if ((asking.Button != null && asking.Button.WasClicked)
-                || Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.KPEnter)
-                || Input.IsPressed(KeyCode.GamepadA))
+                || Input.IsPressed(KeyCode.Enter) || Input.IsPressed(KeyCode.KPEnter))
             {
                 Swap();
                 return true;

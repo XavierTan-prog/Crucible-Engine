@@ -186,6 +186,8 @@ namespace Crucible.Scripts
             switch (state)
             {
                 case State.Browsing:
+                    foreach (Slab slab in slabs)   // for the pad's D-pad
+                        if (slab.entity.IsActive) PickBox.AddGamepadStop(viewCamera, slab.entity, SlabBoxCenter);
                     hovered = SlabUnderMouse();
                     // Not with the click that landed the stones or ended the camera's move here.
                     if (hovered != null && Input.IsPressed(KeyCode.MouseLeft) && !MenuSkip.Used) Pick(hovered);
