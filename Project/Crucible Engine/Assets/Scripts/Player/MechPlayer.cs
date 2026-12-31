@@ -1516,7 +1516,7 @@ namespace Crucible.Scripts
             // Sliding the box forward only helps a target beside or above it if it is already
             // inside the box's width and height; then the gap is how far beyond its front face it is.
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
-            if (Math.Abs(Vector3.Dot(offset, right)) > meleeSizeX * 0.5f * k * SwingWidthScale || Math.Abs(offset.Y) > meleeSizeY * 0.5f * k) return 0f;
+            if (Math.Abs(Vector3.Dot(offset, right)) > meleeSizeX * 0.5f * k * SwingWidthScale || Math.Abs(MeleeHeight(candidate, origin)) > meleeSizeY * 0.5f * k) return 0f;
             float gap = Vector3.Dot(offset, forward) - (centreAhead + meleeSizeZ * 0.5f * k);
             if (gap <= 0f || gap + 0.03f > budget) return 0f;     // already in reach, or too far for the assist
 
@@ -1534,7 +1534,7 @@ namespace Crucible.Scripts
 
         // Unity's MeleeAttack box: MechCombat.meleeCenter / meleeSize in the mech's own frame (oriented
         // along forward), slid forward by extension (reach assist), each enemy damaged once per
-        // swing. Targets count by their centre (feet + 1 m).
+        // swing. Targets count by their centre (its height: MeleeHeight).
         void MeleeHit(float damage, Vector3 origin, Vector3 forward, float extension, float centreAhead = -1f)
         {
             Vector3 right = Vector3.Cross(forward, Vector3.Up).Normalized;
@@ -1546,7 +1546,7 @@ namespace Crucible.Scripts
             {
                 if (!target.Entity.IsAlive) continue;
                 Vector3 offset = target.Entity.Transform.WorldPosition + Vector3.Up * 1f - origin;
-                float side = Vector3.Dot(offset, right), up = offset.Y, ahead = Vector3.Dot(offset, forward);
+                float side = Vector3.Dot(offset, right), up = MeleeHeight(target, origin), ahead = Vector3.Dot(offset, forward);
                 if (Math.Abs(side) > meleeSizeX * 0.5f * k * SwingWidthScale || Math.Abs(up) > meleeSizeY * 0.5f * k) continue;
                 if (Math.Abs(ahead - (centreAhead + extension)) > meleeSizeZ * 0.5f * k) continue;
                 if (!ApplyMeleeDamage(target, damage, origin, forward)) continue;
@@ -1554,6 +1554,16 @@ namespace Crucible.Scripts
                 ConfirmHit(target.Entity, MechHitKind.Melee);
             }
             runeArea = null;
+        }
+
+        // How far above (+) or below (-) the box's middle a target is. Two heights count, whichever is nearer
+        // to the middle: the entity's position + 1 m and the collider's centre (AimPosition). A golem's
+        // position is not at its feet: on an Elite it is already the middle of the body, so + 1 m alone is too high,
+        // and an Elite standing 0.9 m or more uphill could not be hit. + 1 m stays for targets downhill.
+        static float MeleeHeight(MechCombatTargets.Target target, Vector3 origin)
+        {
+            float a = target.Entity.Transform.WorldPosition.Y + 1f - origin.Y, b = target.AimPosition.Y - origin.Y;
+            return Math.Abs(a) < Math.Abs(b) ? a : b;
         }
 
         bool ApplyMeleeDamage(MechCombatTargets.Target target, float damage, Vector3 origin, Vector3 forward)

@@ -3,7 +3,7 @@
 * \author:       Jean David Vidal Cruzado
 * \par:          Email: jeandavidvidal.c@digipen.edu
 * \date          27 November 2026
-* \version       1.1
+* \version       1.2
 * \brief         Placeholder mission read-out (the GDD's quest box): what
 *                to do, the timer, and a hold bar. Goes on the Mission HUD
 *                canvas (Prefabs/UI/Mission HUD).
@@ -20,7 +20,8 @@
 *    BarProgress, BarState: a capture area's hold, or an objective
 *    script's own bar, e.g. the escort's way to the next checkpoint). Bar colours follow the zone outlines (Unity's): yellow
 *    waiting, blue holding, yellow warning, red failed, green complete.
-*    The whole box hides when the level has no mission.
+*    The whole box hides when the level has no mission, and while the
+*    options menu is open: it would cover that menu's heading.
 *
 *    Later: the GDD puts the quest box in the combat HUD (MechHud's canvas,
 *    Nelson's); the same named pieces can move there and this script can
@@ -30,6 +31,7 @@
 *    -v1.0       quest box: title, detail, hold bar
 *    -v1.1       shows for any mission (HasMission); the bar from the
 *                controller's ShowBar / BarProgress / BarState (Escort too)
+*    -v1.2       hidden while the options menu is open (Hugo)
 *
 **************************************************************************/
 namespace Crucible.@Scripts
@@ -37,9 +39,11 @@ namespace Crucible.@Scripts
     public sealed class MissionHud : EntityScript
     {
         public string controllerName = "Sub Level Generator";  // the entity with the MissionController
+        public string optionsName = "OptionsCanvas";           // the options menu's canvas: the box hides while it is open
 
         private MissionController controller;
         private Entity box, barBack;
+        private UICanvas options;       // null in a level without an options menu
         private UIText title, detail;
         private UIRect fillRect;
         private UIImage fillImage;
@@ -52,7 +56,7 @@ namespace Crucible.@Scripts
             if (!found && !FindPieces(deltaTime)) return;
             if (controller == null || !controller.Entity.IsAlive) { found = false; return; }
 
-            bool any = controller.HasMission;
+            bool any = controller.HasMission && !(options != null && options.Enabled);
             if (box != null) box.SetActive(any);
             if (!any) return;
             if (title != null) title.Text = controller.Title;
@@ -75,6 +79,8 @@ namespace Crucible.@Scripts
             Entity holder = Entity.Find(controllerName);
             controller = holder != null ? holder.GetComponent<MissionController>() : null;
             if (controller == null) return false;
+            Entity menu = Entity.Find(optionsName);
+            options = menu != null ? menu.GetComponent<UICanvas>() : null;
             box = Entity.FindChild("Quest Box");
             if (box == null) { Log.Warning("MissionHud: no 'Quest Box' under the canvas"); found = true; return true; }
             Entity t = box.FindChild("Title"), d = box.FindChild("Detail");

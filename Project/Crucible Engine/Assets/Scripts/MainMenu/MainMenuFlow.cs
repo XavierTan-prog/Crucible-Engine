@@ -50,7 +50,8 @@
 *    torso and quest views (not at the tables); they all fade in on arrival
 *    and out as the view is left (over the quest table Back sits top-left,
 *    clear of the quest tablet). Esc goes back one level
-*    from every view. While the camera is
+*    from every view, and closes the options as their Done button
+*    does. While the camera is
 *    moving a click or key can't start another move; it skips this one.
 *
 *    Skipping (MenuSkip's keys): one press fast-forwards whatever is playing
@@ -184,6 +185,8 @@ namespace Crucible.Scripts
         private MenuTween logoMove;          // the one in `running` that waits for the logo's explosion or slam
         private bool titleButtonsDue;        // faded in, but not clickable until a skip's presses are over
 
+        private bool keyRowListening;        // a key row of the options was waiting for a key last frame (EscClosesOptions)
+
         private bool started;                // the opening view has been chosen (first update after the intro)
         private bool waitingForLoad;         // opened on the quest board, the loading screen still over it
 
@@ -265,6 +268,7 @@ namespace Crucible.Scripts
         {
             // First: a delayed explode sound keeps counting down whatever the view is doing.
             UpdateLogoExplodeSoundDelay(deltaTime);
+            if (EscClosesOptions()) return;
 
             // The intro owns the screen until its buttons are in.
             if (intro != null && !intro.IsFinished) return;
@@ -433,6 +437,18 @@ namespace Crucible.Scripts
                 Run(PanTo(camPosition2), () => view = View.Tables);
             });
             logoMove = explosion;   // after Run, which clears it
+        }
+
+        // Esc with the options open does what Done does, whatever the camera is doing. True if it did.
+        // On a key row that waits for a key, Esc only cancels the row. The engine has cancelled it
+        // before any script runs, so what counts is whether the row was waiting last frame.
+        private bool EscClosesOptions()
+        {
+            bool cancelsKeyRow = keyRowListening;
+            keyRowListening = InputRebind.IsListening;
+            if (cancelsKeyRow || !Input.IsPressed(KeyCode.Escape) || !OptionsOpen) return false;
+            OnUIAction("CloseOptions");
+            return true;
         }
 
         /*********************************************************************
